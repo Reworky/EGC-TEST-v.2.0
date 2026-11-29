@@ -1140,7 +1140,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Deep link из мини-аппа: карточка «Telegram Stars» в магазине - те же проверки, что у кнопки shop:stars
         if (startPayload.equals("shopstars") && user.isRegistrationCompleted()) {
             session.reset();
-            session.getData().put(STARS_FROM_KEY, "shop");
             if (isStarsWithdrawalOpen() && user.getPhoneNumber() == null) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "stars");
@@ -2412,12 +2411,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answer(callbackQuery.getId(), "Карточка награды");
             return;
         }
-        if (data.startsWith("shop:group:") || data.equals("shop:stars") || data.equals("shop:stars:wd")) {
-            // Откуда открыты звёзды (для «Назад»): shop:stars - из магазина наград (23.11.2026), shop:stars:wd - из вывода.
-            // shop:group:telegram_stars - это возврат к списку номиналов (из карточки номинала и т.п.): откуда пришли, не меняет (29.11.2026)
+        if (data.startsWith("shop:group:") || data.equals("shop:stars") || data.equals("shop:stars:wd")) { // shop:stars:wd - кнопка в старых сообщениях вывода
+            // 29.11.2026 (владелец): звёзды Telegram оформляются только из магазина наград, из кошелька и вывода убраны
             String groupKey = data.startsWith("shop:stars") ? "telegram_stars" : data.substring("shop:group:".length());
-            if (data.equals("shop:stars")) session.getData().put(STARS_FROM_KEY, "shop");
-            else if (data.equals("shop:stars:wd")) session.getData().remove(STARS_FROM_KEY);
             // Вывод звёздами, как рубли и TON, требует подтверждённого номера телефона (иначе обход защиты от мультиаккаунтов)
             if ("telegram_stars".equals(groupKey) && !isStarsWithdrawalOpen()) {
                 answerSilently(callbackQuery.getId());
@@ -6885,7 +6881,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Остальные проверит модератор в течение 24 часов — после одобрения EXC и XP зачислятся автоматически.\n\n"
                 + "4️⃣ <b>Выведи деньги</b>\n"
                 + "Раздел 🛍️ Магазин наград → Вывод EXC.\n"
-                + "Минимум для вывода — <b>5 000 EXC</b>. Доступен вывод в рубли, TON или Telegram Stars.\n\n"
+                + "Минимум для вывода — <b>5 000 EXC</b>. Доступен вывод в рубли или TON. Звёзды Telegram — в Магазине наград.\n\n"
                 + "5️⃣ <b>Приглашай друзей</b>\n"
                 + "Раздел 🤝 Рефералы → получи ссылку.\n"
                 + "Ты будешь получать <b>10% от EXC</b> друга, пока он активен (квест хотя бы раз в 14 дней).\n\n"
@@ -12600,12 +12596,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Ключ сессии: игрок открыл выбор звёзд Telegram из магазина наград (а не из вывода) - от него зависит, куда ведёт «Назад» (23.11.2026). */
-    private static final String STARS_FROM_KEY = UserSession.STARS_FROM_KEY;
-
-    private String starsBackTarget(AppUser user) {
-        return "shop".equals(sessionService.get(user.getTelegramId()).getData().get(STARS_FROM_KEY)) ? "menu:shop" : "shop:withdraw";
-    }
-
     private boolean isCs2ShopItem(RewardItem r) {
         return "CS2".equals(r.getCategory()) || ru.gamebot.platform.service.Cs2CaseCatalog.CATEGORY.equals(r.getCategory())
                 || ru.gamebot.platform.service.Cs2SkinCatalog.CATEGORY.equals(r.getCategory())
@@ -12667,7 +12657,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         // Цель: самая дешёвая награда из разделов, на которую игроку ещё не хватает
         long[] prices = {starsMin, donateMin, steamMin};
-        String[] names = {"вывод в Telegram Stars", "донат в игру", "награда CS2"};
+        String[] names = {"Telegram Stars", "донат в игру", "награда CS2"};
         long best = -1;
         String bestName = null;
         for (int i = 0; i < prices.length; i++) {
@@ -12778,7 +12768,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💳 В рублях (СБП, любой банк)", "spwd:rub")));
         rows.add(List.of(keyboardFactory.callback("💎 В TON (Telegram Wallet)", "spwd:ton")));
-        rows.add(List.of(keyboardFactory.callback(isStarsWithdrawalOpen() ? "⭐ В звёздах Telegram" : "⭐ В звёздах (временно недоступно)", "shop:stars:wd")));
         rows.add(List.of(keyboardFactory.callback("🛍️ Потратить в магазине наград", "menu:shop")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки на вывод", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
@@ -12786,7 +12775,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 "💎 <b>Вывод EXCASH</b>\n\n"
                         + "Доступно: <b>" + fmtExc(bal) + " EXCASH</b> (≈ " + fmtExc(Math.round(bal / 100.0)) + " ₽)\n"
                         + "Курс 100%, лимитов нет. Минимум " + fmtExc(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + ".\n\n"
-                        + "Звёзды и магазин: при оформлении выберите «💎 За EXCASH».\n\n"
+                        + "Звёзды и другие награды — в магазине наград: при оформлении выберите «💎 За EXCASH».\n\n"
                         + "Куда выводим?",
                 keyboardFactory.rowsLayout(rows));
     }
@@ -12840,7 +12829,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💸 В рублях (СБП, любой банк)", "shop:withdraw:rub")));
         rows.add(List.of(keyboardFactory.callback("💎 В TON (Telegram Wallet)", "shop:withdraw:ton")));
-        rows.add(List.of(keyboardFactory.callback(isStarsWithdrawalOpen() ? "⭐ В звёздах Telegram" : "⭐ В звёздах (временно недоступно)", "shop:stars:wd")));
         addPartnerRow(rows, user, "wd");
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки на вывод", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("📊 Лимиты по всем рангам", "shop:ranks")));
@@ -12985,7 +12973,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(),
                 "⭐ <b>Вывод звёздами временно недоступен</b>\n\n"
                         + "Направление не закрыто: мы проводим технические работы. Ожидайте новостей.",
-                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw")))));
+                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "menu:shop")))));
     }
 
     /** Экран «дальше после карты партнёра»: вывод любым способом выше порога 10 000 EXC (рубли, TON, звёзды); kind - rub | ton | stars, для кнопки «вывести до N». */
@@ -12997,7 +12985,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         long needExc = "stars".equals(kind) ? minStarsPriceExc() : ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
         if (room >= needExc) {
-            String go = "ton".equals(kind) ? "shop:withdraw:ton" : "stars".equals(kind) ? "shop:stars:wd" : "shop:withdraw:rubgo";
+            String go = "ton".equals(kind) ? "shop:withdraw:ton" : "stars".equals(kind) ? "shop:stars" : "shop:withdraw:rubgo";
             rows.add(List.of(keyboardFactory.callback("⏭️ Вывести до " + fmtExc(room) + " EXC", go)));
         }
         rows.add(List.of(keyboardFactory.callback("🏦 Я уже клиент банка-партнёра", "shop:withdraw:nobank")));
@@ -14944,7 +14932,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Кастомизация (рамка аватара) открывает этот же пикер из "⚙️ Предметы клуба" — тоже своя цель.
         // Звёзды Telegram - способ вывода EXC, открываются только с экрана «Вывод EXC» (shop:withdraw), туда и возвращаемся.
         String backTarget = !GemPurchaseService.packagesFor(purchaseGroup).isEmpty() ? "shop:group:" + purchaseGroup
-                : "telegram_stars".equals(purchaseGroup) ? starsBackTarget(user)
+                : "telegram_stars".equals(purchaseGroup) ? "menu:shop"
                 : "Кастомизация".equals(items.get(0).getCategory()) ? "sink:cat:customization"
                 : "menu:shop";
         String vpnBot = appProperties.getVpn2BotUsername() == null ? "" : appProperties.getVpn2BotUsername().trim().replaceFirst("^@", "");
@@ -15322,7 +15310,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!showOther && !partner && healthRatioService.starsMarkupApplies(user, items.get(0))) {
             rows.add(List.of(keyboardFactory.callback("🎫 Оформить EGC Pass: звёзды дешевле", "sink:egc_pass")));
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", starsBackTarget(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:shop"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = header + footer;
         InlineKeyboardMarkup markup = keyboardFactory.rowsLayout(rows);
         if (callback == null || callback.getMessage() == null) {

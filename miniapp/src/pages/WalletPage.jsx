@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, confirmPhone, invalidateCache, getStarsWithdrawItems, purchaseItem, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
+import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, confirmPhone, invalidateCache, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import chestRegularImg from '../assets/chests/regular.png';
 import chestPremiumImg from '../assets/chests/premium.png';
@@ -713,64 +713,6 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
   );
 }
 
-function WithdrawStarsForm({ wallet, onDone, sponsor }) {
-  const [items, setItems] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
-  const [username, setUsername] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
-
-  useEffect(() => { getStarsWithdrawItems().then(setItems).catch(() => setItems([])); }, []);
-
-  function denom(title) { return title.replace(/.*- /, ''); }
-
-  async function handleSubmit() {
-    if (!selectedId) { setMessage('Выберите номинал.'); return; }
-    if (!username.trim()) { setMessage('Введите юзернейм получателя.'); return; }
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await purchaseItem(selectedId, username.trim().replace(/^@/, ''), !!sponsor);
-      setMessage(res.message);
-      if (res.success) {
-        setSelectedId(null);
-        setUsername('');
-        getStarsWithdrawItems().then(setItems).catch(() => {});
-        onDone();
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="ref-link-card">
-      <div className="ref-link-label">Вывод в звёздах Telegram</div>
-      <p className="shop-desc">{sponsor ? `💎 Доступно: ${wallet.sponsorCoins.toLocaleString()} EXCASH, лимитов нет.` : `Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString()} EXC.`} Вручную по юзернейму, до 24 ч.</p>
-      {items === null ? (
-        <p className="shop-desc">Загрузка...</p>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-          {items.map(item => (
-            <button
-              key={item.id}
-              className={`quest-btn ${selectedId === item.id ? '' : 'quest-btn-secondary'}`}
-              disabled={sponsor ? !(item.sponsorPrice > 0) : item.locked}
-              onClick={() => setSelectedId(item.id)}
-              style={{ fontSize: 12, lineHeight: 1.5, padding: '8px 6px', opacity: (sponsor ? !(item.sponsorPrice > 0) : item.locked) ? 0.5 : 1 }}
-            >
-              {denom(item.title)}<br />{sponsor ? `💎 ${item.sponsorPrice > 0 ? item.sponsorPrice.toLocaleString() : '-'} EXCASH` : `${item.effectivePrice.toLocaleString()} EXC`}
-            </button>
-          ))}
-        </div>
-      )}
-      <input type="text" className="quest-text-input" placeholder="Юзернейм получателя (без @)" value={username} onChange={e => setUsername(e.target.value)} style={{ marginTop: 12 }} />
-      <button className="quest-btn" disabled={busy} onClick={handleSubmit} style={{ marginTop: 16 }}>{busy ? 'Секунду...' : 'Отправить заявку'}</button>
-      {message && <div className="quest-message">{message}</div>}
-    </div>
-  );
-}
-
 function PhoneGate({ onConfirmed }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -875,11 +817,9 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       <div className="view-toggle" style={{ padding: '10px 16px 12px' }}>
         <button className={`view-tab ${method === 'rub' ? 'active' : ''}`} onClick={() => setMethod('rub')}>💸 Рубли</button>
         <button className={`view-tab ${method === 'ton' ? 'active' : ''}`} onClick={() => setMethod('ton')}>💎 GRAM (TON)</button>
-        <button className={`view-tab ${method === 'stars' ? 'active' : ''}`} onClick={() => setMethod('stars')}>⭐ Stars</button>
       </div>
       {method === 'rub' && <WithdrawRubForm wallet={wallet} onDone={onChanged} sponsor={sponsor} />}
       {method === 'ton' && <WithdrawTonForm wallet={wallet} onDone={onChanged} sponsor={sponsor} />}
-      {method === 'stars' && <WithdrawStarsForm wallet={wallet} onDone={onChanged} sponsor={sponsor} />}
       </>)}
       <PayoutFeedCard />
     </>
