@@ -38,27 +38,37 @@ const PERK_CATEGORIES = [
   },
 ];
 
-// Игры с донатом за реальные деньги (Купикод) — как в боте: они закреплены наверху Магазина в этом
-// порядке (Brawl Stars → Clash Royale → Clash of Clans), остальные категории идут следом. Ключ —
-// название категории товара, значение — gameKey каталога доната (GemPurchaseService).
+// Игры с донатом за реальные деньги (Купикод). Ключ - название карточки магазина, значение - gameKey каталога доната (GemPurchaseService).
+const STEAM_CARD = 'Пополнение Steam';
 const DONATE_GAMES = {
+  [STEAM_CARD]: 'steam_topup',
   'Brawl Stars': 'brawl_stars',
   'Clash Royale': 'clash_royale',
   'Clash of Clans': 'clash_of_clans',
-  'CS2': 'steam_topup',
 };
 
-// Карточки игр на первом экране «Товаров»: картинка (из баннеров бота) или значок на градиенте.
-// Ключ - название категории товара. CS2 содержит два раздела: пополнение Steam и кейсы.
+// Порядок карточек на первом экране «Товаров» (29.11.2026, владелец), как в боте: Telegram Stars (отдельная карточка перед списком),
+// CS2, пополнение Steam, PUBG, Supercell, остальное.
+const CARD_ORDER = ['CS2', STEAM_CARD, 'PUBG Mobile', 'PUBG PC', 'Brawl Stars', 'Clash Royale', 'Clash of Clans'];
+
+// Карточки на первом экране: картинка (из баннеров бота) или значок на градиенте. Подписей нет - только название.
 const GAME_META = {
   'Brawl Stars': { img: 'brawl_stars', icon: '⭐' },
   'Clash Royale': { img: 'clash_royale', icon: '👑' },
   'Clash of Clans': { img: 'clash_of_clans', icon: '🏰' },
-  'CS2': { img: 'cs2', icon: '🎮', subtitle: 'Пополнение Steam · Кейсы' },
+  'CS2': { img: 'cs2', icon: '🎮' },
+  [STEAM_CARD]: { icon: '💳' },
   'PUBG Mobile': { img: 'pubg_mobile', icon: '🔫' },
   'PUBG PC': { img: 'pubg_pc', icon: '🔫' },
   'Mobile Legends': { icon: '⚔️' },
 };
+
+// Telegram Stars - это вывод EXC, он оформляется в боте.
+function openStarsInBot() {
+  const url = 'https://t.me/invitetogamebot?start=shopstars';
+  const tg = window.Telegram?.WebApp;
+  if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
+}
 
 const STATUS_LABELS = {
   PENDING: <><i className="ti ti-clock"></i> На проверке</>,
@@ -344,12 +354,12 @@ function ShopItemsView({ expanded, onToggle }) {
   const [showFundInfo, setShowFundInfo] = useState(false);
   const [donateGame, setDonateGame] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
-  const [cs2Tab, setCs2Tab] = useState('steam');
+  const [cs2Tab, setCs2Tab] = useState('skins');
   const [skinCatalog, setSkinCatalog] = useState(null);
 
   function openGame(cat) {
     setActiveGame(cat);
-    setCs2Tab('steam');
+    setCs2Tab('skins');
     window.scrollTo(0, 0);
   }
 
@@ -387,11 +397,12 @@ function ShopItemsView({ expanded, onToggle }) {
     (acc[cat] = acc[cat] || []).push(item);
     return acc;
   }, {});
-  // Порядок игр: донат-игры закреплены наверху (как в боте), затем CS2 (всегда есть: кейсы), остальные — как раньше.
+  // Категория «CS2» в данных - это товары пополнения Steam: они идут отдельной карточкой, а в CS2 - скины и кейсы (кейсы есть всегда).
+  const { CS2: steamItems = [], ...otherRaw } = groupedRaw;
+  const allCards = { ...otherRaw, CS2: [], [STEAM_CARD]: steamItems };
   const grouped = {};
-  ['Brawl Stars', 'Clash Royale', 'Clash of Clans'].forEach(cat => { if (groupedRaw[cat]) grouped[cat] = groupedRaw[cat]; });
-  grouped['CS2'] = groupedRaw['CS2'] || [];
-  Object.keys(groupedRaw).forEach(cat => { if (!grouped[cat]) grouped[cat] = groupedRaw[cat]; });
+  CARD_ORDER.forEach(cat => { if (allCards[cat]) grouped[cat] = allCards[cat]; });
+  Object.keys(allCards).forEach(cat => { if (!grouped[cat]) grouped[cat] = allCards[cat]; });
 
   const header = (
     <div className="shop-header">
@@ -435,13 +446,15 @@ function ShopItemsView({ expanded, onToggle }) {
         </div>
 
         <div className="category-section">
-          <div className="category-header">Игры</div>
           <div className="sg-grid">
-            {Object.entries(grouped).map(([cat, list]) => {
+            <button type="button" className="sg-card" onClick={openStarsInBot}>
+              <div className="sg-card-img sg-card-noimg">⭐</div>
+              <div className="sg-card-info">
+                <div className="sg-card-name">Telegram Stars</div>
+              </div>
+            </button>
+            {Object.keys(grouped).map(cat => {
               const meta = GAME_META[cat] || {};
-              const subtitle = cat === 'CS2' && hasSkins
-                ? 'Скины · Кейсы · Пополнение Steam'
-                : meta.subtitle || (list.length ? `Товаров: ${list.length}` : '');
               return (
                 <button key={cat} type="button" className="sg-card" onClick={() => openGame(cat)}>
                   {meta.img
@@ -449,7 +462,6 @@ function ShopItemsView({ expanded, onToggle }) {
                     : <div className="sg-card-img sg-card-noimg">{meta.icon || '🎁'}</div>}
                   <div className="sg-card-info">
                     <div className="sg-card-name">{cat}</div>
-                    {subtitle && <div className="sg-card-sub">{subtitle}</div>}
                   </div>
                 </button>
               );
@@ -465,7 +477,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const isCs2 = activeGame === 'CS2';
   const donateButton = DONATE_GAMES[activeGame] && (
     <button className="quest-btn" style={{ marginBottom: 12 }} onClick={() => setDonateGame(DONATE_GAMES[activeGame])}>
-      {isCs2 ? '💰 Пополнить за Telegram Stars/GRAM' : '💰 Купить за Telegram Stars/GRAM'}
+      {activeGame === STEAM_CARD ? '💰 Пополнить за Telegram Stars/GRAM' : '💰 Купить за Telegram Stars/GRAM'}
     </button>
   );
   const itemsList = gameItems.map(item => (
@@ -474,23 +486,16 @@ function ShopItemsView({ expanded, onToggle }) {
 
   return (
     <>
-      <div style={{ padding: '12px 16px 0' }}><BackButton label="К играм" onClick={closeGame} /></div>
+      <div style={{ padding: '12px 16px 0' }}><BackButton label="В магазин" onClick={closeGame} /></div>
       {header}
 
       {isCs2 ? (
         <>
           <div className="view-toggle" style={{ margin: '12px 16px 0' }}>
-            <button className={`view-tab ${cs2Tab === 'steam' ? 'active' : ''}`} onClick={() => setCs2Tab('steam')}>Пополнение Steam</button>
             {hasSkins && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>Скины</button>}
-            <button className={`view-tab ${cs2Tab === 'cases' ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
+            <button className={`view-tab ${cs2Tab === 'cases' || !hasSkins ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
           </div>
-          {cs2Tab === 'steam' ? (
-            <div className="category-section" style={{ marginTop: 12 }}>
-              <div className="category-header">Пополнение Steam</div>
-              {donateButton}
-              {itemsList}
-            </div>
-          ) : cs2Tab === 'skins' && hasSkins ? (
+          {cs2Tab === 'skins' && hasSkins ? (
             <Cs2SkinsSection catalog={skinCatalog} shopItems={items} onPurchased={reload} />
           ) : (
             <Cs2CasesSection shopItems={items} onPurchased={reload} />

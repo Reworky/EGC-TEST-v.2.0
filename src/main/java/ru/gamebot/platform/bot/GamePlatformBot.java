@@ -1137,6 +1137,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             startPassGiftFlow(user);
             return;
         }
+        // Deep link из мини-аппа: карточка «Telegram Stars» в магазине - те же проверки, что у кнопки shop:stars
+        if (startPayload.equals("shopstars") && user.isRegistrationCompleted()) {
+            session.reset();
+            session.getData().put(STARS_FROM_KEY, "shop");
+            if (isStarsWithdrawalOpen() && user.getPhoneNumber() == null) {
+                session.setState(SessionState.AWAITING_PHONE_SHARE);
+                session.getData().put("pendingWithdrawal", "stars");
+                sendPhoneShareRequest(user.getTelegramId());
+                return;
+            }
+            sendGroupPicker(user, "telegram_stars");
+            return;
+        }
         // Deep link из мини-аппа (донат «Пополнение Steam»): нужен логин Steam
         if (startPayload.equals("steamlogin") && user.isRegistrationCompleted()) {
             session.reset();
@@ -2099,7 +2112,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String[] sfParts = data.substring("gemstarsfull:".length()).split(":", 2);
             GemPurchaseService.GemPackage sfPkg = sfParts.length == 2 ? gemPurchaseService.findPackage(sfParts[0], sfParts[1]).orElse(null) : null;
             if (sfPkg == null) {
-                sendText(user.getTelegramId(), "❌ Пакет не найден, попробуйте выбрать заново.", backMenuKeyboard("shop:games"));
+                sendText(user.getTelegramId(), "❌ Пакет не найден, попробуйте выбрать заново.", backMenuKeyboard("menu:shop"));
                 return;
             }
             String sfTag = gemPurchaseGameTag(user, sfParts[0]);
@@ -2115,7 +2128,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendGemStarsInvoice(user, sfParts[0], sfPkg);
             } catch (Exception e) {
                 log.error("gemstarsfull failed for user {}: {}", user.getTelegramId(), e.getMessage(), e);
-                sendText(user.getTelegramId(), "❌ Не получилось выставить счёт. Попробуйте ещё раз или напишите в «Помощь».", backMenuKeyboard("shop:games"));
+                sendText(user.getTelegramId(), "❌ Не получилось выставить счёт. Попробуйте ещё раз или напишите в «Помощь».", backMenuKeyboard("menu:shop"));
             }
             return;
         }
@@ -2441,8 +2454,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
-        if (data.equals("shop:games")) {
-            sendDonateMenu(user);
+        if (data.equals("shop:games")) { // кнопка в старых сообщениях: список игр теперь прямо на экране магазина
+            sendShop(user);
             answerSilently(callbackQuery.getId());
             return;
         }
@@ -12612,11 +12625,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return min;
     }
 
-    private String shopTail(long balance, long price) {
-        return balance >= price ? "доступно" : "не хватает " + fmtExc(price - balance);
-    }
-
-    /** «Магазин наград» (макет согласован с владельцем 23.11.2026): цель с полоской, четыре раздела с пометкой «доступно / не хватает», заявки.
+    /** «Магазин наград» (макет согласован с владельцем 23.11.2026): цель с полоской, кнопки игр и направлений, бусты, заявки.
      *  Звёзды Telegram - вход в тот же экран выбора номинала, что и в выводе (shop:stars помнит, что игрок пришёл из магазина). */
     private void sendShop(AppUser user) {
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
@@ -12632,17 +12641,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long donateMin = minShopPrice(user, donateItems);
         long steamMin = minShopPrice(user, steamItems);
 
+        // 29.11.2026 (владелец): без групп «Донат в игры» и «Steam и CS2» и без пометок «доступно / не хватает» (они про EXC, а покупать можно и за деньги):
+        // одна кнопка - одна игра или направление. Порядок: звёзды Telegram, CS2, пополнение Steam, PUBG, Supercell, остальное.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (starsMin >= 0) {
-            String tail = isStarsWithdrawalOpen() ? shopTail(balance, starsMin) : "временно недоступно";
-            rows.add(List.of(keyboardFactory.callback("⭐ Telegram Stars · " + tail, "shop:stars")));
+            rows.add(List.of(keyboardFactory.callback("⭐ Telegram Stars", "shop:stars")));
         }
-        if (donateMin >= 0) {
-            rows.add(List.of(keyboardFactory.callback("💎 Донат в игры · " + shopTail(balance, donateMin), "shop:games")));
+        // Кейсы CS2 видны всем даже при выключенном обмене (items неактивны), поэтому кнопка CS2 есть всегда
+        rows.add(List.of(keyboardFactory.callback("🎯 CS2", "shop:cs2")));
+        if (!rewardService.findByPurchaseGroup("steam_topup").isEmpty()) {
+            rows.add(List.of(keyboardFactory.callback("💳 Пополнение Steam", "shop:group:steam_topup")));
         }
-        // Кейсы CS2 видны всем даже при выключенном обмене (items неактивны) - вход в них через единый раздел CS2
-        rows.add(List.of(keyboardFactory.callback(steamMin >= 0 ? "🎮 Steam и CS2 · " + shopTail(balance, steamMin) : "🎮 Steam и CS2", "shop:cs2")));
-        rows.add(List.of(keyboardFactory.callback("⚡ Бусты · " + shopTail(balance, ru.gamebot.platform.service.SinkShopService.PRICE_INSURANCE), "menu:sink")));
+        for (InlineKeyboardButton gameButton : shopGameButtons(donateItems)) {
+            rows.add(List.of(gameButton));
+        }
+        rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
         addPartnerRow(rows, user, "sh");
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(
@@ -12652,7 +12665,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         // Цель: самая дешёвая награда из разделов, на которую игроку ещё не хватает
         long[] prices = {starsMin, donateMin, steamMin};
-        String[] names = {"вывод в Telegram Stars", "донат в игру", "пополнение Steam"};
+        String[] names = {"вывод в Telegram Stars", "донат в игру", "награда CS2"};
         long best = -1;
         String bestName = null;
         for (int i = 0; i < prices.length; i++) {
@@ -12710,16 +12723,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return true;
     }
 
-    /** «Донат в игры»: список игр с донатом (две кнопки в ряд). Раньше эти кнопки стояли прямо на экране магазина наград (23.11.2026). */
-    private void sendDonateMenu(AppUser user) {
-        List<RewardItem> rewards = rewardService.findAvailableRewards().stream().filter(this::isDonateShopItem).toList();
+    /** Кнопки игр с донатом для экрана «Магазин наград» в заданном порядке: PUBG, затем Supercell, затем остальные (29.11.2026). */
+    private List<InlineKeyboardButton> shopGameButtons(List<RewardItem> rewards) {
         java.util.LinkedHashMap<String, List<RewardItem>> byCategory = new java.util.LinkedHashMap<>();
         for (RewardItem reward : rewards) {
             String cat = reward.getCategory() != null ? reward.getCategory() : "Другое";
             byCategory.computeIfAbsent(cat, k -> new ArrayList<>()).add(reward);
         }
         java.util.LinkedHashMap<String, List<RewardItem>> ordered = new java.util.LinkedHashMap<>();
-        for (String cat : List.of("Brawl Stars", "Clash Royale", "Clash of Clans")) {
+        for (String cat : List.of("PUBG Mobile", "PUBG PC", "Brawl Stars", "Clash Royale", "Clash of Clans")) {
             List<RewardItem> items = byCategory.remove(cat);
             if (items != null) ordered.put(cat, items);
         }
@@ -12727,6 +12739,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         for (Map.Entry<String, List<RewardItem>> entry : ordered.entrySet()) {
+            String icon = shopGameIcon(entry.getKey());
             java.util.LinkedHashMap<String, List<RewardItem>> byGroup = new java.util.LinkedHashMap<>();
             for (RewardItem reward : entry.getValue()) {
                 String group = reward.getPurchaseGroup() != null ? reward.getPurchaseGroup() : reward.getId().toString();
@@ -12738,25 +12751,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     RewardItem first = groupItems.get(0);
                     String groupLabel = byGroup.size() == 1 ? entry.getKey() : groupItemLabel(first.getTitle());
                     boolean multipleTypes = hasMultipleDonationProductTypes(groupEntry.getKey());
-                    buttons.add(keyboardFactory.callback("🎁 " + trim(groupLabel, 20),
+                    buttons.add(keyboardFactory.callback(icon + " " + trim(groupLabel, 30),
                             (multipleTypes ? "shop:gamecat:" : "shop:group:") + groupEntry.getKey()));
                 } else {
                     RewardItem reward = groupItems.get(0);
-                    buttons.add(keyboardFactory.callback("🎁 " + trim(reward.getTitle(), 20), "shop:view:" + reward.getId()));
+                    buttons.add(keyboardFactory.callback(icon + " " + trim(reward.getTitle(), 30), "shop:view:" + reward.getId()));
                 }
             }
         }
-        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        for (int i = 0; i < buttons.size(); i += 2) {
-            rows.add(i + 1 < buttons.size() ? List.of(buttons.get(i), buttons.get(i + 1)) : List.of(buttons.get(i)));
-        }
-        rows.add(List.of(
-                keyboardFactory.callback("⬅️ Назад", "menu:shop"),
-                keyboardFactory.callback("🏠 Меню", "menu:main")
-        ));
-        sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
-                "💎 <b>Донат в игры</b>\n\nВыберите игру.",
-                keyboardFactory.rowsLayout(rows));
+        return buttons;
+    }
+
+    private String shopGameIcon(String category) {
+        return switch (category) {
+            case "PUBG Mobile" -> "📱";
+            case "PUBG PC" -> "🪖";
+            case "Brawl Stars" -> "💥";
+            case "Clash Royale" -> "👑";
+            case "Clash of Clans" -> "🏰";
+            default -> "🎁";
+        };
     }
 
     /** Обычный вывод рублями (СБП): запрос номера телефона, если его нет, иначе экран суммы. */
@@ -14831,7 +14845,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = List.of(
                 List.of(keyboardFactory.callback("🪙 Гемы", "shop:group:" + gameKey)),
                 List.of(keyboardFactory.callback("🎫 Пропуски", "shop:passgroup:" + gameKey)),
-                List.of(keyboardFactory.callback("⬅️ Назад", "shop:games"), keyboardFactory.callback("🏠 Меню", "menu:main"))
+                List.of(keyboardFactory.callback("⬅️ Назад", "menu:shop"), keyboardFactory.callback("🏠 Меню", "menu:main"))
         );
         String pickerText = "🎮 <b>" + escape(GemPurchaseService.gameName(gameKey)) + "</b>\n\nЧто хотите купить?";
         if ("brawl_stars".equals(gameKey)) {
@@ -14942,7 +14956,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String backTarget = !GemPurchaseService.packagesFor(purchaseGroup).isEmpty() ? "shop:group:" + purchaseGroup
                 : "telegram_stars".equals(purchaseGroup) ? starsBackTarget(user)
                 : "Кастомизация".equals(items.get(0).getCategory()) ? "sink:cat:customization"
-                : isDonateShopItem(items.get(0)) ? "shop:games" : "menu:shop";
+                : "menu:shop";
         String vpnBot = appProperties.getVpn2BotUsername() == null ? "" : appProperties.getVpn2BotUsername().trim().replaceFirst("^@", "");
         boolean vpnHint = "telegram_stars".equals(purchaseGroup) && !vpnBot.isEmpty();
         boolean starsPassHint = "telegram_stars".equals(purchaseGroup) && healthRatioService.starsMarkupApplies(user, items.get(0));
@@ -15584,9 +15598,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** sourceMessageId/sourcePhoto - сообщение, из которого пришли (карточка кейса): если это картинка, меню правится в нём на месте. */
     private void sendCs2Menu(AppUser user, Integer sourceMessageId, boolean sourcePhoto) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (!rewardService.findByPurchaseGroup("steam_topup").isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("💳 Пополнение Steam", "shop:group:steam_topup")));
-        }
         if (!cs2CaseCatalog.all().isEmpty()) {
             rows.add(List.of(keyboardFactory.callback("📦 Кейсы (" + cs2CaseCatalog.all().size() + ")", "case:v:all:0")));
         }
@@ -15790,7 +15801,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // не напрямую из Магазина наград — "Назад" должен вести обратно в пикер (2026-09-20).
         String backTarget = ("Кастомизация".equals(reward.getCategory()) || "telegram_stars".equals(reward.getPurchaseGroup())) && reward.getPurchaseGroup() != null
                 ? "shop:group:" + reward.getPurchaseGroup()
-                : isDonateShopItem(reward) ? "shop:games" : rewardBackTarget(reward, "menu:shop");
+                : rewardBackTarget(reward, "menu:shop");
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(
                 List.of(keyboardFactory.callback("🛒 Обменять", "shop:buy:" + rewardId)),
                 "⬅️ Назад",
@@ -31404,7 +31415,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", hasMultipleDonationProductTypes(gameKey) ? "shop:gamecat:" + gameKey
-                        : "steam_topup".equals(gameKey) ? "shop:cs2" : "shop:games"),
+                        : "menu:shop"),
                 keyboardFactory.callback("🏠 Меню", "menu:main")
         ));
         String tag = gemPurchaseGameTag(user, gameKey);
