@@ -66,6 +66,8 @@ public class DonateController {
         private long excRub;
         /** Звёзды при скидке за EXC (вместо starsPrice); 0 - скидки нет. */
         private int excStars;
+        /** id EXC-позиции магазина для покупки пакета целиком за EXC; 0 - такой позиции нет. */
+        private long excItemId;
     }
 
     @Data
@@ -155,6 +157,7 @@ public class DonateController {
                     p.setExcPrice(hybrid[0]);
                     p.setExcRub(hybrid[1]);
                     p.setExcStars((int) hybrid[2]);
+                    p.setExcItemId(hybrid[3]);
                 }
                 game.getPackages().add(p);
             }

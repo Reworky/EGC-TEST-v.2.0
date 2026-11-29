@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { getDonateCatalog, donatePurchase } from '../api/client';
+import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import './QuestsPage.css';
 import './ShopPage.css';
 
-// Донат по играм (Купикод) — зеркало флоу из бота: список пакетов (гемы / пропуски) с полной ценой в звёздах и примерно в рублях →
-// оплата полной ценой звёздами прямо здесь, скидка за EXC и рубли через менеджера — в боте (23.11.2026, владелец; GRAM (TON) убран 09.11.2026).
+// Донат по играм (Купикод). Способы оплаты как в боте (29.11.2026): звёзды и покупка целиком за EXC прямо здесь,
+// скидка за EXC и рубли через менеджера - в карточке товара в боте. Цен в рублях нет.
 // Тег игры привязывается только в боте, как у квестов: без тега показываем кнопку «Открыть бота и привязать тег».
 
 function openBotForTag(startParam) {
@@ -15,40 +15,58 @@ function openBotForTag(startParam) {
   if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
 }
 
-function openTelegramUrl(url) {
-  const tg = window.Telegram?.WebApp;
-  if (tg && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
-}
-
-function PackageCard({ pkg, egcPass, coins, tagLinked, expanded, onToggle, onDone }) {
+function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onDone }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [messageOk, setMessageOk] = useState(false);
-  const [managerUrl, setManagerUrl] = useState(null);
+  const [excConfirm, setExcConfirm] = useState(false);
+  const [userData, setUserData] = useState('');
 
-  async function buy(method) {
+  // 29.11.2026 (владелец): цен в рублях нет. Скидка за EXC и оплата рублями оформляются в карточке товара в боте.
+  const discount = pkg.excStars > 0 && pkg.starsPrice > 0 ? Math.round(100 * (pkg.starsPrice - pkg.excStars) / pkg.starsPrice) : 0;
+  const openInBot = () => openBotForTag(`buy_${pkg.gameKey}-${pkg.key}`);
+
+  async function buyStars() {
     setBusy(true);
     setMessage(null);
     setMessageOk(false);
     try {
-      const res = await donatePurchase({ gameKey: pkg.gameKey, packageKey: pkg.key, method });
+      const res = await donatePurchase({ gameKey: pkg.gameKey, packageKey: pkg.key, method: 'STARS' });
       if (!res.success) {
         setMessage(res.message);
         return;
       }
-      if (method === 'STARS') {
-        const status = await openStarsInvoice(res.invoiceUrl);
-        if (status === 'paid') {
-          setMessage('Оплата прошла! Скоро зачислим, детали пришлёт бот.');
-          setMessageOk(true);
-          onDone?.();
-        } else if (status === 'failed') {
-          setMessage('Платёж не прошёл. Попробуйте ещё раз.');
-        }
-      } else {
-        setMessage(res.message);
+      const status = await openStarsInvoice(res.invoiceUrl);
+      if (status === 'paid') {
+        setMessage('Оплата прошла! Скоро зачислим, детали пришлёт бот.');
         setMessageOk(true);
-        setManagerUrl(res.managerUrl);
+        onDone?.();
+      } else if (status === 'failed') {
+        setMessage('Платёж не прошёл. Попробуйте ещё раз.');
+      }
+    } catch (e) {
+      setMessage(e.message || 'Не удалось оформить заказ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function buyExc(sponsor) {
+    if (excItem.userDataPrompt && !userData.trim()) {
+      setMessage('Заполните поле выше.');
+      setMessageOk(false);
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    setMessageOk(false);
+    try {
+      const res = await purchaseItem(excItem.id, userData.trim() || null, sponsor);
+      setMessage(res.message);
+      setMessageOk(res.success);
+      if (res.success) {
+        setExcConfirm(false);
+        setUserData('');
         onDone?.();
       }
     } catch (e) {
@@ -58,56 +76,68 @@ function PackageCard({ pkg, egcPass, coins, tagLinked, expanded, onToggle, onDon
     }
   }
 
-  const price = pkg.priceRub.toLocaleString();
   return (
     <div className="shop-card" onClick={() => onToggle(pkg.key)}>
       <div className="shop-top">
         <div className="shop-title">{pkg.label}</div>
-        <div className="shop-price">
-          {pkg.starsPrice.toLocaleString('ru-RU')} ⭐{' '}
-          <span style={{ fontSize: 12, opacity: 0.7 }}>
-            (≈ {egcPass && pkg.regularPriceRub > pkg.priceRub && (
-              <span style={{ textDecoration: 'line-through', opacity: 0.6, marginRight: 4 }}>{pkg.regularPriceRub.toLocaleString()}</span>
-            )}{price} ₽)
-          </span>
-        </div>
+        <div className="shop-price">{pkg.starsPrice.toLocaleString('ru-RU')} ⭐</div>
       </div>
-      <div className="shop-status">+{pkg.xpBonus.toLocaleString()} XP к покупке{egcPass ? ' · закупочная цена EGC Pass' : ''}</div>
-      {pkg.excStars > 0 && (coins >= pkg.excPrice ? (
-        <div className="shop-status">🪙 Со скидкой за EXC: {pkg.excStars.toLocaleString('ru-RU')} ⭐ + {pkg.excPrice.toLocaleString('ru-RU')} EXC</div>
-      ) : (
-        <div className="shop-status">🪙 Скидка за EXC: {pkg.excStars.toLocaleString('ru-RU')} ⭐ + {pkg.excPrice.toLocaleString('ru-RU')} EXC (не хватает {(pkg.excPrice - coins).toLocaleString('ru-RU')} EXC)</div>
-      ))}
+      <div className="shop-status">+{pkg.xpBonus.toLocaleString()} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</div>
+      {discount > 0 && <div className="shop-status">Со скидкой за EXC: {discount}%</div>}
+      {excItem && <div className="shop-status">Целиком за EXC: {excItem.effectivePrice.toLocaleString('ru-RU')} EXC</div>}
       {expanded && (
         <div className="shop-detail" onClick={e => e.stopPropagation()}>
           {!tagLinked ? (
             <p className="shop-desc">Сначала укажите логин или тег (кнопка выше).</p>
           ) : (
             <>
-              <p className="shop-desc">
-                {pkg.excStars > 0 && coins >= pkg.excPrice ? 'Скидка за EXC и оплата рублями — в боте: «Магазин» → донат.' : 'Оплата рублями — в боте: «Магазин» → донат.'}
-              </p>
-              <button className="quest-btn" disabled={busy} onClick={() => buy('STARS')}>
-                ⭐ Оплатить {pkg.starsPrice.toLocaleString('ru-RU')} ⭐
+              <button className="quest-btn" disabled={busy} onClick={buyStars}>
+                Оплатить {pkg.starsPrice.toLocaleString('ru-RU')} ⭐
               </button>
-              <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={() => openTelegramUrl('https://t.me/invitetogamebot')}>
-                🤖 {pkg.excStars > 0 && coins >= pkg.excPrice ? 'Со скидкой за EXC — в боте' : 'Открыть бота'}
+              {discount > 0 && (
+                <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={openInBot}>
+                  Со скидкой {discount}% за EXC (в боте)
+                </button>
+              )}
+              {excItem && !excConfirm && (
+                <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy}
+                  onClick={() => { setExcConfirm(true); setMessage(null); }}>
+                  Оплатить {excItem.effectivePrice.toLocaleString('ru-RU')} EXC
+                </button>
+              )}
+              {excItem && excConfirm && (
+                <div style={{ marginTop: 12 }}>
+                  {excItem.statusNote && <p className="shop-desc">{excItem.statusNote}</p>}
+                  {excItem.userDataPrompt && (
+                    <>
+                      <div className="quest-section-title">{excItem.userDataPrompt}</div>
+                      <input type="text" className="quest-text-input" value={userData}
+                        onChange={e => setUserData(e.target.value)} placeholder="Введите данные" />
+                    </>
+                  )}
+                  <button className="quest-btn" disabled={busy || excItem.locked} onClick={() => buyExc(false)}>
+                    {busy ? 'Секунду...' : excItem.locked ? 'Недоступно' : `Подтвердить: ${excItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
+                  </button>
+                  {excItem.sponsorPrice > 0 && (
+                    <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={() => buyExc(true)}>
+                      Подтвердить: {excItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH
+                    </button>
+                  )}
+                </div>
+              )}
+              <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={openInBot}>
+                Рублями: написать менеджеру (в боте)
               </button>
             </>
           )}
-          {message && <div className={messageOk ? 'reward-pop' : 'quest-message'} style={{ marginTop: 10 }}>{messageOk && '🎉 '}{message}</div>}
-          {managerUrl && (
-            <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={() => openTelegramUrl(managerUrl)}>
-              ✍️ Написать менеджеру
-            </button>
-          )}
+          {message && <div className={messageOk ? 'reward-pop' : 'quest-message'} style={{ marginTop: 10, whiteSpace: 'pre-line' }}>{messageOk && '🎉 '}{message}</div>}
         </div>
       )}
     </div>
   );
 }
 
-export default function DonateView({ gameKey, onBack }) {
+export default function DonateView({ gameKey, shopItems = [], onPurchased, onBack }) {
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState(null);
   const [type, setType] = useState('currency');
@@ -146,7 +176,7 @@ export default function DonateView({ gameKey, onBack }) {
   return (
     <div className="category-section">
       <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={onBack} /></div>
-      <div className="category-header">💰 Донат {game.name}</div>
+      <div className="category-header">{game.name}</div>
 
       {game.gameKey === 'steam_topup' && (
         <p className="shop-desc">Только Steam из стран: RU, BY, KZ, UZ, AM, KG, MD, TJ, TM. Нужен логин (не ник и не email), без пароля.</p>
@@ -161,7 +191,8 @@ export default function DonateView({ gameKey, onBack }) {
       )}
 
       {catalog.egcPass && <p className="shop-desc">⭐ У вас EGC Pass — цены ниже, без наценки клуба.</p>}
-      <p className="shop-desc">Скидка за EXC — внутри позиции. За покупку бонус XP.</p>
+      <p className="shop-desc">Способ оплаты — внутри позиции. За покупку бонус XP.</p>
+      <p className="shop-desc">Оплата рублями только через менеджера: напишите ему в личные сообщения.</p>
       <p className="shop-desc">⚠️ Зачисляем вручную, не мгновенно.</p>
       <p className="shop-desc">⚠️ <b>Важно перед покупкой:</b> {catalog.warning}</p>
 
@@ -176,11 +207,12 @@ export default function DonateView({ gameKey, onBack }) {
         <PackageCard
           key={pkg.key}
           pkg={pkg}
+          excItem={shopItems.find(i => i.id === pkg.excItemId)}
           egcPass={catalog.egcPass}
-          coins={catalog.coins || 0}
           tagLinked={game.tagLinked}
           expanded={expanded === pkg.key}
           onToggle={k => setExpanded(prev => (prev === k ? null : k))}
+          onDone={() => { reload(); onPurchased?.(); }}
         />
       ))}
     </div>

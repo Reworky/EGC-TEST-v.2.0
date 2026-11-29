@@ -1150,6 +1150,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendGroupPicker(user, "telegram_stars");
             return;
         }
+        // Deep link из мини-аппа: карточка товара доната (скидка за EXC и рубли через менеджера), формат buy_<gameKey>-<packageKey>
+        if (startPayload.startsWith("buy_") && user.isRegistrationCompleted()) {
+            String[] buyParts = startPayload.substring("buy_".length()).split("-", 2);
+            if (buyParts.length == 2 && gemPurchaseService.findPackage(buyParts[0], buyParts[1]).isPresent()) {
+                session.reset();
+                startGemPurchase(user, session, buyParts[0], buyParts[1]);
+                return;
+            }
+        }
         // Deep link из мини-аппа (донат «Пополнение Steam»): нужен логин Steam
         if (startPayload.equals("steamlogin") && user.isRegistrationCompleted()) {
             session.reset();
@@ -2092,18 +2101,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(user.getTelegramId(), "❌ Пакет не найден, попробуйте выбрать заново.", backMenuKeyboard("menu:shop"));
                 return;
             }
-            HybridQuote gsQuote = hybridQuote(user, gsParts[0], gsPkg);
-            long gsPrice = gemPurchasePriceFor(user, gsPkg);
-            List<List<InlineKeyboardButton>> gsRows = new ArrayList<>();
-            if (gsQuote != null) {
-                gsRows.add(List.of(keyboardFactory.callback(fmtExc(gsQuote.exc()) + " EXC + " + gsQuote.stars() + " ⭐", "gemhyb:" + gsParts[0] + ":" + gsParts[1])));
-            }
-            gsRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "gemdonate:pkg:" + gsParts[0] + ":" + gsParts[1])));
-            sendText(user.getTelegramId(),
-                    "⭐ <b>Оплата звёздами</b>\n" + escape(gsPkg.displayLabel()) + " · " + gsPrice + " ₽\n\n"
-                            + (gsQuote != null ? "Со скидкой: <b>" + fmtExc(gsQuote.exc()) + " EXC и " + gsQuote.stars() + " ⭐</b>\n" : "")
-                            + (gsQuote != null ? "Полностью звёздами оплатить нельзя: звёзды идут вместе с EXC." : "Для этого пакета оплата звёздами сейчас недоступна, напишите менеджеру."),
-                    keyboardFactory.rowsLayout(gsRows));
+            startGemPurchase(user, session, gsParts[0], gsParts[1]); // кнопка в старых сообщениях: выбор способа оплаты теперь в карточке товара
             return;
         }
         if (data.startsWith("gemstarsfull:")) {
@@ -2212,6 +2210,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (showShopRequirementsIfBlocked(user, "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1], true)) return;
             String hybBlock = rewardService.hybridPurchaseBlock(user, hybQuote.item(), hybQuote.exc());
+            if (hybBlock != null && hybBlock.startsWith("Недостаточно EXC")) {
+                sendNotEnoughExc(user, hybQuote.exc(), "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1]);
+                return;
+            }
             if (hybBlock != null) {
                 sendText(user.getTelegramId(), "⚠️ " + escape(hybBlock), backMenuKeyboard("shop:donate:" + hybParts[0]));
                 return;
@@ -2224,13 +2226,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!hybConfirmed) {
                 sendText(user.getTelegramId(),
                         "📝 <b>Проверьте заявку</b>\n\n"
-                                + "🎮 " + escape(hybPkg.displayLabel()) + "\n"
-                                + "💸 К оплате: <b>" + fmtExc(hybQuote.exc()) + " EXC + " + hybQuote.stars() + " ⭐</b>\n"
+                                + "🎮 " + escape(gemLabelWithGame(hybPkg, hybParts[0])) + "\n"
                                 + "🏷 Тег: <code>" + escape(hybTag) + "</code>\n\n"
+                                + "Скидка <b>" + starsDiscountPercent(gemPurchaseStarsPrice(gemPurchasePriceFor(user, hybPkg)), hybQuote.stars()) + "%</b> на цену в звёздах\n"
+                                + "💸 К оплате: <b>" + hybQuote.stars() + " ⭐ + " + fmtExc(hybQuote.exc()) + " EXC</b>\n\n"
                                 + "После нажатия «Оформить заявку» вам придёт счёт на звёзды. EXC спишутся только после оплаты звёзд, затем заявка уйдёт модератору на выдачу.",
                         keyboardFactory.rowsLayout(List.of(
                                 List.of(keyboardFactory.callback("✅ Оформить заявку", "gemhybok:" + hybParts[0] + ":" + hybParts[1])),
-                                List.of(keyboardFactory.callback("⬅️ Назад", "gemstars:" + hybParts[0] + ":" + hybParts[1])))));
+                                List.of(keyboardFactory.callback("⬅️ Назад", "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1])))));
                 return;
             }
             sendText(user.getTelegramId(),
@@ -12690,6 +12693,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
                 "🛍️ <b>Магазин наград</b>\n\n"
                         + "🪙 <b>" + String.format("%,d", balance).replace(',', ' ') + " EXC</b>\n\n"
+                        + "Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n"
                         + goal
                         + "<blockquote expandable>"
                         + "📤 Лимит трат и вывода: <b>" + fmtExc(sinkShopService.getMonthlyLimitShown(user)) + " EXC/мес</b> (осталось: " + fmtExc(remaining) + ")"
@@ -13373,7 +13377,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case APPROVED -> "✅ Выдано";
                 default -> "❌ Отклонено";
             };
-            String pay = g.getExcPaid() > 0 ? " · " + fmtExc(g.getExcPaid()) + " EXC" + (g.getRubPaid() > 0 ? " + " + g.getRubPaid() + " ₽" : g.getStarsAmount() != null ? " + " + g.getStarsAmount() + " ⭐" : "") : "";
+            String pay = g.getExcPaid() > 0 ? " · " + fmtExc(g.getExcPaid()) + " EXC" + (g.getRubPaid() > 0 ? " + рубли" : g.getStarsAmount() != null ? " + " + g.getStarsAmount() + " ⭐" : "") : "";
             lines.add(new Line(g.getCreatedAt(), "• Д-" + g.getDisplayId() + " <b>" + escape(g.displayLabel() + " " + g.getGameName()) + "</b>" + pay + " — " + status
                     + (g.getStatus() == ru.gamebot.platform.domain.enums.GemPurchaseStatus.REJECTED && g.getRejectReason() != null ? "\n  📝 " + escape(g.getRejectReason()) : ""), null, null));
         }
@@ -14881,10 +14885,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (GemPurchaseService.GemPackage pkg : passes) {
             long price = gemPurchasePriceFor(user, pkg);
-            String priceLabel = passActive ? price + "₽ (закупка, EGC Pass)" : price + "₽";
-            // 23.11.2026 (владелец): полная цена в рублях и звёздах, скидка за EXC - в карточке пропуска
+            // 29.11.2026 (владелец): цен в рублях в боте нет; способы оплаты - в карточке пропуска
             rows.add(List.of(keyboardFactory.callback(
-                    pkg.displayLabel() + " — " + gemPurchaseStarsPrice(price) + " ⭐ (≈ " + price + " ₽)",
+                    pkg.displayLabel() + ": " + gemPurchaseStarsPrice(price) + " ⭐",
                     "gemdonate:pkg:" + gameKey + ":" + pkg.key())));
         }
         rows.add(List.of(
@@ -14902,8 +14905,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String passesText = "🎫 <b>Пропуски " + escape(GemPurchaseService.gameName(gameKey)) + "</b>\n\n"
                 + (tag != null && !tag.isBlank() ? "🏷 Аккаунт: <code>" + escape(tag) + "</code>\n\n" : "")
                 + passNote
-                + (hasExcPass ? "После выбора товара, на следующем шаге предложим скидку за EXC. За покупку — бонус XP.\n\n" : "К каждой покупке — бонус XP.\n\n")
-                + "💬 Возможна оплата рублями, уточняйте у менеджера\n\n"
+                + (hasExcPass ? "Способ оплаты выберете в карточке товара. За покупку — бонус XP.\n\n" : "К каждой покупке — бонус XP.\n\n")
+                + "💬 Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n"
                 + "⚠️ Заявка обрабатывается вручную, зачисление может занять время.\n\n"
                 + gemPurchaseWarning(gameKey);
         if ("brawl_stars".equals(gameKey)) {
@@ -15890,6 +15893,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String g = reward == null ? null : reward.getPurchaseGroup();
         String title = reward == null ? null : reward.getTitle();
         if (g == null || title == null) return fallback;
+        String donateCard = donateCardTarget(reward);
+        if (donateCard != null) return donateCard;
         if (ru.gamebot.platform.service.Cs2SkinCatalog.GROUP.equals(g)) {
             List<ru.gamebot.platform.service.Cs2SkinCatalog.SkinDef> l = cs2SkinCatalog.all();
             for (int i = 0; i < l.size(); i++) if (l.get(i).title().equals(title)) return "skin:v:all:" + i;
@@ -15961,10 +15966,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
         }
+        String donateCard = donateCardTarget(reward);
         if (!"Вывод".equals(reward.getCategory()) && !"avatar_frame".equals(reward.getPurchaseGroup())
-                && showShopRequirementsIfBlocked(user, "shop:view:" + rewardId, false)) {
+                && showShopRequirementsIfBlocked(user, donateCard != null ? donateCard : "shop:view:" + rewardId, donateCard != null)) {
             answerSilently(callbackQuery.getId());
             return;
+        }
+        if (donateCard != null) { // донат целиком за EXC: нехватку называем до запроса данных, а не после подтверждения (29.11.2026)
+            long excPrice = healthRatioService.effectivePriceFor(user, reward);
+            boolean sponsorEnough = sponsorPayAvailable(user, reward) && user.getSponsorCoins() >= rewardService.sponsorPriceFor(user, reward);
+            if (user.getCoins() < excPrice && !sponsorEnough) {
+                answerSilently(callbackQuery.getId());
+                sendNotEnoughExc(user, excPrice, donateCard);
+                return;
+            }
         }
         if (reward.getUserDataPrompt() != null && !reward.getUserDataPrompt().isBlank()) {
             // Игрок уже указывал данные для выдачи в этой игре: предлагаем те же одним нажатием (06.11.2026)
@@ -31395,10 +31410,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (GemPurchaseService.GemPackage pkg : currency) {
             long price = gemPurchasePriceFor(user, pkg);
-            String priceLabel = passActive ? price + "₽ (закупка, EGC Pass)" : price + "₽";
-            // 23.11.2026 (владелец): в списке всегда полная цена в звёздах и в скобках примерно в рублях; скидка за EXC предлагается уже в карточке пакета (как в VPN-боте)
+            // 29.11.2026 (владелец): цен в рублях в боте нет; способы оплаты - в карточке пакета
             rows.add(List.of(keyboardFactory.callback(
-                    pkg.displayLabel() + " — " + gemPurchaseStarsPrice(price) + " ⭐ (≈ " + price + " ₽)",
+                    pkg.displayLabel() + ": " + gemPurchaseStarsPrice(price) + " ⭐",
                     "gemdonate:pkg:" + gameKey + ":" + pkg.key())));
         }
         rows.add(List.of(
@@ -31419,8 +31433,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "";
         String listText = "🎁 <b>" + escape(GemPurchaseService.gameName(gameKey)) + "</b>\n\n"
                         + accountInfo + passNote
-                        + "После выбора позиции, на следующем шаге предложим скидку за EXC. За покупку — бонус XP.\n\n"
-                        + "💬 Возможна оплата рублями, уточняйте у менеджера\n\n"
+                        + "Способ оплаты выберете в карточке товара. За покупку — бонус XP.\n\n"
+                        + "💬 Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n"
                         + "⚠️ Заявка обрабатывается вручную, зачисление может занять время.\n\n"
                         + gemPurchaseWarning(gameKey);
         String listBanner = gameBannerResource(gameKey);
@@ -31601,8 +31615,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public long[] gemPurchaseHybridFor(AppUser user, String gameKey, GemPurchaseService.GemPackage pkg) {
         try {
             HybridQuote q = hybridQuote(user, gameKey, pkg);
-            if (q == null || rewardService.hybridPurchaseBlock(user, q.item(), q.exc()) != null) return null;
-            return new long[]{q.exc(), q.rub(), q.stars()};
+            if (q == null) return null;
+            return new long[]{q.exc(), q.rub(), q.stars(), q.item().getId()};
         } catch (Exception e) {
             log.warn("gemPurchaseHybridFor failed", e);
             return null;
@@ -31636,6 +31650,31 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (itemNumber == pkg.gems() || String.valueOf(itemNumber).equals(pkg.key())) return item;
         }
         return null;
+    }
+
+    /** Карточка доната, к которой относится EXC-позиция магазина (кнопка «Оплатить N EXC»): туда ведёт «Назад». null - позиция не из доната. */
+    private String donateCardTarget(RewardItem reward) {
+        if (reward == null || reward.getPurchaseGroup() == null || reward.getId() == null) return null;
+        String gameKey = reward.getPurchaseGroup();
+        for (GemPurchaseService.GemPackage pkg : GemPurchaseService.packagesFor(gameKey)) {
+            RewardItem item = findExcItemForPackage(gameKey, pkg);
+            if (item != null && reward.getId().equals(item.getId())) return "gemdonate:pkg:" + gameKey + ":" + pkg.key();
+        }
+        return null;
+    }
+
+    /** На сколько процентов цена в звёздах со скидкой за EXC меньше полной. */
+    private int starsDiscountPercent(int fullStars, int discountedStars) {
+        return fullStars <= 0 ? 0 : (int) Math.max(0, Math.round(100.0 * (fullStars - discountedStars) / fullStars));
+    }
+
+    private void sendNotEnoughExc(AppUser user, long need, String backTarget) {
+        sendText(user.getTelegramId(),
+                "🪙 <b>Не хватает EXC</b>\n\nНужно: <b>" + fmtExc(need) + " EXC</b>\nУ вас: <b>" + fmtExc(user.getCoins())
+                        + " EXC</b>\nНе хватает: <b>" + fmtExc(need - user.getCoins()) + " EXC</b>",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("🎯 К квестам", "menu:cat:quests")),
+                        List.of(keyboardFactory.callback("⬅️ Назад", backTarget), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
     private void startGemPurchase(AppUser user, UserSession session, String gameKey, String packageKey) {
@@ -31766,47 +31805,39 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendGemPaymentMethodChoice(AppUser user, String gameKey, GemPurchaseService.GemPackage pkg) {
         long price = gemPurchasePriceFor(user, pkg);
         // 09.11.2026 (владелец): оплата доната криптой (GRAM, TON) убрана - ею не пользуются, а модераторов она только путала.
-        // Без EXC-позиции у пакета остаётся только вопрос менеджеру.
-        // Заявка на оплату рублями создаётся по нажатию (gemmgr), чтобы сообщение менеджеру уже содержало ссылку на неё
-        // 23.11.2026 (владелец): в карточке полная цена в рублях и звёздах; если у пакета есть EXC-позиция и хватает EXC - вопрос про скидку (как в VPN-боте):
-        // «Да» ведёт на экран подтверждения гибрида (звёзды + EXC, EXC спишутся после оплаты), «Нет» - полная цена звёздами; рублями - через менеджера
+        // 29.11.2026 (макет согласован с владельцем): три способа - звёзды, звёзды со скидкой за EXC, целиком за EXC; рубли только через менеджера, сумм в рублях нет.
+        // Заявка на оплату рублями создаётся по нажатию (gemmgr). Телефон, профиль, квесты, лимиты и баланс проверяются на нажатии оплаты с EXC.
         HybridQuote hybrid = hybridQuote(user, gameKey, pkg);
         int fullStars = gemPurchaseStarsPrice(price);
-        long coins = user.getCoins();
-        String hybridHeadline = "";
+        long fullExc = hybrid == null ? 0 : healthRatioService.effectivePriceFor(user, hybrid.item());
+        int discount = hybrid == null ? 0 : starsDiscountPercent(fullStars, hybrid.stars());
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        // допуск к тратам EXC (телефон, профиль, квесты) проверяется на попытке нажать «Да, со скидкой»: до неё всё открыто (23.11.2026)
-        if (hybrid != null && coins >= hybrid.exc()) {
-            hybridHeadline = "🪙 У вас <b>" + fmtExc(coins) + " EXC</b>.\n\nМожем списать <b>" + fmtExc(hybrid.exc())
-                    + " EXC</b>, и тогда к оплате будет <b>" + hybrid.stars() + " ⭐</b>.\n\n<b>Применить скидку?</b>\n\n";
-            rows.add(List.of(keyboardFactory.callback("🪙 Да, со скидкой: " + hybrid.stars() + " ⭐ + " + fmtExc(hybrid.exc()) + " EXC", "gemhyb:" + gameKey + ":" + pkg.key())));
-            rows.add(List.of(keyboardFactory.callback("⭐ Нет, без скидки: " + fullStars + " ⭐", "gemstarsfull:" + gameKey + ":" + pkg.key())));
-        } else {
-            if (hybrid != null) {
-                hybridHeadline = "🪙 У вас <b>" + fmtExc(coins) + " EXC</b>.\n\nЧтобы заплатить со скидкой <b>" + hybrid.stars() + " ⭐</b>, нужно списать <b>"
-                        + fmtExc(hybrid.exc()) + " EXC</b> (не хватает " + fmtExc(hybrid.exc() - coins) + ").\n\n";
-            }
-            rows.add(List.of(keyboardFactory.callback("⭐ Оплатить звёздами: " + fullStars + " ⭐", "gemstarsfull:" + gameKey + ":" + pkg.key())));
+        rows.add(List.of(keyboardFactory.callback("Оплатить " + fullStars + " ⭐", "gemstarsfull:" + gameKey + ":" + pkg.key())));
+        if (hybrid != null) {
+            rows.add(List.of(keyboardFactory.callback("Со скидкой " + discount + "% за EXC", "gemhyb:" + gameKey + ":" + pkg.key())));
+            rows.add(List.of(keyboardFactory.callback("Оплатить " + fmtExc(fullExc) + " EXC", "shop:buy:" + hybrid.item().getId())));
         }
-        rows.add(List.of(keyboardFactory.callback("💬 Оплатить рублями через менеджера", "gemmgr:" + gameKey + ":" + pkg.key())));
-        String helpDonText = managerHelpMessage(user, "Вопрос по оплате " + gemLabelWithGame(pkg, gameKey),
-                "бот → Магазин наград → Донат → " + gemLabelWithGame(pkg, gameKey) + " → способ оплаты",
-                "вопрос по оплате (⭐ или рубли), уточните, что нужно",
-                gemOrderFacts(user, gameKey, pkg));
-        rows.add(List.of(keyboardFactory.url("💬 Вопрос менеджеру", "https://t.me/" + appProperties.getSupportUsername() + "?text="
-                + java.net.URLEncoder.encode(helpDonText, StandardCharsets.UTF_8).replace("+", "%20"))));
-        rows.add(List.of(keyboardFactory.callback("❌ Отмена", gemDonateBackTarget(gameKey, pkg))));
-        String passNote = price < pkg.priceRub() ? " <i>(закупочная цена, EGC Pass)</i>" : "";
-        // 23.11.2026 (владелец): строка про экономию с EGC Pass убрана из карточки пакета
-        String steamLoginLine = "";
+        rows.add(List.of(keyboardFactory.callback("Рублями: написать менеджеру", "gemmgr:" + gameKey + ":" + pkg.key())));
+        String tagLine = "";
+        String cardTag = gemPurchaseGameTag(user, gameKey);
         if ("steam_topup".equals(gameKey)) {
-            String steamLogin = gemPurchaseGameTag(user, gameKey);
-            steamLoginLine = "🎮 Логин Steam: <code>" + escape(steamLogin == null ? "" : steamLogin) + "</code>\n\n";
-            rows.add(rows.size() - 1, List.of(keyboardFactory.callback("✏️ Изменить логин", "gemdonate:steamlogin:" + pkg.key())));
+            tagLine = "Логин Steam: <code>" + escape(cardTag == null ? "" : cardTag) + "</code>\n";
+            rows.add(List.of(keyboardFactory.callback("✏️ Изменить логин", "gemdonate:steamlogin:" + pkg.key())));
+        } else if (cardTag != null && !cardTag.isBlank()) {
+            tagLine = "Аккаунт: <code>" + escape(cardTag) + "</code>\n";
         }
-        String methodText = "💎 <b>" + pkg.displayLabel() + " — " + fullStars + " ⭐ (≈ " + price + " ₽)</b>" + passNote + "\n\n"
-                + hybridHeadline
-                + steamLoginLine;
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", gemDonateBackTarget(gameKey, pkg)), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        String methodText = "<b>" + escape(gemLabelWithGame(pkg, gameKey)) + "</b>\n"
+                + tagLine
+                + (price < pkg.priceRub() ? "<i>Цена EGC Pass</i>\n" : "")
+                + "\n"
+                + "Звёздами: <b>" + fullStars + " ⭐</b>\n"
+                + (hybrid != null
+                        ? "Со скидкой за EXC: <b>" + discount + "%</b>\n"
+                          + "Целиком за EXC: <b>" + fmtExc(fullExc) + " EXC</b>\n\n"
+                          + "Ваш баланс: <b>" + fmtExc(user.getCoins()) + " EXC</b>\n"
+                        : "")
+                + "Хотите оплатить рублями? Напишите менеджеру.";
         if ("brawl_stars".equals(gameKey) && ("brawlpass".equals(pkg.key()) || "brawlpassplus".equals(pkg.key()))) {
             sendResourceBanner(user.getTelegramId(),
                     "brawlpassplus".equals(pkg.key()) ? "brawl_pass_plus_banner.png" : "brawl_pass_banner.png",
@@ -31925,9 +31956,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(),
                     "✅ <b>Заявка Д-" + req.getDisplayId() + (fresh ? " создана!" : " уже открыта.") + "</b>\n\n"
                             + escape(gemLabelWithGame(pkg, gameKey)) + " на тег <code>" + escape(tag) + "</code>\n"
-                            + "💰 К оплате: <b>" + req.getPriceRub() + " ₽</b>\n\n"
+                            + "\n"
                             + "1️⃣ Нажмите «Написать менеджеру», сообщение уже готово.\n"
-                            + "2️⃣ Менеджер пришлёт реквизиты (карта или СБП).\n"
+                            + "2️⃣ Менеджер назовёт сумму и пришлёт реквизиты (карта или СБП).\n"
                             + "3️⃣ Переведите деньги и отправьте чек менеджеру.\n\n"
                             + "⚠️ Реквизиты присылает только менеджер @" + escape(appProperties.getSupportUsername()) + ".",
                     keyboardFactory.rowsLayout(List.of(
@@ -32265,11 +32296,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return ru.gamebot.platform.service.ManagerMessage.build(user, headline, where, need, facts);
     }
 
-    /** Строка про заказ доната для сообщения менеджеру: цена, вариант «токены + рубли», тег игры. */
+    /** Строка про заказ доната для сообщения менеджеру: товар и тег игры, без сумм в рублях (29.11.2026). */
     private String gemOrderFacts(AppUser user, String gameKey, GemPurchaseService.GemPackage pkg) {
-        StringBuilder sb = new StringBuilder("Заказ: ").append(gemPurchasePriceFor(user, pkg)).append(" ₽");
-        HybridQuote hybrid = hybridQuote(user, gameKey, pkg);
-        if (hybrid != null) sb.append(" (или ").append(fmtExc(hybrid.exc())).append(" EXC + ").append(hybrid.rub()).append(" ₽)");
+        StringBuilder sb = new StringBuilder("Заказ: ").append(gemLabelWithGame(pkg, gameKey));
         String tag = gemPurchaseGameTag(user, gameKey);
         if (tag != null && !tag.isBlank()) sb.append(" · тег ").append(tag);
         return sb.toString();
@@ -32581,8 +32610,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long saving = req.getPriceRub() - passPrice;
         if (saving >= 20) {
             maybeOfferPassAfter(req.getUser(), 2, "FIRST_PURCHASE",
-                    "⭐ <b>С EGC Pass эта покупка стоила бы " + passPrice + "₽ вместо " + req.getPriceRub() + "₽</b>: закупочная цена, без наценки клуба (минус " + saving
-                            + "₽). К тому же +10% EXC и +5% XP за все квесты, приоритет на вывод и 3 слота квестов.");
+                    "⭐ <b>С EGC Pass эта покупка стоила бы " + gemPurchaseStarsPrice(passPrice) + " ⭐ вместо " + gemPurchaseStarsPrice(req.getPriceRub())
+                            + " ⭐</b>: закупочная цена, без наценки клуба. К тому же +10% EXC и +5% XP за все квесты, приоритет на вывод и 3 слота квестов.");
         }
     }
 

@@ -45,6 +45,8 @@ const DONATE_GAMES = {
   'Brawl Stars': 'brawl_stars',
   'Clash Royale': 'clash_royale',
   'Clash of Clans': 'clash_of_clans',
+  'PUBG Mobile': 'pubg_mobile',
+  'PUBG PC': 'pubg_pc',
 };
 
 // Порядок карточек на первом экране «Товаров» (29.11.2026, владелец), как в боте: Telegram Stars (отдельная карточка перед списком),
@@ -356,6 +358,12 @@ function ShopItemsView({ expanded, onToggle }) {
   const [skinCatalog, setSkinCatalog] = useState(null);
 
   function openGame(cat) {
+    // игры с донатом открываются сразу списком товаров: все способы оплаты - в карточке товара
+    if (DONATE_GAMES[cat]) {
+      setDonateGame(DONATE_GAMES[cat]);
+      window.scrollTo(0, 0);
+      return;
+    }
     setActiveGame(cat);
     setCs2Tab('skins');
     window.scrollTo(0, 0);
@@ -385,7 +393,7 @@ function ShopItemsView({ expanded, onToggle }) {
   }
 
   if (donateGame) {
-    return <DonateView gameKey={donateGame} onBack={() => setDonateGame(null)} />;
+    return <DonateView gameKey={donateGame} shopItems={items} onPurchased={reload} onBack={() => setDonateGame(null)} />;
   }
 
   // Кастомизация (рамки аватара) объединена с титулами в разделе «Предметы» — здесь не дублируем;
@@ -473,11 +481,6 @@ function ShopItemsView({ expanded, onToggle }) {
   // ── Экран игры: внутри разделение на товары ──
   const gameItems = grouped[activeGame];
   const isCs2 = activeGame === 'CS2';
-  const donateButton = DONATE_GAMES[activeGame] && (
-    <button className="quest-btn" style={{ marginBottom: 12 }} onClick={() => setDonateGame(DONATE_GAMES[activeGame])}>
-      {activeGame === STEAM_CARD ? '💰 Пополнить за Telegram Stars/GRAM' : '💰 Купить за Telegram Stars/GRAM'}
-    </button>
-  );
   const itemsList = gameItems.map(item => (
     <ShopItemCard key={item.id} item={item} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} />
   ));
@@ -502,7 +505,6 @@ function ShopItemsView({ expanded, onToggle }) {
       ) : (
         <div className="category-section" style={{ marginTop: 12 }}>
           <div className="category-header">{activeGame}</div>
-          {donateButton}
           {itemsList}
         </div>
       )}
