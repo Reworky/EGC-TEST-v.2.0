@@ -55,8 +55,8 @@ const GAME_META = {
   'Clash Royale': { img: 'clash_royale', icon: '👑' },
   'Clash of Clans': { img: 'clash_of_clans', icon: '🏰' },
   'CS2': { img: 'cs2', icon: '🎮', subtitle: 'Пополнение Steam · Кейсы' },
-  'PUBG Mobile': { icon: '🔫' },
-  'PUBG PC': { icon: '🔫' },
+  'PUBG Mobile': { img: 'pubg_mobile', icon: '🔫' },
+  'PUBG PC': { img: 'pubg_pc', icon: '🔫' },
   'Mobile Legends': { icon: '⚔️' },
 };
 
@@ -480,9 +480,9 @@ function ShopItemsView({ expanded, onToggle }) {
       {isCs2 ? (
         <>
           <div className="view-toggle" style={{ margin: '12px 16px 0' }}>
-            <button className={`view-tab ${cs2Tab === 'steam' ? 'active' : ''}`} onClick={() => setCs2Tab('steam')}>💳 Пополнение Steam</button>
-            {hasSkins && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>🔫 Скины</button>}
-            <button className={`view-tab ${cs2Tab === 'cases' ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>📦 Кейсы</button>
+            <button className={`view-tab ${cs2Tab === 'steam' ? 'active' : ''}`} onClick={() => setCs2Tab('steam')}>Пополнение Steam</button>
+            {hasSkins && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>Скины</button>}
+            <button className={`view-tab ${cs2Tab === 'cases' ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
           </div>
           {cs2Tab === 'steam' ? (
             <div className="category-section" style={{ marginTop: 12 }}>
