@@ -216,29 +216,43 @@ public class ShopLimitService {
                             "🚫 EGC Council: статус уже активен. Продление доступно через 30 дней после последней покупки.");
                 }
             }
-            case "cs2_case", "cs2_skin", "cs2_capsule" -> {
-                String pauseBlock = pauseBlock(item);
-                if (pauseBlock != null) throw new IllegalArgumentException(pauseBlock);
-                String regionBlock = regionBlock(user, item);
-                if (regionBlock != null) throw new IllegalArgumentException(regionBlock);
-                // 24.11.2026 (владелец): частоты кейсов и скинов нет, но игрок, не принявший обмен вовремя, 30 дней без них - его пропуск бьёт по аккаунту маркетплейса
-                LocalDateTime since = LocalDateTime.now().minusDays(30);
-                String marker = Cs2CaseAutoIssueService.NOT_ACCEPTED_MARKER + "%";
-                long missed = 0;
-                for (String autoGroup : Cs2CaseAutoIssueService.AUTO_GROUPS) {
-                    missed += rewardRequestRepository.countRejectedWithMarkerSince(user, autoGroup, marker, since);
-                    missed += rewardRequestRepository.countApprovedWithMarkerSince(user, autoGroup, Cs2CaseAutoIssueService.REVERSED_MARKER + "%", since);
-                }
-                if (missed > 0) {
-                    throw new IllegalArgumentException("🚫 Кейсы, скины и капсулы временно недоступны: прошлый обмен не был принят вовремя или был отменён. Доступно через 30 дней после той покупки; если это ошибка, напишите в поддержку.");
-                }
-            }
+            case "cs2_case", "cs2_skin", "cs2_capsule" -> checkAutoIssueBlocks(user, item);
             case "avatar_frame" -> {
                 // Лимита количества нет — рамки можно покупать/менять сколько угодно раз, по требованию пользователя.
             }
             default -> {
                 // Игровые валюты: лимита количества нет (отменён 06.11.2026) - объём ограничивает лимит трат в месяц
             }
+        }
+    }
+
+    /** Защитные проверки, не зависящие от того, чем платят (29.11.2026, владелец): раньше при оплате EXCASH пропускались вместе с лимитами.
+     *  Возраст для товаров с денежной ценностью; для кейсов, скинов и капсул CS2 - пауза, регион и 30-дневный блок. */
+    public void checkProtectionBlocks(AppUser user, RewardItem item) {
+        if (!WITHDRAWAL_CATEGORY.equals(item.getCategory())) {
+            String ageBlock = realValueAgeBlock(user, item);
+            if (ageBlock != null) throw new IllegalArgumentException(ageBlock);
+        }
+        if (Cs2CaseAutoIssueService.isAutoGroup(item.getPurchaseGroup())) {
+            checkAutoIssueBlocks(user, item);
+        }
+    }
+
+    private void checkAutoIssueBlocks(AppUser user, RewardItem item) {
+        String pauseBlock = pauseBlock(item);
+        if (pauseBlock != null) throw new IllegalArgumentException(pauseBlock);
+        String regionBlock = regionBlock(user, item);
+        if (regionBlock != null) throw new IllegalArgumentException(regionBlock);
+        // 24.11.2026 (владелец): частоты кейсов и скинов нет, но игрок, не принявший обмен вовремя или отменивший принятый, 30 дней без них - это бьёт по аккаунту маркетплейса
+        LocalDateTime since = LocalDateTime.now().minusDays(30);
+        String marker = Cs2CaseAutoIssueService.NOT_ACCEPTED_MARKER + "%";
+        long missed = 0;
+        for (String autoGroup : Cs2CaseAutoIssueService.AUTO_GROUPS) {
+            missed += rewardRequestRepository.countRejectedWithMarkerSince(user, autoGroup, marker, since);
+            missed += rewardRequestRepository.countApprovedWithMarkerSince(user, autoGroup, Cs2CaseAutoIssueService.REVERSED_MARKER + "%", since);
+        }
+        if (missed > 0) {
+            throw new IllegalArgumentException("🚫 Кейсы, скины и капсулы временно недоступны: прошлый обмен не был принят вовремя или был отменён. Доступно через 30 дней после той покупки; если это ошибка, напишите в поддержку.");
         }
     }
 

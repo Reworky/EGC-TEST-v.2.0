@@ -285,7 +285,7 @@ public class RewardService {
     }
 
     /** userData - то, что игрок ввёл при покупке (для вывода в Stars это юзернейм получателя): проверяется ДО списания EXC.
-     *  fromSponsor: оплата токенами спонсорского баланса (18.11.2026): без месячных лимитов трат и вывода и проверок ценовых слоёв магазина; проверки аккаунта и «1 заявка вывода в сутки» остаются. */
+     *  fromSponsor: оплата токенами спонсорского баланса (18.11.2026): без месячных лимитов трат и вывода и проверок ценовых слоёв магазина; блок CS2, возраст, пауза, регион (checkProtectionBlocks) и «1 заявка вывода в сутки» остаются. */
     @Transactional
     public RewardRequest createRewardRequest(AppUser user, RewardItem rewardItem, String userData, boolean fromSponsor) {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
@@ -322,6 +322,8 @@ public class RewardService {
         // 4-layer shop limits check (throws IllegalArgumentException on violation); токены спонсорского баланса уже оплачены спонсором, лимитов нет
         if (!fromSponsor) {
             shopLimitService.checkAllLimits(lockedUser, rewardItem);
+        } else {
+            shopLimitService.checkProtectionBlocks(lockedUser, rewardItem); // блок, возраст, пауза и регион действуют и при оплате EXCASH (29.11.2026)
         }
 
         boolean isAvatarFrame = "avatar_frame".equals(rewardItem.getPurchaseGroup());
