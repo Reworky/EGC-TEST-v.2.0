@@ -31,6 +31,8 @@ public final class PartnerMissions {
     /** Ссылка на заявку дебетовой карты Т-Банка Black (витрина cards-landing, карточка tbank, раздел «Дебетовые карты»). */
     /** Ссылка на заявку кредитной карты ВТБ (витрина cards-landing, карточка vtbcredit, раздел «Кредитные карты»). */
     public static final String VTBCREDIT_APPLY_LINK = "https://karty-bonus.pages.dev/#vtbcredit";
+    /** Ссылка на заявку дебетовой карты Ренессанс Банка (витрина cards-landing, карточка rencredit). */
+    public static final String RENESSANS_APPLY_LINK = "https://karty-bonus.pages.dev/#rencredit";
     public static final String TBANKBLACK_APPLY_LINK = "https://karty-bonus.pages.dev/#tbank";
 
     private static final String[] COMMON_STAGE_NAMES = {"Закажи карту", "Первый платёж", "Докажи", "Банк платит"};
@@ -922,7 +924,67 @@ public final class PartnerMissions {
             .applyHint("Выбери карту Т-Банка Black.")
             .build();
 
-    public static final List<PartnerMission> ALL = List.of(OTP, T_BLACK, T_MOBILE, VTB, ALFA, FORA, PSB, UBRR, SOVCOM, OTPCREDIT, TBANKCREDIT, TBANKBLACK, VTBCREDIT);
+    /** Ренессанс Банк, дебетовая карта «Главная» (29.11.2026, владелец одобрил): награда клуба - скин (QuestSkinService), 30 мест, без отчётов. Оффер LeadGid 7486: «Выдача + Транзакция»
+     *  (выплата нам 1 457 ₽, холд ~30 дней): новый клиент без действующей дебетовой карты банка, покупки на сумму от 1 000 ₽ за 30 дней с получения (без наличных, переводов и СБП).
+     *  РИСК: в правилах оффера запрещён мотивированный трафик, чат-боты - по согласованию. Баннер skin_renessans_banner.jpg ждёт одобрения (пока файла нет, карточка текстовая). */
+    public static final PartnerMission RENESSANS = PartnerMission.builder()
+            .key("renessans")
+            .gameName("Ренессанс Банк Главная")
+            .questTitle("Оформи карту Ренессанс Банка и получи скин AK-47 | Phantom Disruptor 🎁")
+            .listLabel("Ренессанс")
+            .bannerResource("skin_renessans_banner.jpg")
+            .stage1Banner("skin_renessans_banner.jpg")
+            .shortTitle("Карта «Главная» Ренессанс Банка")
+            .missionTitle("карта «Главная» Ренессанс Банка")
+            .waitingName("Карта Ренессанс Банка")
+            .rewardExc(0)
+            .bonusExc(0)
+            .bonusItem("скин AK-47 | Phantom Disruptor в Steam")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>AK-47 | Phantom Disruptor</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .windowDays(30)
+            .bankPayDays(30)
+            .bonusCommand("renbonus")
+            .stageNames(new String[]{"Закажи карту", "Покупки", "Подтверждение", "Награда"})
+            .stage1Text("Оформи бесплатную карту «Главная» Ренессанс Банка по нашей ссылке. Именно по ней, иначе банк не засчитает карту. Перед заявкой отключи VPN. Нужны гражданство РФ, возраст от 18 лет и регистрация в РФ.")
+            .stage2WaitText("Когда получишь карту, укажи дату получения: от неё считаем срок на покупки.")
+            .stage2WaitButton("📅 Указать дату получения")
+            .dateQuestion("📅 <b>Когда ты получил(а) карту?</b>")
+            .dateHint("Нужно, чтобы посчитать срок: на покупки от 1 000 ₽ у тебя 30 дней с получения карты.")
+            .stage2Text("Оплати этой картой покупки на общую сумму от 1 000 ₽ (можно не за раз) в магазинах или онлайн.\nСнятие наличных, переводы и СБП не считаются.")
+            .stage2LinkLabel(null)
+            .paidButton("✅ Я потратил(а) 1 000 ₽")
+            .stage3Text("Подтверждение придёт от банка, ничего присылать не нужно.")
+            .stage4Text("⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твои покупки.\n\n"
+                    + "<b>Что дальше:</b>\n"
+                    + "1️⃣ Дождись проверки банком. Раньше награды не будет.\n"
+                    + "2️⃣ Когда банк подтвердит, мы {bonusGive}.")
+            .finalText(FINAL_TEXT_PLAIN)
+            .bankDateWord("до")
+            .bankClaimButton("🎁 Спросить про скин")
+            .bankDayCheck("Проверь карту.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой покупки на 1 000 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
+            .report1Prompt("Подтверждение из приложения банка.\n🔒 Личные данные закрой.")
+            .report2Prompt("Дополнительное подтверждение из приложения банка.\n🔒 Личные данные закрой.")
+            .stage3Banner("otp_step3_banner.jpg")
+            .stage4Banner("otp_step4_banner.jpg")
+            .finalBanner("otp_step5_banner.jpg")
+            .returnReasons(new String[][]{RET_MASK, RET_BLUR})
+            .finalReasons(new String[][]{
+                    FINAL_FAKE,
+                    {"📛 Условия банка не выполнены", "Условия банка не выполнены: заявка оформлена не по нашей ссылке (или при включённом VPN), у тебя уже была карта этого банка, либо покупок на 1 000 ₽ за 30 дней не набралось."}})
+            .bankRewardLine("🎁 Скин AK-47 | Phantom Disruptor в Steam")
+            .bankRewardRub(0)
+            .clubRewardRub(400)
+            .clubExcash(false)
+            .compensationExc(0)
+            .managerProofText("Когда получишь карту и потратишь ею 1 000 ₽, пришли менеджеру")
+            .managerConditions("Нужна новая карта «Главная» Ренессанс Банка (18+, РФ). Покупки на общую сумму от 1 000 ₽ за 30 дней с получения.")
+            .applyLink(RENESSANS_APPLY_LINK)
+            .applyHint("Выбери карту «Главная» Ренессанс Банка.")
+            .build();
+
+    public static final List<PartnerMission> ALL = List.of(OTP, T_BLACK, T_MOBILE, VTB, ALFA, FORA, PSB, UBRR, SOVCOM, OTPCREDIT, TBANKCREDIT, TBANKBLACK, VTBCREDIT, RENESSANS);
 
     /** Партнёрские привилегии (статус партнёра, курс вывода 100%, разовый запас вывода, бейдж «Банкир EGC») даёт только квест из WithdrawalPartners.ALL (сейчас ОТП, решение
      *  владельца 09.11.2026); остальные квесты банков и операторов только платят награду. */

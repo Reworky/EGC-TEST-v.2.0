@@ -3377,6 +3377,35 @@ public class QuestSeeder implements CommandLineRunner {
             vtbCreditMark.setValue(LocalDateTime.now().toString());
             appSettingRepository.save(vtbCreditMark);
         }
+        // ── Партнёрская миссия «Ренессанс Банк, дебетовая карта», 29.11.2026 (владелец одобрил: скин AK-47 | Phantom Disruptor, 30 мест, активна сразу): награда - скин после постбека LeadGid по офферу 7486.
+        // Без отчётов и без сроков проверки банком. Тексты и числа миссии - в PartnerMissions.RENESSANS. Момент перехода на скин (markSkinSwitch) фиксируется при создании.
+        ru.gamebot.platform.service.PartnerMission renessans = ru.gamebot.platform.service.PartnerMissions.RENESSANS;
+        if (questRepository.findFirstByTitleAndGameName(renessans.questTitle(), renessans.gameName()).isEmpty()) {
+            Quest renQuest = new Quest();
+            renQuest.setGameName(renessans.gameName());
+            renQuest.setTitle(renessans.questTitle());
+            renQuest.setPlatform("Онлайн");
+            renQuest.setDurationDays(120);
+            renQuest.setDurationText("120 дней");
+            renQuest.setRewardXp(0);
+            renQuest.setRewardCoins((int) renessans.rewardExc());
+            renQuest.setDescription("Что ты получаешь:\n" + skinLines("AK-47 | Phantom Disruptor (Field-Tested)", 400)
+                    + "✅ Кэшбэк банка 1,5% за покупки, кроме некоторых категорий\n✅ Бесплатное обслуживание карты\n" + SKIN_PRIVACY);
+            renQuest.setInstruction(skinSteps("1️⃣ Оформи заявку на бесплатную карту онлайн", "За 30 дней после получения купи картой на 1 000 ₽ (можно не за раз)", "Получи скин в Steam"));
+            renQuest.setRequirements("ℹ️ Кому подходит\n18+, гражданство РФ, регистрация в РФ и личный мобильный телефон. Сейчас у тебя нет действующей дебетовой карты этого банка. "
+                    + "Снятие наличных, переводы и СБП покупкой не считаются. Крым, Севастополь, ДНР, ЛНР, Запорожская и Херсонская области не участвуют. "
+                    + "Заявку подавай без VPN. Скин даёт клуб, для него нужны Steam с открытыми обменами и ссылка на обмен.");
+            renQuest.setModeratorChecklist("Подтверждение приходит постбеком LeadGid (оффер 7486), скин запрашивается сам. Скриншоты у игрока не запрашиваются.");
+            renQuest.setParticipantLimit(30);
+            renQuest.setOneTimePerAccount(true);
+            renQuest.setSponsored(true);
+            renQuest.setActive(true);
+            renQuest.setCouncilOnly(false);
+            renQuest.setCreatedAt(LocalDateTime.now());
+            questRepository.save(renQuest);
+            markSkinSwitch(renessans.key());
+            log.info("[QuestSeeder] Created partner quest: Ренессанс Банк Главная");
+        }
         // 21.11.2026 (владелец: «старый выключить»): один раз выключаем прежний квест «Т-Банк Black» (500 ₽ от банка по акции «Приведи друга»), чтобы не конкурировал с новым. Выключается только
         // для новых игроков; тех, кто уже взял квест, это не трогает. После этого админ вправе включить его сам, сидер состояние не трогает (ключ в app_settings).
         final String tBlackOffKey = "tblack.quest.disabled.v1";
