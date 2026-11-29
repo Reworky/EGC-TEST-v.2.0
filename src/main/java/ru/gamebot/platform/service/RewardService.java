@@ -495,8 +495,26 @@ public class RewardService {
     /** Последние данные для выдачи (email/ID), которые игрок указывал в заявках этой группы наград; null - не указывал. */
     public String lastPayoutDetails(AppUser user, String purchaseGroup) {
         if (purchaseGroup == null || purchaseGroup.isBlank()) return null;
+        if (Cs2CaseAutoIssueService.isAutoGroup(purchaseGroup)) return lastTradeUrl(user);
         List<String> found = rewardRequestRepository.findRecentPayoutDetails(user, purchaseGroup, org.springframework.data.domain.PageRequest.of(0, 1));
         return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** Ссылка обмена Steam общая для кейсов, скинов и капсул (29.11.2026): берём из самой свежей заявки любой из этих групп, в том числе отклонённой
+     *  или отменённой (непринятый обмен или скрытый инвентарь ссылку неверной не делают). Ссылки, отклонённые как неподошедшие, не предлагаем. */
+    private String lastTradeUrl(AppUser user) {
+        java.util.Set<String> bad = new java.util.HashSet<>();
+        for (Object[] row : rewardRequestRepository.findRecentPayoutRows(user, Cs2CaseAutoIssueService.AUTO_GROUPS,
+                org.springframework.data.domain.PageRequest.of(0, 30))) {
+            String link = ((String) row[0]).trim();
+            String comment = row[2] == null ? "" : (String) row[2];
+            if (row[1] == RewardRequestStatus.REJECTED && comment.contains(Cs2CaseAutoIssueService.BAD_LINK_REASON)) {
+                bad.add(link);
+            } else if (!bad.contains(link) && Cs2CaseAutoIssueService.parseTradeUrl(link) != null) {
+                return link;
+            }
+        }
+        return null;
     }
 
     /** EXC, выведенные игроком за всё время любым способом (без отклонённых и отменённых заявок). */
