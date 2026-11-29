@@ -115,7 +115,7 @@ function RanksModal({ currentXp, onClose }) {
             +{r.bonus}% к наградам, лимит {r.limit.toLocaleString('ru-RU')} EXC/мес
           </p>
         ))}
-        <p className="fund-modal-text" style={{ opacity: 0.6 }}>Лимит вывода растёт вместе с общим опытом и не сбрасывается каждую неделю.</p>
+        <p className="fund-modal-text" style={{ opacity: 0.6 }}>Лимит растёт с опытом и не сбрасывается.</p>
         <button className="fund-modal-close" onClick={onClose}>Понятно</button>
       </div>
     </div>
@@ -263,12 +263,12 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
           // повторим на следующем круге
         }
       }
-      setMessage('Просмотр пока не подтверждён. Обновите экран через минуту: если реклама была досмотрена до конца, серия вернётся.');
+      setMessage('Проверяем просмотр. Обновите через минуту.');
       onChanged();
       setBusy(false);
     },
     onError: () => {
-      setMessage('Не удалось показать рекламу, попробуйте ещё раз позже.');
+      setMessage('Реклама не загрузилась. Попробуйте позже.');
       setBusy(false);
     },
   });
@@ -281,7 +281,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
       await requestAdWatch('ADSGRAM', 'STREAK');
       showRestoreAd();
     } catch {
-      setMessage('Сейчас нельзя восстановить серию рекламой (лимит показов или условия не выполняются).');
+      setMessage('Восстановить рекламой сейчас нельзя.');
       setBusy(false);
     }
   }
@@ -397,8 +397,8 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         {(wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
           <div style={{ fontSize: 12, color: '#c4b5fd', marginTop: 10 }}>
             {wallet.withdrawalQuestsLeft > 0
-              ? `🔓 До вывода: ${3 - wallet.withdrawalQuestsLeft} из 3 квестов${wallet.withdrawalDaysLeft > 0 ? ` · ещё ${withdrawalWaitText(wallet)}` : ''}. Осталось: ${wallet.withdrawalQuestsLeft} ${ruPlural(wallet.withdrawalQuestsLeft, 'квест', 'квеста', 'квестов')}.`
-              : `🔓 Квесты уже выполнены, осталось подождать ${withdrawalWaitText(wallet)}. Вывод откроется автоматически.`}
+              ? `🔓 До вывода: квесты ${3 - wallet.withdrawalQuestsLeft}/3${wallet.withdrawalDaysLeft > 0 ? ` · ещё ${withdrawalWaitText(wallet)}` : ''}`
+              : `🔓 Вывод откроется сам через ${withdrawalWaitText(wallet)}`}
           </div>
         )}
         {wallet.withdrawalCodesNeed > 0 && wallet.withdrawalCodesHave < wallet.withdrawalCodesNeed && (
@@ -506,15 +506,14 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         {wallet.dailyBonusAvailable && wallet.restorableStreakDays > 0 ? (
           <>
             <p className="shop-desc">
-              <i className="ti ti-heart-broken"></i> Серия входов прервалась. Была серия из {wallet.restorableStreakDays} дн. — пропущен день.
-              Можно восстановить и продолжить с {wallet.restorableStreakDays + 1}-го дня (плюс бонус за сегодня), либо начать заново.
+              <i className="ti ti-heart-broken"></i> Серия {wallet.restorableStreakDays} дн. прервалась. Восстановить или начать заново?
             </p>
             <ShimmerButton disabled={busy} onClick={handleRestoreStreak}>
               {busy ? 'Секунду...' : <><i className="ti ti-sparkles" style={{ marginRight: 6 }} /> Восстановить за {wallet.streakRestorePriceStars} ⭐</>}
             </ShimmerButton>
             {wallet.streakAdRestoreAvailable && (
               <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={handleRestoreByAd}>
-                <i className="ti ti-player-play" style={{ marginRight: 6 }} /> Восстановить бесплатно за просмотр рекламы
+                <i className="ti ti-player-play" style={{ marginRight: 6 }} /> Бесплатно за рекламу
               </button>
             )}
             <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={handleResetStreak}>
@@ -529,7 +528,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
             </ShimmerButton>
           </>
         ) : (
-          <p className="shop-desc"><i className="ti ti-circle-check"></i> Бонус за сегодня уже получен. Серия: {wallet.streakDays} дн. Возвращайся завтра за +{wallet.nextDailyBonusExc} EXC.</p>
+          <p className="shop-desc"><i className="ti ti-circle-check"></i> Получено. Серия: {wallet.streakDays} дн. Завтра +{wallet.nextDailyBonusExc} EXC.</p>
         )}
         {message && (
           <div className={messageOk ? 'reward-pop' : 'quest-message'}>
@@ -549,10 +548,10 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
             <div className="ref-link-label">{wallet.egcPass ? '⭐ Улучшенный сундук дня' : 'Сундук дня'}</div>
             {wallet.chestAvailable ? (
               <p className="shop-desc"><i className="ti ti-sparkles"></i> {wallet.egcPass
-                ? 'Бесплатно каждый день по подписке EGC Pass — призы заметно щедрее обычного сундука.'
-                : 'Раз в сутки — случайный приз: EXC, билет колеса фортуны или джекпот.'}</p>
+                ? 'Бесплатно по EGC Pass, призы щедрее.'
+                : 'Раз в сутки: EXC, билет или джекпот.'}</p>
             ) : (
-              <p className="shop-desc"><i className="ti ti-circle-check"></i> Сундук на сегодня открыт. Возвращайся завтра за новым призом.</p>
+              <p className="shop-desc"><i className="ti ti-circle-check"></i> Открыт. Новый — завтра.</p>
             )}
           </div>
         </div>
@@ -572,8 +571,8 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="ref-link-label">{wallet.egcPass ? 'Ещё один улучшенный сундук' : 'Улучшенный сундук'}</div>
             <p className="shop-desc"><i className="ti ti-sparkles"></i> {wallet.egcPass
-              ? 'Дополнительный улучшенный сундук за Stars — можно сколько угодно раз, поверх ежедневного.'
-              : 'Призы заметно щедрее бесплатного — за Stars, можно сколько угодно раз.'}</p>
+              ? 'За Stars, без лимита.'
+              : 'Призы щедрее. За Stars, без лимита.'}</p>
           </div>
         </div>
         <ShimmerButton disabled={rerollBusy} onClick={handleBuyReroll} style={{ marginTop: 10 }}>
@@ -747,7 +746,7 @@ function WithdrawStarsForm({ wallet, onDone, sponsor }) {
   return (
     <div className="ref-link-card">
       <div className="ref-link-label">Вывод в звёздах Telegram</div>
-      <p className="shop-desc">{sponsor ? `💎 Доступно: ${wallet.sponsorCoins.toLocaleString()} EXCASH, лимитов нет.` : `Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString()} EXC.`} Отправляется вручную по юзернейму, в течение 24 ч.</p>
+      <p className="shop-desc">{sponsor ? `💎 Доступно: ${wallet.sponsorCoins.toLocaleString()} EXCASH, лимитов нет.` : `Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString()} EXC.`} Вручную по юзернейму, до 24 ч.</p>
       {items === null ? (
         <p className="shop-desc">Загрузка...</p>
       ) : (
@@ -788,7 +787,7 @@ function PhoneGate({ onConfirmed }) {
       tg.requestContact((ok, event) => {
         if (!ok) {
           setBusy(false);
-          setError('Вы отказались поделиться номером. Подтверждение телефона обязательно для вывода.');
+          setError('Без номера вывод недоступен.');
           return;
         }
         // Номер приходит боту от самого Telegram; приложению его не передаём (сервер берёт только номер, сохранённый ботом).
@@ -820,7 +819,7 @@ function PhoneGate({ onConfirmed }) {
       <div style={{ fontSize: 40, marginBottom: 12 }}>📱</div>
       <div className="ref-link-label">Подтверждение телефона</div>
       <p className="shop-desc">
-        Для вывода средств необходимо один раз подтвердить ваш номер телефона через Telegram. Это защищает от мультиаккаунтов.
+        Нужно для вывода, один раз. Защита от мультиаккаунтов.
       </p>
       <button className="quest-btn" disabled={busy} onClick={handleRequest}>
         {busy ? 'Ожидание Telegram...' : '📲 Подтвердить номер'}
@@ -867,7 +866,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
           background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(168,85,247,0.45)' }}>
           <div style={{ fontSize: 14, marginBottom: 6 }}>💎 У тебя пока 0 EXCASH</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 10 }}>
-            EXCASH начисляется за спонсорские квесты и выводится по курсу 100% без лимитов.
+            Даётся за спонсорские квесты. Вывод 100%, без лимитов.
           </div>
           <button className="quest-btn" onClick={() => navigate('/quests?section=sponsored')}>🎯 Спонсорские квесты</button>
         </div>

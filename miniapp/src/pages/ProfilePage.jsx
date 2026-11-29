@@ -251,7 +251,7 @@ function RanksModal({ currentLevel, onClose }) {
             );
           })}
         </div>
-        <div className="ranks-modal-note">Лимит вывода растёт вместе с общим опытом и не сбрасывается каждую неделю.</div>
+        <div className="ranks-modal-note">Лимит растёт с опытом и не сбрасывается.</div>
         <button className="ranks-modal-close" onClick={onClose}>Понятно</button>
       </div>
     </div>

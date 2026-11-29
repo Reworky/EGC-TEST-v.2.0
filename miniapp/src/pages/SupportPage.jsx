@@ -31,8 +31,7 @@ function FaqGateCard({ onContinue }) {
     <div className="ref-link-card">
       <div className="ref-link-label">💡 Сначала загляните в FAQ</div>
       <p className="shop-desc">
-        В FAQ собраны ответы на частые вопросы: про квесты, вывод EXC, награды и отряды. Возможно, нужный ответ уже там.
-        Не нашли — напишите в поддержку, мы ответим.
+        Возможно, ответ уже там.
       </p>
       <button className="quest-btn" onClick={openFaq}>❓ Открыть FAQ</button>
       <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={proceed}>
@@ -69,7 +68,7 @@ function NewTicketForm() {
     <div className="ref-link-card">
       <div className="ref-link-label">Написать менеджеру</div>
       <p className="shop-desc">
-        Нажми кнопку, и откроется личный чат с менеджером. Текст с твоим ником и ID уже подставлен: опиши вопрос, при необходимости приложи скриншот и нажми «Отправить».
+        Откроется чат: ник и ID уже в тексте. Опиши вопрос, добавь скриншот.
       </p>
       {hours && (
         <p className="shop-desc">

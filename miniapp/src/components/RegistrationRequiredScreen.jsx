@@ -53,12 +53,12 @@ export default function RegistrationRequiredScreen({ onRecheck }) {
       <div style={{ fontSize: 52 }}>🎮</div>
       <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--tg-theme-text-color, #e2e8f0)' }}>Осталось зарегистрироваться</div>
       <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
-        Квесты и награды откроются после короткой регистрации в боте. Это займёт минуту.
+        Это минута в боте.
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 320, margin: '4px 0' }}>
-        <div style={step}><span style={num}>1</span><span>Нажмите «Открыть бота» и запустите его (кнопка Start)</span></div>
-        <div style={step}><span style={num}>2</span><span>Отправьте свой игровой никнейм, он должен совпадать с ником в игре</span></div>
-        <div style={step}><span style={num}>3</span><span>Вернитесь сюда, и всё заработает</span></div>
+        <div style={step}><span style={num}>1</span><span>Откройте бота и нажмите Start</span></div>
+        <div style={step}><span style={num}>2</span><span>Отправьте ник, как в игре</span></div>
+        <div style={step}><span style={num}>3</span><span>Вернитесь сюда</span></div>
       </div>
       <button style={primary} onClick={openBot}>Открыть бота</button>
       <button style={secondary} onClick={recheck} disabled={checking}>
@@ -66,7 +66,7 @@ export default function RegistrationRequiredScreen({ onRecheck }) {
       </button>
       {notYet && (
         <div style={{ fontSize: 13, color: '#fbbf24' }}>
-          Регистрация пока не найдена. Завершите её в боте и нажмите ещё раз.
+          Регистрации пока нет. Завершите её в боте.
         </div>
       )}
     </div>

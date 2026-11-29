@@ -65,7 +65,7 @@ export default function PollsPage() {
 
   function reload() {
     setError(null);
-    getPolls().then(setPolls).catch(() => setError('Не удалось загрузить голосования. Попробуйте ещё раз.'));
+    getPolls().then(setPolls).catch(() => setError('Не загрузилось. Попробуйте ещё раз.'));
   }
 
   useEffect(() => { reload(); }, []);

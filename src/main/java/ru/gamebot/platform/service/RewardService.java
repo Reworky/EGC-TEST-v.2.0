@@ -284,6 +284,9 @@ public class RewardService {
         return price < 5_000 ? item.getPriceCoins() : price;   // как у игрового баланса: мелкие позиции - по номиналу каталога
     }
 
+    /** С этой даты следующий скин нельзя купить, пока нет отзыва о прошлом выданном (25.11.2026, решение владельца). */
+    public static final LocalDateTime SKIN_REVIEW_LOCK_SINCE = LocalDateTime.of(2026, 11, 25, 0, 0);
+
     /** userData - то, что игрок ввёл при покупке (для вывода в Stars это юзернейм получателя): проверяется ДО списания EXC.
      *  fromSponsor: оплата токенами спонсорского баланса (18.11.2026): без месячных лимитов трат и вывода и проверок ценовых слоёв магазина; блок CS2, возраст, пауза, регион (checkProtectionBlocks) и «1 заявка вывода в сутки» остаются. */
     @Transactional
@@ -324,6 +327,12 @@ public class RewardService {
             shopLimitService.checkAllLimits(lockedUser, rewardItem);
         } else {
             shopLimitService.checkProtectionBlocks(lockedUser, rewardItem); // блок, возраст, пауза и регион действуют и при оплате EXCASH (29.11.2026)
+        }
+
+        // Замок отзыва о скине: бот предупреждает раньше (экран со звёздами), здесь он закрывает покупку из мини-аппа и по старым кнопкам
+        if (Cs2SkinCatalog.GROUP.equals(rewardItem.getPurchaseGroup())
+                && !rewardRequestRepository.findIssuedWithoutReview(lockedUser, Cs2SkinCatalog.GROUP, SKIN_REVIEW_LOCK_SINCE).isEmpty()) {
+            throw new IllegalArgumentException("⭐ Сначала оцените прошлый скин: в боте откройте «Скины CS2», выберите любой и нажмите «Обменять» - бот попросит оценку.");
         }
 
         boolean isAvatarFrame = "avatar_frame".equals(rewardItem.getPurchaseGroup());

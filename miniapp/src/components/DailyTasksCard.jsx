@@ -67,7 +67,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed }) {
           {busy ? 'Секунду...' : '🎁 Забрать сундук заданий'}
         </button>
       )}
-      {data.claimed && !message && <div className="dt-claimed">✅ Сундук заданий сегодня получен. Новые задания — завтра.</div>}
+      {data.claimed && !message && <div className="dt-claimed">✅ Получено. Новые — завтра.</div>}
       {message && <div className={`dt-message ${messageOk ? 'ok' : ''}`}>{message}</div>}
     </div>
   );

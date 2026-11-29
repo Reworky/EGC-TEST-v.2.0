@@ -21,6 +21,7 @@ import ru.gamebot.platform.domain.model.RewardItem;
 import ru.gamebot.platform.domain.model.RewardRequest;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
 import ru.gamebot.platform.service.Cs2CaseCatalog;
+import ru.gamebot.platform.service.Cs2SkinCatalog;
 import ru.gamebot.platform.service.HealthRatioService;
 import ru.gamebot.platform.service.RewardService;
 import ru.gamebot.platform.service.ShopLimitService;
@@ -36,6 +37,7 @@ public class ShopController {
     private final AppUserRepository appUserRepository;
     private final GamePlatformBot gamePlatformBot;
     private final Cs2CaseCatalog cs2CaseCatalog;
+    private final Cs2SkinCatalog cs2SkinCatalog;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
 
     @GetMapping("/items")
@@ -56,6 +58,30 @@ public class ShopController {
             long price = item != null ? rewardService.effectivePrice(item) : c.priceExc();
             return new Cs2CaseDto(c.key(), c.name(), price, c.withKey(), c.skins(), item != null ? item.getId() : null);
         }).toList();
+    }
+
+    /** Скин CS2 для каталога мини-аппа. itemId = null, пока купить нельзя (обмен выключен или техработы): скин виден, кнопки покупки нет. */
+    public record Cs2SkinDto(String key, String name, String wear, String type, long priceExc, Long itemId) {}
+
+    /** types - подписи типов оружия в порядке показа (только непустые); lastTradeUrl - ссылка обмена из прошлой заявки игрока (как «выдать на те же данные» в боте). */
+    public record Cs2SkinsDto(Map<String, String> types, List<Cs2SkinDto> skins, String lastTradeUrl) {}
+
+    @GetMapping("/cs2-skins")
+    public Cs2SkinsDto cs2Skins(@AuthenticationPrincipal Long telegramId) {
+        AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
+        List<RewardItem> active = rewardService.findByPurchaseGroup(Cs2SkinCatalog.GROUP);
+        List<Cs2SkinDto> skins = cs2SkinCatalog.all().stream().map(s -> {
+            RewardItem item = active.stream().filter(r -> r.getTitle().equals(s.title())).findFirst().orElse(null);
+            long price = item != null ? healthRatioService.effectivePriceFor(user, item) : s.priceExc();
+            Long itemId = item != null && !shopLimitService.isPaused(item) ? item.getId() : null;
+            return new Cs2SkinDto(s.key(), s.name(), s.wearRu(), s.typeKey(), price, itemId);
+        }).toList();
+        Map<String, String> types = new java.util.LinkedHashMap<>();
+        Cs2SkinCatalog.TYPE_LABELS.forEach((key, label) -> {
+            if (!cs2SkinCatalog.byType(key).isEmpty()) types.put(key, label);
+        });
+        String lastTradeUrl = user != null ? rewardService.lastPayoutDetails(user, Cs2SkinCatalog.GROUP) : null;
+        return new Cs2SkinsDto(types, skins, lastTradeUrl);
     }
 
     /** Вывод в Telegram Stars — сознательно НЕ в findAvailableRewards()/общем каталоге (см. RewardService),

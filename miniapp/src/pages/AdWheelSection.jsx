@@ -237,12 +237,12 @@ export default function AdWheelSection({ onBack }) {
         }
       } catch { /* повторим на следующей итерации */ }
     }
-    setMessage('Просмотр ещё подтверждается — если спин не появился, зайдите в раздел через минуту.');
+    setMessage('Проверяем просмотр. Загляните через минуту.');
     setWaiting(false);
   }
 
   const onAdError = useCallback(() => {
-    setMessage('Не удалось показать ролик, попробуйте ещё раз чуть позже.');
+    setMessage('Ролик не загрузился. Попробуйте позже.');
     setWaiting(false);
   }, []);
 
@@ -377,7 +377,7 @@ export default function AdWheelSection({ onBack }) {
 
       {untilGuarantee && (
         <div className="awl-guarantee">
-          🛡 Гарантия: приз от 100 EXC (или билет) выпадет не позже чем через {untilGuarantee} {untilGuarantee === 1 ? 'спин' : untilGuarantee < 5 ? 'спина' : 'спинов'}
+          🛡 От 100 EXC или билет — максимум через {untilGuarantee} {untilGuarantee === 1 ? 'спин' : untilGuarantee < 5 ? 'спина' : 'спинов'}
         </div>
       )}
 
@@ -396,9 +396,9 @@ export default function AdWheelSection({ onBack }) {
       <div className="awl-section">
         <div className="awl-section-title">Как это работает</div>
         <div className="awl-steps">
-          <div className="awl-step"><span className="awl-step-n">1</span><span>Нажмите «Смотреть ролик» и досмотрите его до конца</span></div>
-          <div className="awl-step"><span className="awl-step-n">2</span><span>Просмотр засчитается — вы получите спин</span></div>
-          <div className="awl-step"><span className="awl-step-n">3</span><span>Крутите колесо: EXC зачисляются сразу, билеты не тратятся</span></div>
+          <div className="awl-step"><span className="awl-step-n">1</span><span>Досмотрите ролик</span></div>
+          <div className="awl-step"><span className="awl-step-n">2</span><span>Получите спин</span></div>
+          <div className="awl-step"><span className="awl-step-n">3</span><span>Крутите: билеты не тратятся</span></div>
         </div>
       </div>
 
@@ -417,12 +417,11 @@ export default function AdWheelSection({ onBack }) {
           </table>
         </BorderBeamCard>
         <div className="awl-note">
-          Шансы указаны для одного спина. Джекпот выдаётся не чаще раза в 30 дней одному игроку и не более 2 раз в сутки всем игрокам;
-          если лимит исчерпан, выпадает 500 EXC. Если 19 спинов подряд не выпал приз от 100 EXC или билет, следующий спин гарантированно
-          даёт такой приз (не джекпот).
+          Шансы — на один спин. Джекпот: раз в 30 дней на игрока, до 2 в сутки на всех, иначе 500 EXC.
+          После 19 спинов без приза от 100 EXC или билета следующий даёт его (не джекпот).
         </div>
         <div className="awl-note">
-          Каждый просмотр идёт в общий дневной лимит рекламы: ролик даёт либо спин здесь, либо 30 EXC в разделе «Квесты».
+          Лимит рекламы общий: ролик = спин здесь или 30 EXC в «Квестах».
         </div>
       </div>
     </div>

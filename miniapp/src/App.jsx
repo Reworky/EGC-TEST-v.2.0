@@ -32,7 +32,7 @@ function OpenInTelegramScreen() {
       <div style={{ fontSize: 52 }}>🎮</div>
       <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tg-theme-text-color, #e2e8f0)' }}>EGC Mini App</div>
       <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.45)', lineHeight: 1.5 }}>
-        Квесты, рефералы, отряды и обмен EXC на призы — доступно внутри Telegram.
+        Квесты и призы — в Telegram.
       </div>
       <a
         href="https://t.me/invitetogamebot/app"
@@ -65,7 +65,7 @@ function MaintenanceScreen({ onRetry }) {
       <div style={{ fontSize: 52 }}>🛠</div>
       <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--tg-theme-text-color, #e2e8f0)' }}>Технические работы</div>
       <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.45)', lineHeight: 1.5 }}>
-        Мы обновляем платформу. Обычно это занимает не более 2–3 минут.
+        Вернёмся через 2–3 минуты.
       </div>
       <button
         onClick={onRetry}
@@ -98,7 +98,7 @@ export default function App() {
           setOffline(true);
         } else {
           localStorage.removeItem('egc_token');
-          setError(`Ошибка авторизации: ${e?.response?.status || e?.message || 'нет ответа'}. Закройте и откройте Mini App заново.`);
+          setError(`Ошибка авторизации: ${e?.response?.status || e?.message || 'нет ответа'}. Откройте приложение заново.`);
         }
       });
   };

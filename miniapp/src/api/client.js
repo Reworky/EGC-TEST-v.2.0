@@ -156,6 +156,12 @@ export async function getShopItems() {
 }
 
 // Каталог кейсов CS2 (виден всем; itemId = null, пока обмен выключен)
+// Без кэша: в ответе цена игрока, доступность и его прошлая ссылка обмена
+export async function getCs2Skins() {
+  const { data } = await api.get('/api/shop/cs2-skins', { skipOfflineDetection: true });
+  return data;
+}
+
 export async function getCs2Cases() {
   return cached('cs2Cases', async () => { const { data } = await api.get('/api/shop/cs2-cases'); return data; });
 }

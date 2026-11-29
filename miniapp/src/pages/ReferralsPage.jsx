@@ -99,7 +99,7 @@ export default function ReferralsPage() {
             <div className="ref-goal-titles">
               <div className="ref-goal-title">Позови друга</div>
               <div className="ref-goal-sub">
-                {data.goalFriendJoined ? 'Друг в клубе, ждём его 3 квеста' : 'Награды придут, когда друг выполнит 3 квеста и проведёт 3 дня в клубе'}
+                {data.goalFriendJoined ? 'Друг в клубе, ждём 3 квеста' : 'Нужно: 3 квеста и 3 дня друга в клубе'}
               </div>
             </div>
           </div>
@@ -186,7 +186,7 @@ export default function ReferralsPage() {
               {ranking.yourEntry.rank}. {ranking.yourEntry.nickname || 'Ты'} - ваше место
             </div>
           )}
-          <div className="ref-rank-footer">📅 Топ-5 в конце недели (в понедельник) получит бонус из пула 2000 EXC.</div>
+          <div className="ref-rank-footer">📅 Топ-5 в понедельник делит 2000 EXC.</div>
         </div>
       )}
 
@@ -204,7 +204,7 @@ export default function ReferralsPage() {
         <div className="ref-step">
           <div className="ref-step-num">2</div>
           <div className="ref-step-body">
-            <div className="ref-step-title">Друг выполняет 3 квеста и проводит 3 дня в клубе</div>
+            <div className="ref-step-title">3 квеста и 3 дня в клубе</div>
             <div className="ref-step-desc">Тебе бонусом: <b>+2 500 EXC</b> · Другу бонусом: <b>+3 000 EXC</b></div>
           </div>
         </div>
@@ -213,11 +213,10 @@ export default function ReferralsPage() {
           <div className="ref-step-num">3</div>
           <div className="ref-step-body">
             <div className="ref-step-title">Друг зарабатывает квестами</div>
-            <div className="ref-step-desc">Ты получаешь <b>10% от каждого его EXC</b> — пока друг активен (квест хотя бы раз в 14 дней)</div>
+            <div className="ref-step-desc">Тебе <b>10% его EXC</b>, пока он делает квест раз в 14 дней</div>
           </div>
         </div>
 
-        <div className="ref-how-footer">Скопируй ссылку и отправь другу — остальное система сделает сама.</div>
       </div>
 
     </div>

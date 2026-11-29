@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
+import { getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import AdBanner from '../components/AdBanner';
@@ -12,8 +12,8 @@ const PERK_CATEGORIES = [
   {
     title: 'Бусты',
     items: [
-      { key: 'xpboost24', title: '⚡ XP +20% • 24ч', price: 4000, blockedBy: 'xpBoostActive', activeUntilField: 'xpBoostUntil', description: 'С EGC Pass тот же буст даёт +40% XP. Лимит бустов: 3 в сутки, с EGC Pass — 5.' },
-      { key: 'xpboost72', title: '⚡ XP +20% • 72ч', price: 10000, blockedBy: 'xpBoostActive', activeUntilField: 'xpBoostUntil', description: 'С EGC Pass тот же буст даёт +40% XP. Лимит бустов: 3 в сутки, с EGC Pass — 5.' },
+      { key: 'xpboost24', title: '⚡ XP +20% • 24ч', price: 4000, blockedBy: 'xpBoostActive', activeUntilField: 'xpBoostUntil', description: 'С Pass +40% XP. Бустов в сутки: 3 (с Pass — 5).' },
+      { key: 'xpboost72', title: '⚡ XP +20% • 72ч', price: 10000, blockedBy: 'xpBoostActive', activeUntilField: 'xpBoostUntil', description: 'С Pass +40% XP. Бустов в сутки: 3 (с Pass — 5).' },
       { key: 'excboost24', title: '⚡ EXC +20% • 24ч', price: 4000, blockedBy: 'excBoostActive', activeUntilField: 'excBoostUntil' },
       { key: 'excboost72', title: '⚡ EXC +20% • 72ч', price: 10000, blockedBy: 'excBoostActive', activeUntilField: 'excBoostUntil' },
       { key: 'doubleboost24', title: '⚡⚡ Двойной буст • 24ч', price: 6500, hideIf: s => s.xpBoostActive || s.excBoostActive },
@@ -22,10 +22,10 @@ const PERK_CATEGORIES = [
   {
     title: 'Квесты',
     items: [
-      { key: 'insurance', title: '🛡️ Страховка провала', price: 1500, blockedBy: 'insuranceActive', description: 'Если следующий отчёт отклонят — сможете отправить его повторно без штрафа.' },
-      { key: 'passinsurance', title: '🛡️ Страховка по EGC Pass', price: 0, blockedBy: 'passInsuranceUsed', activeLabel: 'Уже взята в этом месяце', hideIf: s => !s.egcPass, description: 'Бесплатная страховка провала раз в месяц для подписчиков EGC Pass.' },
-      { key: 'extraslot', title: '📂 Доп. слот квеста 48ч', price: 3500, blockedBy: 'extraSlotActive', activeUntilField: 'extraSlotUntil', description: 'На 48 часов на один одновременный квест больше. Между взятием квестов всегда пауза 1 час: слот её не отменяет. Третий слот открывает только EGC Pass.' },
-      { key: 'cooldown', title: '⏱️ Снятие кулдауна', price: 3000, blockedBy: 'cooldownBypassActive', activeLabel: 'Ждёт квест с кулдауном', description: 'Снимает кулдаун для следующего квеста в любой игре. Применится автоматически при взятии квеста с кулдауном. Не снимает отдельный лимит «1 квест в час» между любыми квестами. Лимит: 2 раза в сутки, с EGC Pass — 4. Если ни на одном квесте нет кулдауна, купить нельзя; купленное и неиспользованное можно отменить с возвратом EXC.' },
+      { key: 'insurance', title: '🛡️ Страховка провала', price: 1500, blockedBy: 'insuranceActive', description: 'Повторная отправка отклонённого отчёта без штрафа.' },
+      { key: 'passinsurance', title: '🛡️ Страховка по EGC Pass', price: 0, blockedBy: 'passInsuranceUsed', activeLabel: 'Уже взята в этом месяце', hideIf: s => !s.egcPass, description: 'Бесплатно раз в месяц.' },
+      { key: 'extraslot', title: '📂 Доп. слот квеста 48ч', price: 3500, blockedBy: 'extraSlotActive', activeUntilField: 'extraSlotUntil', description: '+1 квест одновременно на 48ч. Пауза 1 час между квестами остаётся. 3-й слот — только с EGC Pass.' },
+      { key: 'cooldown', title: '⏱️ Снятие кулдауна', price: 3000, blockedBy: 'cooldownBypassActive', activeLabel: 'Ждёт квест с кулдауном', description: 'Сработает на следующем квесте с кулдауном, лимит «1 квест в час» остаётся. 2 в сутки (с Pass — 4). Без активного кулдауна не купить. Неиспользованное можно вернуть.' },
     ],
   },
   {
@@ -227,6 +227,115 @@ function Cs2CasesSection({ shopItems, onPurchased }) {
   );
 }
 
+// ── Скины CS2: плитки с фильтром по типу оружия, покупка в окне. Раздел появляется, только когда сервер отдаёт каталог /cs2-skins ──
+function Cs2SkinImage({ skinKey, className }) {
+  return <img className={className} src={`${import.meta.env.BASE_URL}skins/${skinKey}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />;
+}
+
+function Cs2SkinModal({ skin, shopItem, lastTradeUrl, onClose, onPurchased }) {
+  const [tradeUrl, setTradeUrl] = useState(lastTradeUrl || '');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [message, setMessage] = useState(null);
+
+  async function handleBuy(sponsor) {
+    if (!tradeUrl.trim()) { setMessage('Вставь ссылку обмена Steam в поле выше.'); return; }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await purchaseItem(shopItem.id, tradeUrl.trim(), sponsor);
+      setMessage(res.message);
+      if (res.success) { setDone(true); onPurchased(tradeUrl.trim()); }
+    } catch (err) {
+      setMessage(err?.response?.data?.message || 'Нет ответа. Сначала проверь «Мои заявки»: покупка могла пройти.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fund-modal-overlay" onClick={busy ? undefined : onClose}>
+      <div className="fund-modal cs2-modal" onClick={e => e.stopPropagation()}>
+        <Cs2SkinImage skinKey={skin.key} className="cs2-modal-img" />
+        <div className="fund-modal-title">{skin.name}</div>
+        <p className="fund-modal-text">
+          Состояние: {skin.wear}<br />
+          <b>{(shopItem?.effectivePrice ?? skin.priceExc).toLocaleString('ru-RU')} EXC</b>
+        </p>
+        {!shopItem ? (
+          <button className="quest-btn" disabled style={{ width: '100%', opacity: 0.6 }}>🔒 Скоро откроется</button>
+        ) : (
+          <>
+            {!done && (
+              <>
+                <div className="quest-section-title">Ссылка обмена Steam (Trade URL)</div>
+                <input type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" className="quest-text-input"
+                  value={tradeUrl} onChange={e => setTradeUrl(e.target.value)}
+                  placeholder="https://steamcommunity.com/tradeoffer/new/?partner=…" />
+                <p className="cs2-hint">Steam → Инвентарь → Предложения обмена. Нужны открытые профиль и инвентарь, мобильный аутентификатор, обмен без ограничений.</p>
+                <div className="cs2-warning">
+                  <b>⚠️ Прими обмен за 5 минут и не отменяй.</b><br />
+                  Иначе кейсы, скины и капсулы закроются на 30 дней, возможны ограничения Steam и маркетплейса.<br />
+                  Отменишь принятый: EXC не вернутся, Steam на 30 дней закроет обмены и отменит обмены за 7 дней.
+                </div>
+                {shopItem.statusNote && <div className="shop-status">{shopItem.statusNote}</div>}
+                <button className="quest-btn" disabled={busy || shopItem.locked} onClick={() => handleBuy(false)}>
+                  {busy ? 'Секунду...' : shopItem.locked ? 'Недоступно' : `Купить за ${shopItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
+                </button>
+                {shopItem.sponsorPrice > 0 && (
+                  <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={() => handleBuy(true)}>
+                    {busy ? 'Секунду...' : `Купить за ${shopItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH`}
+                  </button>
+                )}
+              </>
+            )}
+            {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
+          </>
+        )}
+        <button className="fund-modal-close" disabled={busy} onClick={onClose}>Закрыть</button>
+      </div>
+    </div>
+  );
+}
+
+function Cs2SkinsSection({ catalog, shopItems, onPurchased }) {
+  const [type, setType] = useState('all');
+  const [selected, setSelected] = useState(null);
+  const [usedTradeUrl, setUsedTradeUrl] = useState(null);
+
+  const shown = type === 'all' ? catalog.skins : catalog.skins.filter(s => s.type === type);
+  const itemFor = s => (s.itemId ? shopItems.find(i => i.id === s.itemId) : null);
+
+  return (
+    <div className="category-section">
+      <div className="category-header">CS2 · Скины</div>
+      <div className="cs2-types">
+        {[['all', 'Все'], ...Object.entries(catalog.types)].map(([key, label]) => (
+          <button key={key} type="button" className={`cs2-type ${type === key ? 'active' : ''}`} onClick={() => setType(key)}>{label}</button>
+        ))}
+      </div>
+      <div className="cs2-grid">
+        {shown.map(s => {
+          const [weapon, finish] = s.name.split(' | ');
+          return (
+            <button key={s.key} type="button" className="cs2-tile" onClick={() => setSelected(s)}>
+              <Cs2SkinImage skinKey={s.key} className="cs2-tile-img" />
+              <div className="cs2-tile-name">{finish || s.name}</div>
+              {finish && <div className="cs2-tile-weapon">{weapon}</div>}
+              <div className="cs2-tile-price">{(itemFor(s)?.effectivePrice ?? s.priceExc).toLocaleString('ru-RU')} EXC</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <Cs2SkinModal skin={selected} shopItem={itemFor(selected)} lastTradeUrl={usedTradeUrl ?? catalog.lastTradeUrl}
+          onClose={() => setSelected(null)} onPurchased={url => { setUsedTradeUrl(url); onPurchased(); }} />
+      )}
+    </div>
+  );
+}
+
 function ShopItemsView({ expanded, onToggle }) {
   const [items, setItems] = useState(null);
   const [stats, setStats] = useState(null);
@@ -236,6 +345,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const [donateGame, setDonateGame] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
   const [cs2Tab, setCs2Tab] = useState('steam');
+  const [skinCatalog, setSkinCatalog] = useState(null);
 
   function openGame(cat) {
     setActiveGame(cat);
@@ -256,6 +366,8 @@ function ShopItemsView({ expanded, onToggle }) {
   }
 
   useEffect(() => { reload(); }, []);
+  useEffect(() => { getCs2Skins().then(setSkinCatalog).catch(() => {}); }, []);
+  const hasSkins = skinCatalog?.skins?.length > 0;
 
   if (error) {
     return <div className="page-center error-msg">{error}</div>;
@@ -294,16 +406,8 @@ function ShopItemsView({ expanded, onToggle }) {
               <div className="fund-modal" onClick={e => e.stopPropagation()}>
                 <div className="fund-modal-title">📊 Состояние фонда</div>
                 <p className="fund-modal-text">
-                  Фонд клуба — это пул рублей, из которого выплачиваются награды игрокам.
-                </p>
-                <p className="fund-modal-text">
-                  <b>Текущее состояние: {stats.healthRatioPercent}%</b><br />
-                  Это соотношение реальных средств в фонде к общей сумме EXC у игроков.
-                  Чем ниже — тем выше цены в магазине: так клуб балансирует нагрузку на фонд.
-                </p>
-                <p className="fund-modal-text">
-                  При 100% все цены базовые. При снижении фонда цены растут пропорционально,
-                  чтобы поддерживать возможность выплат всем игрокам.
+                  <b>Сейчас: {stats.healthRatioPercent}%</b><br />
+                  Рубли фонда к сумме EXC у игроков. При 100% цены базовые, чем ниже — тем дороже.
                 </p>
                 <button className="fund-modal-close" onClick={() => setShowFundInfo(false)}>Понятно</button>
               </div>
@@ -335,7 +439,9 @@ function ShopItemsView({ expanded, onToggle }) {
           <div className="sg-grid">
             {Object.entries(grouped).map(([cat, list]) => {
               const meta = GAME_META[cat] || {};
-              const subtitle = meta.subtitle || (list.length ? `Товаров: ${list.length}` : '');
+              const subtitle = cat === 'CS2' && hasSkins
+                ? 'Скины · Кейсы · Пополнение Steam'
+                : meta.subtitle || (list.length ? `Товаров: ${list.length}` : '');
               return (
                 <button key={cat} type="button" className="sg-card" onClick={() => openGame(cat)}>
                   {meta.img
@@ -375,6 +481,7 @@ function ShopItemsView({ expanded, onToggle }) {
         <>
           <div className="view-toggle" style={{ margin: '12px 16px 0' }}>
             <button className={`view-tab ${cs2Tab === 'steam' ? 'active' : ''}`} onClick={() => setCs2Tab('steam')}>💳 Пополнение Steam</button>
+            {hasSkins && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>🔫 Скины</button>}
             <button className={`view-tab ${cs2Tab === 'cases' ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>📦 Кейсы</button>
           </div>
           {cs2Tab === 'steam' ? (
@@ -383,6 +490,8 @@ function ShopItemsView({ expanded, onToggle }) {
               {donateButton}
               {itemsList}
             </div>
+          ) : cs2Tab === 'skins' && hasSkins ? (
+            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} onPurchased={reload} />
           ) : (
             <Cs2CasesSection shopItems={items} onPurchased={reload} />
           )}
@@ -572,7 +681,7 @@ function GiftCard({ expanded, onToggle }) {
       </div>
       {expanded && (
         <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          <p className="shop-desc">Отправляет XP-буст на 24 часа другому игроку. Лимит: 2 подарка в сутки.</p>
+          <p className="shop-desc">XP-буст на 24ч другу. 2 в сутки.</p>
           <input
             type="text"
             className="quest-text-input"
@@ -653,7 +762,7 @@ const STARS_PRICE_FALLBACK = { AVATAR_FRAME: 35, PATRON_TITLE: 60, PERMANENT_SLO
 // игрока) — иконка/градиент/подпись для каждого раздела. Сами товары внутри разделов не изменились,
 // просто раньше все показывались одним длинным списком, теперь сначала выбор раздела, затем список.
 const SECTION_META = {
-  'Мои предметы': { icon: '🎒', gradient: 'teal', subtitle: 'Всё, что у вас есть: рамки, титулы, бусты, билеты' },
+  'Мои предметы': { icon: '🎒', gradient: 'teal', subtitle: 'Рамки, титулы, бусты, билеты' },
   'Бусты': { icon: '⚡', gradient: 'gold', subtitle: 'Временные ускорители XP и EXC' },
   'Квесты': { icon: '🎯', gradient: 'purple', subtitle: 'Страховка, доп. слот, снятие кулдауна' },
   'Кастомизация': { icon: '🎭', gradient: 'fire', subtitle: 'Рамки и титулы профиля' },
@@ -717,7 +826,7 @@ function MyItemsView({ state, profile, tickets }) {
       <div className="shop-card">
         <div className="shop-title">Активные усиления</div>
         {active.length === 0
-          ? <p className="shop-desc">Сейчас ничего не активно — загляните в разделы «Бусты» и «Квесты».</p>
+          ? <p className="shop-desc">Пока ничего.</p>
           : active.map(line => <p key={line} className="shop-desc">{line}</p>)}
       </div>
     </>
@@ -836,7 +945,7 @@ function PerksView({ expanded, onToggle }) {
                 itemType="PATRON_TITLE"
                 icon="💎"
                 title="Титул «Покровитель EGC»"
-                description="Эксклюзивный статус, недоступен за EXC — виден всем в клубе"
+                description="Виден всем. За EXC не купить."
                 price={prices.PATRON_TITLE}
                 successMessage="✅ Титул куплен и надет!"
                 onPurchased={reload}
@@ -849,7 +958,7 @@ function PerksView({ expanded, onToggle }) {
                 itemType="PERMANENT_SLOT"
                 icon="📂"
                 title="Доп. слот квеста — навсегда"
-                description="На 1 активный квест больше постоянно — обычно доступно только на 48ч за EXC"
+                description="+1 активный квест навсегда."
                 price={prices.PERMANENT_SLOT}
                 successMessage="✅ Слот куплен навсегда!"
                 onPurchased={reload}
@@ -889,7 +998,7 @@ function MyPurchasesView() {
   if (error) return <div className="page-center error-msg">{error}</div>;
   if (rewards === null) return <div className="page-center">Загрузка...</div>;
   if (rewards.length === 0) {
-    return <div className="page-center">📭 У вас пока нет заявок. Загляните в «Товары» и выберите награду.</div>;
+    return <div className="page-center">📭 Заявок пока нет.</div>;
   }
 
   return (

@@ -36,7 +36,7 @@ function AdSlotView({ label, remaining, dailyCap, busy, message, onClick }) {
           </button>
         ) : (
           <div className="quest-status quest-status-pending">
-            <i className="ti ti-circle-check"></i> Лимит показов на сегодня исчерпан. Возвращайтесь завтра.
+            <i className="ti ti-circle-check"></i> На сегодня всё. Ждём завтра.
           </div>
         )
       )}
@@ -81,7 +81,7 @@ function AdsgramSlot({ blockId, label, placement }) {
       setBusy(false);
     },
     onError: () => {
-      setMessage('Не удалось показать рекламу, попробуйте ещё раз позже.');
+      setMessage('Реклама не загрузилась. Попробуйте позже.');
       setBusy(false);
     },
   });

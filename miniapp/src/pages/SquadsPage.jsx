@@ -45,8 +45,8 @@ function SquadGoal({ squad }) {
           </div>
           <p className="shop-desc" style={{ marginTop: 4, opacity: 0.8 }}>
             {squad.goalReached
-              ? `✅ Цель выполнена! В понедельник каждый участник с квестом получит +${squad.goalBonus} EXC`
-              : `🎁 Выполните цель — каждый участник с квестом получит +${squad.goalBonus} EXC в понедельник`}
+              ? `✅ Готово! В понедельник +${squad.goalBonus} EXC каждому с квестом`
+              : `🎁 Приз: +${squad.goalBonus} EXC в понедельник каждому с квестом`}
           </p>
         </>
       ) : (
@@ -103,7 +103,7 @@ function SquadCatalog({ onChanged, hasSquad, onOpen }) {
         value={query} onChange={e => setQuery(e.target.value)} maxLength={30} />
       {entries === null ? <p className="shop-desc">Загрузка...</p>
         : entries.length === 0 ? (
-          <p className="shop-desc">{query.trim() ? 'Ничего не найдено — попробуй другое название.' : 'Отрядов пока нет — создай свой, и он сразу появится здесь.'}</p>
+          <p className="shop-desc">{query.trim() ? 'Не найдено.' : 'Отрядов пока нет. Создай свой.'}</p>
         ) : (
           <div className="category-section" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {entries.map(e => (
@@ -313,7 +313,7 @@ function NoSquadView({ onChanged }) {
     <>
       <div className="ref-link-card" style={{ margin: '12px 16px', textAlign: 'center' }}>
         <div className="ref-link-label">⚔️ Ты не состоишь в отряде</div>
-        <p className="shop-desc">Вступи в открытый отряд из каталога, создай свой или войди по коду приглашения. От 3 участников у отряда появляется командная цель недели с наградой.</p>
+        <p className="shop-desc">Вступи, создай или войди по коду. От 3 участников — цель недели с наградой.</p>
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button className="quest-btn" style={{ flex: 1 }} onClick={() => setMode('create')}>➕ Создать</button>
           <button className="quest-btn quest-btn-secondary" style={{ flex: 1 }} onClick={() => setMode('join')}>🔗 По коду</button>

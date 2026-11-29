@@ -15926,7 +15926,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (ru.gamebot.platform.service.Cs2SkinCatalog.GROUP.equals(reward.getPurchaseGroup())) {
             // жёсткий замок (25.11.2026, владелец): пока нет отзыва о прошлом выданном скине, следующий не купить; считаем покупки с даты запуска замка
             List<RewardRequest> unreviewed = rewardRequestRepository.findIssuedWithoutReview(user,
-                    ru.gamebot.platform.service.Cs2SkinCatalog.GROUP, LocalDateTime.of(2026, 11, 25, 0, 0));
+                    ru.gamebot.platform.service.Cs2SkinCatalog.GROUP, ru.gamebot.platform.service.RewardService.SKIN_REVIEW_LOCK_SINCE);
             if (!unreviewed.isEmpty()) {
                 answerSilently(callbackQuery.getId());
                 sendSkinReviewGate(user, unreviewed.get(0));

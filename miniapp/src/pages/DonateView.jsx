@@ -39,7 +39,7 @@ function PackageCard({ pkg, egcPass, coins, tagLinked, expanded, onToggle, onDon
       if (method === 'STARS') {
         const status = await openStarsInvoice(res.invoiceUrl);
         if (status === 'paid') {
-          setMessage('Оплата прошла! Заявка создана — оплата уже подтверждена, зачислим в ближайшее время. Детали пришлёт бот.');
+          setMessage('Оплата прошла! Скоро зачислим, детали пришлёт бот.');
           setMessageOk(true);
           onDone?.();
         } else if (status === 'failed') {
@@ -81,11 +81,11 @@ function PackageCard({ pkg, egcPass, coins, tagLinked, expanded, onToggle, onDon
       {expanded && (
         <div className="shop-detail" onClick={e => e.stopPropagation()}>
           {!tagLinked ? (
-            <p className="shop-desc">Сначала укажите логин или привяжите тег игры (кнопка выше).</p>
+            <p className="shop-desc">Сначала укажите логин или тег (кнопка выше).</p>
           ) : (
             <>
               <p className="shop-desc">
-                Оплатите звёздами Telegram прямо здесь. {pkg.excStars > 0 && coins >= pkg.excPrice ? 'Скидку за EXC и оплату рублями через менеджера оформите в боте (раздел «Магазин» → донат).' : 'Оплата рублями через менеджера — в боте (раздел «Магазин» → донат).'}
+                {pkg.excStars > 0 && coins >= pkg.excPrice ? 'Скидка за EXC и оплата рублями — в боте: «Магазин» → донат.' : 'Оплата рублями — в боте: «Магазин» → донат.'}
               </p>
               <button className="quest-btn" disabled={busy} onClick={() => buy('STARS')}>
                 ⭐ Оплатить {pkg.starsPrice.toLocaleString('ru-RU')} ⭐
@@ -149,21 +149,20 @@ export default function DonateView({ gameKey, onBack }) {
       <div className="category-header">💰 Донат {game.name}</div>
 
       {game.gameKey === 'steam_topup' && (
-        <p className="shop-desc">Пополнение работает только для аккаунтов Steam из стран: Россия, Беларусь, Казахстан, Узбекистан, Армения, Киргизия, Молдова, Таджикистан, Туркменистан. Нужен только логин Steam (не ник и не email), пароль не нужен.</p>
+        <p className="shop-desc">Только Steam из стран: RU, BY, KZ, UZ, AM, KG, MD, TJ, TM. Нужен логин (не ник и не email), без пароля.</p>
       )}
       {game.tagLinked ? (
         <p className="shop-desc">{game.gameKey === 'steam_topup' ? 'Зачисление на логин Steam' : 'Зачисление на аккаунт'} <b>{game.tag}</b>.</p>
       ) : (
         <div className="shop-card" style={{ marginBottom: 12 }}>
-          <p className="shop-desc">{game.gameKey === 'steam_topup' ? '🎮 Чтобы купить, сначала укажите логин Steam — это делается один раз в боте.' : `🏷️ Чтобы купить, сначала привяжите тег ${game.name} — это делается один раз в боте.`}</p>
-          <button className="quest-btn" onClick={() => openBotForTag(game.tagStartParam)}>{game.gameKey === 'steam_topup' ? '🎮 Открыть бота и указать логин' : '🏷️ Открыть бота и привязать тег'}</button>
+          <p className="shop-desc">{game.gameKey === 'steam_topup' ? '🎮 Один раз укажите логин Steam в боте.' : `🏷️ Один раз привяжите тег ${game.name} в боте.`}</p>
+          <button className="quest-btn" onClick={() => openBotForTag(game.tagStartParam)}>{game.gameKey === 'steam_topup' ? '🎮 Указать логин' : '🏷️ Привязать тег'}</button>
         </div>
       )}
 
       {catalog.egcPass && <p className="shop-desc">⭐ У вас EGC Pass — цены ниже, без наценки клуба.</p>}
-      <p className="shop-desc">После выбора позиции покажем скидку за EXC, если хватает токенов. За покупку — бонус XP.</p>
-      <p className="shop-desc">💬 Возможна оплата рублями, уточняйте у менеджера</p>
-      <p className="shop-desc">⚠️ Заявка обрабатывается вручную, зачисление может занять время.</p>
+      <p className="shop-desc">Скидка за EXC — внутри позиции. За покупку бонус XP.</p>
+      <p className="shop-desc">⚠️ Зачисляем вручную, не мгновенно.</p>
       <p className="shop-desc">⚠️ <b>Важно перед покупкой:</b> {catalog.warning}</p>
 
       {hasBoth && (

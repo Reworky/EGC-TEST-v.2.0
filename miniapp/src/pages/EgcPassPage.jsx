@@ -47,8 +47,7 @@ export default function EgcPassPage() {
           <div className="ref-link-card">
             <div className="ref-link-label">🎫 Прежний Battle Pass</div>
             <p className="shop-desc">
-              Куплен за EXC до объединения с EGC Pass — действует до {legacyPass.passActiveUntil}, его XP-буст и значок
-              сохраняются до конца срока. Новые Battle Pass не продаются: его перки теперь входят в EGC Pass.
+              Действует до {legacyPass.passActiveUntil}. Новые не продаются: всё в EGC Pass.
             </p>
           </div>
         </div>

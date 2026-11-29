@@ -36,7 +36,7 @@ function weeklyLimitText(q, d) {
   const already = done != null
     ? `${done} ${pluralQuests(done)}`
     : `${limit}+ ${pluralQuests(limit)}`;
-  return `⚠️ Награда EXC снижена вдвое: за последние 7 дней вы уже выполнили ${already} такого типа (полная награда — за первые ${limit}). Вернётся к полной, когда самые старые из них выйдут из 7-дневного окна.`;
+  return `⚠️ EXC ×½: за 7 дней выполнено ${already}, полная награда — за первые ${limit}.`;
 }
 
 function openUrl(url) {
@@ -207,9 +207,9 @@ function renderTextWithLinks(text) {
 function GoPlayHint({ gameName, auto }) {
   return (
     <div className="quest-go-hint">
-      <div className="quest-go-hint-title">🎮 Теперь заходите в игру{gameName ? ` «${gameName}»` : ''} и выполняйте задание</div>
+      <div className="quest-go-hint-title">🎮 Играйте{gameName ? ` в «${gameName}»` : ''}</div>
       <div className="quest-go-hint-text">
-        {auto ? 'Прогресс засчитается сам, вернётесь сюда за наградой.' : 'Когда закончите, возвращайтесь сюда и отправьте отчёт.'}
+        {auto ? 'Прогресс засчитается сам.' : 'Потом отправьте отчёт здесь.'}
       </div>
     </div>
   );
@@ -392,7 +392,7 @@ function QuestActions({ quest, detail, onChanged }) {
       return (
         <div>
           {seatsLine}
-          <div className="quest-status quest-status-pending">😔 Квест закрыт — места заняты. Спонсор оплатил ограниченное число подписчиков.</div>
+          <div className="quest-status quest-status-pending">😔 Мест больше нет.</div>
         </div>
       );
     }
@@ -401,8 +401,8 @@ function QuestActions({ quest, detail, onChanged }) {
         <div className="quest-submit-form">
           {seatsLine}
           <div className="quest-go-hint">
-            <div className="quest-go-hint-title">📢 Подпишитесь на канал и вернитесь сюда</div>
-            <div className="quest-go-hint-text">Нажмите «Я подписался» — подписку проверим сами и сразу начислим награду.</div>
+            <div className="quest-go-hint-title">📢 Подпишитесь на канал</div>
+            <div className="quest-go-hint-text">Потом «Я подписался» — награда сразу.</div>
           </div>
           {detail.channelUrl && (
             <button className="quest-btn quest-btn-outline" disabled={busy} onClick={() => openChannel(detail.channelUrl)}>
@@ -427,14 +427,12 @@ function QuestActions({ quest, detail, onChanged }) {
           <div className="quest-go-hint">
             <div className="quest-go-hint-title">🚀 Квест взят!</div>
             <div className="quest-go-hint-text">
-              <p><b>Что нужно сделать:</b></p>
               {detail.partnerApplyUrl ? (
-                <p>1️⃣ Нажми «Оформить карту»: откроется страница с онлайн-заявкой.{detail.partnerApplyHint ? ` ${detail.partnerApplyHint}` : ''}</p>
+                <p>1️⃣ «Оформить карту» → заявка.{detail.partnerApplyHint ? ` ${detail.partnerApplyHint}` : ''}</p>
               ) : (
-                <p>1️⃣ Нажми «Начать выполнять квест»: менеджер пришлёт ссылку для оформления.</p>
+                <p>1️⃣ Менеджер пришлёт ссылку.</p>
               )}
-              <p>2️⃣ Когда выполнишь условия квеста, останется только ждать: награда придёт автоматически после одобрения банком.</p>
-              {detail.partnerApplyUrl && <p>Если что-то непонятно, напиши менеджеру.</p>}
+              <p>2️⃣ Выполни условия. Награда придёт сама после одобрения банком.</p>
             </div>
           </div>
           {detail.partnerApplyUrl && (
@@ -451,7 +449,7 @@ function QuestActions({ quest, detail, onChanged }) {
     if (status === 'APPROVED') {
       return (
         <div>
-          <div className="quest-status quest-status-approved"><i className="ti ti-circle-check"></i> Квест засчитан. Когда банк выплатит бонус, напиши менеджеру: он проверит и выдаст награду.</div>
+          <div className="quest-status quest-status-approved"><i className="ti ti-circle-check"></i> Засчитано. Когда банк выплатит бонус, напиши менеджеру за наградой.</div>
           {detail.partnerManagerUrl && (
             <button className="quest-btn quest-btn-outline" style={{ marginTop: 8 }} onClick={() => openChannel(detail.partnerManagerUrl)}>💬 Написать менеджеру</button>
           )}
@@ -461,7 +459,7 @@ function QuestActions({ quest, detail, onChanged }) {
     if (status === 'REJECTED') {
       return (
         <div>
-          <div className="quest-status quest-status-pending">❌ Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}. Если считаешь это ошибкой, напиши менеджеру.</div>
+          <div className="quest-status quest-status-pending">❌ Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}. Ошибка? Напиши менеджеру.</div>
           {detail.partnerManagerUrl && (
             <button className="quest-btn quest-btn-outline" style={{ marginTop: 8 }} onClick={() => openChannel(detail.partnerManagerUrl)}>💬 Написать менеджеру</button>
           )}
@@ -481,8 +479,8 @@ function QuestActions({ quest, detail, onChanged }) {
 
   if (status === 'APPROVED') {
     const note = detail.repeatableNoCooldownEligible
-      ? 'Засчитано! Награда за следующее прохождение сегодня — меньше, завтра снова полная.'
-      : 'Выполнен и оплачен. Когда закончится кулдаун на повтор — можно пройти ещё раз.';
+      ? 'Засчитано! Повтор сегодня дешевле, завтра — полная награда.'
+      : 'Оплачено. Повтор — после кулдауна.';
     return (
       <div>
         <div className="quest-status quest-status-approved" style={{ marginBottom: 8 }}>
@@ -501,7 +499,7 @@ function QuestActions({ quest, detail, onChanged }) {
   }
 
   if (detail.externalAutoApprove && status === 'DRAFT') {
-    return <div className="quest-status quest-status-pending"><i className="ti ti-clock"></i> Ждём подтверждения от партнёра — отчёт отправлять не нужно</div>;
+    return <div className="quest-status quest-status-pending"><i className="ti ti-clock"></i> Ждём партнёра, отчёт не нужен</div>;
   }
 
   if (detail.brawlAutoVerify && status === 'DRAFT') {
@@ -513,7 +511,7 @@ function QuestActions({ quest, detail, onChanged }) {
         <>
         <GoPlayHint gameName={detail.gameName} auto />
         <div className="quest-status quest-status-pending">
-          <div><i className="ti ti-clock"></i> Прогресс отслеживается автоматически по вашему аккаунту {detail.gameName}</div>
+          <div><i className="ti ti-clock"></i> Считаем прогресс в {detail.gameName}</div>
           <div className="quest-progress-track">
             <div className="quest-progress-fill" style={{ width: pct + '%' }} />
             {/* Ступени как в боте (QuestProgressNotifier): половина пути и последний шаг; только для целей от 5 */}
@@ -536,7 +534,7 @@ function QuestActions({ quest, detail, onChanged }) {
       <>
       <GoPlayHint gameName={detail.gameName} auto />
       <div className="quest-status quest-status-pending">
-        <i className="ti ti-clock"></i> Прогресс отслеживается автоматически по вашему аккаунту {detail.gameName} — идёт первый замер…
+        <i className="ti ti-clock"></i> Первый замер в {detail.gameName}…
       </div>
       </>
     );
@@ -692,7 +690,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
               {(details[q.id]?.description ?? q.description)
                 ? renderTextWithLinks(details[q.id]?.description ?? q.description)
                 : simplifyAutoInstruction(details[q.id]?.instruction)}{' '}
-              Прогресс засчитывается сам, ничего отправлять не нужно.
+              Отчёт не нужен.
             </p>
           ) : (q.sponsored || details[q.id]?.sponsored) ? (
             <>
@@ -732,14 +730,14 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
                 🖥 Скачать баннер: горизонтальный
               </a>
               <p className="quest-desc" style={{ marginTop: 6 }}>
-                Условия обычного баннера: с 6-й секунды на все 10 секунд, целиком, без обрезки и ускорения.
+                Обычный: с 6-й секунды, все 10 сек, без обрезки и ускорения.
               </p>
               <a className="quest-btn" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 8 }}
                 href="/ugc/egc-banner-case.mp4" download="EGC-banner-case.mp4" target="_blank" rel="noopener noreferrer">
                 🎁 Скачать баннер: «Кейс» с сундуком
               </a>
               <p className="quest-desc" style={{ marginTop: 6 }}>
-                {'❗️ Свои условия: «Кейс» стоит на экране весь ролик, на видном месте сверху или снизу. Баннер длится 11 секунд: ставь копии подряд до конца ролика.\nЗелёный фон убирается в CapCut: «Оверлей» → «Добавить оверлей» → выдели баннер → «Удалить фон» → «Хромакей».'}
+                {'❗️ «Кейс»: весь ролик, на виду сверху или снизу. Длится 11 сек — ставь копии подряд.\nФон в CapCut: «Оверлей» → «Удалить фон» → «Хромакей».'}
               </p>
             </>
           )}
@@ -969,20 +967,9 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="sponsor-title">💼 Спонсорские квесты</div>
               {sponsorOverview.prizeRub > 0 && (
                 <div className="sponsor-prize">
-                  🎁 Выполняй квесты и забирай награды: деньги в рублях и скины CS2 в Steam.
-                  <div className="sponsor-prize-note">Каждый квест доступен один раз на аккаунт.</div>
+                  🎁 Рубли и скины CS2. Каждый квест — 1 раз.
                 </div>
               )}
-              <div className="sponsor-intro">
-                🤝 Деньги спонсоров идут в фонд выплат, а от его размера зависит курс вывода для всех игроков.
-                <details style={{ marginTop: 6 }}>
-                  <summary style={{ cursor: 'pointer' }}>Подробнее</summary>
-                  <div style={{ marginTop: 6 }}>
-                    Спонсоры — одна из причин, по которой проект работает и платит вам реальные деньги. Чем лояльнее вы относитесь к таким квестам, тем стабильнее проект может выплачивать вам дальше. Чаще заглядывайте сюда и выполняйте задания: чем больше спонсоров мы привлечём вместе, тем выгоднее будет курс.
-                  </div>
-                </details>
-              </div>
-              <div className="sponsor-pick">Выберите тип задания:</div>
               {sponsorOverview.categories.map(c => (
                 <button key={c.key} className="sponsor-cat-btn" onClick={() => setSponsorCategory(c.key)}>
                   {c.label} · {c.count}
@@ -997,7 +984,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             <div className="category-section">
               <button className="sponsor-back" onClick={() => setSponsorCategory(null)}>← Разделы</button>
               <div className="sponsor-title">🤝 Экси рекомендует</div>
-              <div className="sponsor-prize-note" style={{ marginBottom: 10 }}>Это не квесты: EXC за такие переходы не начисляются. Экси просто показывает то, что нашёл за пределами игр клуба.</div>
+              <div className="sponsor-prize-note" style={{ marginBottom: 10 }}>Не квесты: EXC не начисляются.</div>
               {sponsorOverview.picks.map(p => (
                 <div key={p.key} className="quest-card" style={{ cursor: 'default' }}>
                   <div className="quest-title">🎮 {p.title}</div>
@@ -1146,8 +1133,8 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
         {kindToggle}
         <div className="page-center">
           📭 {kind === 'sponsored'
-            ? 'У вас нет спонсорских квестов в работе. Откройте «Все квесты» → «Спонсоры» и возьмите первое задание.'
-            : 'У вас нет игровых квестов в работе. Откройте «Все квесты» и возьмите первое задание.'}
+            ? 'Пусто. Возьмите: «Все квесты» → «Спонсоры».'
+            : 'Пусто. Возьмите квест во «Все квесты».'}
         </div>
       </div>
     );
@@ -1291,7 +1278,7 @@ function TournamentView() {
         </p>
         {(isReg || isActive) && (
           <p className="quest-desc" style={{ margin: '0 0 8px' }}>
-            {isActive ? '🔥 Турнир идёт! Выполняйте квесты — побеждает тот, кто выполнит больше всего.' : '📋 Идёт регистрация!'}<br />
+            {isActive ? '🔥 Идёт турнир: больше всех квестов — победа.' : '📋 Идёт регистрация!'}<br />
             🥇 1 место — 60% призового фонда<br />
             🥈-🥉 2–10 места — остаток фонда поровну
           </p>
