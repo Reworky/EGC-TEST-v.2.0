@@ -80,13 +80,10 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
     <div className="shop-card" onClick={() => onToggle(pkg.key)}>
       <div className="shop-top">
         <div className="shop-title">{pkg.label}</div>
-        <div className="shop-price">{pkg.starsPrice.toLocaleString('ru-RU')} ⭐</div>
       </div>
-      <div className="shop-status">+{pkg.xpBonus.toLocaleString()} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</div>
-      {discount > 0 && <div className="shop-status">Со скидкой за EXC: {discount}%</div>}
-      {excItem && <div className="shop-status">Целиком за EXC: {excItem.effectivePrice.toLocaleString('ru-RU')} EXC</div>}
       {expanded && (
         <div className="shop-detail" onClick={e => e.stopPropagation()}>
+          <p className="shop-desc">+{pkg.xpBonus.toLocaleString()} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</p>
           {!tagLinked ? (
             <p className="shop-desc">Сначала укажите логин или тег (кнопка выше).</p>
           ) : (

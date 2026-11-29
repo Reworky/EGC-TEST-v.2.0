@@ -14871,10 +14871,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean passActive = sinkShopService.isEgcPassActive(user);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (GemPurchaseService.GemPackage pkg : passes) {
-            long price = gemPurchasePriceFor(user, pkg);
-            // 29.11.2026 (владелец): цен в рублях в боте нет; способы оплаты - в карточке пропуска
+            // 29.11.2026 (владелец): в списке только название товара, без цен - способы оплаты и цены в карточке пропуска
             rows.add(List.of(keyboardFactory.callback(
-                    pkg.displayLabel() + ": " + gemPurchaseStarsPrice(price) + " ⭐",
+                    pkg.displayLabel(),
                     "gemdonate:pkg:" + gameKey + ":" + pkg.key())));
         }
         rows.add(List.of(
@@ -31396,10 +31395,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean passActive = sinkShopService.isEgcPassActive(user);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (GemPurchaseService.GemPackage pkg : currency) {
-            long price = gemPurchasePriceFor(user, pkg);
-            // 29.11.2026 (владелец): цен в рублях в боте нет; способы оплаты - в карточке пакета
+            // 29.11.2026 (владелец): в списке только название товара, без цен - способы оплаты и цены в карточке пакета
             rows.add(List.of(keyboardFactory.callback(
-                    pkg.displayLabel() + ": " + gemPurchaseStarsPrice(price) + " ⭐",
+                    pkg.displayLabel(),
                     "gemdonate:pkg:" + gameKey + ":" + pkg.key())));
         }
         rows.add(List.of(
