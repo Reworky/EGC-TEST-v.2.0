@@ -227,9 +227,10 @@ public class ShopLimitService {
                 long missed = 0;
                 for (String autoGroup : Cs2CaseAutoIssueService.AUTO_GROUPS) {
                     missed += rewardRequestRepository.countRejectedWithMarkerSince(user, autoGroup, marker, since);
+                    missed += rewardRequestRepository.countApprovedWithMarkerSince(user, autoGroup, Cs2CaseAutoIssueService.REVERSED_MARKER + "%", since);
                 }
                 if (missed > 0) {
-                    throw new IllegalArgumentException("🚫 Кейсы, скины и капсулы временно недоступны: прошлый обмен не был принят вовремя. Доступно через 30 дней после него; если это ошибка, напишите в поддержку.");
+                    throw new IllegalArgumentException("🚫 Кейсы, скины и капсулы временно недоступны: прошлый обмен не был принят вовремя или был отменён. Доступно через 30 дней после той покупки; если это ошибка, напишите в поддержку.");
                 }
             }
             case "avatar_frame" -> {

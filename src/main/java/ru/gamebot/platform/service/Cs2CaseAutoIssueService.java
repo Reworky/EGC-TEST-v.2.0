@@ -58,6 +58,11 @@ public class Cs2CaseAutoIssueService {
 
     /** Метка в комментарии отклонённой заявки: обмен не принят игроком вовремя (ShopLimitService закрывает такому игроку кейсы на 30 дней). */
     public static final String NOT_ACCEPTED_MARKER = "[кейс не принят]";
+    /** Метка в комментарии ВЫДАННОЙ заявки: получатель отменил уже принятый обмен (тот же 30-дневный блок, EXC не возвращаются; решение владельца 29.11.2026). */
+    public static final String REVERSED_MARKER = "[кейс отменён получателем]";
+    /** Сколько выданных заявок проверяем за один проход наблюдения за отменами; остальные - в следующий проход по кругу. */
+    private static final int MAX_REVERSAL_CHECKS = 40;
+    private int reversalCursor = 0;
     /** Сколько непринятых обменов подряд отключают автовыдачу (защита аккаунта: штрафы за чужие пропуски ложатся на нас). */
     private static final int PAUSE_AFTER_MISSED = 3;
     private final AtomicInteger missedInRow = new AtomicInteger();
@@ -257,36 +262,71 @@ public class Cs2CaseAutoIssueService {
         }
     }
 
-    /** Наблюдение за отменой обмена продавцом (политика Steam: до 7 дней): раз в полчаса смотрим выданные автовыдачей кейсы за 7 дней; отмена - алерт админам. */
+    /** Наблюдение за отменой уже принятого обмена (в Steam на это до 7 дней): раз в полчаса смотрим выданные автовыдачей предметы за 8 дней.
+     *  Отменил получатель (causer = buyer) - 30-дневный блок, EXC не возвращаются; продавец или виновник неясен - только алерт на ручную проверку. */
     @Scheduled(fixedDelay = 30 * 60 * 1000L, initialDelay = 5 * 60 * 1000L)
     public void watchReversals() {
         if (!isActive()) return;
-        LocalDateTime since7 = LocalDateTime.now().minusDays(7);
+        LocalDateTime since = LocalDateTime.now().minusDays(8); // 7 дней окна отмены + сутки запаса: обмен принимают позже даты заявки
         List<Long> ids = new java.util.ArrayList<>();
         for (String group : AUTO_GROUPS) {
-            ids.addAll(requestRepository.findApprovedIdsSince(group, since7));
+            ids.addAll(requestRepository.findApprovedIdsSince(group, since));
         }
-        int checked = 0;
-        for (Long id : ids) {
-            if (checked >= 40 || alerted.contains(-id)) continue;
+        ids.removeIf(id -> alerted.contains(-id));
+        int total = ids.size();
+        int limit = Math.min(MAX_REVERSAL_CHECKS, total);
+        for (int i = 0; i < limit; i++) {
+            Long id = ids.get(Math.floorMod(reversalCursor + i, total));
             try {
-                JsonNode info = call("get-buy-info-by-custom-id", Map.of("custom_id", "egc-" + id));
-                checked++;
-                if (info == null || !info.path("success").asBoolean(false)) continue; // ручная выдача или нет связи
-                JsonNode data = info.path("data");
-                JsonNode refund = data.path("refund");
-                boolean cancelled = !data.path("cancellation_reason").isNull() && !data.path("cancellation_reason").asText("").isEmpty();
-                boolean reversed = data.path("stage").asInt(0) == 5 || cancelled || (refund.isObject() && refund.size() > 0);
-                if (reversed && alerted.add(-id)) {
-                    Snap s = snapshot(id);
-                    alertAdmins("⚠️ Возможна отмена обмена продавцом по заявке М-" + (s == null ? id : s.displayId())
-                            + (s == null ? "" : " (" + escape(s.title()) + ", " + escape(s.nick()) + ")")
-                            + ": заявка у нас закрыта и EXC списаны, а на маркетплейсе обмен выглядит отменённым. Проверьте на market.csgo.com, игрок мог остаться без кейса.");
-                }
+                checkReversal(id);
             } catch (Exception e) {
                 log.warn("[Cs2CaseAutoIssue] reversal watch failed for request {}", id, e);
             }
         }
+        reversalCursor = total == 0 ? 0 : Math.floorMod(reversalCursor + limit, total);
+    }
+
+    private void checkReversal(Long id) {
+        JsonNode info = call("get-buy-info-by-custom-id", Map.of("custom_id", "egc-" + id));
+        if (info == null || !info.path("success").asBoolean(false)) return; // ручная выдача или нет связи
+        JsonNode data = info.path("data");
+        JsonNode refund = data.path("refund");
+        String cancellation = data.path("cancellation_reason").isNull() ? "" : data.path("cancellation_reason").asText("");
+        String causer = data.path("causer").isNull() ? "" : data.path("causer").asText("");
+        boolean reversed = data.path("stage").asInt(0) == 5 || !cancellation.isEmpty() || (refund.isObject() && refund.size() > 0);
+        if (!reversed) return;
+        log.info("[Cs2CaseAutoIssue] reversal for request {}: {}", id, data); // сырой ответ маркетплейса (ключа в нём нет)
+        Snap s = snapshot(id);
+        if (s == null) return;
+        String head = "заявке М-" + s.displayId() + " (" + escape(s.title()) + ", " + escape(s.nick()) + ", " + s.telegramId() + ")";
+        String why = " (causer '" + escape(causer) + "', причина '" + escape(cancellation) + "')";
+        if (!"buyer".equalsIgnoreCase(causer)) {
+            if (alerted.add(-id)) {
+                alertAdmins("⚠️ Отменён уже выданный обмен по " + head + why + ". Получатель виновником не указан, поэтому блока нет: "
+                        + "заявка у нас закрыта и EXC списаны. Проверьте на market.csgo.com, игрок мог остаться без предмета.");
+            }
+            return;
+        }
+        boolean marked;
+        try {
+            marked = rewardService.markRecipientReversal(id, REVERSED_MARKER);
+        } catch (Exception e) {
+            log.error("[Cs2CaseAutoIssue] reversal block failed for request {}", id, e);
+            alertAdmins("⚠️ Получатель отменил обмен по " + head + ", но поставить 30-дневный блок не получилось: " + escape(String.valueOf(e.getMessage()))
+                    + ". Следующая попытка - в ближайший проход.");
+            return;
+        }
+        alerted.add(-id);
+        if (!marked) return; // метка уже стоит (проход после перезапуска) или заявка не в статусе «выдана»
+        bot.caseAutoNotify(s.telegramId(), "⚠️ <b>Обмен отменён после получения</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n\n"
+                + "По данным маркетплейса, обмен отменён с вашей стороны.\n\n"
+                + "🪙 EXC за эту покупку не возвращаются.\n"
+                + "⏳ Кейсы, скины и капсулы будут недоступны 30 дней с даты этой покупки.\n\n"
+                + "Если это ошибка, напишите в поддержку.", null);
+        double paidRub = data.path("paid").asDouble(0);
+        alertAdmins("🚫 <b>Получатель отменил принятый обмен</b> по " + head + why + ".\n\n"
+                + "Игроку поставлен блок на кейсы, скины и капсулы, " + fmtExc(s.paidExc()) + " EXC не возвращены."
+                + (paidRub > 0 ? "\nМаркетплейс должен удержать 25% закупки: около " + Math.round(paidRub * 25) / 100.0 + " ₽ из " + paidRub + " ₽, остальное вернётся на баланс после финализации." : ""));
     }
 
     private void complete(Snap s, double paidRub, int stage) {
@@ -297,7 +337,10 @@ public class Cs2CaseAutoIssueService {
         }
         missedInRow.set(0);
         String player = "✅ <b>" + noun(s) + " у вас!</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n"
-                + "🪙 Списано: <b>" + fmtExc(s.paidExc()) + " EXC</b>\n\nПриятного открытия 🎉\nЧто-то не так? Напишите в поддержку.";
+                + "🪙 Списано: <b>" + fmtExc(s.paidExc()) + " EXC</b>\n\n"
+                + "⚠️ <b>Не отменяйте принятый обмен в Steam.</b> Иначе EXC не вернутся, бот закроет кейсы, скины и капсулы на 30 дней, "
+                + "а Steam заблокирует вам обмены на 30 дней и отменит обмены за 7 дней.\n\n"
+                + "Приятного открытия 🎉\nЧто-то не так? Напишите в поддержку.";
         String admin = "✅ <b>Закрыта выплата (автовыдача CS2)</b>\n\nЗаявка М-" + s.displayId() + " · " + escape(s.title()) + "\n"
                 + "👤 " + escape(s.nick()) + " (" + s.telegramId() + ")\n"
                 + "🪙 Списано: " + fmtExc(s.paidExc()) + " EXC" + (paidRub > 0 ? " · закупка на маркетплейсе: " + paidRub + " ₽" : "")

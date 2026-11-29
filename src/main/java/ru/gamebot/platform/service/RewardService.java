@@ -816,6 +816,21 @@ public class RewardService {
         return req.getCreatedAt() == null || java.time.YearMonth.from(req.getCreatedAt()).equals(java.time.YearMonth.now());
     }
 
+    /** Получатель отменил уже принятый обмен CS2: ставим метку в комментарий выданной заявки (по ней ShopLimitService держит 30-дневный блок).
+     *  Статус и EXC не меняются. false - метка уже стоит, блок снят вручную или заявка не в статусе «выдана». */
+    @Transactional
+    public boolean markRecipientReversal(Long requestId, String marker) {
+        RewardRequest req = lockAndGet(requestId);
+        String old = req.getAdminComment() == null ? "" : req.getAdminComment();
+        if (req.getStatus() != RewardRequestStatus.APPROVED || old.startsWith(marker) || old.startsWith("[блок снят вручную]")) {
+            return false;
+        }
+        String comment = old.isEmpty() ? marker : marker + " " + old;
+        req.setAdminComment(comment.length() > 255 ? comment.substring(0, 255) : comment);
+        rewardRequestRepository.save(req);
+        return true;
+    }
+
     @Transactional
     public RewardRequest rejectRequest(Long requestId, String comment) {
         RewardRequest req = lockAndGet(requestId);
