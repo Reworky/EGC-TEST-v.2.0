@@ -13,4 +13,8 @@ public class ClubStatsDto {
     private String topGame;
     private int healthRatioPercent;
     private long payoutPoolRub;
+    /** Раздел «Сколько зарабатывают в клубе»: 0 - не показывать. */
+    private long earnRegularMedianExc;
+    private long earnRegularTopExc;
+    private long sponsorPrizeRub;
 }

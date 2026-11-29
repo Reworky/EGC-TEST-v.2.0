@@ -33,6 +33,11 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
             + "GROUP BY t.user.id ORDER BY SUM(t.amount) DESC")
     List<Object[]> findReferralEarningsRankingBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** Игровые начисления незаблокированных игроков с момента since: [userId, сумма, дата]. Дни и суммы по игрокам считает ClubEarningsService. */
+    @Query("SELECT t.user.id, t.amount, t.createdAt FROM ExcTransaction t WHERE t.amount > 0 AND t.sponsor = false AND t.createdAt >= :since "
+            + "AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'WELCOME_BONUS') AND t.user.blocked = false")
+    List<Object[]> findGameEarningRows(@Param("since") LocalDateTime since);
+
     // ── Экономика рефералки (2026-09-09): тип REFERRAL смешивает два разных начисления рефереру —
     // разовый бонус "+300 EXC за приглашение" (description "Реферальный бонус за приглашение: ...")
     // и еженедельный ручеёк "10% с квеста реферала" (description "N% с квеста реферала ..."). Для
