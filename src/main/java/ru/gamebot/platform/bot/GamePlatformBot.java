@@ -15576,13 +15576,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendCs2Menu(AppUser user, Integer sourceMessageId, boolean sourcePhoto) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (!cs2CaseCatalog.all().isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("📦 Кейсы (" + cs2CaseCatalog.all().size() + ")", "case:v:all:0")));
+            rows.add(List.of(keyboardFactory.callback("Кейсы (" + cs2CaseCatalog.all().size() + ")", "case:v:all:0")));
         }
         if (!cs2SkinCatalog.all().isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("🔫 Скины (" + cs2SkinCatalog.all().size() + ")", "skin:menu")));
+            rows.add(List.of(keyboardFactory.callback("Скины (" + cs2SkinCatalog.all().size() + ")", "skin:menu")));
         }
         if (!cs2CapsuleCatalog.all().isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("🎟 Капсулы (" + cs2CapsuleCatalog.all().size() + ")", "cap:v:all:0")));
+            rows.add(List.of(keyboardFactory.callback("Капсулы (" + cs2CapsuleCatalog.all().size() + ")", "cap:v:all:0")));
         }
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", "menu:shop"),
