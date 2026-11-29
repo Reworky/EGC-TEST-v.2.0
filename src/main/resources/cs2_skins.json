@@ -1,5 +1,5 @@
 {
-  "_comment": "Каталог скинов CS2 для магазина наград (24.11.2026). hashName - market_hash_name в Steam (со степенью износа), costRub - минимальная цена на market.csgo.com на 24.11.2026 (перед включением сверить, цены плавают). Картинки: src/main/resources/skins/<key>.jpg (с cdn2.csgo.com, на тёмном фоне 1280x960). Цена в EXC: закупка x 141.6, вверх до сотен. Автовыдача: Cs2CaseAutoIssueService.",
+  "_comment": "Каталог скинов CS2 для магазина наград (24.11.2026). hashName - market_hash_name в Steam (со степенью износа), costRub - минимальная цена на market.csgo.com на 24.11.2026, для добавленных 29.11.2026 - на 29.11.2026 (перед включением сверить, цены плавают). Картинки: src/main/resources/skins/<key>.jpg (с cdn2.csgo.com, на тёмном фоне 1280x960). Цена в EXC: закупка x 141.6, вверх до сотен. Автовыдача: Cs2CaseAutoIssueService.",
   "skins": [
     {
       "key": "red_quartz",
@@ -37,6 +37,13 @@
       "costRub": 27.98
     },
     {
+      "key": "block18",
+      "name": "Glock-18 | Block-18",
+      "hashName": "Glock-18 | Block-18 (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 32.52
+    },
+    {
       "key": "wintergreen",
       "name": "AK-47 | Wintergreen",
       "hashName": "AK-47 | Wintergreen (Field-Tested)",
@@ -56,6 +63,27 @@
       "hashName": "M4A1-S | Night Terror (Field-Tested)",
       "wear": "Field-Tested",
       "costRub": 41.93
+    },
+    {
+      "key": "capillary",
+      "name": "AWP | Capillary",
+      "hashName": "AWP | Capillary (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 52.46
+    },
+    {
+      "key": "fever_dream",
+      "name": "SSG 08 | Fever Dream",
+      "hashName": "SSG 08 | Fever Dream (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 63.74
+    },
+    {
+      "key": "moonrise",
+      "name": "Glock-18 | Moonrise",
+      "hashName": "Glock-18 | Moonrise (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 64.3
     },
     {
       "key": "pit_viper",
@@ -79,6 +107,13 @@
       "costRub": 90.76
     },
     {
+      "key": "seasons",
+      "name": "XM1014 | Seasons",
+      "hashName": "XM1014 | Seasons (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 100.53
+    },
+    {
       "key": "solitude",
       "name": "M4A1-S | Solitude",
       "hashName": "M4A1-S | Solitude (Field-Tested)",
@@ -86,11 +121,46 @@
       "costRub": 115.0
     },
     {
+      "key": "power_loader",
+      "name": "Negev | Power Loader",
+      "hashName": "Negev | Power Loader (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 121.97
+    },
+    {
       "key": "steel_delta",
       "name": "AK-47 | Steel Delta",
       "hashName": "AK-47 | Steel Delta (Field-Tested)",
       "wear": "Field-Tested",
       "costRub": 140.87
+    },
+    {
+      "key": "elite_build",
+      "name": "AK-47 | Elite Build",
+      "hashName": "AK-47 | Elite Build (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 145.09
+    },
+    {
+      "key": "food_chain",
+      "name": "MP9 | Food Chain",
+      "hashName": "MP9 | Food Chain (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 267.73
+    },
+    {
+      "key": "tooth_fairy",
+      "name": "M4A4 | Tooth Fairy",
+      "hashName": "M4A4 | Tooth Fairy (Field-Tested)",
+      "wear": "Field-Tested",
+      "costRub": 271.95
+    },
+    {
+      "key": "atheris",
+      "name": "AWP | Atheris",
+      "hashName": "AWP | Atheris (Battle-Scarred)",
+      "wear": "Battle-Scarred",
+      "costRub": 272.38
     },
     {
       "key": "cortex",
