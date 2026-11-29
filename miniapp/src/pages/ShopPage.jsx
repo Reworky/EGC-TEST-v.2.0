@@ -51,16 +51,14 @@ const DONATE_GAMES = {
 // CS2, пополнение Steam, PUBG, Supercell, остальное.
 const CARD_ORDER = ['CS2', STEAM_CARD, 'PUBG Mobile', 'PUBG PC', 'Brawl Stars', 'Clash Royale', 'Clash of Clans'];
 
-// Карточки на первом экране: картинка (из баннеров бота) или значок на градиенте. Подписей нет - только название.
+// Карточки на первом экране: картинка (из баннеров бота) или пустой градиент. Значков и подписей нет - только название (позже будут логотипы игр).
 const GAME_META = {
-  'Brawl Stars': { img: 'brawl_stars', icon: '⭐' },
-  'Clash Royale': { img: 'clash_royale', icon: '👑' },
-  'Clash of Clans': { img: 'clash_of_clans', icon: '🏰' },
-  'CS2': { img: 'cs2', icon: '🎮' },
-  [STEAM_CARD]: { icon: '💳' },
-  'PUBG Mobile': { img: 'pubg_mobile', icon: '🔫' },
-  'PUBG PC': { img: 'pubg_pc', icon: '🔫' },
-  'Mobile Legends': { icon: '⚔️' },
+  'Brawl Stars': { img: 'brawl_stars' },
+  'Clash Royale': { img: 'clash_royale' },
+  'Clash of Clans': { img: 'clash_of_clans' },
+  'CS2': { img: 'cs2' },
+  'PUBG Mobile': { img: 'pubg_mobile' },
+  'PUBG PC': { img: 'pubg_pc' },
 };
 
 // Telegram Stars - это вывод EXC, он оформляется в боте.
@@ -448,7 +446,7 @@ function ShopItemsView({ expanded, onToggle }) {
         <div className="category-section">
           <div className="sg-grid">
             <button type="button" className="sg-card" onClick={openStarsInBot}>
-              <div className="sg-card-img sg-card-noimg">⭐</div>
+              <div className="sg-card-img sg-card-noimg" />
               <div className="sg-card-info">
                 <div className="sg-card-name">Telegram Stars</div>
               </div>
@@ -459,7 +457,7 @@ function ShopItemsView({ expanded, onToggle }) {
                 <button key={cat} type="button" className="sg-card" onClick={() => openGame(cat)}>
                   {meta.img
                     ? <img className="sg-card-img" src={`${import.meta.env.BASE_URL}games/${meta.img}.jpg`} alt={cat} loading="lazy" />
-                    : <div className="sg-card-img sg-card-noimg">{meta.icon || '🎁'}</div>}
+                    : <div className="sg-card-img sg-card-noimg" />}
                   <div className="sg-card-info">
                     <div className="sg-card-name">{cat}</div>
                   </div>

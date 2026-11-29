@@ -12645,12 +12645,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // одна кнопка - одна игра или направление. Порядок: звёзды Telegram, CS2, пополнение Steam, PUBG, Supercell, остальное.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (starsMin >= 0) {
-            rows.add(List.of(keyboardFactory.callback("⭐ Telegram Stars", "shop:stars")));
+            rows.add(List.of(keyboardFactory.callback("Telegram Stars", "shop:stars")));
         }
         // Кейсы CS2 видны всем даже при выключенном обмене (items неактивны), поэтому кнопка CS2 есть всегда
-        rows.add(List.of(keyboardFactory.callback("🎯 CS2", "shop:cs2")));
+        rows.add(List.of(keyboardFactory.callback("CS2", "shop:cs2")));
         if (!rewardService.findByPurchaseGroup("steam_topup").isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("💳 Пополнение Steam", "shop:group:steam_topup")));
+            rows.add(List.of(keyboardFactory.callback("Пополнение Steam", "shop:group:steam_topup")));
         }
         for (InlineKeyboardButton gameButton : shopGameButtons(donateItems)) {
             rows.add(List.of(gameButton));
@@ -12739,7 +12739,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         for (Map.Entry<String, List<RewardItem>> entry : ordered.entrySet()) {
-            String icon = shopGameIcon(entry.getKey());
             java.util.LinkedHashMap<String, List<RewardItem>> byGroup = new java.util.LinkedHashMap<>();
             for (RewardItem reward : entry.getValue()) {
                 String group = reward.getPurchaseGroup() != null ? reward.getPurchaseGroup() : reward.getId().toString();
@@ -12751,26 +12750,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     RewardItem first = groupItems.get(0);
                     String groupLabel = byGroup.size() == 1 ? entry.getKey() : groupItemLabel(first.getTitle());
                     boolean multipleTypes = hasMultipleDonationProductTypes(groupEntry.getKey());
-                    buttons.add(keyboardFactory.callback(icon + " " + trim(groupLabel, 30),
+                    buttons.add(keyboardFactory.callback(trim(groupLabel, 30),
                             (multipleTypes ? "shop:gamecat:" : "shop:group:") + groupEntry.getKey()));
                 } else {
                     RewardItem reward = groupItems.get(0);
-                    buttons.add(keyboardFactory.callback(icon + " " + trim(reward.getTitle(), 30), "shop:view:" + reward.getId()));
+                    buttons.add(keyboardFactory.callback(trim(reward.getTitle(), 30), "shop:view:" + reward.getId()));
                 }
             }
         }
         return buttons;
-    }
-
-    private String shopGameIcon(String category) {
-        return switch (category) {
-            case "PUBG Mobile" -> "📱";
-            case "PUBG PC" -> "🪖";
-            case "Brawl Stars" -> "💥";
-            case "Clash Royale" -> "👑";
-            case "Clash of Clans" -> "🏰";
-            default -> "🎁";
-        };
     }
 
     /** Обычный вывод рублями (СБП): запрос номера телефона, если его нет, иначе экран суммы. */
