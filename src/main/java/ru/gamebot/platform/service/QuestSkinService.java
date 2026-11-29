@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +29,8 @@ import ru.gamebot.platform.domain.repository.QuestSkinRewardRepository;
 
 /**
  * Автовыдача скинов за партнёрские квесты (26.11.2026, решение владельца): скин покупается ТОЛЬКО после постбека LeadGid о том, что за этого игрока нам положена выплата.
+ * С 29.11.2026 (решение владельца) игрок сам выбирает награду: деньги в EXCASH на сумму choiceRub или скин. Статусы: CHOICE (ждём выбора) → MONEY (взял деньги) или WAIT_LINK (выбрал скин).
+ * Пока спонсорский баланс выключен, денежного варианта нет: сразу WAIT_LINK, как раньше.
  * Условия автозапуска (все сразу): статус постбека APPROVED («подлежит оплате»), оффер своего квеста (метка заявки на витрине общая для всех банков, чужой оффер скин не открывает),
  * выплата нам больше нуля, заявка на квест жива и взята после перехода на скин, награды этому игроку ещё не было и бонус по квесту не выплачивался. Затем игрок присылает ссылку обмена Steam,
  * бот покупает скин на market.csgo.com (buy-for, потолок цены) и после передачи начисляет компенсацию траты. Любое сомнение - MANUAL и алерт админам, деньги не тратятся.
@@ -163,8 +166,11 @@ public class QuestSkinService {
         Long playerId = player.getId();
         Long playerTg = player.getTelegramId();
         String key = pm.key() + ":" + playerId;
-        if (repository.findByRewardKey(key).isPresent()) {
-            return new Result(true, "ℹ️ Скин этому игроку уже открыт, повторно не выдаётся.");
+        Optional<QuestSkinReward> opened = repository.findByRewardKey(key);
+        if (opened.isPresent()) {
+            return new Result(true, QuestSkinReward.MONEY.equals(opened.get().getStatus())
+                    ? "ℹ️ Игрок уже забрал награду по этому квесту деньгами, скин не выдаётся."
+                    : "ℹ️ Награда этому игроку уже открыта, повторно не выдаётся.");
         }
         // У партнёрского квеста (ОТП) отметка выплаты принадлежит команде /otpbonus (статус партнёра), скину она не мешает
         if (!PartnerMissions.grantsPartner(pm) && questService.isPartnerBonusPaid(playerId, pm.gameName())) {
@@ -175,20 +181,113 @@ public class QuestSkinService {
         r.setSubmissionId(sub.getId());
         r.setUserId(playerId);
         r.setTelegramId(playerTg);
-        r.setStatus(QuestSkinReward.WAIT_LINK);
+        boolean moneyChoice = sponsorBalanceService.enabled(); // денежный вариант только вместе с рабочим выводом EXCASH
+        r.setStatus(moneyChoice ? QuestSkinReward.CHOICE : QuestSkinReward.WAIT_LINK);
         r.setCreatedAt(LocalDateTime.now());
         r.setUpdatedAt(LocalDateTime.now());
         try {
             r = repository.saveAndFlush(r);
         } catch (DataIntegrityViolationException duplicate) {
-            return new Result(true, "ℹ️ Скин этому игроку уже открыт, повторно не выдаётся.");
+            return new Result(true, "ℹ️ Награда этому игроку уже открыта, повторно не выдаётся.");
         }
-        bot.questSkinAskLink(playerTg, r.getId(), "🎁 <b>" + (byAdmin ? "Скин твой!" : "Банк подтвердил карту: скин твой!") + "</b>\n\n"
+        if (moneyChoice) {
+            bot.questSkinAskChoice(playerTg, r.getId(), skin.choiceRub(), "🎁 <b>" + (byAdmin ? "Награда твоя!" : "Банк подтвердил карту: награда твоя!") + "</b>\n\n"
+                    + "Что забираешь?\n"
+                    + "💸 " + fmt(skin.choiceRub()) + " ₽ в EXCASH: выводятся на карту или по СБП без лимитов\n"
+                    + "🔫 Скин " + escape(skin.label()) + " в Steam\n\n"
+                    + "Выбрать можно только один раз.");
+        } else {
+            bot.questSkinAskLink(playerTg, r.getId(), linkRequest(byAdmin ? "Скин твой!" : "Банк подтвердил карту: скин твой!", skin));
+        }
+        return new Result(true, (moneyChoice
+                ? "🤖 Игроку предложен выбор: " + fmt(skin.choiceRub()) + " ₽ в EXCASH или скин. Всё выдаётся автоматически, кнопку начисления нажимать не нужно."
+                : "🤖 Скин выдаётся автоматически: у игрока запрошена ссылка обмена. Кнопку начисления нажимать не нужно.")
+                + (PartnerMissions.grantsPartner(pm) ? " Статус партнёра и вывод откройте, когда банк выплатит игроку 1 000 ₽: <code>/" + pm.bonusCommand() + " " + playerTg + "</code>" : ""));
+    }
+
+    private static String linkRequest(String title, Skin skin) {
+        return "🎁 <b>" + title + "</b>\n\n"
                 + "📦 " + escape(skin.hashName()) + "\n\n"
                 + "<b>Пришли сюда ссылку обмена Steam одним сообщением.</b>\nSteam → Инвентарь → Предложения обмена → «Кто может отправлять мне предложения обмена?».\n\n"
-                + "Уже есть такой скин? Нажми «Хочу другой скин».");
-        return new Result(true, "🤖 Скин выдаётся автоматически: у игрока запрошена ссылка обмена. Кнопку начисления нажимать не нужно."
-                + (PartnerMissions.grantsPartner(pm) ? " Статус партнёра и вывод откройте, когда банк выплатит игроку 1 000 ₽: <code>/" + pm.bonusCommand() + " " + playerTg + "</code>" : ""));
+                + "Уже есть такой скин? Нажми «Хочу другой скин».";
+    }
+
+    /** Кнопка «Забрать скин»: дальше только скин, денежный вариант закрывается. */
+    public void chooseSkin(Long telegramId, Long rewardId) {
+        QuestSkinReward r = repository.findById(rewardId).orElse(null);
+        if (r == null || !r.getTelegramId().equals(telegramId)) return;
+        if (!move(rewardId, QuestSkinReward.CHOICE, QuestSkinReward.WAIT_LINK)) {
+            bot.caseAutoNotify(telegramId, "Награда по этому квесту уже выбрана.", null);
+            return;
+        }
+        bot.questSkinAskLink(telegramId, rewardId, linkRequest("Выбран скин", SKINS.get(missionOf(r).key())));
+    }
+
+    /** Кнопка «Забрать N ₽»: статус и начисление в одной транзакции, поэтому дважды деньги (или деньги и скин) получить нельзя. */
+    public void takeMoney(Long telegramId, Long rewardId) {
+        QuestSkinReward r = repository.findById(rewardId).orElse(null);
+        if (r == null || !r.getTelegramId().equals(telegramId)) return;
+        if (!sponsorBalanceService.enabled()) {
+            bot.caseAutoNotify(telegramId, "Выдача деньгами сейчас недоступна. Напиши менеджеру.",
+                    "⚠️ Игрок " + telegramId + " нажал «Забрать деньги», а спонсорский баланс выключен (награда #" + rewardId + ").");
+            return;
+        }
+        PartnerMission pm = missionOf(r);
+        boolean partnerQuest = PartnerMissions.grantsPartner(pm);
+        int rub = SKINS.get(pm.key()).choiceRub();
+        long money = rub * 100L;
+        long[] compensated = {0};
+        String outcome;
+        try {
+            outcome = tx.execute(st -> {
+                if (repository.moveStatus(rewardId, QuestSkinReward.CHOICE, QuestSkinReward.MONEY, LocalDateTime.now()) != 1) return "TAKEN";
+                boolean alreadyPaid = questService.isPartnerBonusPaid(r.getUserId(), pm.gameName());
+                if (alreadyPaid && !partnerQuest) {
+                    st.setRollbackOnly();
+                    return "PAID";
+                }
+                AppUser user = appUserRepository.findById(r.getUserId()).orElseThrow();
+                excTransactionService.creditSponsor(user, money, ExcTransactionService.BONUS, "Награда деньгами по квесту: " + pm.shortTitle());
+                if (pm.compensationExc() > 0 && !alreadyPaid) {
+                    excTransactionService.creditSponsor(user, pm.compensationExc(), ExcTransactionService.BONUS, "Компенсация траты по квесту: " + pm.shortTitle());
+                    compensated[0] = pm.compensationExc();
+                }
+                if (!partnerQuest) questService.markPartnerBonusPaid(r.getUserId(), pm.gameName());
+                return "OK";
+            });
+        } catch (Exception e) {
+            log.error("[QuestSkin] money payout failed for reward {}", rewardId, e);
+            bot.caseAutoNotify(telegramId, "❌ Не получилось начислить деньги. Напиши менеджеру.",
+                    "❌ Награда деньгами не начислилась (награда #" + rewardId + ", игрок " + telegramId + "): " + escape(e.getMessage()));
+            return;
+        }
+        if (!"OK".equals(outcome)) {
+            bot.caseAutoNotify(telegramId, "PAID".equals(outcome) ? "Награда по этому квесту уже выдана." : "Награда по этому квесту уже выбрана.", null);
+            return;
+        }
+        bot.questSkinMoneyDone(telegramId, "🏆 <b>Миссия выполнена!</b>\n\n💎 <b>+" + fmt(money) + " EXCASH</b> (≈ " + fmt(rub) + " ₽) у тебя на балансе: выводятся на карту или по СБП без лимитов."
+                + (compensated[0] > 0 ? "\n💸 И ещё <b>+" + fmt(compensated[0]) + " EXCASH</b> (≈ " + fmt(compensated[0] / 100) + " ₽): компенсация траты." : ""));
+        alert("✅ <b>Награда за квест «" + escape(pm.shortTitle()) + "» взята ДЕНЬГАМИ</b>\n👤 " + telegramId + "\n💎 " + fmt(money) + " EXCASH"
+                + (compensated[0] > 0 ? "\n💸 Компенсация: " + fmt(compensated[0]) + " EXCASH" : ""));
+    }
+
+    /** Админ выдал награду мимо кнопок (вручную, картой, суммой) или банк отказал: незавершённый выбор закрываем, чтобы игрок не получил награду второй раз. */
+    public void closeForManual(PartnerMission pm, Long userId) {
+        try {
+            repository.findByRewardKey(pm.key() + ":" + userId).ifPresent(r -> {
+                if (!move(r.getId(), QuestSkinReward.CHOICE, QuestSkinReward.MANUAL)) {
+                    move(r.getId(), QuestSkinReward.WAIT_LINK, QuestSkinReward.MANUAL);
+                }
+            });
+        } catch (Exception e) {
+            log.error("[QuestSkin] close failed, mission {}, user {}", pm.key(), userId, e);
+            alert("⚠️ Не удалось закрыть кнопки выбора награды (игрок ID в базе " + userId + ", квест " + escape(pm.shortTitle()) + "). Проверьте, что награду не получат дважды.");
+        }
+    }
+
+    /** true - игрок взял по этому квесту деньги вместо скина. */
+    public boolean tookMoney(PartnerMission pm, Long userId) {
+        return repository.findByRewardKey(pm.key() + ":" + userId).map(r -> QuestSkinReward.MONEY.equals(r.getStatus())).orElse(false);
     }
 
     private static PartnerMission missionOf(QuestSkinReward r) {
@@ -200,7 +299,12 @@ public class QuestSkinService {
     public boolean submitLink(Long telegramId, String text) {
         if (Cs2CaseAutoIssueService.parseTradeUrl(text) == null) return false;
         QuestSkinReward r = repository.findAllByTelegramIdAndStatus(telegramId, QuestSkinReward.WAIT_LINK).stream().findFirst().orElse(null);
-        if (r == null) return false;
+        if (r == null) {
+            // Игрок прислал ссылку, не нажимая «Забрать скин»: это и есть выбор скина
+            r = repository.findAllByTelegramIdAndStatus(telegramId, QuestSkinReward.CHOICE).stream().findFirst().orElse(null);
+            if (r == null) return false;
+            if (!move(r.getId(), QuestSkinReward.CHOICE, QuestSkinReward.WAIT_LINK)) return true;
+        }
         Long id = r.getId();
         String url = text.trim();
         if (url.length() > 300) url = url.substring(0, 300);
@@ -223,7 +327,7 @@ public class QuestSkinService {
     public void wantOther(Long telegramId, Long rewardId) {
         QuestSkinReward r = repository.findById(rewardId).orElse(null);
         if (r == null || !r.getTelegramId().equals(telegramId)) return;
-        if (!move(rewardId, QuestSkinReward.WAIT_LINK, QuestSkinReward.MANUAL)) {
+        if (!move(rewardId, QuestSkinReward.WAIT_LINK, QuestSkinReward.MANUAL) && !move(rewardId, QuestSkinReward.CHOICE, QuestSkinReward.MANUAL)) {
             bot.caseAutoNotify(telegramId, "Этот скин уже в обработке.", null);
             return;
         }

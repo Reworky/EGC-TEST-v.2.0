@@ -48,7 +48,7 @@ public final class PartnerMissions {
             + "<b>Что дальше:</b>\n";
     /** Финал ОТП с 26.11.2026: награда клуба - скин AWP | Mortis (статус партнёра и вывод - как раньше). */
     private static final String FINAL_TEXT_SKIN_OTP = "🏆 <b>Миссия выполнена!</b>\n\n"
-            + "Банк выплатил бонус. Скин <b>AWP | Mortis</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.\n\n"
+            + "Банк выплатил бонус. Награда клуба на выбор: <b>400 ₽ в EXCASH или скин AWP | Mortis</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.\n\n"
             + "🤝 Ты теперь партнёр клуба: курс вывода 100% на все твои EXC и партнёрские цены.\n\n"
             + "Вывод открыт разово: всю накопленную сумму можно вывести одной заявкой, сверх обычного месячного лимита.\n\n"
             + "🏦 Бейдж «Банкир EGC» уже в твоём профиле.";
@@ -72,7 +72,7 @@ public final class PartnerMissions {
     public static final PartnerMission OTP = PartnerMission.builder()
             .key("otp")
             .gameName("Банк-партнёр")
-            .questTitle("Получи скин AWP | Mortis за бесплатную карту ОТП Банка 🎁")
+            .questTitle("Получи 400 ₽ или скин AWP | Mortis за бесплатную карту ОТП Банка 🎁")
             .listLabel("ОТП Банк")
             .bannerResource("skin_otp_banner.jpg")
             .stage1Banner("skin_otp_banner.jpg")
@@ -81,7 +81,7 @@ public final class PartnerMissions {
             .waitingName("Банковская карта")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин AWP | Mortis в Steam")
+            .bonusItem("400 ₽ или скин AWP | Mortis")
             .finalTextItem(FINAL_TEXT_SKIN_OTP)
             .windowDays(30)
             .bankPayDays(0)
@@ -132,7 +132,7 @@ public final class PartnerMissions {
     public static final PartnerMission T_BLACK = PartnerMission.builder()
             .key("tblack")
             .gameName("Т-Банк Black")
-            .questTitle("Получи 500 ₽ на карту Т-Банка + скин AK-47 | Elite Build 🎁")
+            .questTitle("Получи 500 ₽ на карту Т-Банка + 250 ₽ или скин AK-47 | Elite Build 🎁")
             .listLabel("Т-Банк Black")
             .bannerResource("skin_tblack_banner.jpg")
             .shortTitle("Т-Банк Black")
@@ -140,8 +140,8 @@ public final class PartnerMissions {
             .waitingName("Карта Т-Банка")
             .rewardExc(1_000)
             .bonusExc(0)
-            .bonusItem("скин AK-47 | Elite Build в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>AK-47 | Elite Build</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("250 ₽ или скин AK-47 | Elite Build")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>250 ₽ в EXCASH или скин AK-47 | Elite Build</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(90)
             .bankPayDays(30)
             .bonusCommand("tbbonus")
@@ -159,7 +159,7 @@ public final class PartnerMissions {
             .stage4Text(STAGE4_HEAD
                     + "1️⃣ Банк вернёт тебе 500 ₽ на карту в течение 30 дней после покупки (до {date}). Раньше денег может не быть.\n"
                     + "2️⃣ Когда деньги придут, вернись сюда и нажми <b>«💰 Банк вернул мне 500 ₽»</b>. Мы напомним об этом сами.\n"
-                    + "3️⃣ Мы проверим выплату и отправим скин обменом в Steam.\n"
+                    + "3️⃣ Мы проверим выплату и дадим выбрать: 250 ₽ или скин.\n"
                     + "Если до {date7} денег нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
@@ -258,7 +258,7 @@ public final class PartnerMissions {
     public static final PartnerMission VTB = PartnerMission.builder()
             .key("vtb")
             .gameName("ВТБ Киберкарта")
-            .questTitle("Получи 1 000 ₽ на карту + скин M4A1-S | Electrum 🎁")
+            .questTitle("Получи 1 000 ₽ на карту + 500 ₽ или скин M4A1-S | Electrum 🎁")
             .listLabel("ВТБ Киберкарта")
             .bannerResource("skin_vtb_banner.jpg")
             .stage1Banner("skin_vtb_banner.jpg")
@@ -267,8 +267,8 @@ public final class PartnerMissions {
             .waitingName("Киберкарта ВТБ")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин M4A1-S | Electrum в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>M4A1-S | Electrum</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("500 ₽ или скин M4A1-S | Electrum")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>500 ₽ в EXCASH или скин M4A1-S | Electrum</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(30)
             .bonusCommand("vtbbonus")
@@ -325,7 +325,7 @@ public final class PartnerMissions {
     public static final PartnerMission ALFA = PartnerMission.builder()
             .key("alfa")
             .gameName("Альфа-Банк Апельсиновая карта")
-            .questTitle("Получи скин M4A1-S | Black Lotus за бесплатную карту Альфа-Банка 🎁")
+            .questTitle("Получи 300 ₽ или скин M4A1-S | Black Lotus за бесплатную карту Альфа-Банка 🎁")
             .listLabel("Альфа-Банк")
             .bannerResource("skin_alfa_banner.jpg")
             .stage1Banner("skin_alfa_banner.jpg")
@@ -334,8 +334,8 @@ public final class PartnerMissions {
             .waitingName("Апельсиновая карта")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин M4A1-S | Black Lotus в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>M4A1-S | Black Lotus</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("300 ₽ или скин M4A1-S | Black Lotus")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>300 ₽ в EXCASH или скин M4A1-S | Black Lotus</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(30)
             .bonusCommand("alfabonus")
@@ -354,14 +354,14 @@ public final class PartnerMissions {
                     + "⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твою новую карту.\n\n"
                     + "<b>Что дальше:</b>\n"
                     + "1️⃣ Банк подтверждает карту обычно в течение 30 дней после покупки (до {date}). Раньше награды не будет.\n"
-                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про скин»</b>. Мы напомним об этом сами.\n"
+                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про награду»</b>. Мы напомним об этом сами.\n"
                     + "3️⃣ Мы проверим подтверждение банка и {bonusGive}.\n"
                     + "Если до {date7} награды нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой любую покупку</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Карта в приложении Альфа-Банка: видно, что она новая и активная.\n🔒 Номер карты и счёта закрой (закрась или обрежь).")
             .report2Prompt("«Детали операции» покупки: должны быть видны продавец, сумма, дата и статус не «В обработке».")
@@ -377,7 +377,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия акции не выполнены", "Условия банка не выполнены: у тебя был счёт в Альфа-Банке за последние 90 дней, карта оформлена не по ссылке (или при включённом VPN), либо покупка сделана позже 30 дней после получения карты."}})
-            .bankRewardLine("🎁 Скин M4A1-S | Black Lotus в Steam")
+            .bankRewardLine("🎁 300 ₽ или скин M4A1-S | Black Lotus")
             .bankRewardRub(0)
             .clubRewardRub(300)
             .clubExcash(false)
@@ -393,7 +393,7 @@ public final class PartnerMissions {
     public static final PartnerMission FORA = PartnerMission.builder()
             .key("fora")
             .gameName("Фора-Банк Все включено")
-            .questTitle("Получи скин FAMAS | Rapid Eye Movement за карту Фора-Банка 🎁")
+            .questTitle("Получи 400 ₽ или скин FAMAS | Rapid Eye Movement за карту Фора-Банка 🎁")
             .listLabel("Фора-Банк")
             .bannerResource("skin_fora_banner.jpg")
             .stage1Banner("skin_fora_banner.jpg")
@@ -402,8 +402,8 @@ public final class PartnerMissions {
             .waitingName("Карта Фора-Банка")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин FAMAS | Rapid Eye Movement в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>FAMAS | Rapid Eye Movement</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("400 ₽ или скин FAMAS | Rapid Eye Movement")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>400 ₽ в EXCASH или скин FAMAS | Rapid Eye Movement</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(30)
             .bonusCommand("forabonus")
@@ -422,14 +422,14 @@ public final class PartnerMissions {
                     + "⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твою новую карту.\n\n"
                     + "<b>Что дальше:</b>\n"
                     + "1️⃣ Банк подтверждает карту обычно в течение 30 дней после покупки (до {date}). Раньше награды не будет.\n"
-                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про скин»</b>. Мы напомним об этом сами.\n"
+                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про награду»</b>. Мы напомним об этом сами.\n"
                     + "3️⃣ Мы проверим подтверждение банка и {bonusGive}.\n"
                     + "Если до {date7} награды нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой покупку от 500 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Карта в приложении Фора-Банка: видно, что она новая и активная.\n🔒 Номер карты и счёта закрой (закрась или обрежь).")
             .report2Prompt("«Детали операции» покупки: должны быть видны продавец, сумма (от 500 ₽), дата и статус не «В обработке».")
@@ -446,7 +446,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия акции не выполнены", "Условия банка не выполнены: карта оформлена не по ссылке (или при включённом VPN), не активирована, либо покупка от 500 ₽ сделана позже 30 дней после активации."}})
-            .bankRewardLine("🎁 Скин FAMAS | Rapid Eye Movement в Steam")
+            .bankRewardLine("🎁 400 ₽ или скин FAMAS | Rapid Eye Movement")
             .bankRewardRub(0)
             .clubRewardRub(400)
             .clubExcash(false)
@@ -463,7 +463,7 @@ public final class PartnerMissions {
     public static final PartnerMission PSB = PartnerMission.builder()
             .key("psb")
             .gameName("ПСБ Твой кэшбэк")
-            .questTitle("Получи скин AK-47 | Searing Rage за бесплатную карту ПСБ 🎁")
+            .questTitle("Получи 500 ₽ или скин AK-47 | Searing Rage за бесплатную карту ПСБ 🎁")
             .listLabel("ПСБ")
             .bannerResource("psb_skin_banner.jpg")
             .stage1Banner("psb_skin_banner.jpg")
@@ -472,8 +472,8 @@ public final class PartnerMissions {
             .waitingName("Карта ПСБ")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин AK-47 | Searing Rage в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту. Менеджер отправит тебе <b>скин</b> обменом в Steam: если обмена нет больше суток, напиши ему.")
+            .bonusItem("500 ₽ или скин AK-47 | Searing Rage")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>500 ₽ в EXCASH или скин AK-47 | Searing Rage</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(60)
             .bankPayDays(30)
             .bonusCommand("psbbonus")
@@ -492,14 +492,14 @@ public final class PartnerMissions {
                     + "⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твою новую карту.\n\n"
                     + "<b>Что дальше:</b>\n"
                     + "1️⃣ Банк подтверждает карту обычно в течение 30 дней после покупки (до {date}). Раньше награды не будет.\n"
-                    + "2️⃣ Когда банк подтвердит карту, бот сам напишет и попросит ссылку обмена Steam.\n"
-                    + "3️⃣ Скин придёт обменом в Steam: прими его в течение 5 минут.\n"
+                    + "2️⃣ Когда банк подтвердит карту, бот сам напишет и предложит выбрать: 500 ₽ или скин.\n"
+                    + "3️⃣ Выбери награду в боте: деньги придут сразу, а обмен со скином прими в Steam в течение 5 минут.\n"
                     + "Если до {date7} награды нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой покупку от 1 000 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Карта в приложении ПСБ: видно, что она новая и активная.\n🔒 Номер карты и счёта закрой (закрась или обрежь).")
             .report2Prompt("«Детали операции» покупки: должны быть видны продавец, сумма (от 1 000 ₽), дата и статус не «В обработке».")
@@ -516,7 +516,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия акции не выполнены", "Условия банка не выполнены: у тебя была карта ПСБ за последние 6 месяцев, карта оформлена не по ссылке (или при включённом VPN), заявка из региона, который банк не засчитывает, либо покупка от 1 000 ₽ сделана позже 3 месяцев после заявки."}})
-            .bankRewardLine("🎁 Скин AK-47 | Searing Rage в Steam")
+            .bankRewardLine("🎁 500 ₽ или скин AK-47 | Searing Rage")
             .bankRewardRub(0)
             .clubRewardRub(500)
             .clubExcash(false)
@@ -533,7 +533,7 @@ public final class PartnerMissions {
     public static final PartnerMission UBRR = PartnerMission.builder()
             .key("ubrr")
             .gameName("УБРиР Моя Жизнь")
-            .questTitle("Получи скин AWP | Green Energy за бесплатную карту УБРиР 🎁")
+            .questTitle("Получи 500 ₽ или скин AWP | Green Energy за бесплатную карту УБРиР 🎁")
             .listLabel("УБРиР")
             .bannerResource("skin_ubrr_banner.jpg")
             .stage1Banner("skin_ubrr_banner.jpg")
@@ -542,8 +542,8 @@ public final class PartnerMissions {
             .waitingName("Карта УБРиР")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин AWP | Green Energy в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>AWP | Green Energy</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("500 ₽ или скин AWP | Green Energy")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>500 ₽ в EXCASH или скин AWP | Green Energy</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(30)
             .bonusCommand("ubrrbonus")
@@ -562,14 +562,14 @@ public final class PartnerMissions {
                     + "⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твою новую карту.\n\n"
                     + "<b>Что дальше:</b>\n"
                     + "1️⃣ Банк подтверждает карту обычно в течение 30 дней после покупки (до {date}). Раньше награды не будет.\n"
-                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про скин»</b>. Мы напомним об этом сами.\n"
+                    + "2️⃣ Когда срок пройдёт, нажми <b>«🎁 Спросить про награду»</b>. Мы напомним об этом сами.\n"
                     + "3️⃣ Мы проверим подтверждение банка и {bonusGive}.\n"
                     + "Если до {date7} награды нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой покупку от 1 000 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Карта в приложении УБРиР: видно, что она новая и активная.\n🔒 Номер карты и счёта закрой (закрась или обрежь).")
             .report2Prompt("«Детали операции» покупки: должны быть видны продавец, сумма (от 1 000 ₽), дата и статус не «В обработке».")
@@ -586,7 +586,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия акции не выполнены", "Условия банка не выполнены: карта оформлена не по ссылке (или при включённом VPN), не активирована, либо покупка от 1 000 ₽ сделана позже 30 дней после активации."}})
-            .bankRewardLine("🎁 Скин AWP | Green Energy в Steam")
+            .bankRewardLine("🎁 500 ₽ или скин AWP | Green Energy")
             .bankRewardRub(0)
             .clubRewardRub(500)
             .clubExcash(false)
@@ -869,7 +869,7 @@ public final class PartnerMissions {
     public static final PartnerMission TBANKBLACK = PartnerMission.builder()
             .key("tbankblack")
             .gameName("Т-Банк Black (дебетовая)")
-            .questTitle("Оформи карту Т-Банка Black и получи скин Desert Eagle | Firebreathing 🎁")
+            .questTitle("Оформи карту Т-Банка Black и получи 400 ₽ или скин Desert Eagle | Firebreathing 🎁")
             .listLabel("Т-Банк Black")
             .bannerResource("skin_tbankblack_banner.jpg")
             .stage1Banner("skin_tbankblack_banner.jpg")
@@ -878,8 +878,8 @@ public final class PartnerMissions {
             .waitingName("Карта Т-Банка Black")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин Desert Eagle | Firebreathing в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>Desert Eagle | Firebreathing</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("400 ₽ или скин Desert Eagle | Firebreathing")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>400 ₽ в EXCASH или скин Desert Eagle | Firebreathing</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(14)
             .bonusCommand("tbankblackbonus")
@@ -900,9 +900,9 @@ public final class PartnerMissions {
                     + "Если до {date7} награды нет, напиши менеджеру.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы активировать карту и сделать по ней операцию</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Подтверждение из приложения банка.\n🔒 Личные данные закрой.")
             .report2Prompt("Дополнительное подтверждение из приложения банка.\n🔒 Личные данные закрой.")
@@ -913,7 +913,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия банка не выполнены", "Условия банка не выполнены: заявка оформлена не по нашей ссылке (или при включённом VPN), либо банк не подтвердил карту."}})
-            .bankRewardLine("🎁 Скин Desert Eagle | Firebreathing в Steam")
+            .bankRewardLine("🎁 400 ₽ или скин Desert Eagle | Firebreathing")
             .bankRewardRub(0)
             .clubRewardRub(400)
             .clubExcash(false)
@@ -930,7 +930,7 @@ public final class PartnerMissions {
     public static final PartnerMission RENESSANS = PartnerMission.builder()
             .key("renessans")
             .gameName("Ренессанс Банк Главная")
-            .questTitle("Оформи карту Ренессанс Банка и получи скин AK-47 | Phantom Disruptor 🎁")
+            .questTitle("Оформи карту Ренессанс Банка и получи 400 ₽ или скин AK-47 | Phantom Disruptor 🎁")
             .listLabel("Ренессанс")
             .bannerResource("skin_renessans_banner.jpg")
             .stage1Banner("skin_renessans_banner.jpg")
@@ -939,8 +939,8 @@ public final class PartnerMissions {
             .waitingName("Карта Ренессанс Банка")
             .rewardExc(0)
             .bonusExc(0)
-            .bonusItem("скин AK-47 | Phantom Disruptor в Steam")
-            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Скин <b>AK-47 | Phantom Disruptor</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.")
+            .bonusItem("400 ₽ или скин AK-47 | Phantom Disruptor")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>400 ₽ в EXCASH или скин AK-47 | Phantom Disruptor</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
             .windowDays(30)
             .bankPayDays(30)
             .bonusCommand("renbonus")
@@ -960,9 +960,9 @@ public final class PartnerMissions {
                     + "2️⃣ Когда банк подтвердит, мы {bonusGive}.")
             .finalText(FINAL_TEXT_PLAIN)
             .bankDateWord("до")
-            .bankClaimButton("🎁 Спросить про скин")
+            .bankClaimButton("🎁 Спросить про награду")
             .bankDayCheck("Проверь карту.")
-            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не попросил ссылку обмена, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
             .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить картой покупки на 1 000 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
             .report1Prompt("Подтверждение из приложения банка.\n🔒 Личные данные закрой.")
             .report2Prompt("Дополнительное подтверждение из приложения банка.\n🔒 Личные данные закрой.")
@@ -973,7 +973,7 @@ public final class PartnerMissions {
             .finalReasons(new String[][]{
                     FINAL_FAKE,
                     {"📛 Условия банка не выполнены", "Условия банка не выполнены: заявка оформлена не по нашей ссылке (или при включённом VPN), у тебя уже была карта этого банка, либо покупок на 1 000 ₽ за 30 дней не набралось."}})
-            .bankRewardLine("🎁 Скин AK-47 | Phantom Disruptor в Steam")
+            .bankRewardLine("🎁 400 ₽ или скин AK-47 | Phantom Disruptor")
             .bankRewardRub(0)
             .clubRewardRub(400)
             .clubExcash(false)

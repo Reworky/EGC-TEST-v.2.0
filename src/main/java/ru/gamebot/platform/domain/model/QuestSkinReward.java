@@ -11,13 +11,17 @@ import lombok.Getter;
 import lombok.Setter;
 
 /** Скин-награда за партнёрский квест (26.11.2026, ПСБ): создаётся ТОЛЬКО по подтверждённому постбеку партнёра, одна на игрока за квест.
- *  Статусы: WAIT_LINK (ждём ссылку обмена Steam) → BUYING (покупка на market.csgo.com идёт) → DONE; MANUAL - дальше ведёт менеджер вручную. */
+ *  Статусы: CHOICE (ждём выбора деньги/скин) → MONEY (взял деньги, конец) или WAIT_LINK (ждём ссылку обмена Steam) → BUYING (покупка на market.csgo.com идёт) → DONE; MANUAL - дальше ведёт менеджер вручную. */
 @Getter
 @Setter
 @Entity
 @Table(name = "quest_skin_rewards")
 public class QuestSkinReward {
 
+    /** Ждём выбора: деньги или скин. */
+    public static final String CHOICE = "CHOICE";
+    /** Игрок взял деньги (финальный статус). */
+    public static final String MONEY = "MONEY";
     public static final String WAIT_LINK = "WAIT_LINK";
     public static final String BUYING = "BUYING";
     public static final String DONE = "DONE";

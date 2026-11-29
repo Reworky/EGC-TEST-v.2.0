@@ -132,7 +132,9 @@ const SKIN_CARDS = {
 const TERM_ICONS = { 'Карта бесплатная': '🎁', '18+ · РФ': '👤', 'РФ': '👤', 'Заявка из РФ': '👤' };
 
 function SkinQuestHead({ q, partnerKey, bonusItem, card, status, statusLabel, expanded }) {
-  const skinName = bonusItem.replace(/^скин /, '').replace(/ в Steam$/, '');
+  // «400 ₽ или скин X» (с выбором) и прежнее «скин X в Steam» (пока бэкенд не обновлён)
+  const withMoney = bonusItem.includes('или скин');
+  const skinName = bonusItem.replace(/^.*?скин /, '').replace(/ в Steam$/, '');
   const excashRub = q.sponsorReward ? Math.round(q.rewardCoins / 100) : 0;
   return (
     <>
@@ -149,7 +151,7 @@ function SkinQuestHead({ q, partnerKey, bonusItem, card, status, statusLabel, ex
           <img src={`/sponsored/skins/${partnerKey}.webp`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
         </div>
         <div className="skin-prize-text">
-          <div className="skin-price">Скин до {card.price.toLocaleString('ru-RU')} ₽</div>
+          <div className="skin-price">{withMoney ? `${card.price.toLocaleString('ru-RU')} ₽ или скин` : `Скин до ${card.price.toLocaleString('ru-RU')} ₽`}</div>
           {q.bankRewardRub > 0 && <div className="skin-extra">+ {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</div>}
           {excashRub > 0 && <div className="skin-extra">+ {excashRub.toLocaleString('ru-RU')} ₽ в EXCASH</div>}
           <div className="skin-name">{skinName} ({card.wear})</div>
@@ -158,7 +160,7 @@ function SkinQuestHead({ q, partnerKey, bonusItem, card, status, statusLabel, ex
       <div className="skin-terms">
         {card.terms.map(t => <span key={t}>{TERM_ICONS[t] || '🛒'} {t}</span>)}
       </div>
-      {!expanded && <div className="skin-cta">{status ? 'Открыть квест' : 'Забрать скин'}</div>}
+      {!expanded && <div className="skin-cta">{status ? 'Открыть квест' : withMoney ? 'Забрать награду' : 'Забрать скин'}</div>}
     </>
   );
 }
@@ -618,7 +620,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
   const partnerKey = detail?.partnerKey ?? q.partnerKey;
   const bonusItem = detail?.bonusItem ?? q.bonusItem;
   // Проверяем и текст подарка: если у квеста награда сменится не на скин, картинка не останется
-  const skinCard = bonusItem?.startsWith('скин') ? SKIN_CARDS[partnerKey] : null;
+  const skinCard = bonusItem?.includes('скин ') ? SKIN_CARDS[partnerKey] : null;
   const statusLabel = submissionStatus === 'DRAFT' && (brawlAutoVerify || externalAutoApprove)
     ? 'Авто-отслеживание'
     : (STATUS_LABELS[submissionStatus] || submissionStatus);

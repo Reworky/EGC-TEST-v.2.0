@@ -1902,6 +1902,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendRanksTable(user, "shop:withdraw");
             return;
         }
+        if (data.startsWith("qskin:money:") || data.startsWith("qskin:skin:")) {
+            answerSilently(callbackQuery.getId());
+            Long choiceRewardId = parseLong(data.substring(data.lastIndexOf(':') + 1));
+            if (choiceRewardId != null) {
+                if (data.startsWith("qskin:money:")) questSkinService.takeMoney(user.getTelegramId(), choiceRewardId);
+                else questSkinService.chooseSkin(user.getTelegramId(), choiceRewardId);
+            }
+            return;
+        }
         if (data.startsWith("qskin:other:")) {
             Long skinRewardId = parseLong(data.substring("qskin:other:".length()));
             if (skinRewardId != null) questSkinService.wantOther(user.getTelegramId(), skinRewardId);
@@ -5998,16 +6007,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** «начислим 50 000 EXC» или «пришлём Telegram Premium на 1 месяц». */
     private String bonusGive(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
         if (pm.clubExcash() && pm.clubRewardRub() > 0 && sponsorBalanceService.enabled()) return "начислим 💎 " + fmtExc(pm.clubRewardRub() * 100L) + " EXCASH";
+        if (bonusIsItem(pm, sub) && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) return "дадим выбрать: " + pm.bonusItem();
         return bonusIsItem(pm, sub) ? "пришлём " + pm.bonusItem() : "начислим " + fmtExc(bonusFor(pm, sub)) + " EXC";
     }
 
     private String finalTextFor(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
+        if (skinTakenAsMoney(pm, sub)) {
+            long rub = ru.gamebot.platform.service.QuestSkinService.skinRub(pm);
+            return "🏆 <b>Миссия выполнена!</b>\n\nНаграда получена деньгами: 💎 <b>" + fmtExc(rub * 100L) + " EXCASH</b> (≈ " + fmtExc(rub)
+                    + " ₽). Выводятся на карту или по СБП без лимитов.";
+        }
         if (pm.clubExcash() && pm.clubRewardRub() > 0 && sponsorBalanceService.enabled()) {
             long ex = pm.clubRewardRub() * 100L;
             return "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту. Мы начислили тебе 💎 <b>+" + fmtExc(ex) + " EXCASH</b> (≈ " + fmtExc(pm.clubRewardRub())
                     + " ₽): выводи на карту или по СБП по курсу 100%, без лимитов.";
         }
         return bonusIsItem(pm, sub) && pm.finalTextItem() != null ? pm.finalTextItem() : pm.finalText().replace("{bonus}", fmtExc(bonusFor(pm, sub)));
+    }
+
+    private boolean skinTakenAsMoney(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
+        return ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && sub != null && sub.getUser() != null
+                && questSkinService.tookMoney(pm, sub.getUser().getId());
     }
 
     /** Награда квестом после проверки скриншотов (должна совпадать с QuestSeeder.OTP_CARD_REWARD_EXC). */
@@ -6278,6 +6298,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             boolean marked = questService.markBankDeclined(declined.getId(), pm.gameName());
+            if (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) questSkinService.closeForManual(pm, declined.getId());
             try {
                 sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b> по квесту «" + escape(pm.shortTitle()) + "», поэтому награда не начислена.\n\n"
                         + "Если считаешь, что это ошибка, напиши менеджеру.",
@@ -6347,6 +6368,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sinkShopService.grantPartnerWithdrawalAllowance(target, itemPayout ? OTP_PARTNER_ALLOWANCE_EXC : amount);
             }
             missionMarked = questService.markPartnerBonusPaid(target.getId(), pm.gameName());
+            // Награда выдана мимо кнопок: открытый выбор «деньги или скин» закрываем (у ОТП обычная команда - это статус партнёра, награда клуба остаётся)
+            if (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && (!grantsPartner || manualWord)) {
+                questSkinService.closeForManual(pm, target.getId());
+            }
         } catch (Exception e) {
             log.warn("Partner bonus ({}) failed for {}", pm.key(), targetId, e);
             sendText(admin.getTelegramId(), "⚠️ Не получилось: " + escape(String.valueOf(e.getMessage())), null);
@@ -6358,8 +6383,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + (clubExcashPay
                             ? "Банк подтвердил карту. Мы начислили тебе 💎 <b>+" + fmtExc(clubExcashAmount) + " EXCASH</b> (≈ " + fmtExc(clubExcashAmount / 100) + " ₽): выводи на карту или по СБП по курсу 100%, без лимитов.\n\n"
                             : itemPayout && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)
-                            ? "Банк выплатил бонус. Скин <b>" + escape(ru.gamebot.platform.service.QuestSkinService.SKINS.get(pm.key()).label())
-                            + "</b> отправляется обменом в Steam: если бот не попросил ссылку обмена за сутки, напиши менеджеру.\n\n"
+                            ? "Банк выплатил бонус." + (questSkinService.tookMoney(pm, target.getId()) || manualWord ? "\n\n"
+                            : " Награда клуба на выбор: <b>" + escape(pm.bonusItem()) + "</b>. Если ещё не выбрал(а), сделай это в сообщении бота; если сообщения нет за сутки, напиши менеджеру.\n\n")
                             : itemPayout
                             ? "Банк выплатил бонус. Менеджер подарит тебе <b>" + escape(pm.bonusItem()) + "</b>: если подарка нет больше суток, напиши ему.\n\n"
                             : "Банк выплатил бонус, мы начислили тебе <b>" + fmtExc(amount) + " EXC</b>.\n\n")
@@ -9791,8 +9816,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long listSum = ru.gamebot.platform.service.PartnerMissions.rubReward(listPm);
                 boolean listSkin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(listPm);
                 // 26.11.2026 (владелец): сначала рубли, скин называется отдельно: «УБРиР · 500 ₽ + скин», «Альфа-Банк · скин»
-                if (listSum > 0) listLabel = listLabel + " · " + fmtExc(listSum) + " ₽" + (listSkin ? " + скин" : "");
-                else if (listSkin) listLabel = listLabel + " · скин";
+                String listChoice = listSkin ? fmtExc(ru.gamebot.platform.service.QuestSkinService.skinRub(listPm)) + " ₽ или скин" : "";
+                if (listSum > 0) listLabel = listLabel + " · " + fmtExc(listSum) + " ₽" + (listSkin ? " + ещё " + listChoice : "");
+                else if (listSkin) listLabel = listLabel + " · " + listChoice;
             }
             buttons.add(keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
         }
@@ -10661,7 +10687,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 long totalRub = descMission.bankRewardRub() + (descMission.rewardExc() + descMission.bonusExc()) / 100;
                 extra.append("\n\n🏆 Итого ≈ ").append(fmtExc(totalRub)).append(" ₽")
-                        .append(descMission.bonusItem() != null ? " и " + escape(descMission.bonusItem()) : "").append(" в конце выполнения квеста");
+                        .append(descMission.bonusItem() != null ? (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(descMission) ? " и ещё " : " и ") + escape(descMission.bonusItem()) : "").append(" в конце выполнения квеста");
                 desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
             }
             // 15.11.2026 (владелец): «Что ты получаешь» и «Как это работает» - раскрывающиеся цитаты. Заголовок «Как это работает:» из конца описания уходит в цитату с шагами ниже.
@@ -10806,7 +10832,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long clubExcashAmt = pm.clubRewardRub() * 100L;
         if (bonusPaid) {
             sb.append(finalTextFor(pm, sub));
-            rows.add(List.of(clubExcashShown ? keyboardFactory.callback("💎 Вывести EXCASH", "spwd:start") : keyboardFactory.callback("💸 Вывести", "shop:withdraw"),
+            rows.add(List.of(clubExcashShown || skinTakenAsMoney(pm, sub) ? keyboardFactory.callback("💎 Вывести EXCASH", "spwd:start") : keyboardFactory.callback("💸 Вывести", "shop:withdraw"),
                     keyboardFactory.callback("🎯 Ещё квесты", "menu:quests")));
             banner = pm.finalBanner();
         } else if (st == SubmissionStatus.APPROVED && sub.getBankDeclinedAt() != null) {
@@ -10822,13 +10848,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             ? "<b>Что дальше?</b>\nБанк подтверждает карту не сразу. Когда подтвердит, менеджер начислит тебе 💎 <b>+" + fmtExc(clubExcashAmt) + " EXCASH</b> (≈ " + fmtExc(pm.clubRewardRub())
                                 + " ₽): их можно вывести на карту или по СБП по курсу 100%. Пока награда ждёт на экране «Баланс»."
                             : ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && bonusItem
-                            ? "<b>Что дальше?</b>\nКогда банк подтвердит карту, бот попросит ссылку обмена Steam и отправит скин."
+                            ? "<b>Что дальше?</b>\nКогда банк подтвердит карту, бот предложит выбрать: <b>" + escape(pm.bonusItem()) + "</b>."
                             + (ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) ? " Когда придут 1 000 ₽ от банка, напиши менеджеру: он включит статус партнёра." : "")
                             : "<b>Что дальше?</b>\nБанк выплатит свой бонус не сразу. Когда деньги придут, напиши менеджеру: он проверит и ")
                     .append(clubExcashShown || (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && bonusItem) ? "" : bonusItem ? "подарит <b>" + escape(pm.bonusItem()) + "</b>."
                             : "начислит ещё <b>" + fmtExc(bonus) + " EXC</b> (≈ " + fmtExc(bonus / 100) + " ₽).");
             rows.add(List.of(partnerManagerButton(pm, sub, "💬 Написать менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»",
                     clubExcashShown ? "банк подтвердил карту, проверьте и начислите EXCASH"
+                            : ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && bonusItem ? "банк подтвердил карту, проверьте мою награду"
                             : "банк выплатил бонус, проверьте" + (bonusItem ? " и подарите " + pm.bonusItem() : " и начислите EXC"))));
             rows.add(List.of(keyboardFactory.callback("🎯 Пока ждёшь: другие квесты", "menu:quests")));
             banner = pm.stage4Banner();
@@ -11138,7 +11165,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return ", останется только ждать, награда придёт автоматически после одобрения банком";
         }
         return (pm.bankRewardRub() > 0 ? ", останется ждать: деньги банк выплатит сам, а после одобрения" : ", останется только ждать: после одобрения банком")
-                + " бот попросит ссылку обмена Steam и отправит скин";
+                + " бот предложит забрать " + fmtExc(ru.gamebot.platform.service.QuestSkinService.skinRub(pm)) + " ₽ или скин";
     }
 
     private boolean isManualPartnerSponsored(Quest quest) {
@@ -28253,8 +28280,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (pm != null) {
             long sum = ru.gamebot.platform.service.PartnerMissions.rubReward(pm);
             String skin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)
-                    ? "скин " + ru.gamebot.platform.service.QuestSkinService.SKINS.get(pm.key()).label() + " в Steam" : "";
-            if (sum > 0) return fmtExc(sum) + " ₽" + (skin.isEmpty() ? "" : " и " + skin);
+                    ? fmtExc(ru.gamebot.platform.service.QuestSkinService.skinRub(pm)) + " ₽ или скин " + ru.gamebot.platform.service.QuestSkinService.SKINS.get(pm.key()).label() + " в Steam" : "";
+            if (sum > 0) return fmtExc(sum) + " ₽" + (skin.isEmpty() ? "" : " и ещё " + skin);
             return skin.isEmpty() ? "указана на карточке квеста" : skin;
         }
         if (sponsorBalanceService.applies(quest)) {
@@ -32824,6 +32851,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     public void notifyAdminsAboutRewardRequest(AppUser user, RewardItem reward) {
         notifyAdminsAboutRewardRequest(user, reward, null);
+    }
+
+    /** Выбор награды за квест со скином: деньги или скин (QuestSkinService). */
+    public void questSkinAskChoice(Long telegramId, Long rewardId, long rub, String text) {
+        try {
+            sendText(telegramId, text, keyboardFactory.rowsLayout(List.of(
+                    List.of(keyboardFactory.callback("💸 Забрать " + fmtExc(rub) + " ₽", "qskin:money:" + rewardId)),
+                    List.of(keyboardFactory.callback("🔫 Забрать скин", "qskin:skin:" + rewardId)),
+                    List.of(keyboardFactory.callback("🔄 Хочу другой скин", "qskin:other:" + rewardId)))));
+        } catch (Exception e) {
+            log.warn("[QuestSkin] choice request failed for {}", telegramId, e);
+        }
+    }
+
+    public void questSkinMoneyDone(Long telegramId, String text) {
+        try {
+            sendText(telegramId, text, keyboardFactory.rowsLayout(List.of(
+                    List.of(keyboardFactory.callback("💎 Вывести EXCASH", "spwd:start")),
+                    List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+        } catch (Exception e) {
+            log.warn("[QuestSkin] money notice failed for {}", telegramId, e);
+        }
     }
 
     /** Сообщения автовыдачи кейсов CS2 (Cs2CaseAutoIssueService): игроку (если userText задан) и/или всем админам (если adminText задан). Тексты в HTML. */
