@@ -37,9 +37,13 @@ public class UserSession {
         supportTicketId = null;
         // «Откуда пришёл админ» (группа админки) живёт дольше одного шага: иначе «Назад» после любого действия с reset() вело бы в корень админки
         String adminNav = data.get(ADMIN_NAV_KEY);
+        // «Откуда открыты звёзды» (магазин или вывод) тоже: оформление заявки делает reset(), а «Назад» с экранов звёзд должен вести туда же (29.11.2026)
+        String starsFrom = data.get(STARS_FROM_KEY);
         data.clear();
         if (adminNav != null) data.put(ADMIN_NAV_KEY, adminNav);
+        if (starsFrom != null) data.put(STARS_FROM_KEY, starsFrom);
     }
 
     public static final String ADMIN_NAV_KEY = "admin_nav";
+    public static final String STARS_FROM_KEY = "starsFrom";
 }
