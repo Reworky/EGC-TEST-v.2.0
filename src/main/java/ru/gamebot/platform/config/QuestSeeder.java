@@ -3406,6 +3406,35 @@ public class QuestSeeder implements CommandLineRunner {
             markSkinSwitch(renessans.key());
             log.info("[QuestSeeder] Created partner quest: Ренессанс Банк Главная");
         }
+        // ── Партнёрская миссия «МТС Деньги, дебетовая карта», 29.11.2026 (владелец одобрил, 30 мест, активна сразу): награда на выбор (400 ₽ или скин AWP | Atheris) после постбека LeadGid по офферу 6766.
+        // Тексты и числа миссии - в PartnerMissions.MTSMONEY. Момент перехода на скин (markSkinSwitch) фиксируется при создании.
+        ru.gamebot.platform.service.PartnerMission mtsMoney = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
+        if (questRepository.findFirstByTitleAndGameName(mtsMoney.questTitle(), mtsMoney.gameName()).isEmpty()) {
+            Quest mtsQuest = new Quest();
+            mtsQuest.setGameName(mtsMoney.gameName());
+            mtsQuest.setTitle(mtsMoney.questTitle());
+            mtsQuest.setPlatform("Онлайн");
+            mtsQuest.setDurationDays(120);
+            mtsQuest.setDurationText("120 дней");
+            mtsQuest.setRewardXp(0);
+            mtsQuest.setRewardCoins((int) mtsMoney.rewardExc());
+            mtsQuest.setDescription("Что ты получаешь:\n" + skinLines("AWP | Atheris (Field-Tested)", 400)
+                    + "✅ Кэшбэк банка до 30% в любимых категориях, до 10 000 ₽ в месяц\n✅ Бесплатный выпуск и обслуживание карты\n" + SKIN_PRIVACY);
+            mtsQuest.setInstruction(skinSteps("1️⃣ Оформи заявку на бесплатную карту онлайн", "За 90 дней с заявки купи пластиковой картой на сумму от 500 ₽", "Выбери награду: деньги или скин"));
+            mtsQuest.setRequirements("ℹ️ Кому подходит\n18+, живёшь или зарегистрирован в РФ. Не участвуют Кабардино-Балкария, Крым, Северная Осетия, Дагестан, Карачаево-Черкесия, "
+                    + "Ингушетия, Чечня и Байконур. Пополнение счёта и переводы покупкой не считаются. Уведомления банка бесплатны первый месяц, дальше 99 ₽ в месяц. "
+                    + "Заявку подавай без VPN. Награду на выбор даёт клуб: деньги придут в EXCASH, они выводятся без лимитов. Steam и ссылка обмена нужны только для скина.");
+            mtsQuest.setModeratorChecklist("Подтверждение приходит постбеком LeadGid (оффер 6766), игроку сам предлагается выбор: деньги или скин. Скриншоты у игрока не запрашиваются.");
+            mtsQuest.setParticipantLimit(30);
+            mtsQuest.setOneTimePerAccount(true);
+            mtsQuest.setSponsored(true);
+            mtsQuest.setActive(true);
+            mtsQuest.setCouncilOnly(false);
+            mtsQuest.setCreatedAt(LocalDateTime.now());
+            questRepository.save(mtsQuest);
+            markSkinSwitch(mtsMoney.key());
+            log.info("[QuestSeeder] Created partner quest: МТС Деньги");
+        }
         // 21.11.2026 (владелец: «старый выключить»): один раз выключаем прежний квест «Т-Банк Black» (500 ₽ от банка по акции «Приведи друга»), чтобы не конкурировал с новым. Выключается только
         // для новых игроков; тех, кто уже взял квест, это не трогает. После этого админ вправе включить его сам, сидер состояние не трогает (ключ в app_settings).
         final String tBlackOffKey = "tblack.quest.disabled.v1";

@@ -53,6 +53,7 @@ public class QuestSkinService {
             "fora", new Skin("6236", "FAMAS | Rapid Eye Movement (Field-Tested)", 460, 400),
             "tbankblack", new Skin("4001", "Desert Eagle | Firebreathing (Factory New)", 460, 400),
             "renessans", new Skin("7486", "AK-47 | Phantom Disruptor (Field-Tested)", 490, 400),
+            "mtsmoney", new Skin("6766", "AWP | Atheris (Field-Tested)", 460, 400),
             "ubrr", new Skin("5393", "AWP | Green Energy (Field-Tested)", 570, 500),
             "vtb", new Skin("7040", "M4A1-S | Electrum (Factory New)", 570, 500),
             "otp", new Skin("6626", "AWP | Mortis (Field-Tested)", 450, 400),

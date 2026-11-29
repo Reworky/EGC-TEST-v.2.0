@@ -126,6 +126,7 @@ const SKIN_CARDS = {
   fora: { bank: 'Фора-Банк', mark: 'Ф', price: 400, wear: 'FT', terms: ['18+ · РФ', 'Покупка от 500 ₽'] },
   psb: { bank: 'ПСБ', mark: 'ПСБ', price: 500, wear: 'MW', terms: ['Карта бесплатная', '18+ · РФ', 'Покупка от 1 000 ₽'] },
   ubrr: { bank: 'УБРиР', mark: 'УБ', price: 500, wear: 'FT', terms: ['Карта бесплатная', 'РФ', 'Покупка от 1 000 ₽'] },
+  mtsmoney: { bank: 'МТС Деньги', mark: 'МТС', price: 400, wear: 'FT', terms: ['Карта бесплатная', '18+ · РФ', 'Покупка от 500 ₽'] },
   renessans: { bank: 'Ренессанс Банк', mark: 'РБ', price: 400, wear: 'FT', terms: ['Карта бесплатная', '18+ · РФ', 'Покупки от 1 000 ₽'] },
   tbankblack: { bank: 'Т-Банк Black', mark: 'Т', price: 400, wear: 'FN', terms: ['Заявка из РФ', 'Первая операция по карте'] },
 };

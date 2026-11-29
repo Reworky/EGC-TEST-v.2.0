@@ -33,6 +33,8 @@ public final class PartnerMissions {
     public static final String VTBCREDIT_APPLY_LINK = "https://karty-bonus.pages.dev/#vtbcredit";
     /** Ссылка на заявку дебетовой карты Ренессанс Банка (витрина cards-landing, карточка rencredit). */
     public static final String RENESSANS_APPLY_LINK = "https://karty-bonus.pages.dev/#rencredit";
+    /** Ссылка на заявку дебетовой карты МТС Деньги (витрина cards-landing, карточка mtsmoney). */
+    public static final String MTSMONEY_APPLY_LINK = "https://karty-bonus.pages.dev/#mtsmoney";
     public static final String TBANKBLACK_APPLY_LINK = "https://karty-bonus.pages.dev/#tbank";
 
     private static final String[] COMMON_STAGE_NAMES = {"Закажи карту", "Первый платёж", "Докажи", "Банк платит"};
@@ -984,7 +986,66 @@ public final class PartnerMissions {
             .applyHint("Выбери карту «Главная» Ренессанс Банка.")
             .build();
 
-    public static final List<PartnerMission> ALL = List.of(OTP, T_BLACK, T_MOBILE, VTB, ALFA, FORA, PSB, UBRR, SOVCOM, OTPCREDIT, TBANKCREDIT, TBANKBLACK, VTBCREDIT, RENESSANS);
+    /** МТС Деньги, дебетовая карта (29.11.2026, владелец одобрил): награда клуба на выбор - 400 ₽ в EXCASH или скин, 30 мест, без отчётов. Оффер LeadGid 6766: платят за цель «Транзакция по ДК» (1 353 ₽; «Заявка» - 0 ₽):
+     *  покупка пластиковой картой от 500 ₽ за 90 дней с отправки заявки. Баннер skin_mtsmoney_banner.jpg ждёт одобрения (пока файла нет, карточка текстовая). */
+    public static final PartnerMission MTSMONEY = PartnerMission.builder()
+            .key("mtsmoney")
+            .gameName("МТС Деньги (дебетовая)")
+            .questTitle("Оформи карту МТС Деньги и получи 400 ₽ или скин AWP | Atheris 🎁")
+            .listLabel("МТС Деньги")
+            .bannerResource("skin_mtsmoney_banner.jpg")
+            .stage1Banner("skin_mtsmoney_banner.jpg")
+            .shortTitle("Карта МТС Деньги")
+            .missionTitle("карта МТС Деньги")
+            .waitingName("Карта МТС Деньги")
+            .rewardExc(0)
+            .bonusExc(0)
+            .bonusItem("400 ₽ или скин AWP | Atheris")
+            .finalTextItem("🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил выполнение. Награда на выбор: <b>400 ₽ в EXCASH или скин AWP | Atheris</b>. Выбери в сообщении бота: если выбора или обмена нет больше суток, напиши менеджеру.")
+            .windowDays(90)
+            .bankPayDays(30)
+            .bonusCommand("mtsbonus")
+            .stageNames(new String[]{"Закажи карту", "Покупка", "Подтверждение", "Награда"})
+            .stage1Text("Оформи дебетовую карту МТС Деньги по нашей ссылке. Именно по ней, иначе банк не засчитает карту. Перед заявкой отключи VPN. Карта выдаётся с 18 лет.")
+            .stage2WaitText("Когда получишь пластиковую карту, укажи дату отправки заявки: от неё считаем 90 дней на покупку.")
+            .stage2WaitButton("📅 Указать дату заявки")
+            .dateQuestion("📅 <b>Когда ты отправил(а) заявку на карту?</b>")
+            .dateHint("Нужно, чтобы посчитать срок: на покупку от 500 ₽ у тебя 90 дней с отправки заявки.")
+            .stage2Text("Оплати пластиковой картой покупку от 500 ₽.\nПополнение счёта и денежные переводы не считаются.")
+            .stage2LinkLabel(null)
+            .paidButton("✅ Я оплатил(а) покупку")
+            .stage3Text("Подтверждение придёт от банка, ничего присылать не нужно.")
+            .stage4Text("⏳ <b>Квест ещё не закончен: остался финал за {bonusText}.</b> Банку нужно подтвердить твою покупку.\n\n"
+                    + "<b>Что дальше:</b>\n"
+                    + "1️⃣ Дождись проверки банком. Раньше награды не будет.\n"
+                    + "2️⃣ Когда банк подтвердит, мы {bonusGive}.")
+            .finalText(FINAL_TEXT_PLAIN)
+            .bankDateWord("до")
+            .bankClaimButton("🎁 Спросить про награду")
+            .bankDayCheck("Проверь карту.")
+            .bankDayReminder("💰 <b>Банк мог уже подтвердить твою карту.</b>\n\nЕсли бот ещё не предложил выбрать награду, нажми кнопку: мы проверим подтверждение банка и {bonusGive}. Напишем тебе.")
+            .deadlineReminder("⏰ <b>Осталось {days} дн., чтобы оплатить пластиковой картой покупку от 500 ₽</b> (до {win}).\n\nПотом банк не засчитает карту.")
+            .report1Prompt("Подтверждение из приложения банка.\n🔒 Личные данные закрой.")
+            .report2Prompt("Дополнительное подтверждение из приложения банка.\n🔒 Личные данные закрой.")
+            .stage3Banner("otp_step3_banner.jpg")
+            .stage4Banner("otp_step4_banner.jpg")
+            .finalBanner("otp_step5_banner.jpg")
+            .returnReasons(new String[][]{RET_MASK, RET_BLUR})
+            .finalReasons(new String[][]{
+                    FINAL_FAKE,
+                    {"📛 Условия банка не выполнены", "Условия банка не выполнены: заявка оформлена не по нашей ссылке (или при включённом VPN), либо не было покупки пластиковой картой от 500 ₽ за 90 дней с заявки."}})
+            .bankRewardLine("🎁 400 ₽ или скин AWP | Atheris")
+            .bankRewardRub(0)
+            .clubRewardRub(400)
+            .clubExcash(false)
+            .compensationExc(0)
+            .managerProofText("Когда получишь карту и оплатишь ею покупку от 500 ₽, пришли менеджеру")
+            .managerConditions("Нужна карта МТС Деньги (18+, РФ). Покупка пластиковой картой от 500 ₽ за 90 дней с заявки.")
+            .applyLink(MTSMONEY_APPLY_LINK)
+            .applyHint("Выбери карту МТС Деньги.")
+            .build();
+
+    public static final List<PartnerMission> ALL = List.of(OTP, T_BLACK, T_MOBILE, VTB, ALFA, FORA, PSB, UBRR, SOVCOM, OTPCREDIT, TBANKCREDIT, TBANKBLACK, VTBCREDIT, RENESSANS, MTSMONEY);
 
     /** Партнёрские привилегии (статус партнёра, курс вывода 100%, разовый запас вывода, бейдж «Банкир EGC») даёт только квест из WithdrawalPartners.ALL (сейчас ОТП, решение
      *  владельца 09.11.2026); остальные квесты банков и операторов только платят награду. */
