@@ -1450,27 +1450,27 @@ public class ChannelContentService {
         for (HallOfFameEvent.HallEntry en : top3) {
             String nick = "<b>" + esc(publicNick(en.nickname())) + "</b>";
             switch (en.rank()) {
-                case 1 -> sb.append("👑 ").append(nick).append(", чемпион недели 🔥\n     <b>").append(num(en.weeklyXp())).append(" XP</b> за неделю, всего в клубе ").append(num(en.totalXp())).append(" XP\n\n");
+                case 1 -> sb.append("👑 ").append(nick).append(", чемпион недели 🔥\n     <b>").append(num(en.weeklyXp())).append(" XP</b> за неделю\n\n");
                 case 2 -> sb.append("🥈 ").append(nick).append("\n     <b>").append(num(en.weeklyXp())).append(" XP</b> за неделю\n\n");
                 default -> sb.append("🥉 ").append(nick).append("\n     <b>").append(num(en.weeklyXp())).append(" XP</b> за неделю\n\n");
             }
         }
+        // Вид поста задан владельцем 30.11.2026: без общего XP чемпиона, без порогов и призов по лигам и без сменной концовки
         if (leagues != null) {
-            sb.append("🏅 <b>Лиги недели</b>\nОпыт набрали <b>").append(leagues.getActivePlayers()).append("</b> ")
-              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков")).append(":\n");
+            sb.setLength(sb.length() - 1); // блок лиг идёт сразу под третьим местом, без пустой строки
+            sb.append("🏅 <b>Лиги недели</b>\n\nОпыт набрали <b>").append(leagues.getActivePlayers()).append("</b> ")
+              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков")).append(":\n\n");
             for (LeagueWeekEvent.LeagueRow r : leagues.getRows()) {
                 if (r.players() <= 0) continue;
-                sb.append(esc(r.displayName())).append(": <b>").append(r.players()).append("</b>");
-                if (r.excPrize() > 0) sb.append(" (от ").append(num(r.minWeeklyXp())).append(" XP, приз ").append(num(r.excPrize())).append(" EXC)");
-                sb.append("\n");
+                sb.append(esc(r.displayName())).append(": <b>").append(r.players()).append("</b>\n");
             }
             if (leagues.getTotalPrize() > 0) sb.append("Призов лиг выплатили <b>").append(num(leagues.getTotalPrize())).append(" EXC</b> 🔥\n");
             sb.append("\n");
         }
-        sb.append("Поздравляем! Новая неделя уже началась, и таблица снова пустая.\n\n");
-        String link = botLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(top3.get(0).weeklyXp(), "Кто попадёт в зал славы на этой неделе?", "Ставь 🏆, если метишь в тройку", "Каждый квест приближает к тройке, погнали"));
+        sb.append("Поздравляем! Новая неделя уже началась, и таблица снова пустая.");
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n🤩 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a>");
+        }
         return sb.toString();
     }
 
