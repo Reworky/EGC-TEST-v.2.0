@@ -609,8 +609,8 @@ public final class PartnerMissions {
             .gameName("Совкомбанк 180 дней")
             .questTitle("Оформи кредитную карту Совкомбанка и получи 1 500 ₽ или скин USP-S | Monster Mashup 🎁")
             .listLabel("Совкомбанк")
-            .bannerResource("sovcom_card_banner.jpg")
-            .stage1Banner("sovcom_card_banner.jpg")
+            .bannerResource("skin_sovcom_banner.jpg")
+            .stage1Banner("skin_sovcom_banner.jpg")
             .shortTitle("Кредитная карта Совкомбанка")
             .missionTitle("кредитная карта Совкомбанка")
             .waitingName("Карта Совкомбанка")
@@ -679,8 +679,8 @@ public final class PartnerMissions {
             .gameName("ОТП кредитка 120 дней")
             .questTitle("Оформи кредитную карту ОТП Банка и получи 1 500 ₽ или скин AWP | Sun in Leo 🎁")
             .listLabel("ОТП кредитка")
-            .bannerResource("otpcredit_card_banner.jpg")
-            .stage1Banner("otpcredit_card_banner.jpg")
+            .bannerResource("skin_otpcredit_banner.jpg")
+            .stage1Banner("skin_otpcredit_banner.jpg")
             .shortTitle("Кредитная карта ОТП Банка")
             .missionTitle("кредитная карта ОТП Банка")
             .waitingName("Кредитка ОТП")
@@ -744,7 +744,7 @@ public final class PartnerMissions {
     /** Т-Банк, кредитная карта (21.11.2026, владелец: награда 1 000 ₽ = 100 000 EXCASH; «пользователи не должны нигде читать, что нужно отправлять карты и договоры»): банк клиенту денег не платит, клуб
      *  начисляет EXCASH после подтверждения банка (clubExcash, /tbankcreditbonus). Оффер LeadGid 5642: цель «Активация + транзакция» (выплата нам 4 050 ₽, холд 30 дней), 18-70 лет, РФ, регистрация.
      *  В тексте квеста НЕТ шага про отправку скриншотов: подтверждение приходит постбеком LeadGid (сообщение админу + кнопка «Начислить»). Допущения, сверить с менеджером LeadGid: сумма и срок
-     *  «транзакции» (в оффере не указаны), срок подтверждения банком (30 дней). РИСК: в правилах оффера запрещён мотивированный трафик. Баннер tbankcredit_card_banner.jpg ждёт одобрения владельцем
+     *  «транзакции» (в оффере не указаны), срок подтверждения банком (30 дней). РИСК: в правилах оффера запрещён мотивированный трафик. Баннер skin_tbankcredit_banner.jpg одобрен владельцем 30.11.
      *  (пока файла нет, карточка текстовая). Рекламные данные и цифры кредита в карточку квеста не входят: они на витрине. */
     // 30.11.2026 (владелец одобрил): награда на выбор - 1 000 ₽ в EXCASH или скин M4A4 | Desolate Space (QuestSkinService), прежние тексты про выплату рублями выше устарели
     public static final PartnerMission TBANKCREDIT = PartnerMission.builder()
@@ -752,8 +752,8 @@ public final class PartnerMissions {
             .gameName("Т-Банк кредитная карта")
             .questTitle("Оформи кредитную карту Т-Банка и получи 1 000 ₽ или скин M4A4 | Desolate Space 🎁")
             .listLabel("Т-Банк кредитка")
-            .bannerResource("tbankcredit_card_banner.jpg")
-            .stage1Banner("tbankcredit_card_banner.jpg")
+            .bannerResource("skin_tbankcredit_banner.jpg")
+            .stage1Banner("skin_tbankcredit_banner.jpg")
             .shortTitle("Кредитная карта Т-Банка")
             .missionTitle("кредитная карта Т-Банка")
             .waitingName("Кредитка Т-Банка")
@@ -808,15 +808,15 @@ public final class PartnerMissions {
     /** ВТБ, кредитная карта (21.11.2026, владелец: «1200 платим»): банк клиенту денег не платит, клуб начисляет EXCASH после подтверждения банка (clubExcash, /vtbcreditbonus). Оффер LeadGid 1967:
      *  цель «Кредитная карта - выдача + транзакция» (выплата нам 3 206 ₽, холд 30 дней): выдача и расходная операция из кредитного лимита от 2 000 ₽; РФ, регистрация в регионе банка, доход от 5 000 ₽.
      *  Шага про скриншоты нет: подтверждение - постбеком LeadGid. Квест создаётся ВЫКЛЮЧЕННЫМ: карточка витрины vtbcredit - черновик, пока нет erid. РИСК: разрешённые источники оффера
-     *  (классифайды, SEO, баннер, контекст, ретаргетинг) не включают наш способ. Баннер vtbcredit_card_banner.jpg ждёт одобрения владельцем. */
+     *  (классифайды, SEO, баннер, контекст, ретаргетинг) не включают наш способ. Баннер skin_vtbcredit_banner.jpg одобрен владельцем 30.11. */
     // 30.11.2026 (владелец одобрил): награда на выбор - 1 200 ₽ в EXCASH или скин AWP | Fever Dream (QuestSkinService), прежние тексты про выплату рублями выше устарели
     public static final PartnerMission VTBCREDIT = PartnerMission.builder()
             .key("vtbcredit")
             .gameName("ВТБ кредитная карта")
             .questTitle("Оформи кредитную карту ВТБ и получи 1 200 ₽ или скин AWP | Fever Dream 🎁")
             .listLabel("ВТБ кредитка")
-            .bannerResource("vtbcredit_card_banner.jpg")
-            .stage1Banner("vtbcredit_card_banner.jpg")
+            .bannerResource("skin_vtbcredit_banner.jpg")
+            .stage1Banner("skin_vtbcredit_banner.jpg")
             .shortTitle("Кредитная карта ВТБ")
             .missionTitle("кредитная карта ВТБ")
             .waitingName("Кредитка ВТБ")
