@@ -6,9 +6,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.gamebot.platform.domain.enums.Cs2VerifyType;
+import ru.gamebot.platform.domain.model.AppSetting;
 import ru.gamebot.platform.domain.model.Quest;
 import ru.gamebot.platform.domain.model.QuestPack;
 import ru.gamebot.platform.domain.model.QuestPackSwitchLog;
+import ru.gamebot.platform.domain.repository.AppSettingRepository;
 import ru.gamebot.platform.domain.repository.QuestPackRepository;
 import ru.gamebot.platform.domain.repository.QuestPackSwitchLogRepository;
 import ru.gamebot.platform.domain.repository.QuestRepository;
@@ -25,9 +28,19 @@ public class QuestPackService {
 
     private static final String MAIN_PACK_NAME = "Основная";
 
+    /** Рубильник квестов CS2 «за один матч»: app_settings = false закрывает все такие квесты (после перезапуска или смены пачки). */
+    private static final String CS2_LAST_MATCH_KEY = "cs2.lastmatch.enabled";
+    /** 30.11.2026 (владелец): квесты «за матч» из основного набора открыты поверх включённой пачки - игроки проверяют, засчитывает ли их бот. */
+    private static final java.util.Set<String> CS2_TEST_TITLES = java.util.Set.of(
+            "Сделай 10 убийств за один матч", "Набери 15 убийств за матч", "Набери 20 убийств в одном матче",
+            "Набери 30 убийств за матч", "Умри не более 5 раз за матч", "Умри не более 3 раз за матч",
+            "Получи 3 звезды MVP за матч", "Получи 6 звёзд MVP за матч", "Набери счёт 45+ за матч",
+            "Набери счёт 60+ за матч", "Завершить матч с K/D выше 2.0");
+
     private final QuestPackRepository packRepository;
     private final QuestRepository questRepository;
     private final QuestPackSwitchLogRepository switchLogRepository;
+    private final AppSettingRepository appSettingRepository;
 
     public record SwitchResult(int activated, int hidden) {}
 
@@ -128,9 +141,20 @@ public class QuestPackService {
         QuestPack main = ensureMainPack(game);
         int activated = 0;
         int hidden = 0;
+        boolean lastMatchClosed = cs2LastMatchClosed();
         for (Quest q : questRepository.findAllByGameNameIgnoreCase(game)) {
             if (q.isSponsored() || q.getEventCode() != null) {
                 continue; // квесты сезонного события живут по окну и рубильнику события (SeasonalEventService), а не по пачкам
+            }
+            Boolean forced = cs2LastMatchOverride(q, lastMatchClosed);
+            if (forced != null) {
+                if (forced && !q.isActive()) {
+                    activated++;
+                } else if (!forced && q.isActive()) {
+                    hidden++;
+                }
+                applyOverride(q, forced, main);
+                continue;
             }
             if (q.getPackId() == null && q.isActive()) {
                 q.setPackId(main.getId()); // активный квест вне пачек — в «Основную»
@@ -205,9 +229,15 @@ public class QuestPackService {
             main.setActive(true);
             active = packRepository.save(main);
         }
+        boolean lastMatchClosed = cs2LastMatchClosed();
         for (Quest q : questRepository.findAllByGameNameIgnoreCase(gameName)) {
             if (q.isSponsored() || q.getEventCode() != null) {
                 continue; // квесты сезонного события живут по окну и рубильнику события (SeasonalEventService), а не по пачкам
+            }
+            Boolean forced = cs2LastMatchOverride(q, lastMatchClosed);
+            if (forced != null) {
+                applyOverride(q, forced, main);
+                continue;
             }
             boolean changed = false;
             if (q.getPackId() == null) {
@@ -242,5 +272,31 @@ public class QuestPackService {
                 log.error("[QuestPack] reconcile failed for '{}'", game, e);
             }
         }
+    }
+
+    private boolean cs2LastMatchClosed() {
+        return appSettingRepository.findById(CS2_LAST_MATCH_KEY).map(AppSetting::getValue)
+                .map("false"::equalsIgnoreCase).orElse(false);
+    }
+
+    /** null - обычные правила пачек; TRUE / FALSE - квест CS2 «за один матч» принудительно открыт / закрыт. */
+    private Boolean cs2LastMatchOverride(Quest q, boolean closed) {
+        Cs2VerifyType type = q.getCs2VerifyType();
+        if (type == null || !type.name().startsWith("LAST_MATCH")) {
+            return null;
+        }
+        if (closed) {
+            return Boolean.FALSE;
+        }
+        return CS2_TEST_TITLES.contains(q.getTitle()) ? Boolean.TRUE : null;
+    }
+
+    private void applyOverride(Quest q, boolean open, QuestPack main) {
+        if (q.getPackId() == null && main != null) {
+            q.setPackId(main.getId());
+        }
+        q.setActive(open);
+        q.setPackSuspended(!open);
+        questRepository.save(q);
     }
 }

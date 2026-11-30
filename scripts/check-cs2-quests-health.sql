@@ -31,5 +31,5 @@ ORDER BY s.created_at DESC LIMIT 60;
 SELECT pack_name, switched_at, source, activated, hidden FROM quest_pack_switch_log WHERE game_name = 'CS2' ORDER BY switched_at DESC LIMIT 5;
 SELECT game_name, enabled, cycle_days, last_switch_at, next_switch_at FROM quest_pack_schedules WHERE game_name = 'CS2';
 
--- 4. Разрешены ли квесты «за матч» настройкой (пустой результат = нет, скрываются при каждом запуске).
+-- 4. Рубильник квестов «за матч»: значение false - все закрыты; пустой результат - действуют обычные правила (с 30.11.2026 основные «за матч» открыты).
 SELECT setting_key, setting_value FROM app_settings WHERE setting_key = 'cs2.lastmatch.enabled';
