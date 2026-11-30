@@ -174,6 +174,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.PartnerQuestFunnelService partnerQuestFunnelService;
     private final ru.gamebot.platform.domain.repository.LeadgidConversionRepository leadgidConversionRepository;
     private final ru.gamebot.platform.service.NewbieFunnelService newbieFunnel;
+    private final ru.gamebot.platform.service.ClickJournalService clickJournal;
     private final ru.gamebot.platform.service.PartnerStatusService partnerStatusService;
     private final ru.gamebot.platform.service.PartnerQuestNudgeService partnerQuestNudgeService;
     private final ru.gamebot.platform.service.RedButtonService redButtonService;
@@ -352,6 +353,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     @Override
     public void onUpdateReceived(Update update) {
+        java.time.LocalDateTime receivedAt = java.time.LocalDateTime.now();
         try {
             ReactionCountUpdates.Count reactionCount = ReactionCountUpdates.extract(update);
             if (reactionCount != null) {
@@ -385,7 +387,54 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (chatId != null) {
                 sendText(chatId, "⚠️ Что-то пошло не так. Попробуйте ещё раз или вернитесь в меню командой /menu.", null);
             }
+        } finally {
+            // После обработки: у нового игрока к этому моменту уже есть запись и метка источника
+            journalPlayerAction(update, receivedAt);
         }
+    }
+
+    /** Действие игрока в журнал «Шаги игроков» (пишутся только пришедшие по ссылке-источнику, см. ClickJournalService). */
+    private void journalPlayerAction(Update update, java.time.LocalDateTime at) {
+        try {
+            if (update.hasCallbackQuery()) {
+                CallbackQuery cb = update.getCallbackQuery();
+                clickJournal.record(cb.getFrom().getId(), pressedButtonText(cb), cb.getData(), at);
+            } else if (update.hasMessage() && update.getMessage().getFrom() != null && update.getMessage().getChat() != null
+                    && update.getMessage().getChat().isUserChat()) {
+                Message m = update.getMessage();
+                clickJournal.record(m.getFrom().getId(), journalMessageLabel(m), null, at);
+            }
+        } catch (Exception e) {
+            log.warn("[ClickJournal] failed to handle update: {}", e.getMessage());
+        }
+    }
+
+    /** Подпись нажатой кнопки берётся из клавиатуры того сообщения, где нажали; если Telegram её не прислал - служебный код кнопки. */
+    private String pressedButtonText(CallbackQuery cb) {
+        if (cb.getMessage() instanceof Message m && m.getReplyMarkup() != null) {
+            for (List<InlineKeyboardButton> row : m.getReplyMarkup().getKeyboard()) {
+                for (InlineKeyboardButton b : row) {
+                    if (cb.getData() != null && cb.getData().equals(b.getCallbackData())) return b.getText();
+                }
+            }
+        }
+        return "кнопка " + cb.getData();
+    }
+
+    /** Свои тексты игрока не сохраняем (там могут быть личные данные): только команды, нижние кнопки и тип сообщения. */
+    private String journalMessageLabel(Message m) {
+        if (m.getSuccessfulPayment() != null) return "💫 оплатил(а) звёздами";
+        if (m.hasContact()) return "отправил(а) номер телефона";
+        if (m.hasPhoto()) return "прислал(а) фото";
+        if (m.hasVideo()) return "прислал(а) видео";
+        if (m.hasDocument()) return "прислал(а) файл";
+        String text = m.getText();
+        if (text == null) return "другое сообщение";
+        String t = text.trim();
+        if (t.startsWith("/start")) return t.contains(" ") ? "▶️ Start по ссылке: " + t.substring(t.indexOf(' ') + 1).trim() : "▶️ Start";
+        if (t.startsWith("/")) return "команда " + t.split("\\s+")[0];
+        if (QUICK_KEYBOARD_BUTTONS.contains(t)) return t;
+        return "✍️ написал(а) текст";
     }
 
     private void handleMessage(Message message) {
@@ -549,6 +598,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/banktake") || text.startsWith("/banktake ")) && isEffectiveAdmin(user)) {
             handleBankTakeAlertCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/steps") || text.startsWith("/steps ")) && isEffectiveAdmin(user)) {
+            handleStepsCommand(user, text.trim());
             return;
         }
 
@@ -9166,6 +9220,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("course", "status|on|off|now [%]|set КЛЮЧ ЗНАЧЕНИЕ", "«Курс дня»: бонус к курсу вывода (пост с кнопкой, проценты, потолок, бюджет)"),
             new AdminCommand("clubgoal", "status|link ID текст|off", "Цель клуба: состояние, кнопка-портал в квест, выключить портал"),
             new AdminCommand("banktake", "status|on|off", "Уведомление админам, когда игрок взял банковский квест (кто, банк, источник, заявка)"),
+            new AdminCommand("steps", "КОД|ID [стр]", "Шаги игроков из ссылки: что открывают и где останавливаются; по ID - весь путь игрока"),
             new AdminCommand("journey", "ID", "Путь игрока по шагам воронки со временем (слайды, выбор пути, карточки, квесты, выплата)"),
             new AdminCommand("wdfreeze", "ID on|off", "Заморозить или разморозить вывод игрока"),
             new AdminCommand("wdrecreate", "[go]", "Вернуть EXC по всем висящим (ожидающим) заявкам на вывод и попросить игроков создать заявку заново (технический сбой). Без go - только предпросмотр"),
@@ -19429,6 +19484,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendAdminTrafficUsersPage(user, parseLong(parts[0]), parseInteger(parts[1]));
                     answerSilently(callbackQuery.getId());
                     return;
+                } else if (action.startsWith("traffic:steps:")) {
+                    sendAdminTrafficSteps(user, parseLong(action.substring("traffic:steps:".length())));
+                    answerSilently(callbackQuery.getId());
+                    return;
+                } else if (action.startsWith("traffic:path:")) {
+                    // traffic:path:<источник>:<telegramId>:<страница>
+                    String[] parts = action.substring("traffic:path:".length()).split(":");
+                    sendAdminPlayerSteps(user, parseLong(parts[0]), parseLong(parts[1]), parseInteger(parts[2]));
+                    answerSilently(callbackQuery.getId());
+                    return;
                 } else if (action.startsWith("traffic:view:")) {
                     sendAdminTrafficView(user, parseLong(action.substring("traffic:view:".length())));
                     answerSilently(callbackQuery.getId());
@@ -24163,7 +24228,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             html.append("<a href=\"#").append(t.name()).append("\">").append(t.label()).append("</a>");
         }
         html.append("<a href=\"#POOL\">🧭 Пул квестов</a><a href=\"#CEILING\">🚧 Потолок ограничений</a><a href=\"#SQUADRET\">🧪 Отряды: рефералка</a>"
-                + "<a href=\"#CHURNDAY\">📉 Момент оттока</a><a href=\"#LIVE\">📡 Сейчас</a></nav>");
+                + "<a href=\"#CHURNDAY\">📉 Момент оттока</a><a href=\"#STEPS\">👣 Шаги игроков из ссылок</a><a href=\"#LIVE\">📡 Сейчас</a></nav>");
         for (ru.gamebot.platform.service.AnalyticsService.Tab t : ru.gamebot.platform.service.AnalyticsService.Tab.values()) {
             html.append("<h2 id=\"").append(t.name()).append("\">").append(t.label()).append("</h2>");
             try {
@@ -24203,6 +24268,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("Full analytics report: churn day failed", e);
             html.append("<p>⚠️ Момент оттока не удалось посчитать, подробности в логе.</p>");
+        }
+        html.append("<h2 id=\"STEPS\">👣 Шаги игроков из ссылок</h2>");
+        try {
+            html.append("<div class=\"b\">").append(formatStepsSummary(clickJournal.summary(null))).append("</div>");
+        } catch (Exception e) {
+            log.warn("Full analytics report: player steps failed", e);
+            html.append("<p>⚠️ Шаги игроков не удалось посчитать, подробности в логе.</p>");
         }
         html.append("<h2 id=\"LIVE\">📡 Сейчас на платформе</h2>");
         try {
@@ -25909,6 +25981,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (p > 0) nav.add(keyboardFactory.callback("⬅️", "admin:traffic:view:page:" + sourceId + ":" + (p - 1)));
             if (p < totalPages - 1) nav.add(keyboardFactory.callback("➡️", "admin:traffic:view:page:" + sourceId + ":" + (p + 1)));
             if (!nav.isEmpty()) rows.add(nav);
+            rows.add(List.of(keyboardFactory.callback("👣 Шаги игроков", "admin:traffic:steps:" + sourceId)));
             rows.add(List.of(keyboardFactory.callback("💰 Указать расход", "admin:traffic:spend:" + sourceId),
                     keyboardFactory.callback("🗓 Расход за период", "admin:traffic:spendp:" + sourceId)));
             rows.add(List.of(keyboardFactory.callback("🏷 Тип: " + retentionService.typeText(ts.getCode()), "admin:traffic:type:" + sourceId)));
@@ -25916,6 +25989,112 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:traffic")));
             sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
         }, () -> sendText(user.getTelegramId(), "❌ Источник не найден.", backMenuKeyboard("admin:traffic")));
+    }
+
+    // ─── Шаги игроков из источника ────────────────────────────────────────────
+
+    private void sendAdminTrafficSteps(AppUser user, Long sourceId) {
+        trafficSourceService.findById(sourceId).ifPresentOrElse(ts -> {
+            ru.gamebot.platform.service.ClickJournalService.Summary sum = clickJournal.summary(ts.getCode());
+            String text = "👣 <b>Шаги игроков: " + escape(ts.getName()) + "</b>\n\n" + formatStepsSummary(sum)
+                    + (sum.recent().isEmpty() ? "" : "\n\n👇 Нажмите на игрока, чтобы увидеть весь путь.");
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            for (ru.gamebot.platform.service.ClickJournalService.PlayerLine pl : sum.recent().stream().limit(10).toList()) {
+                rows.add(List.of(keyboardFactory.callback("👤 " + stepsPlayerName(pl.telegramId()) + " · действий: " + pl.actions(),
+                        "admin:traffic:path:" + sourceId + ":" + pl.telegramId() + ":0")));
+            }
+            rows.add(List.of(keyboardFactory.callback("🔄 Обновить", "admin:traffic:steps:" + sourceId)));
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:traffic:view:" + sourceId)));
+            sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
+        }, () -> sendText(user.getTelegramId(), "❌ Источник не найден.", backMenuKeyboard("admin:traffic")));
+    }
+
+    /** Сводка для экрана источника, команды /steps и полного отчёта аналитики. */
+    private String formatStepsSummary(ru.gamebot.platform.service.ClickJournalService.Summary sum) {
+        int days = ru.gamebot.platform.service.ClickJournalService.TRACK_DAYS;
+        if (sum.actions() == 0) {
+            return "Записей пока нет. Пишутся действия новых игроков из ссылки в первые " + days
+                    + " дней; то, что было до обновления бота, не сохранялось.";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Игроков с записями: <b>").append(sum.players()).append("</b> · действий: <b>").append(sum.actions())
+                .append("</b> (за последние ").append(days).append(" дней)\n\n<b>Что открывают</b> (игроков · нажатий)\n");
+        for (ru.gamebot.platform.service.ClickJournalService.Opened o : sum.opened().stream().limit(20).toList()) {
+            sb.append("• ").append(escape(shortStepLabel(o.label()))).append(": <b>").append(o.players()).append("</b> · ").append(o.times()).append("\n");
+        }
+        sb.append("\n<b>Где остановились</b> (последнее действие, дальше тишина больше часа)\n");
+        if (sum.leftAt().isEmpty()) sb.append("пока никто\n");
+        for (ru.gamebot.platform.service.ClickJournalService.LeftAt l : sum.leftAt().stream().limit(10).toList()) {
+            sb.append("• ").append(escape(shortStepLabel(l.label()))).append(": <b>").append(l.players()).append("</b>\n");
+        }
+        if (sum.stillActive() > 0) sb.append("Сейчас активны (действие меньше часа назад): <b>").append(sum.stillActive()).append("</b>\n");
+        sb.append("\n<i>Мини-приложение и кнопки-ссылки (канал, сайты) сюда не попадают.</i>");
+        return sb.toString();
+    }
+
+    private static String shortStepLabel(String label) {
+        if (label.length() <= 60) return label;
+        int end = Character.isHighSurrogate(label.charAt(56)) ? 56 : 57;
+        return label.substring(0, end) + "...";
+    }
+
+    private String stepsPlayerName(Long telegramId) {
+        AppUser p = userService.findByTelegramId(telegramId).orElse(null);
+        if (p != null && p.getNickname() != null && !p.getNickname().isBlank()) return p.getNickname();
+        if (p != null && p.getTelegramUsername() != null && !p.getTelegramUsername().isBlank()) return "@" + p.getTelegramUsername();
+        return String.valueOf(telegramId);
+    }
+
+    /** Путь одного игрока по всем нажатиям. sourceId = null, если открыт командой /steps. */
+    private void sendAdminPlayerSteps(AppUser user, Long sourceId, Long telegramId, int page) {
+        List<String[]> lines = clickJournal.path(telegramId);
+        int pageSize = 30;
+        int totalPages = Math.max(1, (int) Math.ceil(lines.size() / (double) pageSize));
+        int p = Math.max(0, Math.min(page, totalPages - 1));
+        StringBuilder sb = new StringBuilder("👤 <b>").append(escape(stepsPlayerName(telegramId))).append("</b> (<code>")
+                .append(telegramId).append("</code>)\n");
+        if (lines.isEmpty()) {
+            sb.append("\nЗаписей по этому игроку нет.");
+        } else {
+            sb.append("Действий: ").append(lines.size()).append(" · стр. ").append(p + 1).append("/").append(totalPages)
+                    .append(" · время сервера (UTC)\n\n");
+            for (String[] r : lines.subList(p * pageSize, Math.min(lines.size(), (p + 1) * pageSize))) {
+                if (!r[1].isEmpty()) sb.append("<i>⏸ пауза ").append(r[1]).append("</i>\n");
+                sb.append(r[0]).append("  ").append(escape(shortStepLabel(r[2]))).append("\n");
+            }
+        }
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (sourceId != null) {
+            List<InlineKeyboardButton> nav = new ArrayList<>();
+            if (p > 0) nav.add(keyboardFactory.callback("⬅️", "admin:traffic:path:" + sourceId + ":" + telegramId + ":" + (p - 1)));
+            if (p < totalPages - 1) nav.add(keyboardFactory.callback("➡️", "admin:traffic:path:" + sourceId + ":" + telegramId + ":" + (p + 1)));
+            if (!nav.isEmpty()) rows.add(nav);
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:traffic:steps:" + sourceId)));
+        } else {
+            if (totalPages > 1) sb.append("\nДругая страница: <code>/steps ").append(telegramId).append(" номер</code>");
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:traffic")));
+        }
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Админ: /steps КОД - сводка по источнику; /steps TelegramID [страница] - путь игрока. */
+    private void handleStepsCommand(AppUser admin, String text) {
+        String[] p = text.split("\\s+");
+        if (p.length < 2) {
+            sendText(admin.getTelegramId(), "Проще всего: «📈 Трафик и закупы» → ссылка → «👣 Шаги игроков».\n\n"
+                    + "Или командой: <code>/steps КОД</code> (источник), <code>/steps TelegramID [страница]</code> (игрок).",
+                    backMenuKeyboard("admin:traffic"));
+            return;
+        }
+        ru.gamebot.platform.domain.model.TrafficSource ts = trafficSourceService.findByCode(p[1]).orElse(null);
+        if (ts != null) {
+            sendAdminTrafficSteps(admin, ts.getId());
+        } else if (p[1].matches("\\d{5,18}")) {
+            int page = p.length > 2 && p[2].matches("\\d{1,4}") ? Integer.parseInt(p[2]) - 1 : 0;
+            sendAdminPlayerSteps(admin, null, Long.parseLong(p[1]), page);
+        } else {
+            sendText(admin.getTelegramId(), "⚠️ Нет источника с кодом «" + escape(p[1]) + "».", backMenuKeyboard("admin:traffic"));
+        }
     }
 
     // ─── Sponsors ─────────────────────────────────────────────────────────────
