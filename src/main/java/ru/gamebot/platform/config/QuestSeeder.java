@@ -3825,7 +3825,11 @@ public class QuestSeeder implements CommandLineRunner {
 
     private static String withoutPartnerTerms(String text) {
         if (text == null) return null;
-        return text
+        // 30.11.2026 (владелец): строку «🔒 Паспорт, коды из СМС и номер карты нам не нужны.» с карточек убираем (и из уже созданных квестов, бот и мини-апп читают один текст)
+        String noPassportLine = text.contains("номер карты нам не нужны")
+                ? text.replaceAll("(?m)^🔒 Паспорт, коды из СМС и номер карты нам не нужны\\.[ \\t]*(?:\\n|\\z)", "").replaceAll("\\n{3,}", "\n\n").trim()
+                : text;
+        return noPassportLine
                 .replaceAll("(?m)^⏳ (?:Подтверждение от партнёра|Партнёр )[^\n]*$", "💰 Рубли начислим в EXCASH, они выводятся без лимитов.")
                 .replaceAll("(Банк подтверждает (?:карту|выдачу карты))(?: обычно)? в течение \\d+ дней", "$1")
                 .replaceAll("(Банк (?:вернёт|отправит|начислит)[^.\n]*?)(?: обычно)? в течение \\d+ дней(?:, максимум \\d+)?", "$1")

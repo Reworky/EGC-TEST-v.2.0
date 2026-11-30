@@ -6091,7 +6091,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "2️⃣ Выбрать доставку курьером и оплатить картой любую покупку от 100 ₽\n"
                         + "3️⃣ Прислать подтверждение\n\n"
                         + "⏳ Банк платит с 25-го числа месяца, следующего за покупкой, потом мы отправим подарок.\n"
-                        + "🔒 Паспорт, коды из СМС и номер карты нам не нужны. Подходит, если тебе 18+, ты живёшь в РФ и карты этого банка у тебя ещё нет.\n\n"
+                        + "Подходит, если тебе 18+, ты живёшь в РФ и карты этого банка у тебя ещё нет.\n\n"
                         + "Мест: " + Math.max(0, (quest.getParticipantLimit() == null ? 0 : quest.getParticipantLimit()) - questService.countApprovedByQuest(quest)),
                 keyboardFactory.rowsLayout(rows));
     }
