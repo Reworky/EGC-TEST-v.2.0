@@ -1347,8 +1347,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Лимит подписи фото (1024) считается по видимому тексту, без HTML-тегов. Проверка должна быть ОДНА для отправки и для правки на месте: раньше правка считала
+     *  вместе с тегами, и карточки банковских квестов при перелистывании приходили новым сообщением (30.11.2026). */
+    private static boolean fitsPhotoCaption(String caption) {
+        return caption.replaceAll("<[^>]+>", "").length() <= 1000;
+    }
+
     private boolean editPhotoByFileId(Long chatId, Integer messageId, String fileId, String caption, InlineKeyboardMarkup keyboard) {
-        if (messageId == null || caption.length() > 1000) return false;
+        if (messageId == null || !fitsPhotoCaption(caption)) return false;
         try {
             org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto media = new org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto();
             media.setMedia(fileId);
@@ -15223,8 +15229,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendResourceBanner(Long chatId, String resource, String text, InlineKeyboardMarkup keyboard) {
-        // Лимит подписи фото (1024) считается по видимому тексту, без HTML-тегов
-        boolean captionFits = text.replaceAll("<[^>]+>", "").length() <= 1000;
+        boolean captionFits = fitsPhotoCaption(text);
         String cached = resourceBannerFileIds.get(resource);
         if (captionFits) {
             Integer editId = takeEditableSource(chatId, true);
@@ -15542,7 +15547,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Правка сообщения-картинки на месте: меняет картинку, подпись и кнопки в том же сообщении. Старое сообщение не удаляется и не
      *  пересоздаётся, поэтому лента не засоряется и уже загруженные картинки остаются в кэше клиента. false - не получилось (отправим заново). */
     private boolean editPhotoMessage(Long chatId, Integer messageId, String resource, String caption, InlineKeyboardMarkup keyboard) {
-        if (messageId == null || caption.length() > 1000) return false;
+        if (messageId == null || !fitsPhotoCaption(caption)) return false;
         String cached = resourceBannerFileIds.get(resource);
         try (java.io.InputStream stream = cached == null ? getClass().getResourceAsStream("/" + resource) : null) {
             if (cached == null && stream == null) return false;
