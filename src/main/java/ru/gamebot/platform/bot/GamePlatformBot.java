@@ -9832,6 +9832,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (listSum > 0) listLabel = listLabel + " · " + fmtExc(listSum) + " ₽" + (listSkin ? " + ещё " + listChoice : "");
                 else if (listSkin) listLabel = listLabel + " · " + listChoice;
             }
+            // 30.11.2026 (владелец): на кнопке игрового партнёра - максимум, который можно заработать («Родина РП · до 54 ₽»); расчёт тот же, что у суммы раздела
+            if (isGameOfferQuest(q) && sponsorBalanceService.applies(q)) {
+                long maxExc = gameStageRewardService.remainingMaxExc(q, user.getId());
+                boolean several = maxExc != q.getRewardCoins() || "rodina".equals(q.getExternalOfferId());
+                listLabel = q.getGameName() + ("✅ ".equals(tag) || maxExc <= 0 ? ""
+                        : " · " + (several ? "до " : "") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(maxExc) + " ₽");
+            }
             buttons.add(keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
         }
         String legend = (anyInProgress || anyDone)
