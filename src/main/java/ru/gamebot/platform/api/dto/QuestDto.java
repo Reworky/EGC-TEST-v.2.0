@@ -30,6 +30,8 @@ public class QuestDto {
     private boolean sponsored;
     /** Раздел спонсорского квеста (debit/games/credit/mobile/gigs); null - не спонсорский. */
     private String sponsorCategory;
+    /** Квест игрового партнёра: максимум, который можно заработать («до 54 ₽»), как на кнопке в боте; null - не такой квест. */
+    private String gameOfferReward;
     /** Рубли от банка по партнёрской миссии (0 - нет) и подарок (Telegram Premium и т.п.): вместо «0 EXC» на карточке. */
     private long bankRewardRub;
     private String bonusItem;

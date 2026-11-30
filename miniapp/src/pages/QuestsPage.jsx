@@ -664,8 +664,10 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
         <div className="quest-rewards">
           {q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
           {q.bonusItem && <span className="reward-xp">🎁 {q.bonusItem.replace(' на 1 месяц', '')}</span>}
-          {!(q.rewardCoins === 0 && q.bankRewardRub > 0) && (
-          q.sponsorReward
+          {!(q.rewardCoins === 0 && q.bankRewardRub > 0) && !(q.gameOfferReward && submissionStatus === 'APPROVED') && (
+          q.gameOfferReward
+            ? <span className="reward-exc">💎 {q.gameOfferReward}</span>
+            : q.sponsorReward
             ? <span className="reward-exc">💎 {q.rewardCoins.toLocaleString()} EXCASH <span style={{ opacity: 0.7 }}>(≈ {Math.round(q.rewardCoins / 100).toLocaleString('ru-RU')} ₽)</span></span>
             : q.ugcExcash
             ? <span className="reward-exc">💎 до 1 500 ₽ за ролик</span>

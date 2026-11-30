@@ -342,6 +342,7 @@ public class QuestController {
                 .partnerKey(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::key).orElse(null))
                 .councilOnly(q.isCouncilOnly()).sponsored(true)
                 .sponsorCategory(ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(q))
+                .gameOfferReward(gamePlatformBot.gameOfferRewardLabel(q, currentUser == null ? null : currentUser.getId()))
                 .bankRewardRub(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bankRewardRub).orElse(0))
                 .bonusItem(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bonusItem).orElse(null))
                 .externalAutoApprove(q.isExternalAutoApprove())

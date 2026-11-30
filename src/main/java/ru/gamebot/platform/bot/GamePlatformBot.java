@@ -9840,10 +9840,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             // 30.11.2026 (владелец): на кнопке игрового партнёра - максимум, который можно заработать («Родина РП · до 54 ₽»); расчёт тот же, что у суммы раздела
             if (isGameOfferQuest(q) && sponsorBalanceService.applies(q)) {
-                long maxExc = gameStageRewardService.remainingMaxExc(q, user.getId());
-                boolean several = maxExc != q.getRewardCoins() || "rodina".equals(q.getExternalOfferId());
-                listLabel = q.getGameName() + ("✅ ".equals(tag) || maxExc <= 0 ? ""
-                        : " · " + (several ? "до " : "") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(maxExc) + " ₽");
+                String maxReward = gameOfferRewardLabel(q, user.getId());
+                listLabel = q.getGameName() + ("✅ ".equals(tag) || maxReward == null ? "" : " · " + maxReward);
             }
             buttons.add(keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
         }
@@ -9853,6 +9851,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendSponsorCategoryScreen(user.getTelegramId(), key,
                 head + "Выберите задание:" + legend,
                 verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored"));
+    }
+
+    /** Максимум квеста игрового партнёра («до 54 ₽» или «87,21 ₽», если сумма одна): кнопка в боте и карточка мини-аппа; null - не такой квест или платить уже нечего. */
+    public String gameOfferRewardLabel(Quest q, Long userId) {
+        if (!isGameOfferQuest(q) || !sponsorBalanceService.applies(q)) return null;
+        long maxExc = gameStageRewardService.remainingMaxExc(q, userId);
+        if (maxExc <= 0) return null;
+        boolean several = maxExc != q.getRewardCoins() || "rodina".equals(q.getExternalOfferId());
+        return (several ? "до " : "") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(maxExc) + " ₽";
     }
 
     /** Экран раздела спонсорских квестов: у всех пяти разделов свой баннер (15.11.2026, одобрены владельцем). */
