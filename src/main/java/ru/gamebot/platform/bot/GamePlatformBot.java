@@ -11220,7 +11220,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
         sb.append(questMetaLine(quest)).append("\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
-        // Макет владельца 27.11.2026 (вариант 1): сумма заголовком сразу под названием, несколько сумм - цитатой, шаги по номерам; сроки проверки партнёром не пишем
+        // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги и строки про возраст, страны и EXCASH - сворачиваемыми цитатами; сроки проверки партнёром не пишем
         String head;
         List<String> rewards = new ArrayList<>();
         ru.gamebot.platform.service.GameStageRewardService.RussiaExtra russiaExtra = quest.getExternalOfferId() == null ? null
@@ -11230,13 +11230,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String ruSum = rubWithKopecks(ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_RU_EXC + coins
                     + (russiaExtra == null ? 0 : russiaExtra.exc()));
             head = "Награда: до " + ruSum + " ₽";
-            rewards.add("🇷🇺 Россия: до <b>" + ruSum + " ₽</b>");
-            rewards.add("🌍 Другие страны: до <b>" + rubWithKopecks(ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC + coins) + " ₽</b>");
+            rewards.add("🇷🇺 Россия: до " + ruSum + " ₽");
+            rewards.add("🌍 Другие страны: до " + rubWithKopecks(ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC + coins) + " ₽");
         } else if (russiaExtra != null) {
             // Две суммы по стране (26.11.2026, владелец): сеть платит за Россию больше
             head = "Награда";
-            rewards.add("🇷🇺 Россия: <b>" + rubWithKopecks(coins + russiaExtra.exc()) + " ₽</b>");
-            rewards.add("🌍 Другие страны: <b>" + rubWithKopecks(coins) + " ₽</b>");
+            rewards.add("🇷🇺 Россия: " + rubWithKopecks(coins + russiaExtra.exc()) + " ₽");
+            rewards.add("🌍 Другие страны: " + rubWithKopecks(coins) + " ₽");
         } else if ("rodina".equals(quest.getExternalOfferId())) {
             // Награда квеста - сумма всех шагов, суммы по шагам - в «Как получить»
             head = "Награда: до " + rubWithKopecks(coins) + " ₽";
@@ -11247,13 +11247,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             head = "Награда: " + fmtExc(coins) + " EXC" + starsNote(coins);
         }
         sb.append("\n💰 <b>").append(head).append("</b>\n");
-        if (!rewards.isEmpty()) sb.append("<blockquote>").append(String.join("\n", rewards)).append("</blockquote>\n");
+        if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         if (quest.getDescription() != null && !quest.getDescription().isBlank()) {
             // первое предложение (что за игра) отдельной строкой, дальше - что сделать
             sb.append("\n").append(escape(quest.getDescription().trim().replaceFirst("\\. (?=\\p{Lu})", ".\n"))).append("\n");
         }
         if (quest.getRequirements() != null && !quest.getRequirements().isBlank()) {
-            // «📎 Как получить» - жирным, шаги цитатой; возраст и страны - отдельной строкой под цитатой
+            // «📎 Как получить» - жирным, шаги сворачиваемой цитатой; возраст, страны и EXCASH - второй такой же цитатой
             String header = null;
             List<String> quoted = new ArrayList<>();
             List<String> limits = new ArrayList<>();
@@ -11272,16 +11272,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (header != null) sb.append("\n<b>").append(escape(header)).append("</b>\n");
             else sb.append("\n");
             // сумма в конце шага («...: 5,40 ₽») - жирным
-            if (!quoted.isEmpty()) sb.append("<blockquote>")
+            if (!quoted.isEmpty()) sb.append("<blockquote expandable>")
                     .append(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
                             .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"))
                     .append("</blockquote>\n");
             List<String> footer = new ArrayList<>(limits);
             footer.addAll(money);
-            if (!footer.isEmpty()) {
-                sb.append("\n");
-                for (String line : footer) sb.append(escape(line)).append("\n");
-            }
+            if (!footer.isEmpty()) sb.append("\n<blockquote expandable>").append(escape(String.join("\n", footer))).append("</blockquote>");
         }
         return sb.toString().trim();
     }
