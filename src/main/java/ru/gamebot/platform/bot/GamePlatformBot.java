@@ -11220,7 +11220,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
         sb.append(questMetaLine(quest)).append("\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
-        // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги и строки про возраст, страны и EXCASH - сворачиваемыми цитатами; сроки проверки партнёром не пишем
+        // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги, возраст, страны и EXCASH - одной сворачиваемой цитатой; сроки проверки партнёром не пишем
         String head;
         List<String> rewards = new ArrayList<>();
         ru.gamebot.platform.service.GameStageRewardService.RussiaExtra russiaExtra = quest.getExternalOfferId() == null ? null
@@ -11253,7 +11253,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\n").append(escape(quest.getDescription().trim().replaceFirst("\\. (?=\\p{Lu})", ".\n"))).append("\n");
         }
         if (quest.getRequirements() != null && !quest.getRequirements().isBlank()) {
-            // «📎 Как получить» - жирным, шаги сворачиваемой цитатой; возраст, страны и EXCASH - второй такой же цитатой
+            // «📎 Как получить» - жирным, под ним одна сворачиваемая цитата
             String header = null;
             List<String> quoted = new ArrayList<>();
             List<String> limits = new ArrayList<>();
@@ -11271,14 +11271,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (header != null) sb.append("\n<b>").append(escape(header)).append("</b>\n");
             else sb.append("\n");
-            // сумма в конце шага («...: 5,40 ₽») - жирным
-            if (!quoted.isEmpty()) sb.append("<blockquote expandable>")
-                    .append(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
-                            .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"))
-                    .append("</blockquote>\n");
+            // Одна сворачиваемая цитата (макет владельца 30.11.2026): шаги, пустая строка, возраст, страны и EXCASH. Сумма в конце шага («...: 5,40 ₽») - жирным
+            List<String> blocks = new ArrayList<>();
+            if (!quoted.isEmpty()) blocks.add(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
+                    .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"));
             List<String> footer = new ArrayList<>(limits);
             footer.addAll(money);
-            if (!footer.isEmpty()) sb.append("\n<blockquote expandable>").append(escape(String.join("\n", footer))).append("</blockquote>");
+            if (!footer.isEmpty()) blocks.add(escape(String.join("\n", footer)));
+            if (!blocks.isEmpty()) sb.append("<blockquote expandable>").append(String.join("\n\n", blocks)).append("</blockquote>");
         }
         return sb.toString().trim();
     }
