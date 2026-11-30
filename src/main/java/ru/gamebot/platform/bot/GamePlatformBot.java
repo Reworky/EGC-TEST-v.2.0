@@ -984,7 +984,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой аккаунт уже привязан к другому аккаунту клуба: привязку не делаем, объясняем игроку, админам - короткий сигнал. */
     private void rejectTakenGameAccount(CallbackQuery callbackQuery, AppUser user, UserSession session, String gameLabel, String accountValue) {
         session.reset();
-        answer(callbackQuery.getId(), "Этот игровой аккаунт уже занят");
+        alert(callbackQuery.getId(), "⚠️ Аккаунт уже занят\n\nЭтот игровой аккаунт нельзя привязать.");
         sendText(user.getTelegramId(),
                 "⚠️ <b>Этот игровой аккаунт (" + escape(accountValue) + ") уже привязан к другому аккаунту клуба.</b>\n\n"
                         + "К одному аккаунту клуба можно привязать только свой игровой аккаунт, и наоборот. "
@@ -2614,10 +2614,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 ru.gamebot.platform.service.TournamentService.JoinResult res = tournamentService.join(user, t);
                 if (res.success()) {
-                    answer(callbackQuery.getId(), "✅ Вы зарегистрированы! Взнос списан.");
+                    alert(callbackQuery.getId(), "✅ Регистрация завершена\n\nТы участвуешь в турнире.\n\nВзнос списан.");
                     sendTournament(user);
                 } else {
-                    answer(callbackQuery.getId(), "❌ " + res.error());
+                    alert(callbackQuery.getId(), "❌ Регистрация не прошла\n\n" + res.error());
                 }
             }, () -> answer(callbackQuery.getId(), "❌ Турнир не найден."));
             return;
@@ -2666,10 +2666,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ru.gamebot.platform.service.TournamentService.JoinResult res = trophyTournamentService.confirmAndJoin(user, t, playerInfo);
                 session.reset();
                 if (res.success()) {
-                    answer(callbackQuery.getId(), "✅ Вы зарегистрированы! Взнос списан.");
+                    alert(callbackQuery.getId(), "✅ Регистрация завершена\n\nТы участвуешь в турнире.\n\nВзнос списан.");
                     sendTournament(user);
                 } else {
-                    answer(callbackQuery.getId(), "❌ " + res.error());
+                    alert(callbackQuery.getId(), "❌ Регистрация не прошла\n\n" + res.error());
                 }
             }, () -> answer(callbackQuery.getId(), "❌ Турнир не найден."));
             return;
@@ -7155,7 +7155,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendDailyBonus(CallbackQuery callbackQuery, AppUser user) {
         if (!userService.isDailyBonusAvailable(user)) {
-            answer(callbackQuery.getId(), "Бонус уже получен сегодня");
+            alert(callbackQuery.getId(), "🎁 Бонус уже получен\n\nПриходи завтра.");
             int streak = user.getStreakDays();
             long nextBonus = Math.min(150L + (long) streak * 50, 500L);
             sendText(user.getTelegramId(),
@@ -7194,7 +7194,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void claimAndRenderDailyBonus(CallbackQuery callbackQuery, AppUser user) {
         ru.gamebot.platform.service.UserService.DailyBonusResult result = userService.claimDailyBonus(user);
         if (result == null) {
-            answer(callbackQuery.getId(), "Бонус уже получен");
+            alert(callbackQuery.getId(), "🎁 Бонус уже получен\n\nПриходи завтра.");
             return;
         }
         StringBuilder msg = new StringBuilder();
@@ -7291,7 +7291,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      * buildChestResultMessage/chestResultKeyboard общие с платным реролом за Stars (sendChestRerollStarsInvoice). */
     private void sendChestOpenAnimated(CallbackQuery callbackQuery, AppUser user) {
         if (!userService.isChestAvailable(user)) {
-            answer(callbackQuery.getId(), "Сундук сегодня уже открыт — приходи завтра!");
+            alert(callbackQuery.getId(), "🎁 Сундук уже открыт\n\nПриходи завтра.");
             return;
         }
         answerSilently(callbackQuery.getId());
@@ -7373,23 +7373,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         int remaining = userService.getAdRewardsRemainingToday(user, ru.gamebot.platform.service.UserService.AdRewardSource.BOT);
         if (remaining <= 0) {
-            answer(callbackQuery.getId(), "На сегодня награды за рекламу в боте закончились — приходи завтра!");
+            alert(callbackQuery.getId(), "⏳ Награды закончились\n\nЛимит наград за рекламу на сегодня исчерпан.\n\nПриходи завтра.");
             return;
         }
         // Потолок запросов и пауза между ними (рекомендация AdsGram: до 30 запросов на игрока в сутки): защита и от перебора кнопки.
         ru.gamebot.platform.service.UserService.BotAdRequestCheck requestCheck = userService.registerBotAdRequest(user);
         if (requestCheck == ru.gamebot.platform.service.UserService.BotAdRequestCheck.DAILY_LIMIT) {
-            answer(callbackQuery.getId(), "На сегодня реклама в боте закончилась — приходи завтра!");
+            alert(callbackQuery.getId(), "⏳ Реклама закончилась\n\nПриходи завтра.");
             return;
         }
         if (requestCheck == ru.gamebot.platform.service.UserService.BotAdRequestCheck.TOO_SOON) {
-            answer(callbackQuery.getId(), "Подожди минуту и попробуй снова.");
+            alert(callbackQuery.getId(), "⏳ Подожди минуту\n\nЗатем попробуй снова.");
             return;
         }
         java.util.Optional<ru.gamebot.platform.service.AdsgramBotAdService.AdContent> adOpt =
                 adsgramBotAdService.fetchAd(user.getTelegramId());
         if (adOpt.isEmpty()) {
-            answer(callbackQuery.getId(), "Сейчас нет доступной рекламы, попробуй чуть позже.");
+            alert(callbackQuery.getId(), "ℹ️ Рекламы пока нет\n\nПопробуй чуть позже.");
             return;
         }
         ru.gamebot.platform.service.AdsgramBotAdService.AdContent ad = adOpt.get();
@@ -7604,7 +7604,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             }
             case ALREADY_CLAIMED -> {
-                answer(callbackQuery.getId(), "Сегодня сундук заданий уже получен");
+                alert(callbackQuery.getId(), "🎁 Сундук заданий получен\n\nСегодня ты уже забрал эту награду.");
                 sendDailyTasks(user);
             }
             case NOT_READY -> {
@@ -8218,7 +8218,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 switch (r.status()) {
                     case OK -> answer(callbackQuery.getId(), "🎁 +" + r.exc() + " EXC и +" + r.tickets() + " 🎟");
                     case NOT_REGISTERED -> answer(callbackQuery.getId(), "Сначала завершите регистрацию");
-                    default -> answer(callbackQuery.getId(), "Награду уже забрали или цель ещё не выполнена");
+                    default -> alert(callbackQuery.getId(), "⚠️ Награда недоступна\n\nОна уже получена или цель ещё не выполнена.");
                 }
             } catch (Exception e) {
                 log.error("Weekly goal claim failed for user {}", user.getTelegramId(), e);
@@ -8322,9 +8322,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 switch (r.status()) {
                     case OK -> answer(callbackQuery.getId(), "🎁 +" + r.exc() + " EXC и +" + r.tickets() + " 🎟");
                     case ALREADY -> answer(callbackQuery.getId(), "Награда уже получена");
-                    case NOT_ELIGIBLE -> answer(callbackQuery.getId(), "Награду получают те, кто ввёл код дня этого поста");
+                    case NOT_ELIGIBLE -> alert(callbackQuery.getId(), "ℹ️ Нужен код дня\n\nНаграду получают те, кто ввёл код из этого поста.");
                     case NOT_REGISTERED -> answer(callbackQuery.getId(), "Сначала завершите регистрацию");
-                    default -> answer(callbackQuery.getId(), "Цель ещё не выполнена или время забрать награду вышло");
+                    default -> alert(callbackQuery.getId(), "⚠️ Награда недоступна\n\nЦель ещё не выполнена или срок получения истёк.");
                 }
             } catch (Exception e) {
                 log.error("Club goal claim failed for user {} goal {}", user.getTelegramId(), goalId, e);
@@ -9990,7 +9990,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (task.trust() && user.getCompletedQuests() < 1) {
                 // Подписку проверить нечем - награда только игрокам, уже выполнившим хотя бы один квест (защита от пустых аккаунтов)
-                answer(callbackQuery.getId(), "Сначала выполни хотя бы один квест");
+                alert(callbackQuery.getId(), "🔒 Задание пока закрыто\n\nСначала выполни хотя бы один квест.");
                 return;
             }
             boolean member;
@@ -11729,6 +11729,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         QuestService.QuestActionResult result = questService.takeQuestChecked(user, quest);
+        if (alertTakeRefusal(callbackQuery, user, quest, result)) return;
         answerSilently(callbackQuery.getId());
         renderTakeQuestResult(user, questId, quest, result);
     }
@@ -11782,19 +11783,55 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         QuestService.QuestActionResult result = questService.takeQuestChecked(user, quest, partner.getBrawlStarsTag());
+        if (alertTakeRefusal(callbackQuery, user, quest, result)) return;
         answerSilently(callbackQuery.getId());
         renderTakeQuestResult(user, questId, quest, result);
+    }
+
+    /** Отказ при нажатии «Взять» показываем окном поверх карточки. Только для самих кнопок «Взять» (quest:take…): после привязки тега или проверки подписки
+     *  на нажатие уже отвечено или игрок не на карточке - там остаётся прежнее сообщение. true - отказ показан окном. */
+    private boolean alertTakeRefusal(CallbackQuery callbackQuery, AppUser user, Quest quest, QuestService.QuestActionResult result) {
+        if (result.status() == QuestActionStatus.OK || callbackQuery.getData() == null || !callbackQuery.getData().startsWith("quest:take")) return false;
+        String text = takeRefusalAlert(quest, result);
+        if (text == null || !alert(callbackQuery.getId(), text)) return false;
+        NavCtx ctx = navCtx.get();
+        if (ctx != null) ctx.firstSendDone = true; // предложение EGC Pass приходит отдельным сообщением и не переписывает карточку, на которой нажали
+        offerPassForSlots(user, result);
+        return true;
+    }
+
+    private void offerPassForSlots(AppUser user, QuestService.QuestActionResult result) {
+        if (result.status() == QuestActionStatus.SLOTS_FULL && !sinkShopService.isEgcPassActive(user)) {
+            sendText(user.getTelegramId(),
+                    "⭐ <b>С EGC Pass у вас 3 слота квеста</b>\n\nМожно вести до трёх квестов одновременно, пока подписка активна.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⭐ Оформить EGC Pass", "sink:egc_pass")))));
+        }
+    }
+
+    /** Тексты окон отказа (одобрены владельцем 30.11.2026); null - этот случай показываем обычным сообщением (там нужны кнопки карточки). */
+    private String takeRefusalAlert(Quest quest, QuestService.QuestActionResult result) {
+        return switch (result.status()) {
+            case SLOTS_FULL -> "📂 Все слоты заняты\n\nЗаверши или отмени один из квестов.\n\nДополнительный слот стоит 3 500 EXC в разделе «Бусты».\n\nС EGC Pass доступно 3 слота.";
+            case TAKE_COOLDOWN -> "⏳ Небольшая пауза\n\nНовый квест можно взять через " + result.minutesLeft() + " мин.\n\nДополнительный слот и снятие кулдауна эту паузу не отменяют.";
+            case GAME_COOLDOWN -> "⏳ Квест пока недоступен\n\nКвест в этой игре откроется через " + DurationFormatter.formatExact(result.minutesLeft())
+                    + ".\n\nКулдаун можно снять за 3 000 EXC в «Предметах клуба».\n\nИли выбери другую игру.";
+            case SAME_QUEST_COOLDOWN -> "⏳ Ещё рано\n\nЭтот квест можно выполнять не чаще одного раза в " + DurationFormatter.format(result.minutesLeft()) + ".";
+            case PARTICIPANT_LIMIT_REACHED -> "🔒 Набор закрыт\n\nЗаняты все места: " + quest.getParticipantLimit() + " из " + quest.getParticipantLimit() + ".\n\nВыбери другой квест.";
+            case QUEST_INACTIVE -> quest.getChannelCheckChatId() != null && questService.isChannelCampaignClosed(quest)
+                    ? "🔒 Квест закрыт\n\nВсе места, оплаченные спонсором, уже заняты."
+                    : "⚠️ Квест недоступен\n\nСейчас он выключен.\n\nЗагляни в другие квесты.";
+            case ALREADY_APPROVED -> quest.isExternalAutoApprove() || quest.isOneTimePerAccount()
+                    ? "✅ Квест уже выполнен\n\nНаграда начислена.\n\nЭтот квест можно пройти только один раз."
+                    : null;
+            default -> null;
+        };
     }
 
     /** Общий рендер карточки после попытки взять квест — переиспользуется обычным взятием и взятием с партнёром. */
     private void renderTakeQuestResult(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
         if (result.status() != QuestActionStatus.OK) {
             sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад", takeQuestErrorMessage(user, quest, result));
-            if (result.status() == QuestActionStatus.SLOTS_FULL && !sinkShopService.isEgcPassActive(user)) {
-                sendText(user.getTelegramId(),
-                        "⭐ <b>С EGC Pass у вас 3 слота квеста</b>\n\nМожно вести до трёх квестов одновременно, пока подписка активна.",
-                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⭐ Оформить EGC Pass", "sink:egc_pass")))));
-            }
+            offerPassForSlots(user, result);
             return;
         }
         if (quest.getBrawlVerifyType() != null) {
@@ -11981,26 +12018,30 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // (или просто старое сообщение с ней) даёт вручную отправить отчёт по квесту, который должен
         // подтверждаться только через API (инцидент 2026-08-31, см. sendMyQuestCard).
         if (quest.isExternalAutoApprove() || quest.getChannelCheckChatId() != null || quest.getBrawlVerifyType() != null || quest.getClashVerifyType() != null || quest.getClashRoyaleVerifyType() != null || quest.getDotaVerifyType() != null || quest.getCs2VerifyType() != null || quest.getPubgVerifyType() != null) {
-            answerSilently(callbackQuery.getId());
-            sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
-                    "ℹ️ Этот квест подтверждается автоматически — отправлять отчёт не нужно и нельзя.");
+            if (!alert(callbackQuery.getId(), "ℹ️ Отчёт не нужен\n\nЭтот квест проверяется автоматически.")) {
+                sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
+                        "ℹ️ Этот квест подтверждается автоматически — отправлять отчёт не нужно и нельзя.");
+            }
             return;
         }
         QuestSubmission latest = questService.getLatestSubmission(user, quest);
         if (latest == null || latest.getStatus() == SubmissionStatus.CANCELLED) {
-            answerSilently(callbackQuery.getId());
-            sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
-                    "⚠️ Сначала возьмите квест кнопкой «🚀 Взять».");
+            if (!alert(callbackQuery.getId(), "⚠️ Квест ещё не взят\n\nСначала нажми кнопку «Взять».")) {
+                sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
+                        "⚠️ Сначала возьмите квест кнопкой «🚀 Взять».");
+            }
             return;
         } else if (latest.getStatus() == SubmissionStatus.PENDING) {
-            answerSilently(callbackQuery.getId());
-            sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
-                    "⏳ <b>Отчёт уже на проверке.</b>\n\nДождитесь решения модератора — дублировать заявку нельзя.");
+            if (!alert(callbackQuery.getId(), "⏳ Отчёт на проверке\n\nДождись решения модератора.")) {
+                sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
+                        "⏳ <b>Отчёт уже на проверке.</b>\n\nДождитесь решения модератора — дублировать заявку нельзя.");
+            }
             return;
         } else if (latest.getStatus() == SubmissionStatus.APPROVED) {
-            answerSilently(callbackQuery.getId());
-            sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
-                    "✅ <b>Этот квест уже одобрен и оплачен.</b>\n\nПовторная сдача отчёта по нему невозможна.");
+            if (!alert(callbackQuery.getId(), "✅ Квест уже оплачен\n\nПовторный отчёт не нужен.")) {
+                sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",
+                        "✅ <b>Этот квест уже одобрен и оплачен.</b>\n\nПовторная сдача отчёта по нему невозможна.");
+            }
             return;
         } else if (latest.getStatus() == SubmissionStatus.REJECTED || latest.getStatus() == SubmissionStatus.NEEDS_INFO) {
             if (isOtpMissionQuest(quest) && latest.getStatus() == SubmissionStatus.REJECTED) {
@@ -35576,6 +35617,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             execute(answer);
         } catch (TelegramApiException exception) {
             log.warn("Failed to answer callback {}", callbackId, exception);
+        }
+    }
+
+    /** Всплывающее окно с кнопкой «OK» (тексты одобрены владельцем 30.11.2026). Работает только как первый ответ на нажатие кнопки; лимит Telegram - 200 символов.
+     *  false - окно не показано (нажатие устарело или ошибка сети). */
+    private boolean alert(String callbackId, String text) {
+        AnswerCallbackQuery answer = new AnswerCallbackQuery();
+        answer.setCallbackQueryId(callbackId);
+        answer.setShowAlert(true);
+        answer.setText(text.length() > 200 ? text.substring(0, 199) + "…" : text);
+        try {
+            execute(answer);
+            return true;
+        } catch (TelegramApiException exception) {
+            log.warn("Failed to show alert for callback {}", callbackId, exception);
+            return false;
         }
     }
 
