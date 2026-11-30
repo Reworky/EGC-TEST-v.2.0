@@ -47,17 +47,21 @@ public class QuestSkinService {
         }
     }
 
-    public static final Map<String, Skin> SKINS = Map.of(
-            "psb", new Skin("7249", "AK-47 | Searing Rage (Minimal Wear)", 600, 500),
-            "alfa", new Skin("7049", "M4A1-S | Black Lotus (Field-Tested)", 360, 300),
-            "fora", new Skin("6236", "FAMAS | Rapid Eye Movement (Field-Tested)", 460, 400),
-            "tbankblack", new Skin("4001", "Desert Eagle | Firebreathing (Factory New)", 460, 400),
-            "renessans", new Skin("7486", "AK-47 | Phantom Disruptor (Field-Tested)", 490, 400),
-            "mtsmoney", new Skin("6766", "AWP | Atheris (Field-Tested)", 460, 400),
-            "ubrr", new Skin("5393", "AWP | Green Energy (Field-Tested)", 570, 500),
-            "vtb", new Skin("7040", "M4A1-S | Electrum (Factory New)", 570, 500),
-            "otp", new Skin("6626", "AWP | Mortis (Field-Tested)", 450, 400),
-            "tblack", new Skin(null, "AK-47 | Elite Build (Minimal Wear)", 300, 250));
+    public static final Map<String, Skin> SKINS = Map.ofEntries(
+            Map.entry("psb", new Skin("7249", "AK-47 | Searing Rage (Minimal Wear)", 600, 500)),
+            Map.entry("alfa", new Skin("7049", "M4A1-S | Black Lotus (Field-Tested)", 360, 300)),
+            Map.entry("fora", new Skin("6236", "FAMAS | Rapid Eye Movement (Field-Tested)", 460, 400)),
+            Map.entry("tbankblack", new Skin("4001", "Desert Eagle | Firebreathing (Factory New)", 460, 400)),
+            Map.entry("renessans", new Skin("7486", "AK-47 | Phantom Disruptor (Field-Tested)", 490, 400)),
+            Map.entry("mtsmoney", new Skin("6766", "AWP | Atheris (Field-Tested)", 460, 400)),
+            Map.entry("ubrr", new Skin("5393", "AWP | Green Energy (Field-Tested)", 570, 500)),
+            Map.entry("vtb", new Skin("7040", "M4A1-S | Electrum (Factory New)", 570, 500)),
+            Map.entry("otp", new Skin("6626", "AWP | Mortis (Field-Tested)", 450, 400)),
+            Map.entry("tblack", new Skin(null, "AK-47 | Elite Build (Minimal Wear)", 300, 250)),
+            Map.entry("sovcom", new Skin("7487", "USP-S | Monster Mashup (Field-Tested)", 1600, 1500)),
+            Map.entry("otpcredit", new Skin("7375", "AWP | Sun in Leo (Field-Tested)", 1600, 1500)),
+            Map.entry("vtbcredit", new Skin("1967", "AWP | Fever Dream (Field-Tested)", 1200, 1200)),
+            Map.entry("tbankcredit", new Skin("5642", "M4A4 | Desolate Space (Field-Tested)", 1100, 1000)));
     /** Ключ app_settings «когда квест переведён на скин»: заявки, взятые раньше, автоматически не выдаются (им обещана прежняя награда). */
     public static final String SWITCH_KEY_PREFIX = "quest.skin.switch.";
     private static final int MAX_ATTEMPTS = 3;
