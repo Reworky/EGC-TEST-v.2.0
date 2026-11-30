@@ -9833,10 +9833,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (listPm != null && !"tmobile".equals(listPm.key())) {
                 long listSum = ru.gamebot.platform.service.PartnerMissions.rubReward(listPm);
                 boolean listSkin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(listPm);
-                // 26.11.2026 (владелец): сначала рубли, скин называется отдельно: «УБРиР · 500 ₽ + скин», «Альфа-Банк · скин»
-                String listChoice = listSkin ? fmtExc(ru.gamebot.platform.service.QuestSkinService.skinRub(listPm)) + " ₽ или скин" : "";
-                if (listSum > 0) listLabel = listLabel + " · " + fmtExc(listSum) + " ₽" + (listSkin ? " + ещё " + listChoice : "");
-                else if (listSkin) listLabel = listLabel + " · " + listChoice;
+                // 30.11.2026 (владелец): на кнопке общая сумма заработка одним числом и «или скин» («УБРиР · 1 000 ₽ или скин»); что именно меняется на скин, видно в карточке
+                long listTotal = listSum + (listSkin ? ru.gamebot.platform.service.QuestSkinService.skinRub(listPm) : 0);
+                if ("vtb".equals(listPm.key())) listLabel = "ВТБ"; // «ВТБ Киберкарта · 1 500 ₽ или скин» обрезалось на телефоне
+                if (listTotal > 0) listLabel = listLabel + " · " + fmtExc(listTotal) + " ₽" + (listSkin ? " или скин" : "");
             }
             // 30.11.2026 (владелец): на кнопке игрового партнёра - максимум, который можно заработать («Родина РП · до 54 ₽»); расчёт тот же, что у суммы раздела
             if (isGameOfferQuest(q) && sponsorBalanceService.applies(q)) {
