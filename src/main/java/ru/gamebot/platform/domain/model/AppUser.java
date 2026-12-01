@@ -338,6 +338,11 @@ public class AppUser {
     // Phone verification (withdrawal anti-fraud)
     private String phoneNumber;
 
+    /** true - номер сохранён из контакта, который прислал сам Telegram (владелец контакта = игрок). Отметка ставится с 01.12.2026;
+     *  у номеров, сохранённых раньше, false: до 08.11.2026 мини-апп принимал номер и обычным текстом, отличить такие нельзя. */
+    @Column(columnDefinition = "boolean default false")
+    private boolean phoneTelegramVerified;
+
     // Traffic source tracking
     private String trafficSourceCode;
 

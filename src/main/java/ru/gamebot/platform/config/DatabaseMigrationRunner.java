@@ -376,7 +376,7 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
 
     /** Страна в профиле берётся строго из подтверждённого номера телефона (05.10.2026): игрок мог сменить страну
      *  после отмены заявки, номер при этом оставался прежним. Выравниваем уже накопленные профили с номером.
-     *  Идемпотентно: меняются только строки, где страна расходится с кодом номера; номера с нераспознанным кодом не трогаем. */
+     *  Идемпотентно: меняются только строки, где страна расходится с кодом номера; при нераспознанном коде - «Другая страна» (01.12.2026). */
     private void syncCountryWithPhone() {
         try {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -385,7 +385,8 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
             for (Map<String, Object> row : rows) {
                 String fromPhone = ru.gamebot.platform.service.PhoneCountry.fromPhone((String) row.get("PHONE_NUMBER"));
                 String current = (String) row.get("COUNTRY");
-                if (fromPhone != null && !fromPhone.equals(current)) {
+                if (fromPhone == null) fromPhone = ru.gamebot.platform.service.UserService.UNKNOWN_PHONE_COUNTRY;
+                if (!fromPhone.equals(current)) {
                     jdbcTemplate.update("UPDATE app_users SET country = ? WHERE id = ?", fromPhone, row.get("ID"));
                     updated++;
                 }

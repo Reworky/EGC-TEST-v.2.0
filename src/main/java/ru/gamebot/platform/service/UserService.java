@@ -2154,6 +2154,7 @@ public class UserService {
         user.setAvatarFrameImage(null);
         user.setOwnedFramesCsv(null);
         user.setPhoneNumber(null);
+        user.setPhoneTelegramVerified(false);
         user.setLastQuestTakenAt(null);
         user.setLastNotifiedLevelNumber(null);
         user.setLastNotifiedExcMilestone(null);

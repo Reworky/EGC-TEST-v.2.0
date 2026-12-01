@@ -17851,7 +17851,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🆔 <code>" + p.getTelegramId() + "</code> · 🌍 " + escape(p.getCountry() != null && !p.getCountry().isBlank() ? p.getCountry() : "страна не указана")
                 + " · 🎂 " + (p.getAge() != null ? p.getAge() + " лет" : "возраст не указан") + "\n"
                 + "📱 " + (p.getPhoneNumber() != null ? "<code>" + escape(p.getPhoneNumber()) + "</code>" : "<b>не подтверждён</b>")
-                + " · 🎯 " + p.getCompletedQuests() + " квестов · " + escape(userService.getLevelName(p.getXp())) + " · в клубе с " + since;
+                + " · 🎯 " + p.getCompletedQuests() + " квестов · " + escape(userService.getLevelName(p.getXp())) + " · в клубе с " + since
+                + "\n" + countryCheckLine(p);
+    }
+
+    /** Строка для админа и модератора в карточках вывода и покупок: можно ли верить стране в профиле. */
+    private static String countryCheckLine(AppUser p) {
+        String phone = p.getPhoneNumber();
+        if (phone == null || phone.isBlank()) return "⚠️ <b>Страна не подтверждена:</b> номера нет";
+        if (phone.replaceAll("\\D", "").startsWith("888")) return "⚠️ <b>Анонимный номер Telegram (+888):</b> страну по нему не определить";
+        if (!p.isPhoneTelegramVerified()) return "⚠️ <b>Номер без отметки проверки:</b> сохранён до 01.12.2026";
+        return "✅ Номер получен из Telegram, страна определена по его коду";
     }
 
     private record InboxItem(LocalDateTime at, String icon, String label, String callback) {}
@@ -21500,6 +21510,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🎁 Наград выдано раньше: <b>" + issuedBefore + "</b>\n"
                 + "📋 Данные выдачи: " + (req.getPayoutDetails() == null || req.getPayoutDetails().isBlank() ? "<b>не указаны</b>" : "<code>" + escape(req.getPayoutDetails()) + "</code>") + "\n"
                 + "📱 Телефон: " + (p.getPhoneNumber() != null ? "подтверждён" : "<b>не подтверждён</b>") + "\n"
+                + "🌍 Страна: <b>" + escape(p.getCountry() != null && !p.getCountry().isBlank() ? p.getCountry() : "не указана") + "</b>\n" + countryCheckLine(p) + "\n"
                 + (sinkShopService.isEgcPassActive(p) ? "⭐ Подписчик EGC Pass\n" : "")
                 + "\n" + verdict;
         sendText(viewer.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
@@ -21555,6 +21566,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🎯 Квестов выполнено: <b>" + quests + "</b>, заработано: <b>" + String.format("%,d", earned).replace(',', ' ') + " EXC</b>\n"
                 + "💸 Выплат уже было: <b>" + paidBefore + "</b>, заявок в очереди: <b>" + inQueue + "</b>\n"
                 + "📱 Телефон: " + (p.getPhoneNumber() != null ? "подтверждён" : "<b>не подтверждён</b>") + "\n"
+                + "🌍 Страна: <b>" + escape(p.getCountry() != null && !p.getCountry().isBlank() ? p.getCountry() : "не указана") + "</b>\n" + countryCheckLine(p) + "\n"
                 + (sinkShopService.isEgcPassActive(p) ? "⭐ Подписчик EGC Pass\n" : "")
                 + "\n" + verdict;
         String backData = (isMod ? "mod" : "admin") + ":withdrawal:req:" + req.getId();
@@ -30753,6 +30765,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean wasAwaitingShare = session.getState() == SessionState.AWAITING_PHONE_SHARE;
         session.reset();
         user.setPhoneNumber(phone);
+        user.setPhoneTelegramVerified(true); // выше проверено: контакт прислал сам Telegram и он принадлежит этому игроку
         user.setQuickKeyboardShown(false); // removeReplyKeyboard убирает и нижнюю клавиатуру: при следующем главном меню пришлём заново
         userService.save(user);
         userService.applyPhoneCountry(user);

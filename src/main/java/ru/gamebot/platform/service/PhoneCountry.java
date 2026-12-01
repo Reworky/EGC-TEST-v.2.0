@@ -83,7 +83,8 @@ public final class PhoneCountry {
             char operator = digits.length() > 1 ? digits.charAt(1) : '0';
             return (operator == '6' || operator == '7') ? "Казахстан" : "Россия";
         }
-        if (digits.startsWith("8") && digits.length() == 11) return "Россия";
+        // Только «89…» (мобильные, набранные через 8): иначе сюда попадали, например, вьетнамские номера (код 84, тоже 11 цифр)
+        if (digits.startsWith("89") && digits.length() == 11) return "Россия";
         for (int len = 3; len >= 1; len--) {
             if (digits.length() <= len) continue;
             String country = BY_CODE.get(digits.substring(0, len));
