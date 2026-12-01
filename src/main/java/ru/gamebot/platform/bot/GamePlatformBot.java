@@ -1073,8 +1073,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 try {
                     ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(user, squadInviteCode);
                     sendText(user.getTelegramId(),
-                            "⚔️ <b>Вы вступили в отряд «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
-                                    + "Зарабатывайте XP вместе — топ-отряд получает 10 000 EXC каждую неделю!",
+                            "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
+                                    + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                             null);
                 } catch (Exception e) {
                     log.warn("[SquadInvite] Failed to join squad via combined link for user {}: {}", user.getTelegramId(), e.getMessage());
@@ -1088,6 +1088,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (user.isBlocked() && !adminService.isAdmin(user.getTelegramId())) {
             sendBlockedNotice(user);
             return;
+        }
+
+        // /start всегда заново ставит нижнюю кнопку «Главное меню» (владелец, 01.12.2026): игрок мог её удалить. До переходов по ссылкам - они могут заменить клавиатуру своей (запрос номера)
+        if (user.isProfileCompleted()) {
+            user.setQuickKeyboardShown(false);
+            ensureQuickKeyboard(user);
         }
 
         if (srcCode != null) {
