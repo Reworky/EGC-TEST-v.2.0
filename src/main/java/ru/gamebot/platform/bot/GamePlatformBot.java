@@ -9879,9 +9879,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(keyboardFactory.callback("🤝 Экси рекомендует", "quests:section:picks"));
         }
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
-        // 26.11.2026 (текст владельца): без суммы в рублях - награды теперь разные (скины CS2, выплаты банков, EXCASH)
+        // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
         String prize = sum > 0
-                ? "🎁 Выполняй квесты и забирай награды: деньги в рублях и скины CS2 в Steam.\n\nКаждый квест доступен один раз на аккаунт.\n\n"
+                ? "🎁 Выполни все квесты и забери награды на сумму до " + fmtExc(sum) + " ₽: деньги в рублях и скины CS2 в Steam.\n\nКаждый квест доступен один раз на аккаунт.\n\n"
                 : "";
         // 15.11.2026: баннер раздела (золотой билет с алмазом, пушистый Экси, вариант 1, одобрен владельцем)
         sendResourceBanner(user.getTelegramId(), "sponsored_quests_banner.jpg",
