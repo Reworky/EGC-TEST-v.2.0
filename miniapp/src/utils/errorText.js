@@ -1,4 +1,4 @@
 /** Текст сбоя покупки. Без ответа сервера неизвестно, прошла ли операция, поэтому просим сначала проверить заявки. */
-export function errorText(err) {
-  return err?.response?.data?.message || 'Не получили ответ. Прежде чем повторять, проверь «Мои заявки» и баланс.';
+export function errorText(err, noAnswer = 'Не получили ответ. Прежде чем повторять, проверь «Мои заявки» и баланс.') {
+  return err?.response?.data?.message || noAnswer;
 }

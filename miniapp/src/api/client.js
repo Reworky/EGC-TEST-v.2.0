@@ -97,13 +97,13 @@ export async function getQuestDetail(id) {
 }
 
 export async function takeQuest(id) {
-  const { data } = await api.post(`/api/quests/${id}/take`);
+  const { data } = await api.post(`/api/quests/${id}/take`, null, { skipOfflineDetection: true });
   return data;
 }
 
 /** «✅ Я подписался» для спонсорской подписки на канал: проверка идёт на сервере (тот же порядок, что в боте). */
 export async function channelCheckQuest(id) {
-  const { data } = await api.post(`/api/quests/${id}/channel-check`);
+  const { data } = await api.post(`/api/quests/${id}/channel-check`, null, { skipOfflineDetection: true });
   return data;
 }
 
@@ -148,7 +148,7 @@ export async function getMyQuests() {
 }
 
 export async function cancelMyQuest(submissionId) {
-  const { data } = await api.post(`/api/quests/mine/${submissionId}/cancel`);
+  const { data } = await api.post(`/api/quests/mine/${submissionId}/cancel`, null, { skipOfflineDetection: true });
   return data;
 }
 
@@ -239,7 +239,7 @@ export function getTournamentPhotoUrl(tournamentId) {
 }
 
 export async function joinTournament(id) {
-  const { data } = await api.post(`/api/tournament/${id}/join`);
+  const { data } = await api.post(`/api/tournament/${id}/join`, null, { skipOfflineDetection: true });
   return data;
 }
 

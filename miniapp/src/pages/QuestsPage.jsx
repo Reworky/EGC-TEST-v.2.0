@@ -4,9 +4,15 @@ import { getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest,
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
 import AdRewardCard from '../components/AdRewardCard';
+import PurchaseSheet from '../components/PurchaseSheet';
+import { LoadFailed } from '../components/Skeleton';
+import { useTelegramBack } from '../hooks/useTelegramBack';
+import { errorText } from '../utils/errorText';
 import { starsApprox, useFundRatio } from '../utils/fundStars';
 import PassUpsell from '../components/PassUpsell';
 import './QuestsPage.css';
+
+const NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои квесты».';
 
 const CATEGORY_ORDER = ['Лёгкие', 'Средние', 'Сложные'];
 const CATEGORY_COLORS = { 'Лёгкие': '#66bb6a', 'Средние': '#ffa726', 'Сложные': '#ef5350' };
@@ -284,6 +290,8 @@ function QuestActions({ quest, detail, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [needsTagLink, setNeedsTagLink] = useState(null);
+  // busy обновляется только после перерисовки: второе мгновенное нажатие отсекаем сразу
+  const sending = useRef(false);
   const [photo, setPhoto] = useState(null);
   const [externalLink, setExternalLink] = useState('');
   const [comment, setComment] = useState('');
@@ -302,6 +310,9 @@ function QuestActions({ quest, detail, onChanged }) {
 
   if (!detail) {
     return <div className="quest-detail-loading">Загрузка...</div>;
+  }
+  if (detail.loadError) {
+    return <LoadFailed text="Не удалось загрузить квест." onRetry={onChanged} />;
   }
 
   const TAG_LINK_DEEPLINK = {
@@ -323,6 +334,8 @@ function QuestActions({ quest, detail, onChanged }) {
   }
 
   async function handleTake() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     setNeedsTagLink(null);
@@ -331,7 +344,10 @@ function QuestActions({ quest, detail, onChanged }) {
       setMessage(res.message);
       setNeedsTagLink(TAG_LINK_DEEPLINK[res.status] || null);
       if (res.success) onChanged();
+    } catch (e) {
+      setMessage(errorText(e, NO_ANSWER));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -347,6 +363,8 @@ function QuestActions({ quest, detail, onChanged }) {
 
   // «Я подписался»: сервер сам проверит подписку и начислит награду (как кнопка в боте).
   async function handleChannelCheck() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -354,8 +372,9 @@ function QuestActions({ quest, detail, onChanged }) {
       setMessage(res.message);
       if (res.success) onChanged();
     } catch (e) {
-      setMessage(e?.response?.data?.message || 'Не получилось, попробуйте чуть позже.');
+      setMessage(errorText(e, 'Не получилось, попробуйте чуть позже.'));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -365,6 +384,8 @@ function QuestActions({ quest, detail, onChanged }) {
       setMessage('Прикрепите скриншот или ссылку на подтверждение.');
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -377,8 +398,9 @@ function QuestActions({ quest, detail, onChanged }) {
         onChanged();
       }
     } catch (e) {
-      setMessage(e?.response?.data?.message || 'Ошибка отправки. Попробуйте ещё раз.');
+      setMessage(errorText(e, NO_ANSWER));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -840,7 +862,11 @@ function GameCard({ name, active, onClick }) {
   );
 }
 
-function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange }) {
+function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange, onCollapse }) {
+  const [failed, setFailed] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const [gameAttempt, setGameAttempt] = useState(0);
+  const markFailed = (key, value) => setFailed(f => ({ ...f, [key]: value }));
   const [games, setGames] = useState([]);
   const [selectedGame, setSelectedGame] = useState(null);
   const [quests, setQuests] = useState([]);
@@ -856,17 +882,19 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const questListRef = useRef(null);
 
   useEffect(() => {
+    setFailed(f => ({ ...f, games: false, ugc: false, sponsored: false }));
     getGames().then(g => {
       const gameOnly = g.filter(name => name !== 'UGC');
       setGames(gameOnly);
-      if (gameOnly.length > 0) setSelectedGame(gameOnly[0]);
-    });
+      if (gameOnly.length > 0) setSelectedGame(current => current || gameOnly[0]);
+    }).catch(() => markFailed('games', true));
     setUgcLoading(true);
-    getQuests('UGC').then(setUgcQuests).finally(() => setUgcLoading(false));
+    getQuests('UGC').then(setUgcQuests).catch(() => markFailed('ugc', true)).finally(() => setUgcLoading(false));
     setSponsoredLoading(true);
-    getSponsoredQuests().then(setSponsoredQuests).catch(() => setSponsoredQuests([])).finally(() => setSponsoredLoading(false));
+    getSponsoredQuests().then(setSponsoredQuests).catch(() => markFailed('sponsored', true)).finally(() => setSponsoredLoading(false));
     getSponsoredOverview().then(setSponsorOverview).catch(() => setSponsorOverview(null));
-  }, []);
+  }, [attempt]);
+  const retry = () => setAttempt(a => a + 1);
 
   // После выполнения квеста суммы «до N ₽» пересчитываем (выполненные в них не входят)
   function handleSponsorDetailChanged(id) {
@@ -876,13 +904,26 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   }
 
   useEffect(() => {
-    if (!selectedGame) return;
+    if (!selectedGame) return undefined;
+    // игрок мог уже переключить игру: запоздавший ответ прошлой не показываем
+    let stale = false;
     setLoading(true);
-    getQuests(selectedGame).then(setQuests).finally(() => setLoading(false));
-  }, [selectedGame]);
+    setQuests([]);
+    markFailed('game', false);
+    getQuests(selectedGame)
+      .then(list => { if (!stale) setQuests(list); })
+      .catch(() => { if (!stale) markFailed('game', true); })
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
+  }, [selectedGame, gameAttempt]);
+
+  // системная «Назад»: из раздела спонсоров к списку разделов
+  const leaveSponsorCategory = () => { onCollapse(); setSponsorCategory(null); };
+  useTelegramBack(activeSection === 'sponsored' && !!sponsorCategory, leaveSponsorCategory);
 
   // Клик по карточке игры сразу прокручивает к списку квестов этой игры ниже.
   function handleSelectGame(g) {
+    if (g !== selectedGame) onCollapse();
     setSelectedGame(g);
     requestAnimationFrame(() => {
       questListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -910,7 +951,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           <button
             key={s.key}
             className={`view-tab ${activeSection === s.key ? 'active' : ''}`}
-            onClick={() => setActiveSection(s.key)}
+            onClick={() => { if (s.key !== activeSection) onCollapse(); setActiveSection(s.key); }}
           >
             {s.label}
           </button>
@@ -940,7 +981,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             </div>
           )}
 
+          {failed.games && <div className="game-section"><LoadFailed text="Не удалось загрузить игры." onRetry={retry} /></div>}
+
           <div ref={questListRef} className="game-section">
+            {failed.game && <LoadFailed text="Не удалось загрузить квесты." onRetry={() => setGameAttempt(a => a + 1)} />}
             <div className="game-section-title">
               🎯 Доступные квесты{selectedGame ? ` — ${selectedGame}` : ''}
             </div>
@@ -971,6 +1015,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
       {activeSection === 'sponsored' && (
         <>
           {sponsoredLoading && !sponsorOverview && <div className="page-center">Загрузка...</div>}
+          {failed.sponsored && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={retry} /></div>}
           {!sponsorCategory && sponsorOverview && (
             <div className="category-section">
               <img className="sponsor-banner" src="/sponsored/quests.jpg" alt="" />
@@ -993,7 +1038,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           )}
           {sponsorCategory === 'picks' && sponsorOverview && (
             <div className="category-section">
-              <button className="sponsor-back" onClick={() => setSponsorCategory(null)}>← Разделы</button>
+              <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
               <div className="sponsor-title">🤝 Экси рекомендует</div>
               <div className="sponsor-prize-note" style={{ marginBottom: 10 }}>Не квесты: EXC не начисляются.</div>
               {sponsorOverview.picks.map(p => (
@@ -1011,7 +1056,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             const list = sponsoredQuests.filter(q => q.sponsorCategory === sponsorCategory);
             return (
               <div className="category-section">
-                <button className="sponsor-back" onClick={() => setSponsorCategory(null)}>← Разделы</button>
+                <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
                 <img className="sponsor-banner" src={`/sponsored/${sponsorCategory}.jpg`} alt="" />
                 <div className="sponsor-title">💼 Спонсорские квесты · {cat?.title}</div>
                 {cat && (cat.prizeRub > 0 || cat.premium) && (
@@ -1027,7 +1072,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             );
           })()}
           {/* Запасной вид, пока бэкенд без разделов (старая версия): плоский список, как раньше */}
-          {!sponsorOverview && !sponsoredLoading && sponsoredQuests.length === 0 && (
+          {!sponsorOverview && !sponsoredLoading && !failed.sponsored && sponsoredQuests.length === 0 && (
             <div className="quest-empty-section">👀 Спонсорские квесты появятся скоро</div>
           )}
           {!sponsorOverview && !sponsoredLoading && sponsoredQuests.length > 0 && (
@@ -1043,7 +1088,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
       {activeSection === 'ugc' && (
         <>
           {ugcLoading && <div className="page-center">Загрузка...</div>}
-          {!ugcLoading && ugcQuests.length === 0 && (
+          {failed.ugc && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={retry} /></div>}
+          {!ugcLoading && !failed.ugc && ugcQuests.length === 0 && (
             <div className="quest-empty-section">Нет активных контент-квестов</div>
           )}
           {!ugcLoading && ugcQuests.length > 0 && (
@@ -1069,7 +1115,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   const fundRatio = useFundRatio();
   const [myQuests, setMyQuests] = useState(null);
   const [error, setError] = useState(null);
-  const [cancelBusy, setCancelBusy] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
   // onDetailChanged (=loadDetail в родителе) не обёрнут в useCallback — новая ссылка на каждый
   // рендер. Держим текущие expanded/onDetailChanged в ref, чтобы не пересоздавать интервал ниже
   // на каждый чих родителя (эффект с пустыми зависимостями настраивается один раз при монтировании).
@@ -1105,23 +1151,31 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
     };
   }, []);
 
-  async function handleCancel(submissionId, e) {
-    e.stopPropagation();
-    setCancelBusy(submissionId);
+  // отмена только после подтверждения в окне; ошибка сервера показывается там же
+  async function confirmCancel() {
     try {
-      await cancelMyQuest(submissionId);
-    } catch (err) {
-      // Раньше ошибка глотала молча: игрок жал «Отменить», ничего не менялось и непонятно почему
-      const msg = err?.response?.data?.message || 'Не удалось отменить квест. Попробуйте ещё раз.';
-      window.alert(msg);
+      const res = await cancelMyQuest(cancelTarget.submissionId);
+      return { success: res.success, message: res.message };
     } finally {
-      setCancelBusy(null);
       reload();
     }
   }
 
-  if (error) {
-    return <div className="page-center error-msg">{error}</div>;
+  const cancelSheet = cancelTarget && (
+    <PurchaseSheet
+      title="Отменить квест?"
+      subtitle={cancelTarget.title}
+      buyLabel="Да, отменить"
+      noAnswerText={NO_ANSWER}
+      onBuy={confirmCancel}
+      onClose={() => setCancelTarget(null)}
+    >
+      <p className="sheet-hint">{cancelTarget.status === 'DRAFT' ? 'Прогресс по квесту не сохранится.' : 'Отправленный отчёт тоже отменится.'}</p>
+    </PurchaseSheet>
+  );
+
+  if (error && myQuests === null) {
+    return <div className="category-section" style={{ marginTop: 12 }}><LoadFailed text="Не удалось загрузить квесты." onRetry={reload} /></div>;
   }
 
   if (myQuests === null) {
@@ -1141,6 +1195,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   if (shownQuests.length === 0) {
     return (
       <div>
+        {cancelSheet}
         {kindToggle}
         <div className="page-center">
           📭 {kind === 'sponsored'
@@ -1153,7 +1208,9 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
 
   return (
     <div className="category-section" style={{ marginTop: 12 }}>
+      {cancelSheet}
       {kindToggle}
+      {error && <LoadFailed text="Список не обновился." onRetry={reload} />}
       {shownQuests.map(m => (
         <div key={m.submissionId} className="quest-card" onClick={() => onToggle(m.questId)}>
           <div className="quest-top">
@@ -1189,10 +1246,9 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
               {CANCELABLE_STATUSES.includes(m.status) && (
                 <button
                   className="quest-btn quest-btn-secondary"
-                  disabled={cancelBusy === m.submissionId}
-                  onClick={e => handleCancel(m.submissionId, e)}
+                  onClick={e => { e.stopPropagation(); setCancelTarget(m); }}
                 >
-                  {cancelBusy === m.submissionId ? 'Отмена...' : 'Отменить квест'}
+                  Отменить квест
                 </button>
               )}
             </div>
@@ -1206,9 +1262,12 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
 function TournamentLeaderboard({ id }) {
   const [entries, setEntries] = useState(null);
 
-  useEffect(() => {
-    getTournamentLeaderboard(id).then(setEntries).catch(() => setEntries([]));
-  }, [id]);
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); getTournamentLeaderboard(id).then(setEntries).catch(() => setFailed(true)); };
+
+  useEffect(() => { load(); }, [id]);
+
+  if (failed) return <LoadFailed text="Список не загрузился." onRetry={load} />;
 
   if (entries === null) return <div className="quest-detail-loading">Загрузка...</div>;
   if (entries.length === 0) return <div className="quest-message">Пока никто не записался.</div>;
@@ -1228,29 +1287,30 @@ function TournamentLeaderboard({ id }) {
 
 function TournamentView() {
   const [tournament, setTournament] = useState(undefined);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [confirmJoin, setConfirmJoin] = useState(false);
   const [bannerFailed, setBannerFailed] = useState(false);
 
   function reload() {
-    getTournament().then(setTournament).catch(() => setTournament(null));
+    setLoadFailed(false);
+    // 404 - турнира действительно нет; остальное - сбой, а не «турниров нет»
+    getTournament().then(setTournament).catch(e => {
+      if (e?.response?.status === 404) setTournament(null); else setLoadFailed(true);
+    });
   }
 
   useEffect(() => { reload(); }, []);
   useEffect(() => { setBannerFailed(false); }, [tournament?.id]);
 
   async function handleJoin() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await joinTournament(tournament.id);
-      setMessage(res.message);
-      if (res.success) reload();
-    } finally {
-      setBusy(false);
-    }
+    const res = await joinTournament(tournament.id);
+    if (res.success) reload();
+    return res;
   }
 
+  if (loadFailed && !tournament) {
+    return <div className="category-section" style={{ marginTop: 12 }}><LoadFailed text="Не удалось загрузить турнир." onRetry={reload} /></div>;
+  }
   if (tournament === undefined) return <div className="page-center">Загрузка...</div>;
   if (tournament === null) {
     return <div className="page-center">⏳ Активных турниров нет. Следите за новостями клуба!</div>;
@@ -1296,12 +1356,22 @@ function TournamentView() {
         )}
 
         {isReg && !tournament.entered && (
-          <button className="quest-btn" disabled={busy} onClick={handleJoin}>
-            {busy ? 'Секунду...' : `⚔️ Участвовать (${tournament.entryFeeExc.toLocaleString()} EXC)`}
+          <button className="quest-btn" onClick={() => setConfirmJoin(true)}>
+            ⚔️ Участвовать ({tournament.entryFeeExc.toLocaleString()} EXC)
           </button>
         )}
+        {confirmJoin && (
+          <PurchaseSheet
+            title="Участвовать в турнире?"
+            subtitle={tournament.name}
+            priceText={`${tournament.entryFeeExc.toLocaleString('ru-RU')} EXC`}
+            buyLabel={`Внести ${tournament.entryFeeExc.toLocaleString('ru-RU')} EXC`}
+            noAnswerText="Не получили ответ. Прежде чем повторять, проверь баланс и участие."
+            onBuy={handleJoin}
+            onClose={() => setConfirmJoin(false)}
+          />
+        )}
         {tournament.entered && <div className="quest-status quest-status-approved" style={{ marginTop: 16 }}>✅ Вы зарегистрированы!</div>}
-        {message && <div className="quest-message">{message}</div>}
 
         {(tournament.entered || isActive) && (
           <>
@@ -1335,8 +1405,15 @@ export default function QuestsPage() {
   }, [view]);
 
   function loadDetail(id) {
-    getQuestDetail(id).then(d => setDetails(prev => ({ ...prev, [id]: d })));
+    // повтор после сбоя: снова показываем «Загрузка...»
+    setDetails(prev => (prev[id]?.loadError ? { ...prev, [id]: undefined } : prev));
+    getQuestDetail(id)
+      .then(d => setDetails(prev => ({ ...prev, [id]: d })))
+      // уже загруженную карточку сбой фонового обновления не трогает
+      .catch(() => setDetails(prev => (prev[id] ? prev : { ...prev, [id]: { loadError: true } })));
   }
+
+  useTelegramBack(expanded !== null, () => setExpanded(null));
 
   function toggleExpand(id) {
     if (expanded === id) {
@@ -1373,7 +1450,7 @@ export default function QuestsPage() {
         </div>
       )}
 
-      {view === 'all' && <AllQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} initialSection={initialSection} onSectionChange={setAllSection} />}
+      {view === 'all' && <AllQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} initialSection={initialSection} onSectionChange={setAllSection} onCollapse={() => setExpanded(null)} />}
       {view === 'mine' && <MyQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} kind={myKind} onKindChange={setMyKind} />}
       {view === 'tournament' && <TournamentView />}
     </div>

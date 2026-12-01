@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
 import Shortfall from './shop/Shortfall';
+import '../pages/ShopPage.css';
 
 const fmt = n => n.toLocaleString('ru-RU');
 
@@ -13,7 +14,7 @@ const fmt = n => n.toLocaleString('ru-RU');
  */
 export default function PurchaseSheet({
   image, title, subtitle, priceText, input, warning, note, sponsorPrice = 0, buyLabel,
-  disabledLabel, pending = false, balance, cost, onBuy, onSuccess, onClose, children, footer,
+  disabledLabel, pending = false, balance, cost, noAnswerText, onBuy, onSuccess, onClose, children, footer,
 }) {
   const [value, setValue] = useState(input?.initial || '');
   const [busy, setBusy] = useState(false);
@@ -42,7 +43,7 @@ export default function PurchaseSheet({
       setResult(res);
       if (res.success) onSuccess?.(input ? value.trim() : null);
     } catch (err) {
-      setResult({ success: false, message: errorText(err) });
+      setResult({ success: false, message: errorText(err, noAnswerText) });
     } finally {
       sending.current = false;
       setBusy(false);
