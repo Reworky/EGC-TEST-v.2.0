@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
-import AdBanner from '../components/AdBanner';
 import DonateView from './DonateView';
 import './QuestsPage.css';
 import PassUpsell from '../components/PassUpsell';
@@ -441,15 +440,6 @@ function ShopItemsView({ expanded, onToggle }) {
       <>
         <div style={{ padding: '12px 16px 0' }}><BackButton label="Назад" /></div>
         {header}
-
-        <div style={{ margin: '12px 16px 0' }}>
-          <AdBanner
-            img="https://aflink.ru/b/vgbqo405hfe999950e957b456b25e2/"
-            link="https://heqgr.com/g/vgbqo405hfe999950e957b456b25e2/?i=4&erid=2bL9aMPo2e49hMef4rqyCwDQyf"
-            alt="Zaka-zaka [CPS] RU + CIS"
-            erid="2bL9aMPo2e49hMef4rqyCwDQyf"
-          />
-        </div>
 
         <div className="category-section">
           <div className="sg-grid">
