@@ -9,6 +9,8 @@ public class WithdrawalRequestDto {
     private Long id;
     private long displayId;
     private long amountExc;
+    /** Сумма заявки в рублях; null у старых заявок без неё. */
+    private Long rubles;
     private String status;
     private String adminComment;
     private String createdAt;

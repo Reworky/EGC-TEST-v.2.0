@@ -382,6 +382,7 @@ public class WalletController {
                 .id(r.getId())
                 .displayId(r.getDisplayId() != null ? r.getDisplayId() : r.getId())
                 .amountExc(rewardService.actualPaidPrice(r))
+                .rubles(r.getFixedRubValue())
                 .status(r.getStatus().name())
                 .adminComment(r.getAdminComment())
                 .createdAt(r.getCreatedAt() != null ? r.getCreatedAt().format(FMT) : null)
