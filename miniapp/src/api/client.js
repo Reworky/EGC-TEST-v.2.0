@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { save } from '../utils/savedData';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8090';
 
@@ -152,18 +153,18 @@ export async function cancelMyQuest(submissionId) {
 }
 
 export async function getShopItems() {
-  return cached('shopItems', async () => { const { data } = await api.get('/api/shop/items'); return data; });
+  return cached('shopItems', async () => { const { data } = await api.get('/api/shop/items'); return save('shopItems', data); });
 }
 
 // Каталог кейсов CS2 (виден всем; itemId = null, пока обмен выключен)
 // Без кэша: в ответе цена игрока, доступность и его прошлая ссылка обмена
 export async function getCs2Skins() {
   const { data } = await api.get('/api/shop/cs2-skins', { skipOfflineDetection: true });
-  return data;
+  return save('cs2Skins', data);
 }
 
 export async function getCs2Cases() {
-  return cached('cs2Cases', async () => { const { data } = await api.get('/api/shop/cs2-cases'); return data; });
+  return cached('cs2Cases', async () => { const { data } = await api.get('/api/shop/cs2-cases'); return save('cs2Cases', data); });
 }
 
 export async function getStarsWithdrawItems() {
@@ -171,7 +172,7 @@ export async function getStarsWithdrawItems() {
 }
 
 export async function getShopStats() {
-  return cached('shopStats', async () => { const { data } = await api.get('/api/shop/stats'); return data; });
+  return cached('shopStats', async () => { const { data } = await api.get('/api/shop/stats'); return save('shopStats', data); });
 }
 
 export async function purchaseItem(id, userData, sponsor = false) {
@@ -490,7 +491,7 @@ export async function getStarsPrices() {
 // method 'STARS' -> invoiceUrl для openStarsInvoice, 'TON' -> заявка + ссылка на менеджера.
 export async function getDonateCatalog() {
   const { data } = await api.get('/api/donate/catalog');
-  return data;
+  return save('donateCatalog', data);
 }
 
 export async function donatePurchase({ gameKey, packageKey, method }) {

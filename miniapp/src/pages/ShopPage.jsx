@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
+import { getDonateCatalog, getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import PurchaseSheet from '../components/PurchaseSheet';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
+import { useSaved, pendingLabel } from '../hooks/useSaved';
+import { peekSaved, save } from '../utils/savedData';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
 import DonateView from './DonateView';
@@ -87,7 +90,7 @@ const STATUS_COLORS = {
   CANCELLED: '#888',
 };
 
-function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame }) {
+function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame, pending }) {
   const frameKey = item.avatarFrameImage;
   const isFrame = !!frameKey;
   const isOwned = isFrame && ownedFrames?.includes(frameKey);
@@ -120,6 +123,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
           priceText={isOwned ? null : price}
           input={!isOwned && item.userDataPrompt ? { label: 'Данные для выдачи', hint: item.userDataPrompt } : null}
           sponsorPrice={isOwned ? 0 : item.sponsorPrice}
+          pending={pending && !isOwned}
           buyLabel={isOwned ? 'Надеть' : `Купить за ${price}`}
           disabledLabel={isActive ? 'Уже надета' : !isOwned && item.locked ? 'Недоступно' : null}
           note={item.statusNote}
@@ -153,7 +157,7 @@ const TRADE_WARNING = (
   </div>
 );
 
-function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, lastTradeUrl, onClose, onPurchased, children }) {
+function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, pending, lastTradeUrl, onClose, onPurchased, children }) {
   const price = `${(shopItem?.effectivePrice ?? catalogPrice).toLocaleString('ru-RU')} EXC`;
   return (
     <PurchaseSheet
@@ -166,7 +170,8 @@ function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, last
       note={shopItem?.statusNote}
       sponsorPrice={shopItem?.sponsorPrice || 0}
       buyLabel={`Купить за ${price}`}
-      disabledLabel={!shopItem ? '🔒 Скоро откроется' : shopItem.locked ? 'Недоступно' : null}
+      pending={pending}
+      disabledLabel={pending ? null : !shopItem ? '🔒 Скоро откроется' : shopItem.locked ? 'Недоступно' : null}
       onBuy={(url, sponsor) => purchaseItem(shopItem.id, url, sponsor)}
       onSuccess={onPurchased}
       onClose={onClose}
@@ -177,13 +182,15 @@ function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, last
 }
 
 // ── Каталог кейсов CS2: плитки с картинками, по нажатию - состав и цена. Виден всем; купить можно только когда обмен включён (itemId != null) ──
-function Cs2CasesSection({ shopItems, lastTradeUrl, onPurchased }) {
-  const [cases, setCases] = useState(null);
+function Cs2CasesSection({ shopItems, itemsState, lastTradeUrl, onPurchased }) {
+  const casesState = useSaved('cs2Cases', getCs2Cases);
+  const { data: cases, failed, reload } = casesState;
   const [selected, setSelected] = useState(null);
 
-  useEffect(() => { getCs2Cases().then(setCases).catch(() => setCases([])); }, []);
-
-  if (!cases || cases.length === 0) return null;
+  if (!cases) {
+    return <div className="category-section">{failed ? <LoadFailed text="Кейсы не загрузились." onRetry={reload} /> : <Skeleton tiles />}</div>;
+  }
+  if (cases.length === 0) return null;
   const imageSrc = c => `${import.meta.env.BASE_URL}cases/${c.key}.jpg`;
   // цена и доступность - из списка товаров игрока: в каталоге кейсов цена общая и может отличаться от списываемой
   const itemFor = c => (c.itemId ? shopItems.find(i => i.id === c.itemId) : null);
@@ -208,6 +215,7 @@ function Cs2CasesSection({ shopItems, lastTradeUrl, onPurchased }) {
           subtitle={selected.withKey ? 'Кейс + ключ' : '🔑 Без ключа: ключ покупается в Steam'}
           catalogPrice={selected.priceExc}
           shopItem={itemFor(selected)}
+          pending={pendingLabel(itemsState, casesState)}
           lastTradeUrl={lastTradeUrl}
           onClose={() => setSelected(null)}
           onPurchased={onPurchased}
@@ -232,7 +240,7 @@ function Cs2SkinImage({ skinKey, className }) {
   return <img className={className} src={`${import.meta.env.BASE_URL}skins/${skinKey}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />;
 }
 
-function Cs2SkinsSection({ catalog, shopItems, lastTradeUrl, onPurchased }) {
+function Cs2SkinsSection({ catalog, shopItems, pending, lastTradeUrl, onPurchased }) {
   const [type, setType] = useState('all');
   const [selected, setSelected] = useState(null);
 
@@ -268,6 +276,7 @@ function Cs2SkinsSection({ catalog, shopItems, lastTradeUrl, onPurchased }) {
           subtitle={`Состояние: ${selected.wear}`}
           catalogPrice={selected.priceExc}
           shopItem={itemFor(selected)}
+          pending={pending}
           lastTradeUrl={lastTradeUrl}
           onClose={() => setSelected(null)}
           onPurchased={onPurchased}
@@ -277,16 +286,18 @@ function Cs2SkinsSection({ catalog, shopItems, lastTradeUrl, onPurchased }) {
   );
 }
 
+// баланс сохраняем отдельным числом: остальной профиль в память телефона не пишем
+const loadCoins = () => getProfile().then(p => save('shopCoins', p.coins));
+
 function ShopItemsView({ expanded, onToggle }) {
-  const [items, setItems] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [error, setError] = useState(null);
+  const itemsState = useSaved('shopItems', getShopItems);
+  const { data: stats, reload: reloadStats } = useSaved('shopStats', getShopStats);
+  const { data: coins, reload: reloadCoins } = useSaved('shopCoins', loadCoins);
+  const skinState = useSaved('cs2Skins', getCs2Skins);
   const [showFundInfo, setShowFundInfo] = useState(false);
   const [donateGame, setDonateGame] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
   const [cs2Tab, setCs2Tab] = useState('skins');
-  const [skinCatalog, setSkinCatalog] = useState(null);
   const [usedTradeUrl, setUsedTradeUrl] = useState(null);
 
   function openGame(cat) {
@@ -307,14 +318,20 @@ function ShopItemsView({ expanded, onToggle }) {
   }
 
   function reload() {
-    setError(null);
-    getShopItems().then(setItems).catch(() => setError('Не удалось загрузить магазин. Попробуйте ещё раз.'));
-    getShopStats().then(setStats).catch(() => {});
-    getProfile().then(setProfile).catch(() => {});
+    itemsState.reload();
+    reloadStats();
+    reloadCoins();
   }
 
-  useEffect(() => { reload(); }, []);
-  useEffect(() => { getCs2Skins().then(setSkinCatalog).catch(() => {}); }, []);
+  // заранее подгружаем то, что игрок откроет следующим: кейсы и каталог доната
+  useEffect(() => {
+    getCs2Cases().catch(() => {});
+    if (!peekSaved('donateCatalog')) getDonateCatalog().catch(() => {});
+  }, []);
+
+  const items = itemsState.data || [];
+  const itemsReady = itemsState.data !== null;
+  const skinCatalog = skinState.data;
   const hasSkins = skinCatalog?.skins?.length > 0;
   // прошлая ссылка обмена общая для кейсов и скинов
   const lastTradeUrl = usedTradeUrl ?? skinCatalog?.lastTradeUrl;
@@ -322,16 +339,8 @@ function ShopItemsView({ expanded, onToggle }) {
 
   useTelegramBack(!!donateGame || activeGame !== null, () => { if (donateGame) setDonateGame(null); else closeGame(); });
 
-  // сбой обновления после покупки не должен закрывать уже открытый магазин и окно с результатом
-  if (error && items === null) {
-    return <div className="page-center error-msg">{error}</div>;
-  }
-  if (items === null) {
-    return <div className="page-center">Загрузка...</div>;
-  }
-
   if (donateGame) {
-    return <DonateView gameKey={donateGame} shopItems={items} onPurchased={reload} onBack={() => setDonateGame(null)} />;
+    return <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} onPurchased={reload} onBack={() => setDonateGame(null)} />;
   }
 
   // Кастомизация (рамки аватара) объединена с титулами в разделе «Предметы» — здесь не дублируем;
@@ -345,12 +354,13 @@ function ShopItemsView({ expanded, onToggle }) {
   const { CS2: steamItems = [], ...otherRaw } = groupedRaw;
   const allCards = { ...otherRaw, CS2: [], [STEAM_CARD]: steamItems };
   const grouped = {};
-  CARD_ORDER.forEach(cat => { if (allCards[cat]) grouped[cat] = allCards[cat]; });
+  // первый экран не ждёт сервер: пока списка товаров нет совсем, показываем все карточки
+  CARD_ORDER.forEach(cat => { if (allCards[cat] || !itemsReady) grouped[cat] = allCards[cat] || []; });
   Object.keys(allCards).forEach(cat => { if (!grouped[cat]) grouped[cat] = allCards[cat]; });
 
   const header = (
     <div className="shop-header">
-      {profile && <div className="shop-balance"><i className="ti ti-coin"></i> {profile.coins.toLocaleString()} EXC</div>}
+      {coins !== null && <div className="shop-balance"><i className="ti ti-coin"></i> {coins.toLocaleString('ru-RU')} EXC</div>}
       {stats && (
         <>
           <div className="shop-ratio" onClick={() => setShowFundInfo(true)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -373,12 +383,17 @@ function ShopItemsView({ expanded, onToggle }) {
     </div>
   );
 
+  const updateFailed = itemsState.failed && (
+    <div style={{ padding: '0 16px' }}><LoadFailed text="Не удалось обновить цены." onRetry={reload} /></div>
+  );
+
   // ── Первый экран: карточки игр ──
   if (activeGame === null || !grouped[activeGame]) {
     return (
       <>
         <div style={{ padding: '12px 16px 0' }}><BackButton label="Назад" /></div>
         {header}
+        {updateFailed}
 
         <div className="category-section">
           <div className="sg-grid">
@@ -393,7 +408,7 @@ function ShopItemsView({ expanded, onToggle }) {
               return (
                 <button key={cat} type="button" className="sg-card" onClick={() => openGame(cat)}>
                   {meta.img
-                    ? <img className="sg-card-img" src={`${import.meta.env.BASE_URL}games/${meta.img}.jpg`} alt={cat} loading="lazy" />
+                    ? <img className="sg-card-img" src={`${import.meta.env.BASE_URL}games/${meta.img}.jpg`} alt={cat} decoding="async" />
                     : <div className="sg-card-img sg-card-noimg" />}
                   <div className="sg-card-info">
                     <div className="sg-card-name">{cat}</div>
@@ -411,24 +426,28 @@ function ShopItemsView({ expanded, onToggle }) {
   const gameItems = grouped[activeGame];
   const isCs2 = activeGame === 'CS2';
   const itemsList = gameItems.map(item => (
-    <ShopItemCard key={item.id} item={item} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} />
+    <ShopItemCard key={item.id} item={item} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} pending={pendingLabel(itemsState)} />
   ));
 
   return (
     <>
       <div style={{ padding: '12px 16px 0' }}><BackButton label="В магазин" onClick={closeGame} /></div>
       {header}
+      {updateFailed}
 
       {isCs2 ? (
         <>
           <div className="view-toggle" style={{ margin: '12px 16px 0' }}>
-            {hasSkins && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>Скины</button>}
+            {(hasSkins || (!skinCatalog && !skinState.failed)) && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>Скины</button>}
             <button className={`view-tab ${cs2Tab === 'cases' || !hasSkins ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
           </div>
-          {cs2Tab === 'skins' && hasSkins ? (
-            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+          {cs2Tab === 'skins' && !skinCatalog && !skinState.failed ? (
+            <div className="category-section"><Skeleton tiles /></div>
+          ) : cs2Tab === 'skins' && hasSkins ? (
+            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} pending={pendingLabel(itemsState, skinState)}
+              lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           ) : (
-            <Cs2CasesSection shopItems={items} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+            <Cs2CasesSection shopItems={items} itemsState={itemsState} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           )}
         </>
       ) : (
@@ -771,7 +790,7 @@ function PerksView({ expanded, onToggle }) {
   useTelegramBack(activeSection !== null, () => setActiveSection(null));
 
   if (error && state === null) return <div className="page-center error-msg">{error}</div>;
-  if (state === null) return <div className="page-center">Загрузка...</div>;
+  if (state === null) return <div className="category-section"><Skeleton /></div>;
 
   // Раздел скрывается из списка кнопок целиком, если внутри реально нечего показать — та же логика,
   // что раньше решала, рисовать ли весь блок category-section.
@@ -919,7 +938,7 @@ function MyPurchasesView() {
   }
 
   if (error) return <div className="page-center error-msg">{error}</div>;
-  if (rewards === null) return <div className="page-center">Загрузка...</div>;
+  if (rewards === null) return <div className="category-section"><Skeleton /></div>;
   if (rewards.length === 0) {
     return <div className="page-center">📭 Заявок пока нет.</div>;
   }

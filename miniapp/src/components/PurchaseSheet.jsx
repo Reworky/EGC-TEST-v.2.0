@@ -12,7 +12,7 @@ const fmt = n => n.toLocaleString('ru-RU');
  */
 export default function PurchaseSheet({
   image, title, subtitle, priceText, input, warning, note, sponsorPrice = 0, buyLabel,
-  disabledLabel, onBuy, onSuccess, onClose, children, footer,
+  disabledLabel, pending = false, onBuy, onSuccess, onClose, children, footer,
 }) {
   const [value, setValue] = useState(input?.initial || '');
   const [busy, setBusy] = useState(false);
@@ -73,11 +73,11 @@ export default function PurchaseSheet({
               <button className="quest-btn" disabled>{disabledLabel}</button>
             ) : (
               <>
-                <button className="quest-btn" disabled={busy} onClick={() => buy(false)}>
-                  {busy ? 'Секунду...' : buyLabel}
+                <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(false)}>
+                  {busy ? 'Секунду...' : pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : buyLabel}
                 </button>
                 {sponsorPrice > 0 && (
-                  <button className="quest-btn shop-btn-alt" disabled={busy} onClick={() => buy(true)}>
+                  <button className="quest-btn shop-btn-alt" disabled={busy || !!pending} onClick={() => buy(true)}>
                     {busy ? 'Секунду...' : `Купить за ${fmt(sponsorPrice)} EXCASH`}
                   </button>
                 )}

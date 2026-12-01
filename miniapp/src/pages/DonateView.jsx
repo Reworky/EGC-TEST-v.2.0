@@ -3,6 +3,8 @@ import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import { errorText } from '../utils/errorText';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
+import { useSaved, pendingLabel } from '../hooks/useSaved';
 import './QuestsPage.css';
 import './ShopPage.css';
 
@@ -16,7 +18,7 @@ function openBotForTag(startParam) {
   if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
 }
 
-function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onDone }) {
+function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, expanded, onToggle, onDone }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [messageOk, setMessageOk] = useState(false);
@@ -89,21 +91,21 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
             <p className="shop-desc">Сначала укажите логин или тег (кнопка выше).</p>
           ) : (
             <>
-              <button className="quest-btn" disabled={busy} onClick={buyStars}>
-                Оплатить {pkg.starsPrice.toLocaleString('ru-RU')} ⭐
+              <button className="quest-btn" disabled={busy || !!pending} onClick={buyStars}>
+                {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>
               {discount > 0 && (
                 <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} onClick={openInBot}>
                   Со скидкой {discount}% за EXC (в боте)
                 </button>
               )}
-              {excItem && !excConfirm && (
+              {excItem && shopFresh && !pending && !excConfirm && (
                 <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} disabled={busy}
                   onClick={() => { setExcConfirm(true); setMessage(null); }}>
                   Оплатить {excItem.effectivePrice.toLocaleString('ru-RU')} EXC
                 </button>
               )}
-              {excItem && excConfirm && (
+              {excItem && shopFresh && !pending && excConfirm && (
                 <div style={{ marginTop: 12 }}>
                   {excItem.statusNote && <p className="shop-desc">{excItem.statusNote}</p>}
                   {excItem.userDataPrompt && (
@@ -135,18 +137,11 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
   );
 }
 
-export default function DonateView({ gameKey, shopItems = [], onPurchased, onBack }) {
-  const [catalog, setCatalog] = useState(null);
-  const [error, setError] = useState(null);
+export default function DonateView({ gameKey, shopItems = [], shopFresh, onPurchased, onBack }) {
+  const catalogState = useSaved('donateCatalog', getDonateCatalog);
+  const { data: catalog, failed, reload } = catalogState;
   const [type, setType] = useState('currency');
   const [expanded, setExpanded] = useState(null);
-
-  function reload() {
-    setError(null);
-    getDonateCatalog().then(setCatalog).catch(() => setError('Не удалось загрузить донат. Попробуйте ещё раз.'));
-  }
-
-  useEffect(() => { reload(); }, []);
 
   // Тег привязывается в боте — вернувшись в мини-апп, сразу подтягиваем свежий статус.
   useEffect(() => {
@@ -157,10 +152,16 @@ export default function DonateView({ gameKey, shopItems = [], onPurchased, onBac
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', reload);
     };
-  }, []);
+  }, [reload]);
 
-  if (error) return <div className="page-center error-msg">{error}</div>;
-  if (catalog === null) return <div className="page-center">Загрузка...</div>;
+  if (catalog === null) {
+    return (
+      <div className="category-section">
+        <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={onBack} /></div>
+        {failed ? <LoadFailed text="Донат не загрузился." onRetry={reload} /> : <Skeleton />}
+      </div>
+    );
+  }
 
   const game = catalog.games.find(g => g.gameKey === gameKey);
   if (!game) return <div className="page-center">Донат для этой игры пока недоступен.</div>;
@@ -175,6 +176,7 @@ export default function DonateView({ gameKey, shopItems = [], onPurchased, onBac
     <div className="category-section">
       <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={onBack} /></div>
       <div className="category-header">{game.name}</div>
+      {failed && <LoadFailed text="Не удалось обновить цены." onRetry={reload} />}
 
       {game.gameKey === 'steam_topup' && (
         <p className="shop-desc">Только Steam из стран: RU, BY, KZ, UZ, AM, KG, MD, TJ, TM. Нужен логин (не ник и не email), без пароля.</p>
@@ -208,6 +210,8 @@ export default function DonateView({ gameKey, shopItems = [], onPurchased, onBac
           excItem={shopItems.find(i => i.id === pkg.excItemId)}
           egcPass={catalog.egcPass}
           tagLinked={game.tagLinked}
+          pending={pendingLabel(catalogState)}
+          shopFresh={shopFresh}
           expanded={expanded === pkg.key}
           onToggle={k => setExpanded(prev => (prev === k ? null : k))}
           onDone={() => { reload(); onPurchased?.(); }}

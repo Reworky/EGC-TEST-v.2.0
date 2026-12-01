@@ -1,0 +1,15 @@
+# Cloudflare Pages: файлы сборки имеют хэш в имени и не меняются; картинки без хэша держим сутки и обновляем в фоне.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/games/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/cases/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/skins/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/sponsored/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
