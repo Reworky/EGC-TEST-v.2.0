@@ -3086,6 +3086,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
+        if (data.startsWith("mod:wdblock:") && (isEffectiveAdmin(user) || isEffectiveModerator(user))) {
+            handleDestinationBlockAction(callbackQuery, user, session, data.substring("mod:wdblock:".length()));
+            return;
+        }
         if (data.startsWith("mod:suspect:") && isEffectiveModerator(user)) {
             handleSuspectAction(callbackQuery, user, data.substring("mod:suspect:".length()));
             return;
@@ -4780,6 +4784,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rewardService.save(rPrice);
                 session.reset();
                 sendText(user.getTelegramId(), "✅ Цена обновлена: <b>" + newPrice + " EXC</b>", backMenuKeyboard("admin:rewards"));
+            }
+            case WITHDRAWAL_BLOCK_REASON -> {
+                Long blockReqId = session.getQuestId();
+                if (!isEffectiveAdmin(user) && !isEffectiveModerator(user)) {
+                    session.reset();
+                    return;
+                }
+                if (text == null || text.isBlank()) {
+                    sendText(user.getTelegramId(), "✏️ Напиши причину текстом или нажми кнопку.", destinationBlockKeyboard(blockReqId));
+                    return;
+                }
+                session.reset();
+                applyDestinationBlock(user, blockReqId, text.trim());
             }
             case REWARD_REJECT_COMMENT -> {
                 RewardRequest rejected;
@@ -13404,6 +13421,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "↩️ Пока заявка в статусе «⏳ Ожидает», её можно отменить в «Мои заявки на вывод»: " + (spTonAddr ? "рубли" : "EXC") + " вернутся на баланс.",
                     withdrawalRequestsKeyboard());
             notifyAdminsAboutWithdrawal(user, tonReq);
+        } catch (ru.gamebot.platform.service.BlockedDestinationException blocked) {
+            sendDestinationBlocked(user, keyboardFactory.callback("❌ Отмена", "common:cancel"));
         } catch (IllegalArgumentException e) {
             sendText(user.getTelegramId(), "⚠️ " + e.getMessage(), cancelKeyboard());
         }
@@ -16221,6 +16240,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         RewardRequest req;
         try {
             req = rewardService.createRewardRequest(user, reward, userGameData, fromSponsor);
+        } catch (ru.gamebot.platform.service.BlockedDestinationException blocked) {
+            if (callbackQuery != null) answerSilently(callbackQuery.getId());
+            sendDestinationBlocked(user, keyboardFactory.callback("⬅️ Назад", "shop:withdraw"));
+            return;
         } catch (IllegalArgumentException exception) {
             if (callbackQuery != null) answerSilently(callbackQuery.getId());
             sendRewardCard(user, reward.getId(), "⚠️ " + exception.getMessage());
@@ -21454,6 +21477,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "🚫 Отклонить + заблокировать оба аккаунта",
                     "admin:withdrawal:multiblock:" + req.getId() + ":" + multiblockTarget.get().getTelegramId())));
         }
+        addDestinationBlockRow(adminWdRows, req);
         adminWdRows.add(List.of(writeToPlayerButton(requester)));
         adminWdRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:withdrawals")));
         String passBadge = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";
@@ -21465,7 +21489,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + detailsLine + "\n"
                         + monthlyLimitLine(requester)
                         + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
-                        + duplicateWarning + destDupWarning + phoneDupWarning,
+                        + duplicateWarning + destDupWarning + phoneDupWarning + destinationBlockCardLine(req),
                 keyboardFactory.rowsLayout(adminWdRows));
     }
 
@@ -21584,6 +21608,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (p.isBlocked()) red.add("игрок заблокирован админом");
         if (p.isFraudSuspect()) red.add("помечен как подозрительный");
         if (p.isWithdrawalFrozen()) red.add("вывод заморожен на проверку");
+        if (rewardService.findDestinationBlock(req).isPresent()) red.add("реквизит запрещён");
         if (!destDups.isEmpty()) red.add("реквизит уже получал другой аккаунт");
         java.util.List<AppUser> sharedOthersCheck = rewardService.findOtherAccountsSharingDestination(req);
         if (!sharedOthersCheck.isEmpty()) {
@@ -31025,6 +31050,122 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 cancelKeyboard());
     }
 
+    // ───────────────────────── запрещённые реквизиты (метка менеджера, 01.12.2026) ─────────────────────────
+
+    private final java.util.Map<String, Long> blockedAttemptAlertedAt = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Блок про запрет в карточке заявки на вывод; пусто, если реквизит не запрещён. */
+    private String destinationBlockCardLine(RewardRequest req) {
+        return rewardService.findDestinationBlock(req)
+                .map(b -> "\n\n🚩 <b>Реквизит запрещён</b>\n"
+                        + b.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " · " + escape(String.valueOf(b.getCreatedByName()))
+                        + (b.getReason() == null ? "" : "\nПричина: " + escape(b.getReason())))
+                .orElse("");
+    }
+
+    private void addDestinationBlockRow(List<List<InlineKeyboardButton>> rows, RewardRequest req) {
+        if (rewardService.blockKeyFor(req) == null) return;
+        rows.add(List.of(rewardService.findDestinationBlock(req).isPresent()
+                ? keyboardFactory.callback("↩️ Снять запрет", "mod:wdblock:off:" + req.getId())
+                : keyboardFactory.callback("🚩 Запретить реквизит", "mod:wdblock:ask:" + req.getId())));
+    }
+
+    private InlineKeyboardMarkup destinationBlockKeyboard(Long reqId) {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("Запретить без причины", "mod:wdblock:skip:" + reqId)),
+                List.of(keyboardFactory.callback("Отмена", "mod:wdblock:cancel:" + reqId))));
+    }
+
+    private void sendWithdrawalCardForStaff(AppUser staff, Long reqId) {
+        if (isEffectiveAdmin(staff)) sendAdminWithdrawalCard(staff, reqId);
+        else sendModWithdrawalCard(staff, reqId);
+    }
+
+    private void handleDestinationBlockAction(CallbackQuery callbackQuery, AppUser staff, UserSession session, String action) {
+        answerSilently(callbackQuery.getId());
+        String[] parts = action.split(":", 2);
+        Long reqId = parts.length == 2 ? parseLong(parts[1]) : null;
+        if (reqId == null) return;
+        try {
+            switch (parts[0]) {
+                case "ask" -> {
+                    RewardRequest req = rewardService.getRequest(reqId);
+                    if (rewardService.blockKeyFor(req) == null) return;
+                    session.reset();
+                    session.setQuestId(reqId);
+                    session.setState(SessionState.WITHDRAWAL_BLOCK_REASON);
+                    sendText(staff.getTelegramId(),
+                            "🚩 <b>Запретить реквизит?</b>\n\n<code>" + escape(rewardService.blockShownValue(req)) + "</code>\n\n"
+                                    + "Вывести на него больше не сможет никто.\nНапиши причину сообщением или нажми кнопку.",
+                            destinationBlockKeyboard(reqId));
+                }
+                case "skip" -> {
+                    // кнопка действует, только пока бот ждёт причину именно по этой заявке: старое сообщение запрет не поставит
+                    if (session.getState() != SessionState.WITHDRAWAL_BLOCK_REASON || !reqId.equals(session.getQuestId())) {
+                        sendWithdrawalCardForStaff(staff, reqId);
+                        return;
+                    }
+                    session.reset();
+                    applyDestinationBlock(staff, reqId, null);
+                }
+                case "cancel" -> {
+                    session.reset();
+                    sendWithdrawalCardForStaff(staff, reqId);
+                }
+                case "off" -> {
+                    session.reset();
+                    sendText(staff.getTelegramId(), rewardService.unblockDestination(reqId) ? "✅ Запрет снят." : "Запрета на этом реквизите уже нет.", null);
+                    sendWithdrawalCardForStaff(staff, reqId);
+                }
+                default -> { }
+            }
+        } catch (IllegalArgumentException e) {
+            sendText(staff.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), null);
+        }
+    }
+
+    private void applyDestinationBlock(AppUser staff, Long reqId, String reason) {
+        try {
+            boolean done = rewardService.blockDestination(reqId, staff.getTelegramId(), displayUserName(staff), reason);
+            sendText(staff.getTelegramId(), done ? "🚩 Реквизит запрещён." : "Этот реквизит уже запрещён.", null);
+            sendWithdrawalCardForStaff(staff, reqId);
+        } catch (Exception e) {
+            log.error("Failed to block destination from request {}", reqId, e);
+            sendText(staff.getTelegramId(), "⚠️ Не получилось запретить реквизит. Открой карточку заявки и попробуй ещё раз.", null);
+        }
+    }
+
+    /** Ответ игроку, указавшему запрещённый реквизит: причину не показываем. */
+    private void sendDestinationBlocked(AppUser user, InlineKeyboardButton back) {
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.url("💬 Поддержка", "https://t.me/" + appProperties.getSupportUsername())));
+        rows.add(List.of(back));
+        sendText(user.getTelegramId(),
+                "⚠️ <b>Этот реквизит нельзя использовать для вывода</b>\n\nУкажи другой. Если считаешь, что это ошибка, напиши в поддержку.",
+                keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Сигнал админам о попытке вывода на запрещённый реквизит: об одном игроке и реквизите не чаще раза в сутки. */
+    @org.springframework.context.event.EventListener
+    public void onBlockedDestinationAttempt(ru.gamebot.platform.event.BlockedDestinationAttemptEvent event) {
+        String throttleKey = event.getUser().getTelegramId() + "|" + event.getDestination().toLowerCase();
+        long now = System.currentTimeMillis();
+        Long last = blockedAttemptAlertedAt.get(throttleKey);
+        if (last != null && now - last < java.time.Duration.ofDays(1).toMillis()) return;
+        blockedAttemptAlertedAt.put(throttleKey, now);
+        String message = "🚩 <b>Попытка вывода на запрещённый реквизит</b>\n\n"
+                + "Игрок: <b>" + escape(displayUserName(event.getUser())) + "</b> (<code>" + event.getUser().getTelegramId() + "</code>)\n"
+                + "Реквизит: <code>" + escape(event.getDestination()) + "</code>\n"
+                + "Причина запрета: " + (event.getReason() == null ? "не указана" : escape(event.getReason()));
+        for (Long adminId : adminService.resolvedAdminIds()) {
+            try {
+                sendText(adminId, message, null);
+            } catch (Exception e) {
+                log.warn("Failed to alert admin {} about blocked withdrawal destination", adminId, e);
+            }
+        }
+    }
+
     /** Строки «способ / банк / реквизит» рублёвой заявки для модератора: новый формат разбирается на банк и копируемый номер, старый свободный текст показывается как был. */
     private String rubDetailsLines(String payoutDetails) {
         String[] rub = ru.gamebot.platform.service.RewardService.splitRubDetails(payoutDetails);
@@ -31102,6 +31243,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + (rewardService.withdrawalPriorityNote(user).isEmpty() ? "" : "\n\n" + rewardService.withdrawalPriorityNote(user).trim()),
                 withdrawalRequestsKeyboard());
             notifyAdminsAboutWithdrawal(user, withdrawalReq);
+        } catch (ru.gamebot.platform.service.BlockedDestinationException blocked) {
+            sendDestinationBlocked(user, keyboardFactory.callback("❌ Отмена", "common:cancel"));
         } catch (IllegalArgumentException e) {
             sendText(user.getTelegramId(), "⚠️ " + e.getMessage(), cancelKeyboard());
         }
@@ -33270,6 +33413,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "🚫 Отклонить + заблокировать оба аккаунта",
                     "mod:withdrawal:multiblock:" + req.getId() + ":" + multiblockTargetMod.get().getTelegramId())));
         }
+        addDestinationBlockRow(modWdRows, req);
         modWdRows.add(List.of(writeToPlayerButton(requester)));
         modWdRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "mod:withdrawals")));
         String passBadgeMod = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";
@@ -33281,7 +33425,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + detailsLine + "\n"
                         + monthlyLimitLine(requester)
                         + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
-                        + dupWarning + destDupWarningMod + phoneDupWarningMod,
+                        + dupWarning + destDupWarningMod + phoneDupWarningMod + destinationBlockCardLine(req),
                 keyboardFactory.rowsLayout(modWdRows));
     }
 

@@ -158,5 +158,7 @@ public enum SessionState {
     TOURNAMENT_EDIT_END,
     GEM_PURCHASE_REJECT_COMMENT,
     /** Ввод ника друга для подарка EGC Pass (sink:passgift / start=passgift). */
-    PASS_GIFT_INPUT
+    PASS_GIFT_INPUT,
+    /** Причина запрета реквизита (сотрудник, кнопка «🚩 Запретить реквизит» в карточке вывода). */
+    WITHDRAWAL_BLOCK_REASON
 }

@@ -39,6 +39,7 @@ public class RewardService {
     private final ApplicationEventPublisher eventPublisher;
     private final BonusCourseService bonusCourseService;
     private final DailyCodeGateService dailyCodeGate;
+    private final ru.gamebot.platform.domain.repository.BlockedDestinationRepository blockedDestinationRepository;
 
     // ── Защита вывода от мультиаккаунтов (решение владельца 2026-10-03) ──
     /** Вывод открывается не раньше, чем через столько дней после регистрации... */
@@ -158,6 +159,69 @@ public class RewardService {
         if (d.startsWith("@")) d = d.substring(1);
         d = d.toLowerCase();
         return d.matches("[a-z0-9_]{5,32}") ? "u:" + d : null;
+    }
+
+    // ── Запрещённые реквизиты (метка менеджера, 01.12.2026) ──
+    private static boolean isStarsRequest(RewardRequest req) {
+        return req.getRewardItem() != null && "telegram_stars".equals(req.getRewardItem().getPurchaseGroup());
+    }
+
+    /** Ключ реквизита заявки на вывод; null - в заявке нет реквизита, который можно запретить (в том числе это не вывод). */
+    public String blockKeyFor(RewardRequest req) {
+        if (req.getRewardItem() == null || !WITHDRAWAL_CATEGORY.equals(req.getRewardItem().getCategory())) return null;
+        return isStarsRequest(req) ? starsUsernameKey(req.getPayoutDetails()) : destinationKey(req.getPayoutDetails());
+    }
+
+    /** Реквизит заявки для показа сотрудникам: номер без банка, адрес кошелька или UID, @юзернейм для звёзд. */
+    public String blockShownValue(RewardRequest req) {
+        String pd = req.getPayoutDetails() == null ? "" : req.getPayoutDetails().trim();
+        if (isStarsRequest(req)) return "@" + pd.replaceFirst("^@", "");
+        String[] rub = splitRubDetails(pd);
+        if (rub != null) return rub[1];
+        if (pd.startsWith("TON:")) return pd.substring(4).split(":rubles=")[0].trim();
+        return pd;
+    }
+
+    public java.util.Optional<ru.gamebot.platform.domain.model.BlockedDestination> findDestinationBlock(RewardRequest req) {
+        String key = blockKeyFor(req);
+        return key == null ? java.util.Optional.empty() : blockedDestinationRepository.findByDestKey(key);
+    }
+
+    /** false - реквизит уже запрещён или в заявке его нет. */
+    @Transactional
+    public boolean blockDestination(Long requestId, Long byTelegramId, String byName, String reason) {
+        RewardRequest req = getRequest(requestId);
+        String key = blockKeyFor(req);
+        if (key == null || blockedDestinationRepository.findByDestKey(key).isPresent()) return false;
+        ru.gamebot.platform.domain.model.BlockedDestination block = new ru.gamebot.platform.domain.model.BlockedDestination();
+        block.setDestKey(key);
+        block.setShownValue(cut(blockShownValue(req), 500));
+        block.setReason(reason == null || reason.isBlank() ? null : cut(reason.trim(), 500));
+        block.setCreatedById(byTelegramId);
+        block.setCreatedByName(cut(byName, 200));
+        block.setCreatedAt(LocalDateTime.now());
+        block.setRequestId(requestId);
+        blockedDestinationRepository.save(block);
+        return true;
+    }
+
+    @Transactional
+    public boolean unblockDestination(Long requestId) {
+        var block = findDestinationBlock(getRequest(requestId));
+        block.ifPresent(blockedDestinationRepository::delete);
+        return block.isPresent();
+    }
+
+    private static String cut(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private void checkDestinationNotBlocked(AppUser lockedUser, String key, String shown) {
+        if (key == null) return;
+        blockedDestinationRepository.findByDestKey(key).ifPresent(block -> {
+            eventPublisher.publishEvent(new ru.gamebot.platform.event.BlockedDestinationAttemptEvent(this, lockedUser, shown, block.getReason()));
+            throw new BlockedDestinationException();
+        });
     }
 
     /** Один юзернейм получателя звёзд - один аккаунт игрока. Если на него уже ведёт живая заявка другого аккаунта, игроку НЕ показываем,
@@ -330,6 +394,7 @@ public class RewardService {
             if (!lockedUser.isPhoneTelegramVerified()) {
                 throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона: откройте «Вывод» в боте и поделитесь контактом.");
             }
+            checkDestinationNotBlocked(lockedUser, starsUsernameKey(userData), "@" + String.valueOf(userData).trim().replaceFirst("^@", ""));
             checkStarsUsernameNotShared(lockedUser, userData);
             checkWithdrawalAllowed(lockedUser);
             if (hasWithdrawalTodayOrPending(lockedUser)) {
@@ -972,6 +1037,7 @@ public class RewardService {
         if (hasWithdrawalTodayOrPending(lockedUser)) {
             throw new IllegalArgumentException("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
+        checkDestinationNotBlocked(lockedUser, destinationKey("TON:" + tonWallet), tonWallet);
         checkDestinationNotShared(lockedUser, "TON:" + tonWallet);
 
         if (fromSponsor) {
@@ -1072,6 +1138,8 @@ public class RewardService {
         if (hasWithdrawalTodayOrPending(lockedUser)) {
             throw new IllegalArgumentException("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
+        String[] rubParts = splitRubDetails(payoutDetails);
+        checkDestinationNotBlocked(lockedUser, destinationKey(payoutDetails), rubParts != null ? rubParts[1] : payoutDetails);
         checkDestinationNotShared(lockedUser, payoutDetails);
 
         if (fromSponsor) {
