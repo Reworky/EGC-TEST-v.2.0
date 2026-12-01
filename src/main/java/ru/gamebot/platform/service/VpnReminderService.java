@@ -39,15 +39,15 @@ public class VpnReminderService {
                     VpnAccount.STATUS_ACTIVE, 1, now, now.plusDays(SOON_DAYS));
             for (VpnAccount a : soon) {
                 send(a, 1, "🔐 <b>EGC VPN скоро закончится</b>\nДействует до <b>" + a.getExpiresAt().format(FMT) + "</b>. "
-                        + (VpnAccount.PLAN_TRIAL.equals(a.getPlanType()) ? "Понравилось? Оформите месяц, чтобы не потерять доступ." : "Продлите заранее, чтобы не остаться без VPN."),
+                        + (VpnAccount.PLAN_TRIAL.equals(a.getPlanType()) ? "Понравилось? Оформи месяц, чтобы не потерять доступ." : "Продли заранее, чтобы не остаться без VPN."),
                         "💳 Продлить");
             }
             List<VpnAccount> expired = repository.findByStatusAndReminderStageLessThanAndExpiresAtBetween(
                     VpnAccount.STATUS_ACTIVE, 2, now.minusDays(EXPIRED_WINDOW_DAYS), now);
             for (VpnAccount a : expired) {
                 send(a, 2, VpnAccount.PLAN_TRIAL.equals(a.getPlanType())
-                        ? "🔐 <b>Пробный период EGC VPN закончился</b>\nХотите продолжить? Месяц стоит 150 ₽, а за EXC дешевле."
-                        : "🔐 <b>Срок EGC VPN истёк</b>\nПродлите, и ключ снова заработает.",
+                        ? "🔐 <b>Пробный период EGC VPN закончился</b>\nХочешь продолжить? Месяц стоит 150 ₽, а за EXC дешевле."
+                        : "🔐 <b>Срок EGC VPN истёк</b>\nПродли, и ключ снова заработает.",
                         "💳 Оформить");
             }
         } catch (Exception e) {
