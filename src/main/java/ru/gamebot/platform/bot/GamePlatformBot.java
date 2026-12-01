@@ -1117,6 +1117,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (openSectionFromDeepLink(user, session, message.getText())) {
                 return;
             }
+            if (isSponsoredStartLink(message.getText())) {
+                session.reset();
+                sendSponsoredCategories(user);
+                return;
+            }
             sendMainMenu(user, roleWelcomeText(user, streakMessage));
             return;
         }
@@ -1124,7 +1129,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!user.isProfileCompleted()) {
             session.reset();
             AppUser saved = userService.autoCompleteRegistration(user);
-            finishRegistration(saved);
+            if (isSponsoredStartLink(message.getText())) {
+                finishRegistrationToSponsored(saved);
+            } else {
+                finishRegistration(saved);
+            }
+            return;
+        }
+
+        if (isSponsoredStartLink(message.getText())) {
+            session.reset();
+            openSponsoredFromStartLink(user);
             return;
         }
 
@@ -5766,6 +5781,37 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendReferralBonusMessage(saved, referral);
             }
         }
+    }
+
+    /** Новичок по быстрой ссылке: всё как в finishRegistration (бонус, уведомление, активация подписанных), но без приветственных слайдов
+     *  и экрана выбора пути - сразу спонсорские квесты. */
+    private void finishRegistrationToSponsored(AppUser saved) {
+        importTelegramAvatar(saved);
+        userService.applyWelcomeBonus(saved);
+        notifyAdminsNewRegistration(saved);
+        saved.setOnboardingStep(1);
+        saved.setOnboardingStartedAt(java.time.LocalDateTime.now());
+        saved.setOnboardingNotificationsSent(0);
+        completeOnboarding(saved);
+        if (isRequiredChannelMember(saved.getTelegramId())) {
+            ru.gamebot.platform.service.UserService.ReferralActivationResult referral = activatePlayer(saved);
+            if (referral != null) {
+                sendReferralBonusMessage(saved, referral);
+            }
+        }
+        openSponsoredFromStartLink(saved);
+    }
+
+    /** Экран спонсорских квестов по быстрой ссылке. У тех, кто ещё не выполнил ни одного квеста и не двигал баланс, «Назад» ведёт
+     *  на выбор пути, чтобы игры не потерялись; у остальных - в главное меню. */
+    private void openSponsoredFromStartLink(AppUser user) {
+        if (!user.isOnboardingCompleted()) {
+            completeOnboarding(user);
+        }
+        if (user.getCompletedQuests() == 0 && user.getCoins() <= WELCOME_BONUS_EXC) {
+            sessionService.get(user.getTelegramId()).getData().put(ONBOARDING_BROWSE_BACK_KEY, "onboarding:choice");
+        }
+        sendSponsoredCategories(user);
     }
 
     /** Приветствие + гайд — одно и то же сообщение всем сразу после завершения профиля (см.
@@ -25950,6 +25996,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             StringBuilder sb = new StringBuilder();
             sb.append("📈 <b>").append(escape(ts.getName())).append("</b>\n\n");
             sb.append("🔗 <code>").append(link).append("</code>\n");
+            if (SPONSORED_LINK_SOURCE.equals(ts.getCode())) {
+                sb.append("⚡ Сразу в спонсорские квесты: <code>https://t.me/").append(appProperties.getBotUsername())
+                        .append("?start=").append(SPONSORED_LINK_PAYLOAD).append("</code>\n");
+            }
             long clicks = ts.getClicks();
             long started = users.size();
             // «Прошли онбординг» (владелец, 23.11.2026): человек выбрал любой из двух путей на экране «Как хочешь зарабатывать?» (Спонсорские квесты или Игры)
@@ -35890,9 +35940,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return matcher.find() ? matcher.group(1) : null;
     }
 
+    /** Ссылка, ведущая сразу в спонсорские квесты (01.12.2026, решение владельца: только одна такая ссылка). Статистика идёт в обычный источник. */
+    private static final String SPONSORED_LINK_SOURCE = "sbgrm";
+    private static final String SPONSORED_LINK_PAYLOAD = "src_" + SPONSORED_LINK_SOURCE + "__sp";
+
+    private boolean isSponsoredStartLink(String text) {
+        return text != null && text.contains(" ") && SPONSORED_LINK_PAYLOAD.equals(text.substring(text.indexOf(' ') + 1).trim());
+    }
+
     private String parseStartTrafficSource(String text) {
         if (text == null || !text.contains(" ")) return null;
         String payload = text.substring(text.indexOf(' ') + 1).trim();
+        if (payload.equals(SPONSORED_LINK_PAYLOAD)) return SPONSORED_LINK_SOURCE;
         if (payload.startsWith("src_")) return payload.substring(4);
         return null;
     }
