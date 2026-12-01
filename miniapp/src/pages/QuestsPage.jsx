@@ -1357,7 +1357,8 @@ function TournamentView() {
 export default function QuestsPage() {
   const [searchParams] = useSearchParams();
   const initialSection = searchParams.get('section');
-  const [view, setView] = useState('all');
+  // ?view=mine - переход сразу в «Мои квесты» (карточка «Квесты» в профиле)
+  const [view, setView] = useState(searchParams.get('view') === 'mine' ? 'mine' : 'all');
   const [expanded, setExpanded] = useState(null);
   const [details, setDetails] = useState({});
   // Слоты квестов (14.11.2026): игрок не видел, что у него есть второй слот. Обновляем при смене вкладки и раз в 20 секунд.

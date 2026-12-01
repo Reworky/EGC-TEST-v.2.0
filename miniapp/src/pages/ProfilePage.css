@@ -5,7 +5,7 @@
 /* ── Hero ── */
 .p-hero {
   position: relative;
-  height: 200px;
+  min-height: 200px;
   overflow: hidden;
 }
 .p-hero-bg {
@@ -229,6 +229,8 @@
   min-height: 120px;
   border: 0.5px solid transparent;
 }
+.p-stat-link { cursor: pointer; transition: transform 0.1s; }
+.p-stat-link:active { transform: scale(0.97); }
 .p-card-accent {
   position: absolute;
   top: 0; left: 0; right: 0;

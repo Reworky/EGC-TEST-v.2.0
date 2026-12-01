@@ -182,7 +182,7 @@ export async function purchaseItem(id, userData, sponsor = false) {
 }
 
 export async function equipFrame(frameImage) {
-  const { data } = await api.post(`/api/profile/frame/${frameImage}`);
+  const { data } = await api.post(`/api/profile/frame/${frameImage}`, null, { skipOfflineDetection: true });
   invalidateCache('profile');
   return data;
 }

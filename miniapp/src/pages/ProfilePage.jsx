@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, invalidateCache } from '../api/client';
 import { RANKS_DATA } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -8,6 +8,8 @@ import iceFrame from '../assets/frames/ice.png';
 import purpleFrame from '../assets/frames/purple.png';
 import goldFrame from '../assets/frames/gold.png';
 import egcFrame from '../assets/frames/egc.png';
+import { LoadFailed } from '../components/Skeleton';
+import './ShopPage.css';
 import './ProfilePage.css';
 
 const RANK_STYLES = {
@@ -182,7 +184,8 @@ function StreakDots({ days }) {
 }
 
 // ── XP bar with CSS-transition animation ─────────────────────
-function XpBar({ xp, level, levelName }) {
+function XpBar({ xp, level }) {
+  const nextRank = RANKS_DATA.find(r => r.number === level + 1);
   const tierIndex = level - 1;
   const tierStart = TIER_THRESHOLDS[tierIndex] ?? 0;
   const nextTierStart = TIER_THRESHOLDS[tierIndex + 1];
@@ -208,7 +211,7 @@ function XpBar({ xp, level, levelName }) {
       <div className="p-xp-track">
         <div className="p-xp-fill" style={{ width: `${width}%` }} />
       </div>
-      <div className="p-xp-sub">до след. уровня · {levelName}</div>
+      {!isMax && nextRank && <div className="p-xp-sub">до ранга «{nextRank.name}»</div>}
     </div>
   );
 }
@@ -263,11 +266,13 @@ const FRAME_COLORS = { fire: '#ef4444', ice: '#38bdf8', purple: '#a855f7', gold:
 
 function FrameCollection({ ownedFrames, activeFrame, onEquip }) {
   const [busy, setBusy] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   async function handleEquip(key) {
     if (key === activeFrame || busy) return;
     setBusy(key);
-    try { await onEquip(key); } finally { setBusy(null); }
+    setFailed(false);
+    try { await onEquip(key); } catch { setFailed(true); } finally { setBusy(null); }
   }
 
   return (
@@ -312,6 +317,7 @@ function FrameCollection({ ownedFrames, activeFrame, onEquip }) {
           );
         })}
       </div>
+      {failed && <div className="quest-message" style={{ marginTop: 8 }}>Не получилось надеть рамку. Попробуйте ещё раз.</div>}
       {ownedFrames.length > 0 && (
         <div style={{ marginTop: 8, fontSize: 11, color: 'rgba(255,255,255,0.25)' }}>
           Нажми на рамку чтобы надеть — бесплатно
@@ -326,18 +332,21 @@ export default function ProfilePage() {
   const [wallet, setWallet] = useState(null);
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const navigate = useNavigate();
   const [showRanks, setShowRanks] = useState(false);
   const [passPrice, setPassPrice] = useState(null);
 
   useEffect(() => {
+    setError(null);
     Promise.all([
       getProfile(),
       getWallet().catch(() => null),
     ]).then(([p, w]) => {
       setProfile(p);
       setWallet(w);
-    }).catch(() => setError('Профиль не найден. Зарегистрируйтесь через бота.'));
-  }, []);
+    }).catch(e => setError(e?.response?.status === 404 ? 'missing' : 'failed'));
+  }, [attempt]);
 
   useEffect(() => {
     getStarsPrices().then(p => { if (p?.EGC_PASS) setPassPrice(p.EGC_PASS); }).catch(() => {});
@@ -352,7 +361,8 @@ export default function ProfilePage() {
     return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [profile?.hasAvatar]);
 
-  if (error) return <div className="page-center error-msg">{error}</div>;
+  if (error === 'missing') return <div className="page-center error-msg">Профиль не найден. Зарегистрируйтесь через бота.</div>;
+  if (error) return <div style={{ padding: 16 }}><LoadFailed text="Не удалось загрузить профиль." onRetry={() => setAttempt(a => a + 1)} /></div>;
   if (!profile) return <div className="page-center">Загрузка...</div>;
 
   const rank = RANK_STYLES[profile.levelName] || DEFAULT_RANK;
@@ -362,8 +372,8 @@ export default function ProfilePage() {
 
   const coins = wallet?.coins ?? profile.coins ?? 0;
   const remaining = wallet?.remainingWithdrawalLimit ?? profile.remainingWithdrawalLimit ?? 0;
-  const monthly = wallet?.monthlyWithdrawalLimit ?? 1;
-  const withdrawPct = Math.min(100, (remaining / monthly) * 100);
+  const monthly = wallet?.monthlyWithdrawalLimit ?? profile.monthlyWithdrawalLimit ?? 0;
+  const withdrawPct = monthly > 0 ? Math.min(100, (remaining / monthly) * 100) : 0;
 
 
   return (
@@ -376,7 +386,7 @@ export default function ProfilePage() {
         <div className="p-hero-glow2" />
         <div className="p-hero-content">
           {/* Avatar */}
-          <div style={{ position: 'relative', display: 'inline-block' }}>
+          <div style={{ position: 'relative', display: 'inline-block', margin: frameImage ? '30px 0 14px 32px' : '5px 0 0 5px' }}>
             <div className="p-avatar" style={{ borderColor: frameImage ? 'transparent' : ringColor, color: ringColor, background: avatarUrl ? 'transparent' : `${ringColor}22` }}>
               {avatarUrl
                 ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
@@ -429,7 +439,7 @@ export default function ProfilePage() {
       </div>
 
       {/* ── XP Bar ───────────────────────────────────────────── */}
-      <XpBar xp={profile.xp} level={profile.level} levelName={profile.levelName} />
+      <XpBar xp={profile.xp} level={profile.level} />
       <div className="p-ranks-link" onClick={() => setShowRanks(true)}>📊 Посмотреть все ранги и лимиты →</div>
       {showRanks && <RanksModal currentLevel={profile.level} onClose={() => setShowRanks(false)} />}
 
@@ -474,9 +484,11 @@ export default function ProfilePage() {
           ownedFrames={profile.ownedFrames}
           activeFrame={profile.avatarFrameImage}
           onEquip={async (key) => {
-            await equipFrame(key);
+            const res = await equipFrame(key);
+            if (res?.success === false) throw new Error(res.message);
             invalidateCache('profile');
-            const updated = await getProfile();
+            // рамка уже надета: если обновить профиль не вышло, показываем новую без перезагрузки
+            const updated = await getProfile().catch(() => ({ ...profile, avatarFrameImage: key }));
             setProfile(updated);
           }}
         />
@@ -486,7 +498,7 @@ export default function ProfilePage() {
       <div className="p-cards-grid">
 
         {/* EXC */}
-        <div className="p-stat-card" style={{ background: 'linear-gradient(135deg,#1a1200,#0f0a00)', borderColor: 'rgba(245,158,11,0.15)' }}>
+        <div className="p-stat-card p-stat-link" role="button" tabIndex={0} onClick={() => navigate('/wallet')} style={{ background: 'linear-gradient(135deg,#1a1200,#0f0a00)', borderColor: 'rgba(245,158,11,0.15)' }}>
           <div className="p-card-accent" style={{ background: '#f59e0b' }} />
           <i className="ti ti-chevron-right p-card-arr" />
           <div className="p-card-label">EXC баланс</div>
@@ -496,7 +508,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Quests */}
-        <div className="p-stat-card" style={{ background: 'linear-gradient(135deg,#0a0a1e,#080812)', borderColor: 'rgba(99,102,241,0.15)' }}>
+        <div className="p-stat-card p-stat-link" role="button" tabIndex={0} onClick={() => navigate('/quests?view=mine')} style={{ background: 'linear-gradient(135deg,#0a0a1e,#080812)', borderColor: 'rgba(99,102,241,0.15)' }}>
           <div className="p-card-accent" style={{ background: '#6366f1' }} />
           <i className="ti ti-chevron-right p-card-arr" />
           <div className="p-card-label">Квесты</div>
@@ -508,7 +520,6 @@ export default function ProfilePage() {
         {/* Streak */}
         <div className="p-stat-card" style={{ background: 'linear-gradient(135deg,#1a0a00,#0f0600)', borderColor: 'rgba(249,115,22,0.15)' }}>
           <div className="p-card-accent" style={{ background: '#f97316' }} />
-          <i className="ti ti-chevron-right p-card-arr" />
           <div className="p-card-label">Серия дней</div>
           <div className="p-card-val">{profile.streakDays}</div>
           <StreakDots days={profile.streakDays} />
@@ -516,12 +527,12 @@ export default function ProfilePage() {
         </div>
 
         {/* Withdrawal */}
-        <div className="p-stat-card" style={{ background: 'linear-gradient(135deg,#001a0a,#000f06)', borderColor: 'rgba(34,197,94,0.15)' }}>
+        <div className="p-stat-card p-stat-link" role="button" tabIndex={0} onClick={() => navigate('/wallet')} style={{ background: 'linear-gradient(135deg,#001a0a,#000f06)', borderColor: 'rgba(34,197,94,0.15)' }}>
           <div className="p-card-accent" style={{ background: '#22c55e' }} />
           <i className="ti ti-chevron-right p-card-arr" />
           <div className="p-card-label">Лимит вывода</div>
           <div className="p-card-val" style={{ fontSize: 16 }}>{remaining.toLocaleString('ru-RU')}</div>
-          <div className="p-card-sub" style={{ color: 'rgba(34,197,94,0.5)', fontSize: 10 }}>из {monthly.toLocaleString('ru-RU')} EXC</div>
+          <div className="p-card-sub" style={{ color: 'rgba(34,197,94,0.5)', fontSize: 10 }}>{monthly > 0 ? `из ${monthly.toLocaleString('ru-RU')} EXC` : 'EXC'}</div>
           <div className="p-withdraw-bar">
             <div className="p-withdraw-fill" style={{ width: `${withdrawPct}%` }} />
           </div>
