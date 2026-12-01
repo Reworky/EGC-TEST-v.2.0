@@ -49,10 +49,10 @@ public class RewardHistoryController {
             return ResponseEntity.status(org.springframework.http.HttpStatus.NOT_FOUND).build();
         }
         try {
-            rewardService.cancelRequest(id, user);
+            RewardRequest cancelled = rewardService.cancelRequest(id, user);
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(true)
-                    .message("Заявка отменена, EXC возвращены на баланс.")
+                    .message(cancelled.isFromSponsor() ? "Заявка отменена, рубли возвращены на баланс." : "Заявка отменена, EXC возвращены на баланс.")
                     .build());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(ShopActionResponseDto.builder().success(false).message(e.getMessage()).build());
@@ -66,6 +66,7 @@ public class RewardHistoryController {
                 .rewardTitle(r.getRewardItem().getTitle())
                 .category(r.getRewardItem().getCategory())
                 .priceCoins(rewardService.actualPaidPrice(r))
+                .fromSponsor(r.isFromSponsor())
                 .status(r.getStatus().name())
                 .adminComment(r.getAdminComment())
                 .createdAt(r.getCreatedAt() != null ? r.getCreatedAt().format(FMT) : null)

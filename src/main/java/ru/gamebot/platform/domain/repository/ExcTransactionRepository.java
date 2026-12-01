@@ -59,8 +59,18 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
             + "WHERE t.createdAt >= :from AND t.createdAt < :to ORDER BY t.createdAt ASC")
     List<Object[]> findRowsBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** Рублёвые начисления игрока за квесты (история квестов на сайте: сколько из награды пришло рублями). */
+    @Query("SELECT t FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = true AND t.type = 'QUEST' AND t.amount > 0")
+    List<ExcTransaction> findSponsorQuestCredits(@Param("user") AppUser user);
+
+    /** Заработано рублями с момента since (единицы 100 = 1 ₽): без возвратов и переноса админом из EXC. */
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = true AND t.amount > 0 "
+            + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL') "
+            + "AND (t.description IS NULL OR t.description NOT LIKE 'Админ: перенос%')")
+    long sumSponsorEarnedByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
+
     /** Заработано игроком с момента since (профиль на сайте): только положительные начисления, без возвратов за покупки, переводов и возвратов вывода. */
-    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.amount > 0 "
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = false AND t.amount > 0 "
             + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL')")
     long sumEarnedByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
 

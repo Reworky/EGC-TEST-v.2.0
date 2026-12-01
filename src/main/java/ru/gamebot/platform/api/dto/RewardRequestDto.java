@@ -11,6 +11,8 @@ public class RewardRequestDto {
     private String rewardTitle;
     private String category;
     private long priceCoins;
+    /** Оплачено рублями: priceCoins тогда в единицах 100 = 1 ₽. */
+    private boolean fromSponsor;
     private String status;
     private String adminComment;
     private String createdAt;

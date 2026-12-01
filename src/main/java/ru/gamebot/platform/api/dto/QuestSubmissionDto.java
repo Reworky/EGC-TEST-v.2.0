@@ -13,6 +13,8 @@ public class QuestSubmissionDto {
     private String status;
     private long rewardXp;
     private long rewardCoins;
+    /** Какая часть rewardCoins - рубли (единицы 100 = 1 ₽); остальное - EXC. */
+    private long rubUnits;
     private String moderatorComment;
     private String createdAt;
     private String updatedAt;

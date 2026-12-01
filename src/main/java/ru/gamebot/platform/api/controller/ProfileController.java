@@ -37,6 +37,7 @@ public class ProfileController {
     private final TelegramFileService telegramFileService;
     private final RewardService rewardService;
     private final ru.gamebot.platform.domain.repository.ExcTransactionRepository excTransactionRepository;
+    private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
 
     @GetMapping
     public ResponseEntity<?> getProfile(@AuthenticationPrincipal Long telegramId) {
@@ -79,6 +80,10 @@ public class ProfileController {
                             .joinedAt(user.getCreatedAt() != null ? user.getCreatedAt().toLocalDate().toString() : null)
                             .totalEarnedExc(excTransactionRepository.sumEarnedByUserSince(user, java.time.LocalDateTime.of(2000, 1, 1, 0, 0)))
                             .earnedLast30DaysExc(excTransactionRepository.sumEarnedByUserSince(user, java.time.LocalDateTime.now().minusDays(30)))
+                            .sponsorBalanceEnabled(sponsorBalanceService.enabled())
+                            .sponsorCoins(user.getSponsorCoins())
+                            .totalEarnedSponsor(excTransactionRepository.sumSponsorEarnedByUserSince(user, java.time.LocalDateTime.of(2000, 1, 1, 0, 0)))
+                            .earnedLast30DaysSponsor(excTransactionRepository.sumSponsorEarnedByUserSince(user, java.time.LocalDateTime.now().minusDays(30)))
                             .build()))
                 .orElse(ResponseEntity.notFound().build());
     }

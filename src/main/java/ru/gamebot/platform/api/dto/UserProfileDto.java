@@ -57,4 +57,9 @@ public class UserProfileDto {
     private long totalEarnedExc;
     /** Заработано EXC за последние 30 дней. */
     private long earnedLast30DaysExc;
+    /** Рублёвый баланс и заработок рублями, всё в единицах 100 = 1 ₽. */
+    private boolean sponsorBalanceEnabled;
+    private long sponsorCoins;
+    private long totalEarnedSponsor;
+    private long earnedLast30DaysSponsor;
 }
