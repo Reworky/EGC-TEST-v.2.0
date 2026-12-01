@@ -129,7 +129,7 @@ public class Vpn2Service {
                        @Value("${app.vpn2-xui-user:}") String xuiUser,
                        @Value("${app.vpn2-xui-pass:}") String xuiPass,
                        @Value("${app.vpn2-xui-token:}") String xuiToken,
-                       @Value("${app.vpn2-xui-inbound-id:2}") int inboundId,
+                       @Value("${app.vpn2-xui-inbound-id:2}") String inboundIdsRaw,
                        @Value("${app.vpn2-sub-base:}") String subBase,
                        @Value("${app.vpn2-trial-days:7}") int trialDays,
                        @Value("${app.vpn2-trial-gb:10}") int trialGb,
@@ -139,7 +139,10 @@ public class Vpn2Service {
                        @Value("${app.vpn2-cryptobot-token:}") String cryptoToken,
                        @Value("${app.vpn2-card-manager:false}") boolean cardManager,
                        @Value("${app.vpn2-manager-username:}") String managerUsername) {
-        this.panel = new VpnPanelClient(objectMapper, xuiUrl, xuiUser, xuiPass, inboundId).withToken(xuiToken);
+        java.util.List<Integer> inboundIds = parseInbounds(inboundIdsRaw);
+        int mainInbound = inboundIds.get(0);
+        this.panel = new VpnPanelClient(objectMapper, xuiUrl, xuiUser, xuiPass, mainInbound)
+                .withToken(xuiToken).withInbounds(inboundIds);
         this.accounts = accounts;
         this.users = users;
         this.payments = payments;
@@ -148,7 +151,7 @@ public class Vpn2Service {
         this.open = open;
         this.testIds = parseIds(testIds);
         this.techIds = parseIds(techIds);
-        this.inboundId = inboundId;
+        this.inboundId = mainInbound;
         this.botToken = botToken == null ? "" : botToken.trim();
         this.botUsername = botUsername == null ? "" : botUsername.trim().replaceFirst("^@", "");
         this.subBase = subBase == null ? "" : subBase.trim().replaceAll("/+$", "");
@@ -165,6 +168,24 @@ public class Vpn2Service {
         } else if (!panel.isConfigured() || this.subBase.isBlank()) {
             log.warn("Vpn2Service disabled: VPN2_XUI_URL/VPN2_XUI_USER/VPN2_XUI_PASS/VPN2_SUB_BASE not set");
         }
+    }
+
+    /** VPN2_XUI_INBOUND_ID: один номер или несколько через запятую («6,7»), первый - основной (по нему «Нагрузка»).
+     *  Опечатка роняет запуск намеренно: иначе игрокам молча выдавались бы ключи не на тот inbound. */
+    private static java.util.List<Integer> parseInbounds(String raw) {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (String part : (raw == null ? "" : raw).split("[,\\s]+")) {
+            if (!part.isBlank()) {
+                int id = Integer.parseInt(part.trim());
+                if (!ids.contains(id)) {
+                    ids.add(id);
+                }
+            }
+        }
+        if (ids.isEmpty()) {
+            ids.add(2);
+        }
+        return ids;
     }
 
     private static Set<Long> parseIds(String raw) {

@@ -872,7 +872,7 @@ public class VpnBot extends TelegramLongPollingBot {
         }
         if ("sync".equalsIgnoreCase(parts[1])) {
             int moved = vpn.resyncAll();
-            sendHtml(adminId, "🔄 Работающих ключей перенесено в панель: <b>" + moved + "</b>. Игрокам нужно заново добавить подписку по новой ссылке (она в «Личный кабинет»).", null);
+            sendHtml(adminId, "🔄 Работающих ключей перенесено в панель: <b>" + moved + "</b>. Если сменилась панель или адрес подписки, игрокам нужна новая ссылка из «Личного кабинета» (сообщить: <code>/vpn2 notify</code>). Если добавлен только inbound, ссылка прежняя: достаточно обновить подписку в приложении.", null);
             return;
         }
         if ("notify".equalsIgnoreCase(parts[1])) {

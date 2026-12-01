@@ -51,6 +51,8 @@ public class VpnPanelClient {
     private final String user;
     private final String pass;
     private final int inboundId;
+    /** Все inbound, к которым привязываются клиенты (первый - основной); в подписке игрока по профилю на каждый. */
+    private volatile List<Integer> inboundIds;
     private final HttpClient httpClient;
 
     private String csrf = "";
@@ -64,6 +66,14 @@ public class VpnPanelClient {
         return this;
     }
 
+    /** Привязывать клиентов сразу к нескольким inbound. Пустой список ничего не меняет. Возвращает этот же клиент. */
+    public VpnPanelClient withInbounds(List<Integer> ids) {
+        if (ids != null && !ids.isEmpty()) {
+            this.inboundIds = List.copyOf(ids);
+        }
+        return this;
+    }
+
     public VpnPanelClient(ObjectMapper objectMapper,
                           @Value("${app.vpn-xui-url:}") String url,
                           @Value("${app.vpn-xui-user:}") String user,
@@ -74,6 +84,7 @@ public class VpnPanelClient {
         this.user = user == null ? "" : user;
         this.pass = pass == null ? "" : pass;
         this.inboundId = inboundId;
+        this.inboundIds = List.of(inboundId);
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 .cookieHandler(new CookieManager())
@@ -173,7 +184,8 @@ public class VpnPanelClient {
         if (existing.isEmpty()) {
             ObjectNode body = objectMapper.createObjectNode();
             body.set("client", clientNode(spec));
-            body.putArray("inboundIds").add(inboundId);
+            ArrayNode ids = body.putArray("inboundIds");
+            inboundIds.forEach(ids::add);
             requireSuccess(api("/panel/api/clients/add", body.toString()), "добавление клиента");
             return;
         }
@@ -210,8 +222,29 @@ public class VpnPanelClient {
         merged.put("expiryTime", spec.expiryMs());
         merged.put("limitIp", spec.limitIp());
         merged.put("enable", spec.enable());
-        merged.putArray("inboundIds").add(inboundId);
+        ArrayNode mergedIds = merged.putArray("inboundIds");
+        inboundIds.forEach(mergedIds::add);
         requireSuccess(api("/panel/api/clients/update/" + pathKey(spec.email()), merged.toString()), "обновление клиента");
+        attachMissing(spec.email(), existing.get());
+    }
+
+    /** Обновление клиента в панели не привязывает его к новым inbound (по исходникам 3x-ui), для этого отдельный запрос attach.
+     *  Нужен только при нескольких inbound и только если какого-то у клиента ещё нет. Лишние привязки не снимаются. */
+    private void attachMissing(String email, JsonNode existing) throws PanelException {
+        if (inboundIds.size() < 2) {
+            return;
+        }
+        List<Integer> missing = new ArrayList<>(inboundIds);
+        for (JsonNode id : existing.path("inboundIds")) {
+            missing.remove(Integer.valueOf(id.asInt()));
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+        ObjectNode body = objectMapper.createObjectNode();
+        ArrayNode ids = body.putArray("inboundIds");
+        missing.forEach(ids::add);
+        requireSuccess(api("/panel/api/clients/" + pathKey(email) + "/attach", body.toString()), "привязка клиента к inbound " + missing);
     }
 
     /** Удаляет клиента по метке; если его уже нет - ничего не делает. */
