@@ -12,6 +12,7 @@ import BackButton from '../components/BackButton';
 import BorderBeamCard from '../components/BorderBeamCard';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
+import RewardAdButton from '../components/RewardAdButton';
 import { useAdsgram } from '../hooks/useAdsgram';
 import AdBanner from '../components/AdBanner';
 import PayoutFeedCard from '../components/PayoutFeedCard';
@@ -166,6 +167,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [message, setMessage] = useState(null);
   const [messageOk, setMessageOk] = useState(false);
+  const [bonusAd, setBonusAd] = useState(false);
   const [chestBusy, setChestBusy] = useState(false);
   const [chestMessage, setChestMessage] = useState(null);
   const [chestMessageOk, setChestMessageOk] = useState(false);
@@ -216,6 +218,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
 
   async function handleClaim() {
     setBusy(true);
+    setBonusAd(false);
     setMessage(null);
     setMessageOk(false);
     try {
@@ -231,6 +234,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         if (res.milestoneText) msg = `${res.milestoneText}\n${msg}`;
         setMessage(msg);
         setMessageOk(true);
+        setBonusAd(true);
         playParticles?.('streakBonus', 3000);
         onChanged();
       } else {
@@ -249,6 +253,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
   // и подтягиваем свежий кошелёк.
   async function handleRestoreStreak() {
     setBusy(true);
+    setBonusAd(false);
     setMessage(null);
     setMessageOk(false);
     try {
@@ -315,6 +320,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
 
   async function handleRestoreByAd() {
     setBusy(true);
+    setBonusAd(false);
     setMessage(null);
     setMessageOk(false);
     try {
@@ -328,6 +334,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
 
   async function handleResetStreak() {
     setBusy(true);
+    setBonusAd(false);
     setMessage(null);
     setMessageOk(false);
     try {
@@ -337,6 +344,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         if (res.milestoneText) msg = `${res.milestoneText}\n${msg}`;
         setMessage(msg);
         setMessageOk(true);
+        setBonusAd(true);
         playParticles?.('streakBonus', 3000);
       } else {
         setMessage(res.message);
@@ -497,6 +505,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         {message && (
           <div className={messageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{messageOk && '🎉 '}{message}</div>
         )}
+        {bonusAd && <RewardAdButton placement="daily" onRewarded={onChanged} />}
       </div>
 
       <div ref={chestRef} className={`wl-card${chestPulse ? ' chest-pulse' : ''}`}>
@@ -515,6 +524,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         {chestMessage && (
           <div className={chestMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{chestMessageOk && '🎉 '}{chestMessage}</div>
         )}
+        {chestMessageOk && <RewardAdButton placement="chest" onRewarded={onChanged} />}
         <div className="wl-row wl-split">
           <button type="button" className="wl-link" onClick={() => setShowChestPrizes(true)}>Все призы ›</button>
           <button type="button" className="wl-sm wl-sm-ghost" disabled={rerollBusy} onClick={handleBuyReroll}>

@@ -4,7 +4,7 @@ import { getProfile } from '../api/client';
 
 const BLOCK_ID = import.meta.env.VITE_ADSGRAM_INTERSTITIAL_BLOCK_ID;
 // Только «спокойные» экраны: не мешаем взятию квестов, выводу, колесу и поддержке.
-const AD_PATHS = ['/top', '/shop', '/referrals', '/squads', '/polls'];
+const AD_PATHS = ['/top', '/referrals', '/squads', '/polls'];   // магазин убран 01.12.2026: не уводим от покупки
 const MIN_GAP_MS = 30 * 60 * 1000;   // не чаще раза в 30 минут
 const MAX_PER_DAY = 6;
 const MIN_COMPLETED_QUESTS = 3;      // новичкам до третьего квеста рекламу не показываем: не рвём первые шаги

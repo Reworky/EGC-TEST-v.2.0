@@ -9,7 +9,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /** Статистика рекламы за награду по местам показа и дням: сколько раз игрок нажал «смотреть» (requests) и сколько наград/зачётов выдано (rewards).
- *  Ключ id = «yyyy-MM-dd|место» (quests, wallet, wheel, streak, bot, ...). */
+ *  Ключ id = «yyyy-MM-dd|место» (quests, wallet, daily, chest, dtasks, wheel, streak, bot, ...). */
 @Getter
 @Setter
 @Entity

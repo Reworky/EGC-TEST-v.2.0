@@ -4,6 +4,7 @@ import { getWheelStatus, spinWheel, getAdWheelStatus } from '../api/client';
 import BorderBeamCard from '../components/BorderBeamCard';
 import BackButton from '../components/BackButton';
 import AdWheelSection from './AdWheelSection';
+import { useAdOffersAllowed } from '../hooks/useAdOffersAllowed';
 import './WheelPage.css';
 
 const SECTORS = [
@@ -90,7 +91,13 @@ const PRIZES = [
 ];
 
 /** Обычное колесо за билеты (раньше это была вся страница /wheel). */
-function ClassicWheel({ onBack }) {
+function ClassicWheel({ onBack, onOpenAds }) {
+  const adOffersAllowed = useAdOffersAllowed();
+  const [adWheel, setAdWheel] = useState(null);
+  useEffect(() => { getAdWheelStatus().then(setAdWheel).catch(() => {}); }, []);
+  // Зовём на колесо за рекламу, только пока там есть что крутить или смотреть
+  const adsOpen = adOffersAllowed && !!adWheel
+    && (adWheel.spins > 0 || adWheel.remainingAdsgram > 0 || adWheel.remainingTelega > 0);
   const canvasRef = useRef(null);
   const rotRef = useRef(0);
   const rafRef = useRef(null);
@@ -261,6 +268,10 @@ function ClassicWheel({ onBack }) {
         </BorderBeamCard>
       )}
 
+      {result && adsOpen && (
+        <button type="button" className="quest-btn wheel-to-ads" onClick={onOpenAds}>👑 К колесу за рекламу →</button>
+      )}
+
       {/* Error */}
       {error && (
         <div className="wheel-error">⚠️ {error}</div>
@@ -346,7 +357,7 @@ export default function WheelPage() {
   const open = key => setParams({ section: key });
   const back = () => setParams({}, { replace: true });
 
-  if (section === 'classic') return <ClassicWheel onBack={back} />;
+  if (section === 'classic') return <ClassicWheel onBack={back} onOpenAds={() => open('ads')} />;
   if (section === 'ads') return <AdWheelSection onBack={back} />;
 
   return (

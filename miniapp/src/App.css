@@ -192,3 +192,8 @@ body {
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
+
+/* Кнопка рекламы под полученной наградой и переход к колесу за рекламу */
+.reward-ad { margin-top: 10px; }
+.reward-ad-left { margin-top: 5px; font-size: 11px; opacity: 0.6; text-align: center; }
+.wheel-to-ads { margin: 10px 0; }

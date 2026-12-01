@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAdStatus, requestAdWatch, invalidateCache } from '../api/client';
 import { useParticles } from './ParticlesContext';
 import { useAdsgram } from '../hooks/useAdsgram';
+import { AD_REWARDED_EVENT } from './RewardAdButton';
 import { useTelegaAds } from '../hooks/useTelegaAds';
 
 const ADSGRAM_BLOCK_ID = import.meta.env.VITE_ADSGRAM_BLOCK_ID;
@@ -21,7 +22,7 @@ function AdSlotView({ label, remaining, dailyCap, busy, message, onClick }) {
       <div className="quest-top">
         <div className="quest-title">Посмотри рекламу — получи EXC</div>
         <div className="quest-rewards">
-          <span className="reward-exc"><i className="ti ti-coin"></i> +30 EXC</span>
+          <span className="reward-exc"><i className="ti ti-coin"></i> EXC</span>
         </div>
       </div>
 
@@ -56,7 +57,12 @@ function useAdSlotStatus(source) {
     getAdStatus(source).then(s => { setRemaining(s.remainingToday); setDailyCap(s.dailyCap); }).catch(() => {});
   }
 
-  useEffect(() => { reload(); }, []);
+  useEffect(() => {
+    reload();
+    // Показ могли потратить кнопкой под наградой: обновляем остаток
+    window.addEventListener(AD_REWARDED_EVENT, reload);
+    return () => window.removeEventListener(AD_REWARDED_EVENT, reload);
+  }, []);
 
   return { remaining, dailyCap, reload };
 }

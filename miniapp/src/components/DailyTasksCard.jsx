@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDailyTasks, claimDailyTasks } from '../api/client';
+import RewardAdButton from './RewardAdButton';
 
 /** «Задания дня»: бонус, квест, сундук дня → «Сундук заданий» (те же правила и сервис, что в боте). */
 export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest }) {
@@ -69,6 +70,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest
       )}
       {data.claimed && !message && <div className="dt-claimed">✅ Получено. Новые — завтра.</div>}
       {message && <div className={`dt-message ${messageOk ? 'ok' : ''}`}>{message}</div>}
+      {messageOk && <RewardAdButton placement="dtasks" onRewarded={onClaimed} />}
     </div>
   );
 }

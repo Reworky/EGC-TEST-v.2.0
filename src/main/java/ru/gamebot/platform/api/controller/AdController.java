@@ -56,7 +56,7 @@ public class AdController {
         if (UserService.AD_PURPOSE_STREAK.equals(purpose)) return "streak";
         if (UserService.AD_PURPOSE_WHEEL.equals(purpose)) return "wheel";
         return switch (placement == null ? "" : placement) {
-            case "quests", "wallet" -> placement;
+            case "quests", "wallet", "daily", "chest", "dtasks" -> placement;
             default -> "other";
         };
     }
