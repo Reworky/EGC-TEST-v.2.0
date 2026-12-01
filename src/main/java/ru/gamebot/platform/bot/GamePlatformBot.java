@@ -9324,11 +9324,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             SendMessage message = new SendMessage();
             message.setChatId(user.getTelegramId().toString());
-            // 20.11.2026 (владелец): пояснительного сообщения нет. Клавиатуру Telegram ставит только вместе с сообщением, поэтому шлём служебный значок и сразу удаляем его: клавиатура остаётся.
+            // 20.11.2026 (владелец): пояснительного сообщения нет, только значок. 01.12.2026: значок больше НЕ удаляем - на телефоне кнопка пропадала вместе с удалённым сообщением.
             message.setText("🏠");
             message.setReplyMarkup(quickKeyboard());
-            org.telegram.telegrambots.meta.api.objects.Message kbMsg = execute(message);
-            if (kbMsg != null) deleteMessageQuietly(user.getTelegramId(), kbMsg.getMessageId());
+            execute(message);
             user.setQuickKeyboardShown(true);
             user.setQuickKeyboardVersion(QUICK_KEYBOARD_VERSION);
             userService.save(user);
