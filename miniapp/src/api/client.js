@@ -114,7 +114,7 @@ export async function getDailyTasks() {
 }
 
 export async function claimDailyTasks() {
-  const { data } = await api.post('/api/daily-tasks/claim');
+  const { data } = await api.post('/api/daily-tasks/claim', null, { skipOfflineDetection: true });
   invalidateCache('wallet', 'profile');
   return data;
 }

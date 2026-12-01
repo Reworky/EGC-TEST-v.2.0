@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getDailyTasks, claimDailyTasks } from '../api/client';
 
 /** «Задания дня»: бонус, квест, сундук дня → «Сундук заданий» (те же правила и сервис, что в боте). */
-export default function DailyTasksCard({ refreshKey, onClaimed }) {
+export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -39,9 +39,9 @@ export default function DailyTasksCard({ refreshKey, onClaimed }) {
 
   const questText = data.firstQuest ? 'Выполни первый квест' : 'Выполни 1 квест';
   const rows = [
-    { done: data.bonusDone, text: 'Забери ежедневный бонус' },
+    { done: data.bonusDone, text: 'Забери ежедневный бонус', action: !data.bonusDone && !data.claimed ? onBonus : null, actionText: 'Забрать →' },
     { done: data.questDone, text: questText, action: !data.questDone && !data.claimed ? () => navigate('/quests') : null },
-    { done: data.chestDone, text: 'Открой сундук дня' },
+    { done: data.chestDone, text: 'Открой сундук дня', action: !data.chestDone && !data.claimed ? onChest : null, actionText: 'Открыть →' },
   ];
 
   return (
@@ -55,7 +55,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed }) {
           <div key={r.text} className={`dt-row ${r.done ? 'done' : ''}`}>
             <span className="dt-mark">{r.done ? '✅' : '⚪'}</span>
             <span className="dt-text">{r.text}</span>
-            {r.action && <button type="button" className="dt-go" onClick={r.action}>К квестам →</button>}
+            {r.action && <button type="button" className="dt-go" onClick={r.action}>{r.actionText || 'К квестам →'}</button>}
           </div>
         ))}
       </div>
