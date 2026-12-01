@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, getQuestSlots, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
 import AdRewardCard from '../components/AdRewardCard';
 import PurchaseSheet from '../components/PurchaseSheet';
-import { LoadFailed } from '../components/Skeleton';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
+import { useSaved } from '../hooks/useSaved';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
 import { starsApprox, useFundRatio } from '../utils/fundStars';
 import PassUpsell from '../components/PassUpsell';
 import './QuestsPage.css';
+
+const loadUgcQuests = () => getQuests('UGC');
 
 const NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои квесты».';
 
@@ -842,18 +845,26 @@ function QuestBoostBanner() {
   );
 }
 
+// Лёгкие копии обложек из src/main/resources/game-covers; для остальных игр (Dota 2 и новых) картинка с сервера
+const LOCAL_COVERS = {
+  'Brawl Stars': 'brawl-stars', 'Clash Royale': 'clash-royale', 'Clash of Clans': 'clash-of-clans',
+  'CS2': 'cs2', 'PUBG Mobile': 'pubg-mobile', 'PUBG PC': 'pubg-pc',
+};
+
 function GameCard({ name, active, onClick }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const sources = [LOCAL_COVERS[name] && `${import.meta.env.BASE_URL}covers/${LOCAL_COVERS[name]}.jpg`, getGamePhotoUrl(name)].filter(Boolean);
+  const [failedCount, setFailedCount] = useState(0);
 
   return (
     <button className={`game-card ${active ? 'active' : ''}`} onClick={onClick}>
-      {!imgFailed && (
+      {failedCount < sources.length && (
         <img
           className="game-card-img"
-          src={getGamePhotoUrl(name)}
+          src={sources[failedCount]}
           alt={name}
           loading="lazy"
-          onError={() => setImgFailed(true)}
+          decoding="async"
+          onError={() => setFailedCount(n => n + 1)}
         />
       )}
       <div className="game-card-scrim" />
@@ -863,59 +874,36 @@ function GameCard({ name, active, onClick }) {
 }
 
 function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange, onCollapse }) {
-  const [failed, setFailed] = useState({});
-  const [attempt, setAttempt] = useState(0);
-  const [gameAttempt, setGameAttempt] = useState(0);
-  const markFailed = (key, value) => setFailed(f => ({ ...f, [key]: value }));
-  const [games, setGames] = useState([]);
-  const [selectedGame, setSelectedGame] = useState(null);
-  const [quests, setQuests] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [ugcQuests, setUgcQuests] = useState([]);
-  const [ugcLoading, setUgcLoading] = useState(false);
-  const [sponsoredQuests, setSponsoredQuests] = useState([]);
-  const [sponsoredLoading, setSponsoredLoading] = useState(false);
   const [activeSection, setActiveSection] = useState(initialSection === 'ads' ? 'ads' : initialSection === 'sponsored' ? 'sponsored' : 'gaming');
-  const [sponsorOverview, setSponsorOverview] = useState(null);
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [sponsorCategory, setSponsorCategory] = useState(null);
+  const [pickedGame, setPickedGame] = useState(null);
   const questListRef = useRef(null);
 
-  useEffect(() => {
-    setFailed(f => ({ ...f, games: false, ugc: false, sponsored: false }));
-    getGames().then(g => {
-      const gameOnly = g.filter(name => name !== 'UGC');
-      setGames(gameOnly);
-      if (gameOnly.length > 0) setSelectedGame(current => current || gameOnly[0]);
-    }).catch(() => markFailed('games', true));
-    setUgcLoading(true);
-    getQuests('UGC').then(setUgcQuests).catch(() => markFailed('ugc', true)).finally(() => setUgcLoading(false));
-    setSponsoredLoading(true);
-    getSponsoredQuests().then(setSponsoredQuests).catch(() => markFailed('sponsored', true)).finally(() => setSponsoredLoading(false));
-    getSponsoredOverview().then(setSponsorOverview).catch(() => setSponsorOverview(null));
-  }, [attempt]);
-  const retry = () => setAttempt(a => a + 1);
+  const gamesState = useSaved('questGames', getGames, activeSection === 'gaming');
+  const games = (gamesState.data || []).filter(name => name !== 'UGC');
+  const selectedGame = pickedGame || games[0] || null;
+  const loadGameQuests = useCallback(() => getQuests(selectedGame), [selectedGame]);
+  const gameState = useSaved(selectedGame ? `quests:${selectedGame}` : null, loadGameQuests, activeSection === 'gaming');
+  const quests = gameState.data || [];
+  const ugcState = useSaved('quests:UGC', loadUgcQuests, activeSection === 'ugc');
+  const ugcQuests = ugcState.data || [];
+  const sponsoredState = useSaved('questsSponsored', getSponsoredQuests, activeSection === 'sponsored');
+  const sponsoredQuests = sponsoredState.data || [];
+  const overviewState = useSaved('sponsorOverview', getSponsoredOverview, activeSection === 'sponsored');
+  const sponsorOverview = overviewState.data;
+
+  const loading = gameState.data === null && !gameState.failed;
+  const ugcLoading = ugcState.data === null && !ugcState.failed;
+  const sponsoredLoading = (sponsoredState.data === null && !sponsoredState.failed) || (sponsorOverview === null && !overviewState.failed);
+  const failed = { games: gamesState.failed, game: gameState.failed, ugc: ugcState.failed, sponsored: sponsoredState.failed };
 
   // После выполнения квеста суммы «до N ₽» пересчитываем (выполненные в них не входят)
   function handleSponsorDetailChanged(id) {
     onDetailChanged(id);
-    getSponsoredOverview().then(setSponsorOverview).catch(() => {});
-    getSponsoredQuests().then(setSponsoredQuests).catch(() => {});
+    overviewState.reload();
+    sponsoredState.reload();
   }
-
-  useEffect(() => {
-    if (!selectedGame) return undefined;
-    // игрок мог уже переключить игру: запоздавший ответ прошлой не показываем
-    let stale = false;
-    setLoading(true);
-    setQuests([]);
-    markFailed('game', false);
-    getQuests(selectedGame)
-      .then(list => { if (!stale) setQuests(list); })
-      .catch(() => { if (!stale) markFailed('game', true); })
-      .finally(() => { if (!stale) setLoading(false); });
-    return () => { stale = true; };
-  }, [selectedGame, gameAttempt]);
 
   // системная «Назад»: из раздела спонсоров к списку разделов
   const leaveSponsorCategory = () => { onCollapse(); setSponsorCategory(null); };
@@ -924,7 +912,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   // Клик по карточке игры сразу прокручивает к списку квестов этой игры ниже.
   function handleSelectGame(g) {
     if (g !== selectedGame) onCollapse();
-    setSelectedGame(g);
+    setPickedGame(g);
     requestAnimationFrame(() => {
       questListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -960,6 +948,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
 
       {activeSection === 'gaming' && (
         <>
+          {gamesState.data === null && !gamesState.failed && <div className="game-section"><Skeleton tiles count={4} /></div>}
           {topGames.length > 0 && (
             <div className="game-section">
               <div className="game-section-title">🔥 Лучшие игры</div>
@@ -981,10 +970,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             </div>
           )}
 
-          {failed.games && <div className="game-section"><LoadFailed text="Не удалось загрузить игры." onRetry={retry} /></div>}
+          {failed.games && <div className="game-section"><LoadFailed text="Не удалось загрузить игры." onRetry={gamesState.reload} /></div>}
 
           <div ref={questListRef} className="game-section">
-            {failed.game && <LoadFailed text="Не удалось загрузить квесты." onRetry={() => setGameAttempt(a => a + 1)} />}
+            {failed.game && <LoadFailed text="Не удалось загрузить квесты." onRetry={gameState.reload} />}
             <div className="game-section-title">
               🎯 Доступные квесты{selectedGame ? ` — ${selectedGame}` : ''}
             </div>
@@ -1014,8 +1003,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
 
       {activeSection === 'sponsored' && (
         <>
-          {sponsoredLoading && !sponsorOverview && <div className="page-center">Загрузка...</div>}
-          {failed.sponsored && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={retry} /></div>}
+          {sponsoredLoading && !sponsorOverview && <div className="category-section"><Skeleton /></div>}
+          {failed.sponsored && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={() => { sponsoredState.reload(); overviewState.reload(); }} /></div>}
           {!sponsorCategory && sponsorOverview && (
             <div className="category-section">
               <img className="sponsor-banner" src="/sponsored/quests.jpg" alt="" />
@@ -1087,8 +1076,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
 
       {activeSection === 'ugc' && (
         <>
-          {ugcLoading && <div className="page-center">Загрузка...</div>}
-          {failed.ugc && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={retry} /></div>}
+          {ugcLoading && <div className="category-section"><Skeleton /></div>}
+          {failed.ugc && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={ugcState.reload} /></div>}
           {!ugcLoading && !failed.ugc && ugcQuests.length === 0 && (
             <div className="quest-empty-section">Нет активных контент-квестов</div>
           )}
@@ -1113,8 +1102,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
 
 function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKindChange }) {
   const fundRatio = useFundRatio();
-  const [myQuests, setMyQuests] = useState(null);
-  const [error, setError] = useState(null);
+  const mine = useSaved('myQuests', getMyQuests);
+  const { data: myQuests, failed: error, reload } = mine;
   const [cancelTarget, setCancelTarget] = useState(null);
   // onDetailChanged (=loadDetail в родителе) не обёрнут в useCallback — новая ссылка на каждый
   // рендер. Держим текущие expanded/onDetailChanged в ref, чтобы не пересоздавать интервал ниже
@@ -1123,11 +1112,6 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   const onDetailChangedRef = useRef(onDetailChanged);
   expandedRef.current = expanded;
   onDetailChangedRef.current = onDetailChanged;
-
-  function reload() {
-    setError(null);
-    getMyQuests().then(setMyQuests).catch(() => setError('Не удалось загрузить квесты. Попробуйте ещё раз.'));
-  }
 
   useEffect(() => {
     // Авто-верификация (Brawl Stars/Clash/Dota/CS2/PUBG) засчитывает квест в фоне на сервере —
@@ -1138,10 +1122,12 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
     // (он читается из отдельного details[id], а не из списка) — без второго вызова прогресс-бар
     // у открытой карточки не двигался бы, пока список рядом уже обновился.
     function tick() {
+      // свёрнутое приложение не опрашиваем; при возвращении сработает onVisible
+      if (document.visibilityState === 'hidden') return;
       reload();
       if (expandedRef.current != null) onDetailChangedRef.current(expandedRef.current);
     }
-    tick();
+    if (expandedRef.current != null) onDetailChangedRef.current(expandedRef.current);
     const interval = setInterval(tick, 15000);
     function onVisible() { if (document.visibilityState === 'visible') tick(); }
     document.addEventListener('visibilitychange', onVisible);
@@ -1179,7 +1165,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   }
 
   if (myQuests === null) {
-    return <div className="page-center">Загрузка...</div>;
+    return <div className="category-section" style={{ marginTop: 12 }}><Skeleton /></div>;
   }
 
   const gameCount = myQuests.filter(m => !m.sponsoredKind).length;
@@ -1400,7 +1386,7 @@ export default function QuestsPage() {
     let cancelled = false;
     const load = () => getQuestSlots().then(s => { if (!cancelled) setSlots(s); }).catch(() => {});
     load();
-    const t = setInterval(load, 20000);
+    const t = setInterval(() => { if (document.visibilityState !== 'hidden') load(); }, 20000);
     return () => { cancelled = true; clearInterval(t); };
   }, [view]);
 
