@@ -367,7 +367,7 @@ public class RewardService {
 
         if (fromSponsor) {
             if (lockedUser.getSponsorCoins() < price) {
-                throw new IllegalArgumentException("Недостаточно EXCASH. Нужно " + price + ".");
+                throw new IllegalArgumentException("Не хватает рублей. Нужно " + RubleText.rub(price) + ".");
             }
         } else if (lockedUser.getCoins() < price) {
             throw new IllegalArgumentException("Недостаточно EXC. Нужно " + price + " EXC.");
@@ -384,7 +384,7 @@ public class RewardService {
         }
 
         if (fromSponsor) {
-            excTx.creditSponsor(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка за EXCASH: " + rewardItem.getTitle());
+            excTx.creditSponsor(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка за рубли: " + rewardItem.getTitle());
         } else {
             excTx.creditExc(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка: " + rewardItem.getTitle());
         }
@@ -969,7 +969,7 @@ public class RewardService {
 
         if (fromSponsor) {
             if (excAmount > lockedUser.getSponsorCoins()) {
-                throw new IllegalArgumentException("Недостаточно EXCASH. На балансе: " + lockedUser.getSponsorCoins() + ".");
+                throw new IllegalArgumentException("Не хватает рублей. На балансе: " + RubleText.rub(lockedUser.getSponsorCoins()) + ".");
             }
         } else {
             long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
@@ -987,7 +987,7 @@ public class RewardService {
         rubles += bonusRub;
 
         RewardItem withdrawItem = new RewardItem();
-        withdrawItem.setTitle("Вывод " + excAmount + " EXC → " + rubles + " ₽ (GRAM/TON)");
+        withdrawItem.setTitle("Вывод " + (fromSponsor ? "рублей" : excAmount + " EXC") + " → " + rubles + " ₽ (GRAM/TON)");
         withdrawItem.setDescription("Заявка на вывод в GRAM (TON) · Кошелёк: " + tonWallet);
         withdrawItem.setCategory("Вывод");
         withdrawItem.setPriceCoins(excAmount);
@@ -996,7 +996,7 @@ public class RewardService {
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
         if (fromSponsor) {
-            excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод EXCASH → TON");
+            excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → TON");
         } else {
             sinkShopService.recordWithdrawal(lockedUser, excAmount);
             if (fixedRubUsed > 0) {
@@ -1066,7 +1066,7 @@ public class RewardService {
 
         if (fromSponsor) {
             if (excAmount > lockedUser.getSponsorCoins()) {
-                throw new IllegalArgumentException("Недостаточно EXCASH. На балансе: " + lockedUser.getSponsorCoins() + ".");
+                throw new IllegalArgumentException("Не хватает рублей. На балансе: " + RubleText.rub(lockedUser.getSponsorCoins()) + ".");
             }
         } else {
             long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
@@ -1084,7 +1084,7 @@ public class RewardService {
         rubles += bonusRub;
 
         RewardItem withdrawItem = new RewardItem();
-        withdrawItem.setTitle("Вывод " + excAmount + " EXC → " + rubles + " ₽");
+        withdrawItem.setTitle("Вывод " + (fromSponsor ? "рублей" : excAmount + " EXC") + " → " + rubles + " ₽");
         withdrawItem.setDescription("Заявка на вывод средств");
         withdrawItem.setCategory("Вывод");
         withdrawItem.setPriceCoins(excAmount);
@@ -1093,7 +1093,7 @@ public class RewardService {
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
         if (fromSponsor) {
-            excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод EXCASH → " + rubles + " ₽");
+            excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → " + rubles + " ₽");
         } else {
             sinkShopService.recordWithdrawal(lockedUser, excAmount);
             if (fixedRubUsed > 0) {

@@ -1,3 +1,4 @@
+import { rub, rubToUnits } from '../utils/rub';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, confirmPhone, invalidateCache, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
@@ -424,20 +425,20 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
       {sponsorUiOn(wallet) && (
         <div style={{ margin: '0 16px 12px', padding: '14px 16px', borderRadius: 16, textAlign: 'center',
           background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(168,85,247,0.45)' }}>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>💎 EXCASH</div>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>💰 Рубли</div>
           <div style={{ fontSize: 26, fontWeight: 600, color: '#c4b5fd' }}>
-            <AnimatedNumber value={wallet.sponsorCoins} flashColor="#c4b5fd" /> EXCASH
+            {rub(wallet.sponsorCoins)}
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
-            Ваш курс: 1 000 EXCASH = 10 ₽ (≈ {Math.round(wallet.sponsorCoins / 100).toLocaleString('ru-RU')} ₽)
+            Вывод 1 к 1, без лимита
           </div>
           {wallet.sponsorPendingExcash > 0 && (
             <div style={{ fontSize: 12, color: '#c4b5fd', marginTop: 4 }}>
-              ⏳ Ждёт подтверждения банка: +{wallet.sponsorPendingExcash.toLocaleString('ru-RU')} EXCASH
+              ⏳ Ждёт подтверждения банка: +{rub(wallet.sponsorPendingExcash)}
             </div>
           )}
           {wallet.sponsorCoins > 0
-            ? <button className="quest-btn" style={{ marginTop: 10 }} onClick={onSponsorWithdraw}>💸 Вывести EXCASH</button>
+            ? <button className="quest-btn" style={{ marginTop: 10 }} onClick={onSponsorWithdraw}>💰 Вывести рубли</button>
             : <button className="quest-btn" style={{ marginTop: 10 }} onClick={() => navigate('/quests?section=sponsored')}>🎯 Спонсорские квесты</button>}
         </div>
       )}
@@ -614,7 +615,7 @@ function WithdrawRubForm({ wallet, onDone, sponsor }) {
   const [message, setMessage] = useState(null);
 
   async function handleSubmit() {
-    const amt = parseInt(amount, 10);
+    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
     if (!amt) {
       setMessage('Введите сумму числом.');
       return;
@@ -638,9 +639,9 @@ function WithdrawRubForm({ wallet, onDone, sponsor }) {
     <div className="ref-link-card">
       <div className="ref-link-label">Вывод в рублях (СБП, любой банк)</div>
       {sponsor ? (
-        <p className="shop-desc">💎 Минимум 5 000. Курс 100%: 1 000 EXCASH = 10 ₽, лимитов нет. Доступно: {wallet.sponsorCoins.toLocaleString()} EXCASH.</p>
+        <p className="shop-desc">💰 Минимум 50 ₽, без лимита. Доступно: {rub(wallet.sponsorCoins)}.</p>
       ) : <p className="shop-desc">Минимум 5 000 EXC. Курс: 1 000 EXC = {+(10 * (wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent) / 100).toFixed(1)} ₽ ({wallet.withdrawalRatioPercent != null ? `курс ${wallet.withdrawalRatioPercent}%` : `фонд ${wallet.healthRatioPercent}%`}). Доступно: {wallet.remainingWithdrawalLimit.toLocaleString()} EXC. {wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 ? `Партнёр: 1 000 EXC = 10 ₽ (курс 100%).` : ''}</p>}
-      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сумма в EXCASH' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} style={{ marginTop: 16 }} />
+      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} style={{ marginTop: 16 }} />
       <input type="text" className="quest-text-input" placeholder="Банк и номер телефона (СБП, любой банк)" value={requisites} onChange={e => setRequisites(e.target.value)} style={{ marginTop: 8 }} />
       <button className="quest-btn" disabled={busy} onClick={handleSubmit} style={{ marginTop: 16 }}>{busy ? 'Секунду...' : 'Отправить заявку'}</button>
       {message && <div className="quest-message">{message}</div>}
@@ -656,7 +657,7 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
-    const amt = parseInt(amount, 10);
+    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
     if (!amt || amt < 1) {
       setQuote(null);
       return;
@@ -668,7 +669,7 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
   }, [amount, sponsor]);
 
   async function handleSubmit() {
-    const amt = parseInt(amount, 10);
+    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
     if (!amt) {
       setMessage('Введите сумму числом.');
       return;
@@ -693,9 +694,9 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
     <div className="ref-link-card">
       <div className="ref-link-label">Вывод в GRAM (TON)</div>
       <p className="shop-desc">{sponsor
-        ? `💎 Минимум 5 000. Курс 100%, лимитов нет. Доступно: ${wallet.sponsorCoins.toLocaleString()} EXCASH.`
+        ? `💰 Минимум 50 ₽, без лимита. Доступно: ${rub(wallet.sponsorCoins)}.`
         : `Минимум 5 000 EXC. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString()} EXC.`}</p>
-      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сумма в EXCASH' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} />
+      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} />
       {quote && (
         <div className="shop-status" style={{ marginTop: 6 }}>
           ≈ {quote.rubles.toLocaleString()} ₽ → ≈ {quote.tonAmount} GRAM
@@ -802,13 +803,13 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {uiOn && (
         <div className="view-toggle" style={{ padding: '10px 16px 0' }}>
           <button className={`view-tab ${source === 'game' ? 'active' : ''}`} onClick={() => setSource('game')}>🪙 EXC</button>
-          <button className={`view-tab ${source === 'sponsor' ? 'active' : ''}`} onClick={() => setSource('sponsor')}>💎 EXCASH</button>
+          <button className={`view-tab ${source === 'sponsor' ? 'active' : ''}`} onClick={() => setSource('sponsor')}>💰 Рубли</button>
         </div>
       )}
       {sponsorEmpty && (
         <div style={{ margin: '12px 16px', padding: '14px 16px', borderRadius: 16, textAlign: 'center',
           background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(168,85,247,0.45)' }}>
-          <div style={{ fontSize: 14, marginBottom: 6 }}>💎 У тебя пока 0 EXCASH</div>
+          <div style={{ fontSize: 14, marginBottom: 6 }}>💰 На балансе пока 0 ₽</div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 10 }}>
             Даётся за спонсорские квесты. Вывод 100%, без лимитов.
           </div>
@@ -861,7 +862,7 @@ function MyWithdrawalsView({ onWalletChanged }) {
         <div key={r.id} className="shop-card">
           <div className="shop-top">
             <div className="shop-title">{r.fromSponsor ? '💎 ' : ''}В-{r.displayId} · {r.method}</div>
-            <div className="shop-price">{r.amountExc.toLocaleString()} {r.fromSponsor ? 'EXCASH' : 'EXC'}</div>
+            <div className="shop-price">{r.fromSponsor ? rub(r.amountExc) : `${r.amountExc.toLocaleString()} EXC`}</div>
           </div>
           <div className="shop-meta">
             <span>{STATUS_LABELS[r.status] || r.status}</span>

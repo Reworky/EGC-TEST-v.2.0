@@ -99,7 +99,7 @@ public class GameStageRewardService {
         if (payOnce(found.getId(), "gamestage." + offerId + ".ru." + found.getId(), extra.exc(), extra.gameName() + ": доплата за Россию")) {
             try {
                 bot.caseAutoNotify(telegramId, "💰 <b>" + extra.gameName() + ": ещё +" + rubWithKopecks(extra.exc()) + " ₽</b>\n\nЭто доплата игрокам из России: доначислили "
-                        + extra.exc() + " " + (sponsorBalanceService.enabled() ? "EXCASH, они выводятся в рубли без лимитов." : "EXC."), null);
+                        + (sponsorBalanceService.enabled() ? RubleText.rub(extra.exc()) + " на баланс, их можно вывести без лимитов." : extra.exc() + " EXC."), null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
             }
@@ -166,8 +166,8 @@ public class GameStageRewardService {
             Stage stage = RODINA_STAGES.get(paid.stageKey());
             try {
                 bot.caseAutoNotify(telegramId, "✅ <b>Родина РП: шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
-                        + "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b>: начислили " + stage.exc() + " "
-                        + (sponsorBalanceService.enabled() ? "EXCASH, они выводятся в рубли без лимитов." : "EXC.")
+                        + (sponsorBalanceService.enabled() ? "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс. Их можно вывести без лимитов."
+                                : "\nНачислили " + stage.exc() + " EXC.")
                         + "\n\nЗасчитано шагов: " + paid.done() + " из " + RODINA_STAGES.size() + ".", null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
@@ -247,8 +247,9 @@ public class GameStageRewardService {
                 // сумма второго этапа: награда квеста, для России плюс доплата
                 long secondStage = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", "sacralium")
                         .map(q -> q.getRewardCoins() + (russia ? RUSSIA_EXTRAS.get("sacralium").exc() : 0L)).orElse(0L);
-                bot.caseAutoNotify(telegramId, "✅ <b>Sacralium: первый этап пройден</b>\n\n💰 <b>+" + rubWithKopecks(amount) + " ₽</b>: начислили " + amount + " "
-                        + (sponsorBalanceService.enabled() ? "EXCASH, они выводятся в рубли без лимитов." : "EXC.")
+                bot.caseAutoNotify(telegramId, "✅ <b>Sacralium: первый этап пройден</b>\n\n"
+                        + (sponsorBalanceService.enabled() ? "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс. Их можно вывести без лимитов."
+                                : "Начислили " + amount + " EXC.")
                         + (secondStage > 0 ? "\n\nИграй дальше: за второй этап ещё <b>" + rubWithKopecks(secondStage) + " ₽</b>." : ""), null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);

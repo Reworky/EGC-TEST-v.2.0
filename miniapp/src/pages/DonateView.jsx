@@ -1,3 +1,4 @@
+import { rub } from '../utils/rub';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
@@ -144,7 +145,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
                   </button>
                   {excItem.sponsorPrice > 0 && (
                     <button className="quest-btn shop-btn-alt" disabled={busy} onClick={() => buyExc(true)}>
-                      Подтвердить: {excItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH
+                      Оплатить рублями: {rub(excItem.sponsorPrice)}
                     </button>
                   )}
                 </div>

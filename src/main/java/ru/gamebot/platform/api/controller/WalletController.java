@@ -284,7 +284,7 @@ public class WalletController {
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(true)
                     .message("Заявка на вывод В-" + (req.getDisplayId() != null ? req.getDisplayId() : req.getId())
-                            + " принята! " + body.getAmount() + " EXC → ~" + req.getFixedRubValue() + " ₽"
+                            + " принята! " + (body.isSponsor() ? "Рубли" : body.getAmount() + " EXC") + " → ~" + req.getFixedRubValue() + " ₽"
                             + (req.getBonusAmountRub() > 0 ? " (с бонусом курса дня +" + req.getBonusPercent() + "%: +" + req.getBonusAmountRub() + " ₽)" : "")
                             + ". Администратор обработает в течение 24 часов."
                             + rewardService.withdrawalPriorityNote(user))
@@ -326,7 +326,7 @@ public class WalletController {
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(true)
                     .message("Заявка на вывод В-" + (req.getDisplayId() != null ? req.getDisplayId() : req.getId())
-                            + " принята! " + body.getAmount() + " EXC → ~" + finalRubles + " ₽"
+                            + " принята! " + (body.isSponsor() ? "Рубли" : body.getAmount() + " EXC") + " → ~" + finalRubles + " ₽"
                             + (req.getBonusAmountRub() > 0 ? " (с бонусом курса дня +" + req.getBonusPercent() + "%: +" + req.getBonusAmountRub() + " ₽)" : "")
                             + " → ~" + tonAmount + " GRAM. Администратор обработает в течение 24 часов."
                             + rewardService.withdrawalPriorityNote(user))
@@ -399,15 +399,15 @@ public class WalletController {
     private ShopActionResponseDto validateAmount(AppUser user, long amount, boolean sponsor) {
         if (amount < MIN_WITHDRAWAL) {
             return ShopActionResponseDto.builder().success(false)
-                    .message("Минимальная сумма вывода — 5 000" + (sponsor ? "." : " EXC.")).build();
+                    .message(sponsor ? "Минимум для вывода: 50 ₽." : "Минимальная сумма вывода — 5 000 EXC.").build();
         }
         if (sponsor) {
             if (!sponsorBalanceService.enabled()) {
-                return ShopActionResponseDto.builder().success(false).message("EXCASH сейчас недоступен.").build();
+                return ShopActionResponseDto.builder().success(false).message("Вывод рублей сейчас недоступен.").build();
             }
             if (amount > user.getSponsorCoins()) {
                 return ShopActionResponseDto.builder().success(false)
-                        .message("Недостаточно EXCASH. На балансе: " + user.getSponsorCoins() + ".").build();
+                        .message("Не хватает рублей. На балансе: " + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + ".").build();
             }
             return null; // лимитов нет
         }

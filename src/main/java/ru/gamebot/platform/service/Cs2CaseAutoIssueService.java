@@ -52,9 +52,14 @@ public class Cs2CaseAutoIssueService {
 
     private record Snap(Long id, RewardRequestStatus status, String title, String details, Long telegramId, Long displayId,
                         String nick, long paidExc, LocalDateTime createdAt, String group, boolean fromSponsor) {
-        /** EXC или EXCASH - по балансу, с которого оплачена покупка. */
+        /** Как называть баланс, с которого оплачена покупка. */
         String currency() {
-            return fromSponsor ? "EXCASH" : "EXC";
+            return fromSponsor ? "рубли" : "EXC";
+        }
+
+        /** Сумма покупки для игрока. */
+        String amount() {
+            return fromSponsor ? RubleText.rub(paidExc) : fmtExc(paidExc) + " EXC";
         }
     }
 
@@ -344,7 +349,7 @@ public class Cs2CaseAutoIssueService {
         }
         missedInRow.set(0);
         String player = "✅ <b>" + noun(s) + " у тебя!</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n"
-                + "🪙 Списано: <b>" + fmtExc(s.paidExc()) + " " + s.currency() + "</b>\n\n"
+                + "🪙 Списано: <b>" + s.amount() + "</b>\n\n"
                 + "⚠️ <b>Не отменяй принятый обмен в Steam.</b>\n"
                 + "<blockquote expandable>Иначе " + s.currency() + " не вернутся, а кейсы, скины и капсулы в боте закроются на 30 дней.\n\n"
                 + "Steam тоже заблокирует обмены на 30 дней и отменит обмены за последние 7 дней.</blockquote>\n\n"
@@ -386,7 +391,7 @@ public class Cs2CaseAutoIssueService {
         bot.caseAutoNotify(s.telegramId(), "❌ <b>" + noun(s) + " " + notIssued(s) + "</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n\n"
                 + "<b>Причина:</b> " + escape(parts[0])
                 + (parts.length > 1 ? "\n\n<b>Как исправить:</b> " + escape(parts[1]) : "")
-                + "\n\n🪙 <b>" + fmtExc(s.paidExc()) + " " + s.currency() + "</b> вернулись на баланс."
+                + "\n\n🪙 <b>" + s.amount() + "</b> вернулись на баланс."
                 + (notAccepted ? "\n\n⏳ Кейсы, скины и капсулы будут недоступны 30 дней." : ""), null);
         if (adminDetail != null) {
             alertAdmins("⚠️ Автовыдача кейса: заявка М-" + s.displayId() + " отклонена, EXC возвращены. Причина: " + escape(adminDetail));

@@ -1,3 +1,4 @@
+import { rub } from '../utils/rub';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTelegramBack } from '../hooks/useTelegramBack';
@@ -85,7 +86,7 @@ export default function PurchaseSheet({
                 )}
                 {sponsorPrice > 0 && (
                   <button className="quest-btn shop-btn-alt" disabled={busy || !!pending} onClick={() => buy(true)}>
-                    {busy ? 'Секунду...' : `Купить за ${fmt(sponsorPrice)} EXCASH`}
+                    {busy ? 'Секунду...' : `Оплатить рублями: ${rub(sponsorPrice)}`}
                   </button>
                 )}
               </>

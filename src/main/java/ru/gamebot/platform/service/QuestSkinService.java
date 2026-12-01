@@ -198,7 +198,7 @@ public class QuestSkinService {
         if (moneyChoice) {
             bot.questSkinAskChoice(playerTg, r.getId(), skin.choiceRub(), "🎁 <b>" + (byAdmin ? "Награда твоя!" : "Банк подтвердил карту: награда твоя!") + "</b>\n\n"
                     + "Что забираешь?\n"
-                    + "💸 <b>" + fmt(skin.choiceRub()) + " ₽ в EXCASH</b>\nМожно вывести на карту или по СБП без лимитов.\n\n"
+                    + "💰 <b>" + fmt(skin.choiceRub()) + " ₽ на баланс</b>\nМожно вывести на карту или по СБП без лимитов.\n\n"
                     + "🔫 <b>Скин " + escape(skin.label()) + "</b> в Steam\n\n"
                     + "Выбрать можно только один раз.");
         } else {
@@ -270,8 +270,8 @@ public class QuestSkinService {
             bot.caseAutoNotify(telegramId, "PAID".equals(outcome) ? "Награда по этому квесту уже выдана." : "Награда по этому квесту уже выбрана.", null);
             return;
         }
-        bot.questSkinMoneyDone(telegramId, "🏆 <b>Миссия выполнена!</b>\n\nТебе начислено:\n💎 <b>+" + fmt(money) + " EXCASH</b> (≈ " + fmt(rub) + " ₽)"
-                + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + fmt(compensated[0]) + " EXCASH</b> (≈ " + fmt(compensated[0] / 100) + " ₽)" : "")
+        bot.questSkinMoneyDone(telegramId, "🏆 <b>Миссия выполнена!</b>\n\nТебе начислено:\n💰 <b>+" + RubleText.rub(money) + "</b>"
+                + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + RubleText.rub(compensated[0]) + "</b>" : "")
                 + "\n\nИх можно вывести на карту или по СБП без лимитов.");
         alert("✅ <b>Награда за квест «" + escape(pm.shortTitle()) + "» взята ДЕНЬГАМИ</b>\n👤 " + telegramId + "\n💎 " + fmt(money) + " EXCASH"
                 + (compensated[0] > 0 ? "\n💸 Компенсация: " + fmt(compensated[0]) + " EXCASH" : ""));
@@ -446,8 +446,8 @@ public class QuestSkinService {
         }
         String unit = sponsorBalanceService.enabled() ? " EXCASH" : " EXC";
         bot.caseAutoNotify(r.getTelegramId(), "🏆 <b>Скин выдан!</b>\n\n" + escape(SKINS.get(pm.key()).label()) + " у тебя в Steam."
-                        + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + fmt(compensated[0]) + unit + "</b>"
-                        + (sponsorBalanceService.enabled() ? " (≈ " + fmt(compensated[0] / 100) + " ₽)\n\nИх можно вывести на карту или по СБП без лимитов." : "") : ""),
+                        + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + (sponsorBalanceService.enabled() ? RubleText.rub(compensated[0]) : fmt(compensated[0]) + " EXC") + "</b>"
+                        + (sponsorBalanceService.enabled() ? "\n\nИх можно вывести на карту или по СБП без лимитов." : "") : ""),
                 "✅ <b>Скин за квест «" + escape(pm.shortTitle()) + "» выдан</b>\n👤 " + r.getTelegramId() + (paidRub > 0 ? "\n🛒 Закупка: " + paidRub + " ₽" : "")
                         + (compensated[0] > 0 ? "\n💸 Компенсация: " + fmt(compensated[0]) + unit : ""));
     }

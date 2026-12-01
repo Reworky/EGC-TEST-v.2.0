@@ -168,12 +168,12 @@ public class UgcPilotService {
         if (s == null || !HELD.equals(s.getHeldStatus()) || s.getHeldCoins() == null || s.getHeldCoins() <= 0) return;
         AppUser user = s.getUser();
         long amount = s.getHeldCoins();
-        excTx.creditSponsor(user, amount, ExcTransactionService.QUEST, "UGC: " + s.getQuest().getTitle() + " (пилот, EXCASH)");
+        excTx.creditSponsor(user, amount, ExcTransactionService.QUEST, "UGC: " + s.getQuest().getTitle() + " (пилот, рубли)");
         s.setHeldStatus(RELEASED);
         questSubmissionRepository.save(s);
         eventPublisher.publishEvent(new PlayerPushEvent(this, user.getTelegramId(),
                 "💎 <b>UGC: +" + GameStageRewardService.rubWithKopecks(amount) + " ₽ зачислено</b>\n\n"
-                        + "Ролик «" + escape(s.getQuest().getTitle()) + "» прошёл проверку. Начислили " + num(amount) + " EXCASH, их можно вывести без лимитов.",
+                        + "Ролик «" + escape(s.getQuest().getTitle()) + "» прошёл проверку. Начислили " + RubleText.rub(amount) + ", их можно вывести без лимитов.",
                 "💎 Баланс", "menu:cat:wallet", null));
     }
 }

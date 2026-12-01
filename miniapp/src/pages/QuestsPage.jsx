@@ -1,3 +1,4 @@
+import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, getQuestSlots, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
@@ -12,21 +13,23 @@ import { errorText } from '../utils/errorText';
 import { starsApprox, useFundRatio } from '../utils/fundStars';
 import PassUpsell from '../components/PassUpsell';
 import './QuestsPage.css';
+import QuestRow, { questIcon, timeLeft } from '../components/quests/QuestRow';
+import QuestSheet from '../components/quests/QuestSheet';
+import '../components/quests/quests3.css';
 
 const loadUgcQuests = () => getQuests('UGC');
+const SORTS = ['По порядку', 'Награда ↓', 'Награда ↑'];
 
 const NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои квесты».';
 
 const CATEGORY_ORDER = ['Лёгкие', 'Средние', 'Сложные'];
 const CATEGORY_COLORS = { 'Лёгкие': '#66bb6a', 'Средние': '#ffa726', 'Сложные': '#ef5350' };
-const CATEGORY_BADGE = { 'Лёгкие': 'easy', 'Средние': 'medium', 'Сложные': 'hard' };
-const CATEGORY_CLASS = { 'Лёгкие': 'q-easy', 'Средние': 'q-medium', 'Сложные': 'q-hard' };
 const CATEGORY_TICKETS = { 'Лёгкие': 1, 'Средние': 2, 'Сложные': 3 };
 const QUEST_SECTIONS = [
-  { key: 'gaming', label: '🎮 Игровые' },
-  { key: 'sponsored', label: '💼 Спонсоры' },
-  { key: 'ugc', label: '📹 UGC' },
-  { key: 'ads', label: '🎬 Реклама' },
+  { key: 'gaming', label: 'Игровые' },
+  { key: 'sponsored', label: 'Спонсоры' },
+  { key: 'ugc', label: 'UGC' },
+  { key: 'ads', label: 'Реклама' },
 ];
 
 function pluralQuests(n) {
@@ -145,39 +148,20 @@ const SKIN_CARDS = {
 };
 const TERM_ICONS = { 'Карта бесплатная': '🎁', '18+ · РФ': '👤', 'РФ': '👤', 'Заявка из РФ': '👤' };
 
-function SkinQuestHead({ q, partnerKey, bonusItem, card, status, statusLabel, expanded }) {
+function skinPrizeLines(q, bonusItem, card) {
   // «400 ₽ или скин X» (с выбором) и прежнее «скин X в Steam» (пока бэкенд не обновлён)
   const withMoney = bonusItem.includes('или скин');
-  const skinName = bonusItem.replace(/^.*?скин /, '').replace(/ в Steam$/, '');
   const excashRub = q.sponsorReward ? Math.round(q.rewardCoins / 100) : 0;
   return (
     <>
-      <div className="skin-head">
-        <div className="skin-mark">{card.mark}</div>
-        <div className="skin-head-text">
-          <div className="skin-bank">{card.bank}</div>
-          <div className="skin-task">Оформи карту по ссылке и выполни условия</div>
-        </div>
-      </div>
-      {status && <div className="skin-status" style={{ color: STATUS_COLORS[status] }}>● {statusLabel}</div>}
-      <div className="skin-prize">
-        <div className="skin-art">
-          <img src={`/sponsored/skins/${partnerKey}.webp`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
-        </div>
-        <div className="skin-prize-text">
-          <div className="skin-price">{withMoney ? `${card.price.toLocaleString('ru-RU')} ₽ или скин` : `Скин до ${card.price.toLocaleString('ru-RU')} ₽`}</div>
-          {q.bankRewardRub > 0 && <div className="skin-extra">+ {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</div>}
-          {excashRub > 0 && <div className="skin-extra">+ {excashRub.toLocaleString('ru-RU')} ₽ в EXCASH</div>}
-          <div className="skin-name">{skinName} ({card.wear})</div>
-        </div>
-      </div>
-      <div className="skin-terms">
-        {card.terms.map(t => <span key={t}>{TERM_ICONS[t] || '🛒'} {t}</span>)}
-      </div>
-      {!expanded && <div className="skin-cta">{status ? 'Открыть квест' : withMoney ? 'Забрать награду' : 'Забрать скин'}</div>}
+      <div className="q3-prize">{withMoney ? `${card.price.toLocaleString('ru-RU')} ₽ или скин` : `Скин до ${card.price.toLocaleString('ru-RU')} ₽`}</div>
+      {q.bankRewardRub > 0 && <div className="q3-extra">+ {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</div>}
+      {excashRub > 0 && <div className="q3-extra">+ {excashRub.toLocaleString('ru-RU')} ₽ на баланс</div>}
     </>
   );
 }
+
+const skinNameOf = (bonusItem, card) => `${bonusItem.replace(/^.*?скин /, '').replace(/ в Steam$/, '')} (${card.wear})`;
 
 function LinkPill({ url }) {
   const [copied, setCopied] = useState(false);
@@ -655,45 +639,17 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
     ? 'Авто-отслеживание'
     : (STATUS_LABELS[submissionStatus] || submissionStatus);
 
-  return (
-    <div
-      className={`quest-card ${q.gameName === 'UGC' ? 'q-ugc' : (CATEGORY_CLASS[q.category] || 'q-flat')} ${submissionStatus ? 'quest-card-taken' : ''} ${isNew ? 'quest-card-new' : ''}`}
-      onClick={() => onToggle(q.id)}
-    >
-      {skinCard ? (
-        <SkinQuestHead q={q} partnerKey={partnerKey} bonusItem={bonusItem} card={skinCard}
-          status={submissionStatus} statusLabel={statusLabel} expanded={expanded === q.id} />
-      ) : (<>
-      {/* Шапка: категория + статус */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          {q.sponsored ? (
-            <span className="quest-cat-badge sponsored">💼 Спонсорский</span>
-          ) : q.gameName === 'UGC' ? (
-            <span className="quest-cat-badge ugc">🤳 Контент</span>
-          ) : q.category ? (
-            <span className={`quest-cat-badge ${CATEGORY_BADGE[q.category] || 'other'}`}>
-              {q.category}
-            </span>
-          ) : null}
-        </div>
-        {submissionStatus && (
-          <span className="quest-taken-badge" style={{ color: STATUS_COLORS[submissionStatus] }}>
-            ● {statusLabel}
-          </span>
-        )}
-      </div>
-
-      <div className="quest-top">
-        <div className="quest-title">{q.title}</div>
-        <div className="quest-rewards">
+  const status = submissionStatus ? { label: statusLabel, color: STATUS_COLORS[submissionStatus] || '#a0a4c0' } : null;
+  const isUgc = q.gameName === 'UGC';
+  const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
+        <div className="q3-reward">
           {q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
           {q.bonusItem && <span className="reward-xp">🎁 {q.bonusItem.replace(' на 1 месяц', '')}</span>}
           {!(q.rewardCoins === 0 && q.bankRewardRub > 0) && !(q.gameOfferReward && submissionStatus === 'APPROVED') && (
           q.gameOfferReward
             ? <span className="reward-exc">💎 {q.gameOfferReward}</span>
             : q.sponsorReward
-            ? <span className="reward-exc">💎 {q.rewardCoins.toLocaleString()} EXCASH <span style={{ opacity: 0.7 }}>(≈ {Math.round(q.rewardCoins / 100).toLocaleString('ru-RU')} ₽)</span></span>
+            ? <span className="reward-exc">💰 {rub(q.rewardCoins)}</span>
             : q.ugcExcash
             ? <span className="reward-exc">💎 до 1 500 ₽ за ролик</span>
             : <span className="reward-exc"><i className="ti ti-coin"></i> {q.gameName === 'UGC' && !q.sponsored ? 'до 150 000' : q.rewardCoins.toLocaleString()} EXC{fundRatio != null && <> ({starsApprox(q.gameName === 'UGC' && !q.sponsored ? 150000 : q.rewardCoins, fundRatio)})</>}</span>
@@ -701,25 +657,54 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
           {(details[q.id]?.rewardDiminished ?? q.rewardDiminished) && (
             <span className="reward-diminished">×½ лимит недели</span>
           )}
-          {!(q.rewardXp === 0 && (q.bankRewardRub > 0 || q.ugcExcash)) && (
+          {q.rewardXp > 0 && (
           <span className="reward-xp"><i className="ti ti-star"></i> {q.rewardXp} XP</span>
           )}
           {!q.sponsored && q.gameName !== 'UGC' && (q.ticketReward > 0 || CATEGORY_TICKETS[q.category]) && (
             <span className="reward-ticket">🎟 +{q.ticketReward > 0 ? q.ticketReward : CATEGORY_TICKETS[q.category]}</span>
           )}
         </div>
-      </div>
-      <div className="quest-meta">
-        <span className="quest-duration">⏱ {q.durationDays === 1 ? '24 ч' : q.durationDays + ' дн'}</span>
-        <span className="quest-platform">{q.platform}</span>
-        {q.channelCheck && q.campaignClosed && !submissionStatus && <span className="quest-seats-chip closed">😔 Закрыт</span>}
-        {q.channelCheck && !q.campaignClosed && q.seatsTotal != null && (
-          <span className="quest-seats-chip">👥 {q.seatsLeft} из {q.seatsTotal}</span>
-        )}
-      </div>
-      </>)}
+  );
+
+  // что показать слева: скин, баннер площадки UGC, значок игрового партнёра или значок задания
+  const art = skinCard ? { image: `/sponsored/skins/${partnerKey}.webp`, wideArt: true }
+    : isUgc ? { image: UGC_BANNERS[String(q.platform || '').toLowerCase()], emoji: '🤳', wideArt: true, photoArt: true }
+    : { emoji: q.sponsored ? (partnerKey ? '💳' : '🎮') : questIcon(q.title) };
+  const meta = skinCard ? null : (
+    <>
+      {q.category && !q.sponsored && !isUgc && <span style={{ color: CATEGORY_COLORS[q.category] }}>{q.category}</span>}
+      {q.durationDays > 0 && <span>⏱ {q.durationDays === 1 ? '24 ч' : q.durationDays + ' дн'}</span>}
+      {isUgc && <span>{q.platform}</span>}
+      {q.channelCheck && q.campaignClosed && !submissionStatus && <span>😔 Закрыт</span>}
+      {q.channelCheck && !q.campaignClosed && q.seatsTotal != null && <span>👥 {q.seatsLeft} из {q.seatsTotal}</span>}
+    </>
+  );
+
+  return (
+    <QuestRow
+      {...art}
+      title={skinCard ? skinCard.bank : q.title}
+      reward={rewards}
+      note={skinCard ? <>{skinNameOf(bonusItem, skinCard)}<br />{skinCard.terms.join(' · ')}</> : null}
+      meta={meta}
+      status={status}
+      highlight={isNew}
+      onClick={() => onToggle(q.id)}
+    >
       {expanded === q.id && (
-        <div className="quest-detail" onClick={e => e.stopPropagation()}>
+        <QuestSheet onClose={() => onToggle(q.id)}>
+          {skinCard && <img className="q3-sheet-art" src={`/sponsored/skins/${partnerKey}.webp`} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+          <div className="q3-sheet-head">
+            <div className="q3-title">{q.title}</div>
+            {rewards}
+            {skinCard && <div className="q3-note">{skinNameOf(bonusItem, skinCard)}</div>}
+          </div>
+          {skinCard && (
+            <div className="skin-terms">
+              {skinCard.terms.map(t => <span key={t}>{TERM_ICONS[t] || '🛒'} {t}</span>)}
+            </div>
+          )}
+        <div className="quest-detail">
           {brawlAutoVerify && !externalAutoApprove ? (
             <p className="quest-desc">
               {(details[q.id]?.description ?? q.description)
@@ -804,8 +789,9 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
             onChanged={() => onDetailChanged(q.id)}
           />
         </div>
+        </QuestSheet>
       )}
-    </div>
+    </QuestRow>
   );
 }
 
@@ -878,7 +864,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [sponsorCategory, setSponsorCategory] = useState(null);
   const [pickedGame, setPickedGame] = useState(null);
-  const questListRef = useRef(null);
+  const [difficulty, setDifficulty] = useState('');
+  const [sort, setSort] = useState(0);
 
   const gamesState = useSaved('questGames', getGames, activeSection === 'gaming');
   const games = (gamesState.data || []).filter(name => name !== 'UGC');
@@ -909,26 +896,19 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const leaveSponsorCategory = () => { onCollapse(); setSponsorCategory(null); };
   useTelegramBack(activeSection === 'sponsored' && !!sponsorCategory, leaveSponsorCategory);
 
-  // Клик по карточке игры сразу прокручивает к списку квестов этой игры ниже.
+  // Клик по игре в ленте: список сразу под ней, прокручивать не нужно.
   function handleSelectGame(g) {
     if (g !== selectedGame) onCollapse();
     setPickedGame(g);
-    requestAnimationFrame(() => {
-      questListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
   }
 
-  const flatQuests = quests.filter(q => !q.category);
-  const grouped = CATEGORY_ORDER.reduce((acc, cat) => {
-    const list = quests.filter(q => q.category === cat);
-    if (list.length) acc[cat] = list;
-    return acc;
-  }, {});
+  const difficulties = CATEGORY_ORDER.filter(cat => quests.some(q => q.category === cat));
+  const shownDifficulty = difficulties.includes(difficulty) ? difficulty : '';
+  // «по порядку»: как раньше - сначала без категории, затем по сложности
+  const ordered = [...quests.filter(q => !q.category), ...CATEGORY_ORDER.flatMap(cat => quests.filter(q => q.category === cat))]
+    .filter(q => !shownDifficulty || q.category === shownDifficulty);
+  const shownQuests = sort === 0 ? ordered : [...ordered].sort((a, b) => (sort === 1 ? b.rewardCoins - a.rewardCoins : a.rewardCoins - b.rewardCoins));
 
-  // games уже отсортирован бэкендом по интересу пользователя (sortGamesByInterest) — верхние N
-  // считаем "лучшими" без доп. логики на фронте.
-  const topGames = games.slice(0, 3);
-  const restGames = games.slice(3);
 
   return (
     <>
@@ -948,55 +928,40 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
 
       {activeSection === 'gaming' && (
         <>
-          {gamesState.data === null && !gamesState.failed && <div className="game-section"><Skeleton tiles count={4} /></div>}
-          {topGames.length > 0 && (
-            <div className="game-section">
-              <div className="game-section-title">🔥 Лучшие игры</div>
-              <div className="game-grid">
-                {topGames.map(g => (
-                  <GameCard key={g} name={g} active={selectedGame === g} onClick={() => handleSelectGame(g)} />
-                ))}
-              </div>
+          {gamesState.data === null && !gamesState.failed && <div className="game-section"><Skeleton tiles count={2} /></div>}
+          {games.length > 0 && (
+            <div className="q3-strip">
+              {games.map(g => (
+                <GameCard key={g} name={g} active={selectedGame === g} onClick={() => handleSelectGame(g)} />
+              ))}
             </div>
           )}
-          {restGames.length > 0 && (
-            <div className="game-section">
-              <div className="game-section-title">Все игры</div>
-              <div className="game-grid">
-                {restGames.map(g => (
-                  <GameCard key={g} name={g} active={selectedGame === g} onClick={() => handleSelectGame(g)} />
-                ))}
-              </div>
+          {(difficulties.length > 1 || quests.length > 1) && (
+            <div className="q3-tools">
+              {difficulties.length > 1 && ['', ...difficulties].map(d => (
+                <button key={d || 'all'} type="button" className={`q3-chip ${shownDifficulty === d ? 'active' : ''}`} onClick={() => setDifficulty(d)}>{d || 'Все'}</button>
+              ))}
+              {quests.length > 1 && (
+                <button type="button" className="q3-chip q3-chip-sort" onClick={() => setSort(v => (v + 1) % SORTS.length)}>{SORTS[sort]}</button>
+              )}
             </div>
           )}
-
           {failed.games && <div className="game-section"><LoadFailed text="Не удалось загрузить игры." onRetry={gamesState.reload} /></div>}
 
-          <div ref={questListRef} className="game-section">
+          <div>
             {failed.game && <LoadFailed text="Не удалось загрузить квесты." onRetry={gameState.reload} />}
-            <div className="game-section-title">
-              🎯 Доступные квесты{selectedGame ? ` — ${selectedGame}` : ''}
-            </div>
             {loading && (
               <div className="category-section">
                 {[1,2,3].map(i => <QuestSkeleton key={i} />)}
               </div>
             )}
-            {!loading && flatQuests.length > 0 && (
+            {!loading && (
               <div className="category-section">
-                {flatQuests.map(q => (
+                {shownQuests.map(q => (
                   <QuestCard key={q.id} q={q} expanded={expanded} onToggle={onToggle} details={details} onDetailChanged={onDetailChanged} />
                 ))}
               </div>
             )}
-            {!loading && Object.entries(grouped).map(([cat, list]) => (
-              <div key={cat} className="category-section">
-                <div className="category-header" style={{ color: CATEGORY_COLORS[cat] }}>{cat}</div>
-                {list.map(q => (
-                  <QuestCard key={q.id} q={q} expanded={expanded} onToggle={onToggle} details={details} onDetailChanged={onDetailChanged} />
-                ))}
-              </div>
-            ))}
           </div>
         </>
       )}
@@ -1006,24 +971,30 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           {sponsoredLoading && !sponsorOverview && <div className="category-section"><Skeleton /></div>}
           {failed.sponsored && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={() => { sponsoredState.reload(); overviewState.reload(); }} /></div>}
           {!sponsorCategory && sponsorOverview && (
-            <div className="category-section">
-              <img className="sponsor-banner" src="/sponsored/quests.jpg" alt="" />
-              <div className="sponsor-title">💼 Спонсорские квесты</div>
-              {sponsorOverview.prizeRub > 0 && (
-                <div className="sponsor-prize">
-                  🎁 Выполни все квесты и забери награды на сумму до {sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽: деньги в рублях и скины CS2 в Steam.
-                  <div className="sponsor-prize-note">Каждый квест — 1 раз.</div>
+            <>
+              <div className="q3-sum">
+                <img src="/sponsored/quests.jpg" alt="" />
+                {sponsorOverview.prizeRub > 0 && (
+                  <div className="q3-sum-text">
+                    🎁 Выполни все квесты и забери награды на сумму до {sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽: деньги в рублях и скины CS2 в Steam.
+                    <small>Каждый квест — 1 раз.</small>
+                  </div>
+                )}
+              </div>
+              <div className="q3-cats">
+                {sponsorOverview.categories.filter(c => c.count > 0).map(c => (
+                  <button key={c.key} type="button" className="q3-cat" onClick={() => setSponsorCategory(c.key)}>
+                    <img src={`/sponsored/${c.key}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                    <span>{c.title} · {c.count}</span>
+                  </button>
+                ))}
+              </div>
+              {sponsorOverview.picks?.length > 0 && (
+                <div className="category-section" style={{ marginTop: 10 }}>
+                  <button className="sponsor-cat-btn" onClick={() => setSponsorCategory('picks')}>🤝 Экси рекомендует</button>
                 </div>
               )}
-              {sponsorOverview.categories.map(c => (
-                <button key={c.key} className="sponsor-cat-btn" onClick={() => setSponsorCategory(c.key)}>
-                  {c.label} · {c.count}
-                </button>
-              ))}
-              {sponsorOverview.picks?.length > 0 && (
-                <button className="sponsor-cat-btn" onClick={() => setSponsorCategory('picks')}>🤝 Экси рекомендует</button>
-              )}
-            </div>
+            </>
           )}
           {sponsorCategory === 'picks' && sponsorOverview && (
             <div className="category-section">
@@ -1046,8 +1017,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             return (
               <div className="category-section">
                 <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
-                <img className="sponsor-banner" src={`/sponsored/${sponsorCategory}.jpg`} alt="" />
-                <div className="sponsor-title">💼 Спонсорские квесты · {cat?.title}</div>
+                <div className="sponsor-title">{cat?.title}</div>
                 {cat && (cat.prizeRub > 0 || cat.premium) && (
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
@@ -1141,6 +1111,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   async function confirmCancel() {
     try {
       const res = await cancelMyQuest(cancelTarget.submissionId);
+      if (res.success && expandedRef.current === cancelTarget.questId) onToggle(cancelTarget.questId);
       return { success: res.success, message: res.message };
     } finally {
       reload();
@@ -1173,8 +1144,8 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   const shownQuests = myQuests.filter(m => !!m.sponsoredKind === (kind === 'sponsored'));
   const kindToggle = (
     <div className="view-toggle" style={{ padding: '8px 0 0' }}>
-      <button className={`view-tab ${kind !== 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('game')}>🎮 Мои игровые{gameCount > 0 ? ` · ${gameCount}` : ''}</button>
-      <button className={`view-tab ${kind === 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('sponsored')}>💼 Мои спонсорские{sponsorCount > 0 ? ` · ${sponsorCount}` : ''}</button>
+      <button className={`view-tab ${kind !== 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('game')}>Мои игровые{gameCount > 0 ? ` · ${gameCount}` : ''}</button>
+      <button className={`view-tab ${kind === 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('sponsored')}>Мои спонсорские{sponsorCount > 0 ? ` · ${sponsorCount}` : ''}</button>
     </div>
   );
 
@@ -1197,50 +1168,63 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
       {cancelSheet}
       {kindToggle}
       {error && <LoadFailed text="Список не обновился." onRetry={reload} />}
-      {shownQuests.map(m => (
-        <div key={m.submissionId} className="quest-card" onClick={() => onToggle(m.questId)}>
-          <div className="quest-top">
-            <div className="quest-title">{m.title}</div>
-            <div className="quest-rewards">
-              {m.bankRewardRub > 0 && <span className="reward-exc">💳 {m.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
-              {m.ugcExcash && <span className="reward-exc">💎 до 1 500 ₽</span>}
-              {!m.ugcExcash && !(m.rewardCoins === 0 && m.bankRewardRub > 0) && (
-                m.sponsorReward
-                  ? <span className="reward-exc">💎 {m.rewardCoins.toLocaleString()} EXCASH <span style={{ opacity: 0.7 }}>(≈ {Math.round(m.rewardCoins / 100).toLocaleString('ru-RU')} ₽)</span></span>
-                  : <span className="reward-exc"><i className="ti ti-coin"></i> {m.rewardCoins.toLocaleString()} EXC{fundRatio != null && <> ({starsApprox(m.rewardCoins, fundRatio)})</>}</span>
-              )}
-              {!(m.rewardXp === 0 && (m.bankRewardRub > 0 || m.ugcExcash)) && (
-                <span className="reward-xp"><i className="ti ti-star"></i> {m.rewardXp} XP</span>
-              )}
-            </div>
+      {shownQuests.map(m => {
+        const label = m.status === 'DRAFT' && (m.brawlAutoVerify || m.externalAutoApprove) ? 'Авто-отслеживание' : (STATUS_LABELS[m.status] || m.status);
+        const reward = (
+          <div className="q3-reward">
+            {m.bankRewardRub > 0 && <span className="reward-exc">💳 {m.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
+            {m.ugcExcash && <span className="reward-exc">💎 до 1 500 ₽</span>}
+            {!m.ugcExcash && !(m.rewardCoins === 0 && m.bankRewardRub > 0) && (
+              m.sponsorReward
+                ? <span className="reward-exc">💰 {rub(m.rewardCoins)}</span>
+                : <span className="reward-exc"><i className="ti ti-coin"></i> {m.rewardCoins.toLocaleString()} EXC{fundRatio != null && <> ({starsApprox(m.rewardCoins, fundRatio)})</>}</span>
+            )}
+            {!(m.rewardXp === 0 && (m.bankRewardRub > 0 || m.ugcExcash)) && (
+              <span className="reward-xp"><i className="ti ti-star"></i> {m.rewardXp} XP</span>
+            )}
           </div>
-          <div className="quest-meta">
-            <span style={{ color: STATUS_COLORS[m.status] }}>
-              ● {m.status === 'DRAFT' && (m.brawlAutoVerify || m.externalAutoApprove)
-                  ? 'Авто-отслеживание'
-                  : (STATUS_LABELS[m.status] || m.status)}
-            </span>
-            <span className="quest-platform">{m.gameName}</span>
-          </div>
-          {expanded === m.questId && (
-            <div className="quest-detail" onClick={e => e.stopPropagation()}>
-              <QuestActions
-                quest={{ id: m.questId, title: m.title, rewardXp: m.rewardXp, rewardCoins: m.rewardCoins }}
-                detail={details[m.questId]}
-                onChanged={() => { onDetailChanged(m.questId); reload(); }}
-              />
-              {CANCELABLE_STATUSES.includes(m.status) && (
-                <button
-                  className="quest-btn quest-btn-secondary"
-                  onClick={e => { e.stopPropagation(); setCancelTarget(m); }}
-                >
-                  Отменить квест
-                </button>
+        );
+        const left = m.status === 'DRAFT' ? timeLeft(m.expiresAt) : null;
+        const cover = LOCAL_COVERS[m.gameName] ? `${import.meta.env.BASE_URL}covers/${LOCAL_COVERS[m.gameName]}.jpg` : null;
+        return (
+          <div key={m.submissionId} className="q3-photo">
+            <QuestRow
+              image={cover}
+              wideArt={!!cover}
+              emoji={m.sponsoredKind ? '💼' : questIcon(m.title)}
+              title={m.title}
+              reward={reward}
+              status={{ label, color: STATUS_COLORS[m.status] || '#a0a4c0' }}
+              meta={<>{left && <span>⏱ {left}</span>}<span>{m.gameName}</span></>}
+              progress={m.status === 'DRAFT' && m.autoVerifyTarget > 0 && m.autoVerifyProgress != null ? { value: m.autoVerifyProgress, max: m.autoVerifyTarget } : null}
+              onClick={() => onToggle(m.questId)}
+            >
+              {expanded === m.questId && (
+                <QuestSheet onClose={() => onToggle(m.questId)}>
+                  <div className="q3-sheet-head">
+                    <div className="q3-title">{m.title}</div>
+                    {reward}
+                  </div>
+                  <QuestActions
+                    quest={{ id: m.questId, title: m.title, rewardXp: m.rewardXp, rewardCoins: m.rewardCoins }}
+                    detail={details[m.questId]}
+                    onChanged={() => { onDetailChanged(m.questId); reload(); }}
+                  />
+                  {CANCELABLE_STATUSES.includes(m.status) && (
+                    <button
+                      className="quest-btn quest-btn-secondary"
+                      style={{ marginTop: 8 }}
+                      onClick={() => setCancelTarget(m)}
+                    >
+                      Отменить квест
+                    </button>
+                  )}
+                </QuestSheet>
               )}
-            </div>
-          )}
-        </div>
-      ))}
+            </QuestRow>
+          </div>
+        );
+      })}
     </div>
   );
 }
