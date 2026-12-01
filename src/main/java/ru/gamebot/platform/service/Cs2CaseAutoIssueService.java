@@ -51,7 +51,12 @@ public class Cs2CaseAutoIssueService {
     public record Created(Long requestId) {}
 
     private record Snap(Long id, RewardRequestStatus status, String title, String details, Long telegramId, Long displayId,
-                        String nick, long paidExc, LocalDateTime createdAt, String group) {}
+                        String nick, long paidExc, LocalDateTime createdAt, String group, boolean fromSponsor) {
+        /** EXC или EXCASH - по балансу, с которого оплачена покупка. */
+        String currency() {
+            return fromSponsor ? "EXCASH" : "EXC";
+        }
+    }
 
     /** Что покупаем на маркетплейсе: market_hash_name, закупка из каталога и множитель потолка цены (кейсы 1,35, скины 1,20: скин дороже и скачет сильнее). */
     private record Def(String hashName, double costRub, double markup) {}
@@ -162,7 +167,7 @@ public class Cs2CaseAutoIssueService {
         }
         String[] link = parseTradeUrl(s.details());
         if (link == null) {
-            fail(s, BAD_LINK_REASON + "\nПроверьте её и оформите заявку заново.", null);
+            fail(s, BAD_LINK_REASON + "\nПроверь её и оформи заявку заново.", null);
             return;
         }
         try {
@@ -189,20 +194,20 @@ public class Cs2CaseAutoIssueService {
         }
         if (r.path("success").asBoolean(false)) {
             log.info("[Cs2CaseAutoIssue] bought '{}' for request {} (market item {})", c.hashName(), id, r.path("id").asText());
-            bot.caseAutoNotify(s.telegramId(), "🎁 <b>" + noun(s) + " уже в пути</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n\n"
-                    + "<b>Что сделать сейчас:</b>\n1️⃣ Откройте Steam → «Предложения обмена»\n2️⃣ Нажмите «Принять» в течение <b>5 минут</b>\n\n"
-                    + "⚠️ Не успеете: обмен отменится, а EXC вернутся.\n\n"
-                    + "<blockquote expandable>⏱ После принятия обмена подтверждение в боте придёт не сразу, обычно в пределах 10 минут после покупки: мы проверяем сделку.</blockquote>", null);
+            bot.caseAutoNotify(s.telegramId(), "🎁 <b>" + noun(s) + " уже в пути</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n\n"
+                + "<b>Что сделать сейчас:</b>\n1️⃣ Открой Steam → «Предложения обмена»\n2️⃣ Нажми «Принять» в течение <b>5 минут</b>\n\n"
+                + "⚠️ Если не успеешь, обмен отменится, а " + s.currency() + " вернутся на баланс. Но кейсы, скины и капсулы закроются на <b>30 дней</b>.\n\n"
+                + "<blockquote expandable>⏱ После принятия обмена подтверждение придёт в бот не сразу, обычно в пределах 10 минут после покупки: мы проверяем сделку.</blockquote>", null);
             return;
         }
         int code = r.path("code").asInt(0);
         String error = r.path("error").asText("");
         String playerMsg = switch (code) {
-            case 3, 12 -> BAD_LINK_REASON + "\nВозьмите ссылку заново (Steam → Инвентарь → Предложения обмена → «Кто может отправлять мне предложения обмена?») и оформите заявку ещё раз.";
-            case 5 -> "Инвентарь Steam скрыт.\nОткройте профиль и инвентарь для всех и оформите заявку заново.";
+            case 3, 12 -> BAD_LINK_REASON + "\nВозьми ссылку заново (Steam → Инвентарь → Предложения обмена → «Кто может отправлять мне предложения обмена?») и оформи заявку ещё раз.";
+            case 5 -> "Инвентарь Steam скрыт.\nОткрой профиль и инвентарь для всех и оформи заявку заново.";
             case 6 -> "Аккаунт Steam ограничен, выдача на него невозможна.";
-            case 7 -> "На аккаунте Steam не привязан мобильный аутентификатор, без него обмены не работают.\nПривяжите его и оформите заявку заново.";
-            case 21 -> "Инвентарь Steam переполнен.\nОсвободите место и оформите заявку заново.";
+            case 7 -> "На аккаунте Steam не привязан мобильный аутентификатор, без него обмены не работают.\nПривяжи его и оформи заявку заново.";
+            case 21 -> "Инвентарь Steam переполнен.\nОсвободи место и оформи заявку заново.";
             default -> "Не получилось выдать кейс автоматически.";
         };
         boolean playerFixable = code == 3 || code == 5 || code == 6 || code == 7 || code == 12 || code == 21;
@@ -320,11 +325,11 @@ public class Cs2CaseAutoIssueService {
         }
         alerted.add(-id);
         if (!marked) return; // метка уже стоит (проход после перезапуска) или заявка не в статусе «выдана»
-        bot.caseAutoNotify(s.telegramId(), "⚠️ <b>Обмен отменён после получения</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n\n"
-                + "По данным маркетплейса, обмен отменён с вашей стороны.\n\n"
-                + "🪙 EXC за эту покупку не возвращаются.\n"
+        bot.caseAutoNotify(s.telegramId(), "⚠️ <b>Обмен отменён после получения</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n\n"
+                + "По данным маркетплейса, обмен отменён с твоей стороны.\n\n"
+                + "🪙 " + s.currency() + " за эту покупку не возвращаются.\n\n"
                 + "⏳ Кейсы, скины и капсулы будут недоступны 30 дней с даты этой покупки.\n\n"
-                + "Если это ошибка, напишите в поддержку.", null);
+                + "Если это ошибка, напиши в поддержку.", null);
         double paidRub = data.path("paid").asDouble(0);
         alertAdmins("🚫 <b>Получатель отменил принятый обмен</b> по " + head + why + ".\n\n"
                 + "Игроку поставлен блок на кейсы, скины и капсулы, " + fmtExc(s.paidExc()) + " EXC не возвращены."
@@ -338,11 +343,13 @@ public class Cs2CaseAutoIssueService {
             return;
         }
         missedInRow.set(0);
-        String player = "✅ <b>" + noun(s) + " у вас!</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n"
-                + "🪙 Списано: <b>" + fmtExc(s.paidExc()) + " EXC</b>\n\n"
-                + "⚠️ <b>Не отменяйте принятый обмен в Steam.</b> Иначе EXC не вернутся, бот закроет кейсы, скины и капсулы на 30 дней, "
-                + "а Steam заблокирует вам обмены на 30 дней и отменит обмены за 7 дней.\n\n"
-                + "Приятного открытия 🎉\nЧто-то не так? Напишите в поддержку.";
+        String player = "✅ <b>" + noun(s) + " у тебя!</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n"
+                + "🪙 Списано: <b>" + fmtExc(s.paidExc()) + " " + s.currency() + "</b>\n\n"
+                + "⚠️ <b>Не отменяй принятый обмен в Steam.</b>\n"
+                + "<blockquote expandable>Иначе " + s.currency() + " не вернутся, а кейсы, скины и капсулы в боте закроются на 30 дней.\n\n"
+                + "Steam тоже заблокирует обмены на 30 дней и отменит обмены за последние 7 дней.</blockquote>\n\n"
+                + "Если что-то не так, напиши в поддержку."
+                + bot.communityInviteFor(s.telegramId());
         String admin = "✅ <b>Закрыта выплата (автовыдача CS2)</b>\n\nЗаявка М-" + s.displayId() + " · " + escape(s.title()) + "\n"
                 + "👤 " + escape(s.nick()) + " (" + s.telegramId() + ")\n"
                 + "🪙 Списано: " + fmtExc(s.paidExc()) + " EXC" + (paidRub > 0 ? " · закупка на маркетплейсе: " + paidRub + " ₽" : "")
@@ -350,12 +357,12 @@ public class Cs2CaseAutoIssueService {
         if (Cs2SkinCatalog.GROUP.equals(s.group())) {
             // скин: игроку - картинка скина с просьбой оценить покупку (жёсткий замок на следующий скин, +100 EXC после проверки отзыва), админам - как обычно
             String image = skinCatalog.all().stream().filter(k -> k.title().equals(s.title())).map(Cs2SkinCatalog.SkinDef::imageResource).findFirst().orElse(null);
-            String caption = player + "\n\n⭐ <b>Оцените покупку, это 10 секунд.</b> Отзыв появится в нашем канале после проверки, и вы получите <b>+" + REVIEW_REWARD_EXC + " EXC</b>.";
+            String caption = player + "\n\n⭐ <b>Оцени покупку, это 10 секунд.</b>\nПосле проверки отзыв появится в нашем канале, и ты получишь <b>+" + REVIEW_REWARD_EXC + " EXC</b>.";
             bot.skinIssuedReviewPrompt(s.telegramId(), s.id(), caption, image);
             bot.caseAutoNotify(null, null, admin);
             return;
         }
-        bot.caseAutoNotify(s.telegramId(), player, admin);
+        bot.caseIssuedNotify(s.telegramId(), player, admin);
     }
 
     /** Отклоняем заявку (EXC возвращаются), пишем игроку причину; adminDetail != null - ещё и алерт админам.
@@ -376,11 +383,11 @@ public class Cs2CaseAutoIssueService {
             return;
         }
         String[] parts = playerText.split("\n", 2);
-        bot.caseAutoNotify(s.telegramId(), "❌ <b>" + noun(s) + " " + notIssued(s) + "</b>\n\n📦 " + escape(s.title()) + " · заявка <b>М-" + s.displayId() + "</b>\n\n"
+        bot.caseAutoNotify(s.telegramId(), "❌ <b>" + noun(s) + " " + notIssued(s) + "</b>\n\n📦 " + escape(s.title()) + "\nЗаявка <b>М-" + s.displayId() + "</b>\n\n"
                 + "<b>Причина:</b> " + escape(parts[0])
                 + (parts.length > 1 ? "\n\n<b>Как исправить:</b> " + escape(parts[1]) : "")
-                + "\n\n🪙 <b>" + fmtExc(s.paidExc()) + " EXC</b> вернулись на баланс."
-                + (notAccepted ? "\n⏳ Кейсы и скины будут недоступны 30 дней." : ""), null);
+                + "\n\n🪙 <b>" + fmtExc(s.paidExc()) + " " + s.currency() + "</b> вернулись на баланс."
+                + (notAccepted ? "\n\n⏳ Кейсы, скины и капсулы будут недоступны 30 дней." : ""), null);
         if (adminDetail != null) {
             alertAdmins("⚠️ Автовыдача кейса: заявка М-" + s.displayId() + " отклонена, EXC возвращены. Причина: " + escape(adminDetail));
         }        if (notAccepted && missedInRow.incrementAndGet() >= PAUSE_AFTER_MISSED && !paused) {
@@ -435,7 +442,7 @@ public class Cs2CaseAutoIssueService {
         return tx.execute(st -> requestRepository.findById(id).map(r -> new Snap(r.getId(), r.getStatus(), r.getRewardItem().getTitle(),
                 r.getPayoutDetails(), r.getUser().getTelegramId(), r.getDisplayId(), r.getUser().getNickname(),
                 rewardService.actualPaidPrice(r), r.getCreatedAt(),
-                r.getRewardItem().getPurchaseGroup())).orElse(null));
+                r.getRewardItem().getPurchaseGroup(), r.isFromSponsor())).orElse(null));
     }
 
     /** Минимальный интервал между запросами к маркетплейсу: он удаляет ключ при более чем 5 запросах в секунду, держим около 2 в секунду на все потоки сразу. */

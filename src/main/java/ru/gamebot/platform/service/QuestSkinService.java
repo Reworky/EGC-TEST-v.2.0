@@ -198,8 +198,8 @@ public class QuestSkinService {
         if (moneyChoice) {
             bot.questSkinAskChoice(playerTg, r.getId(), skin.choiceRub(), "🎁 <b>" + (byAdmin ? "Награда твоя!" : "Банк подтвердил карту: награда твоя!") + "</b>\n\n"
                     + "Что забираешь?\n"
-                    + "💸 " + fmt(skin.choiceRub()) + " ₽ в EXCASH: выводятся на карту или по СБП без лимитов\n"
-                    + "🔫 Скин " + escape(skin.label()) + " в Steam\n\n"
+                    + "💸 <b>" + fmt(skin.choiceRub()) + " ₽ в EXCASH</b>\nМожно вывести на карту или по СБП без лимитов.\n\n"
+                    + "🔫 <b>Скин " + escape(skin.label()) + "</b> в Steam\n\n"
                     + "Выбрать можно только один раз.");
         } else {
             bot.questSkinAskLink(playerTg, r.getId(), linkRequest(byAdmin ? "Скин твой!" : "Банк подтвердил карту: скин твой!", skin));
@@ -270,8 +270,9 @@ public class QuestSkinService {
             bot.caseAutoNotify(telegramId, "PAID".equals(outcome) ? "Награда по этому квесту уже выдана." : "Награда по этому квесту уже выбрана.", null);
             return;
         }
-        bot.questSkinMoneyDone(telegramId, "🏆 <b>Миссия выполнена!</b>\n\n💎 <b>+" + fmt(money) + " EXCASH</b> (≈ " + fmt(rub) + " ₽) у тебя на балансе: выводятся на карту или по СБП без лимитов."
-                + (compensated[0] > 0 ? "\n💸 И ещё <b>+" + fmt(compensated[0]) + " EXCASH</b> (≈ " + fmt(compensated[0] / 100) + " ₽): компенсация траты." : ""));
+        bot.questSkinMoneyDone(telegramId, "🏆 <b>Миссия выполнена!</b>\n\nТебе начислено:\n💎 <b>+" + fmt(money) + " EXCASH</b> (≈ " + fmt(rub) + " ₽)"
+                + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + fmt(compensated[0]) + " EXCASH</b> (≈ " + fmt(compensated[0] / 100) + " ₽)" : "")
+                + "\n\nИх можно вывести на карту или по СБП без лимитов.");
         alert("✅ <b>Награда за квест «" + escape(pm.shortTitle()) + "» взята ДЕНЬГАМИ</b>\n👤 " + telegramId + "\n💎 " + fmt(money) + " EXCASH"
                 + (compensated[0] > 0 ? "\n💸 Компенсация: " + fmt(compensated[0]) + " EXCASH" : ""));
     }
@@ -316,14 +317,14 @@ public class QuestSkinService {
         if (!market.isMarketConfigured()) {
             if (move(id, QuestSkinReward.WAIT_LINK, QuestSkinReward.MANUAL)) {
                 saveUrl(id, url, false);
-                bot.caseAutoNotify(telegramId, "✅ Ссылку получили. Скин отправит менеджер вручную.",
+                bot.caseAutoNotify(telegramId, "✅ <b>Ссылку получили</b>\n\nСкин отправит менеджер вручную.",
                         "⚠️ Скин за партнёрский квест игроку " + telegramId + ": нет ключа market.csgo.com, выдайте вручную.\nСсылка: " + escape(url));
             }
             return true;
         }
         if (!move(id, QuestSkinReward.WAIT_LINK, QuestSkinReward.BUYING)) return true;
         saveUrl(id, url, true);
-        bot.caseAutoNotify(telegramId, "⏳ Ссылку получили, отправляем скин.", null);
+        bot.caseAutoNotify(telegramId, "⏳ <b>Ссылку получили</b>\n\nОтправляем скин.", null);
         executor.submit(() -> buy(id));
         return true;
     }
@@ -338,7 +339,7 @@ public class QuestSkinService {
         }
         PartnerMission pm = missionOf(r);
         int limit = SKINS.get(pm.key()).choiceRub();
-        bot.caseAutoNotify(telegramId, "✅ Напиши менеджеру, какой скин до " + limit + " ₽ хочешь, и пришли ссылку обмена Steam. Он проверит цену и отправит скин.",
+        bot.caseAutoNotify(telegramId, "✅ <b>Выбираем другой скин</b>\n\nНапиши менеджеру, какой скин до " + limit + " ₽ хочешь, и пришли ссылку обмена Steam.\n\nМенеджер проверит цену и отправит скин.",
                 "🔄 Игрок " + telegramId + " по квесту «" + escape(pm.shortTitle()) + "» хочет ДРУГОЙ скин (до " + limit + " ₽ по market.csgo.com). Купите вручную, потом: <code>/"
                         + pm.bonusCommand() + " " + telegramId + " вручную</code>");
     }
@@ -445,8 +446,8 @@ public class QuestSkinService {
         }
         String unit = sponsorBalanceService.enabled() ? " EXCASH" : " EXC";
         bot.caseAutoNotify(r.getTelegramId(), "🏆 <b>Скин выдан!</b>\n\n" + escape(SKINS.get(pm.key()).label()) + " у тебя в Steam."
-                        + (compensated[0] > 0 ? "\n💸 И ещё <b>+" + fmt(compensated[0]) + unit + "</b>"
-                        + (sponsorBalanceService.enabled() ? " (≈ " + fmt(compensated[0] / 100) + " ₽): выводятся на карту или по СБП без лимитов." : " на баланс: компенсация траты.") : ""),
+                        + (compensated[0] > 0 ? "\n\n💸 <b>Компенсация траты:</b>\n<b>+" + fmt(compensated[0]) + unit + "</b>"
+                        + (sponsorBalanceService.enabled() ? " (≈ " + fmt(compensated[0] / 100) + " ₽)\n\nИх можно вывести на карту или по СБП без лимитов." : "") : ""),
                 "✅ <b>Скин за квест «" + escape(pm.shortTitle()) + "» выдан</b>\n👤 " + r.getTelegramId() + (paidRub > 0 ? "\n🛒 Закупка: " + paidRub + " ₽" : "")
                         + (compensated[0] > 0 ? "\n💸 Компенсация: " + fmt(compensated[0]) + unit : ""));
     }
@@ -463,7 +464,7 @@ public class QuestSkinService {
 
     private void toManual(QuestSkinReward r, String reason) {
         if (!move(r.getId(), QuestSkinReward.BUYING, QuestSkinReward.MANUAL)) return;
-        bot.caseAutoNotify(r.getTelegramId(), "⏳ Автоматически отправить скин не получилось. Менеджер отправит его вручную, напиши ему.",
+        bot.caseAutoNotify(r.getTelegramId(), "⏳ <b>Скин отправит менеджер</b>\n\nАвтоматически отправить его не получилось.\n\nНапиши менеджеру.",
                 "⚠️ Скин за партнёрский квест, игрок " + r.getTelegramId() + ": выдайте ВРУЧНУЮ (сначала проверьте на market.csgo.com, не прошла ли покупка), потом <code>/" + missionOf(r).bonusCommand() + " "
                         + r.getTelegramId() + " вручную</code>.\nПричина: " + escape(reason));
     }

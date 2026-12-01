@@ -6417,8 +6417,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             boolean marked = questService.markBankDeclined(declined.getId(), pm.gameName());
             if (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) questSkinService.closeForManual(pm, declined.getId());
             try {
-                sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b> по квесту «" + escape(pm.shortTitle()) + "», поэтому награда не начислена.\n\n"
-                        + "Если считаешь, что это ошибка, напиши менеджеру.",
+                sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b>\n\nКвест: «" + escape(pm.shortTitle()) + "»\n\nПоэтому награда не начислена.\n\n"
+                        + "Если это ошибка, напиши менеджеру.",
                         keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (Exception e) {
                 log.warn("Bank decline notice failed for {}", targetId, e);
@@ -6495,22 +6495,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         try {
+            boolean sponsor = sponsorBalanceService.enabled();
+            boolean excashCredited = clubExcashPay || (sponsor && (compensated > 0 || !itemPayout));
+            String reward;
+            if (clubExcashPay) {
+                reward = "Банк подтвердил карту.\n\nТебе начислено:\n💎 <b>+" + fmtExc(clubExcashAmount) + " EXCASH</b> (≈ " + fmtExc(clubExcashAmount / 100) + " ₽)"
+                        + (compensated > 0 ? "" : "\n\nИх можно вывести на карту или по СБП: курс 100%, без лимитов.");
+            } else if (itemPayout && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) {
+                reward = "Банк выплатил бонус." + (questSkinService.tookMoney(pm, target.getId()) || manualWord ? ""
+                        : "\n\nТвоя награда от клуба на выбор:\n<b>" + escape(pm.bonusItem()) + "</b>\n\n"
+                        + "Если выбор ещё не сделан, сделай его в отдельном сообщении бота.\n\n"
+                        + "Если за сутки такое сообщение не пришло, напиши менеджеру.");
+            } else if (itemPayout) {
+                reward = "Банк выплатил бонус.\n\nМенеджер подарит тебе:\n🎁 <b>" + escape(pm.bonusItem()) + "</b>\n\nЕсли за сутки подарок не пришёл, напиши менеджеру.";
+            } else {
+                reward = "Банк выплатил бонус.\n\nТебе начислено:\n<b>+" + fmtExc(amount) + (sponsor ? " EXCASH" : " EXC") + "</b>";
+            }
+            String compensation = compensated <= 0 ? ""
+                    : "\n\n💸 <b>Компенсация за активацию карты:</b>\n<b>+" + fmtExc(compensated) + (sponsor ? " EXCASH</b> (≈ " + fmtExc(compensated / 100) + " ₽)" : " EXC</b>")
+                    + (sponsor ? "\n\nИх можно вывести на карту или по СБП без лимитов." : "");
+            String partnerBlock = !grantsPartner ? ""
+                    : "\n\n🤝 <b>Теперь ты партнёр клуба</b>\n\nДля тебя действуют курс вывода 100% на все EXC и партнёрские цены.\n\n"
+                    + "Лимит вывода разово увеличен на <b>" + fmtExc(itemPayout ? OTP_PARTNER_ALLOWANCE_EXC : amount) + " EXC</b> сверх обычного месячного."
+                    + (missionMarked ? "\n\n🏦 Бейдж «Банкир EGC» уже в твоём профиле." : "");
             sendText(target.getTelegramId(),
-                    "🏆 <b>Миссия выполнена!</b>\n\n"
-                            + (clubExcashPay
-                            ? "Банк подтвердил карту. Мы начислили тебе 💎 <b>+" + fmtExc(clubExcashAmount) + " EXCASH</b> (≈ " + fmtExc(clubExcashAmount / 100) + " ₽): выводи на карту или по СБП по курсу 100%, без лимитов.\n\n"
-                            : itemPayout && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)
-                            ? "Банк выплатил бонус." + (questSkinService.tookMoney(pm, target.getId()) || manualWord ? "\n\n"
-                            : " Награда клуба на выбор: <b>" + escape(pm.bonusItem()) + "</b>. Если ещё не выбрал(а), сделай это в сообщении бота; если сообщения нет за сутки, напиши менеджеру.\n\n")
-                            : itemPayout
-                            ? "Банк выплатил бонус. Менеджер подарит тебе <b>" + escape(pm.bonusItem()) + "</b>: если подарка нет больше суток, напиши ему.\n\n"
-                            : "Банк выплатил бонус, мы начислили тебе <b>" + fmtExc(amount) + " EXC</b>.\n\n")
-                            + (compensated > 0 ? "💸 Ты потратил(а) деньги на активацию карты, поэтому клуб добавил тебе ещё <b>" + fmtExc(compensated) + (sponsorBalanceService.enabled() ? " EXCASH</b> (≈ " + fmtExc(compensated / 100) + " ₽, выводятся на карту или по СБП без лимитов)" : " EXC</b>") + " в компенсацию.\n\n" : "")
-                            + (grantsPartner ? "🤝 Ты теперь партнёр клуба: курс вывода 100% на все твои EXC и партнёрские цены.\n\n" : "")
-                            + (grantsPartner ? "Вывод открыт разово: всю накопленную сумму можно вывести одной заявкой, сверх обычного месячного лимита."
-                            + (missionMarked ? "\n\n🏦 Бейдж «Банкир EGC» уже в твоём профиле." : "") : ""),
+                    "🏆 <b>Миссия выполнена!</b>\n\n" + reward + compensation + partnerBlock,
                     keyboardFactory.rowsLayout(List.of(
-                            List.of(clubExcashPay || (compensated > 0 && sponsorBalanceService.enabled())
+                            List.of(excashCredited
                                     ? keyboardFactory.callback("💎 Вывести EXCASH", "spwd:start")
                                     : keyboardFactory.callback("💸 Вывести", "shop:withdraw")),
                             List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
@@ -20473,8 +20484,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void notifyUserRewardInProgress(RewardRequest req) {
         sendText(req.getUser().getTelegramId(),
-                "🔄 <b>Заявка на «" + escape(req.getRewardItem().getTitle()) + "» в работе</b>\n\n"
-                        + "Отменить её теперь можно только через поддержку.",
+                "🔄 <b>Заявка в работе</b>\n\n"
+                        + "Товар: <b>" + escape(req.getRewardItem().getTitle()) + "</b>\n\n"
+                        + "Мы напишем, когда выдадим награду.\n\n"
+                        + "Отменить заявку теперь можно только через поддержку.",
                 null);
     }
 
@@ -20482,8 +20495,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  Тот же путь, что у выплат (notifyUserWithdrawalApprovedMain), отличается только текстами. */
     private void notifyUserRewardIssued(RewardRequest req, String receiptFileId, String receiptCaption) {
         String caption = "✅ <b>Награда выдана</b>\n\n"
-                + "<b>" + escape(req.getRewardItem().getTitle()) + "</b> · <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
-                + "Заявка <b>М-" + reqDisplayId(req) + "</b>. Если что-то не пришло, напишите в поддержку.";
+                + "<b>" + escape(req.getRewardItem().getTitle()) + "</b> · <b>" + rewardService.actualPaidPrice(req) + " " + requestCurrency(req) + "</b>\n"
+                + "Заявка <b>М-" + reqDisplayId(req) + "</b>\n\n"
+                + "Если что-то не пришло, напиши в поддержку."
+                + communityInvite(req.getUser(), "расскажи, как всё прошло");
         try {
             if (receiptFileId != null) {
                 SendPhoto photo = new SendPhoto();
@@ -20491,18 +20506,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 photo.setPhoto(new InputFile(receiptFileId));
                 photo.setCaption(caption);
                 photo.setParseMode("HTML");
+                photo.setReplyMarkup(keyboardFactory.rowsLayout(communityRows(req.getUser())));
                 execute(photo);
             } else {
-                sendText(req.getUser().getTelegramId(), caption, null);
+                sendText(req.getUser().getTelegramId(), caption, keyboardFactory.rowsLayout(communityRows(req.getUser())));
             }
         } catch (Exception e) {
             // Недоступный игрок не должен ронять остаток флоу (пост в канал, отзыв) с ошибкой у менеджера.
             log.warn("Failed to notify user {} about issued reward {}", req.getUser().getTelegramId(), req.getId(), e);
         }
         maybeOfferPassAfter(req.getUser(), 2, "FIRST_PURCHASE",
-                "🎁 <b>Первая покупка в клубе!</b>\n\nС EGC Pass донат гемов и пропусков стоит дешевле (закупочная цена, без наценки клуба), плюс +10% EXC и +5% XP за все квесты.");
+                "⭐ <b>Покупки выгоднее с EGC Pass</b>\n\nГемы и пропуски стоят дешевле: по закупочной цене, без наценки клуба.\n\n"
+                        + "А за все квесты ты получаешь на 10% больше EXC и на 5% больше XP.\n\nБонус EXC действует в пределах месячного лимита.");
         postRewardToActivityFeed(req, receiptFileId, receiptCaption);
-        promptOrderReview(req, "🙏 Оцени, пожалуйста, как мы выдали награду - это необязательно, но очень помогает клубу.");
+        promptOrderReview(req, "⭐ <b>Как прошла выдача?</b>\n\nПоставь оценку. Это необязательно, но очень помогает клубу.");
     }
 
     /** Пруф по выданной награде: черновик на согласование (тот же тип WITHDRAW_PROOF и тот же канал выплат), без ника игрока. */
@@ -20527,9 +20544,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void notifyUserRewardRejected(RewardRequest req) {
         String comment = req.getAdminComment() != null ? req.getAdminComment() : "—";
         sendText(req.getUser().getTelegramId(),
-                "❌ <b>Заявка на «" + escape(req.getRewardItem().getTitle()) + "» отклонена</b>\n\n"
-                        + "Причина: " + escape(comment) + "\n"
-                        + "EXC вернулись на баланс.",
+                "❌ <b>Заявка отклонена</b>\n\n"
+                        + "Товар: <b>" + escape(req.getRewardItem().getTitle()) + "</b>\n\n"
+                        + "Причина: " + escape(comment) + "\n\n"
+                        + "🪙 " + requestCurrency(req) + " вернулись на баланс.",
                 null);
     }
 
@@ -21657,86 +21675,115 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void notifyUserWithdrawalApproved(RewardRequest req, String receiptFileId, String receiptCaption) {
-        notifyUserWithdrawalApprovedMain(req, receiptFileId, receiptCaption);
+        // Если после выплаты ушло «Можно получать больше», предложение EGC Pass откладывается до одной из следующих выплат (владелец, 01.12.2026)
+        if (notifyUserWithdrawalApprovedMain(req, receiptFileId, receiptCaption)) return;
         maybeOfferPassAfter(req.getUser(), 1, "FIRST_PAYOUT",
-                "💸 <b>Первая выплата получена!</b>\n\nС EGC Pass следующие заявки на вывод обрабатываются в приоритете (в течение "
-                        + ru.gamebot.platform.service.PassPayoutSlaService.SLA_HOURS + " часов), а донат гемов и пропусков стоит дешевле: по закупочной цене, без наценки клуба.");
+                "⭐ <b>Выводы с приоритетом</b>\n\nС EGC Pass заявки на вывод обрабатываются в приоритете, в течение "
+                        + ru.gamebot.platform.service.PassPayoutSlaService.SLA_HOURS + " часов.\n\n"
+                        + "А гемы и пропуски стоят дешевле: по закупочной цене, без наценки клуба.");
     }
 
-    private void notifyUserWithdrawalApprovedMain(RewardRequest req, String receiptFileId, String receiptCaption) {
+    /** @return true - вместе с выплатой отправлено «Можно получать больше». */
+    private boolean notifyUserWithdrawalApprovedMain(RewardRequest req, String receiptFileId, String receiptCaption) {
         // Было: isUsdt = payoutDetails != null — ловило и рублёвые реквизиты тоже, не только крипту. Исправлено.
         String method = isStarsWithdrawal(req) ? "Telegram Stars (@" + starsUsername(req) + ")"
                 : isCryptoWithdrawal(req) ? cryptoMethodLabel(req.getPayoutDetails()) : "рубли (СБП)";
         String caption = "✅ <b>Вывод выполнен</b>\n\n"
-                + "<b>" + rewardService.actualPaidPrice(req) + " EXC</b> · " + method + "\n"
-                + "Заявка <b>В-" + reqDisplayId(req) + "</b>. Если не получили, напишите в поддержку.";
-        // Один раз: баланс остался выше лимита - подсказка, как в следующий раз вывести больше лимита (картой партнёра)
-        boolean cardHint = claimPayoutCardHint(req.getUser());
-        if (cardHint) caption += "\n\nВ следующий раз можно вывести больше лимита.";
-        // Мягкий мост в чат (13.11.2026): только после ПЕРВОЙ выплаты игрока (число оплаченных уже включает эту)
+                + "<b>" + rewardService.actualPaidPrice(req) + " " + requestCurrency(req) + "</b> · " + method + "\n"
+                + "Заявка <b>В-" + reqDisplayId(req) + "</b>\n\n"
+                + "Если выплата не пришла, напиши в поддержку.";
+        // Мягкий мост в чат и подсказки - только после ПЕРВОЙ выплаты игрока (число оплаченных уже включает эту)
         boolean firstPayout = false;
         try {
             firstPayout = rewardService.countPaidWithdrawalsByUser(req.getUser()) <= 1;
         } catch (Exception e) {
             log.warn("First payout check failed for {}", req.getUser().getTelegramId(), e);
         }
+        String partnerHint = firstPayoutPartnerHintText(req, firstPayout);
+        // Один раз: баланс остался выше лимита - подсказка про карту партнёра. Не вместе с «Можно получать больше»: это два приглашения подряд
+        boolean cardHint = partnerHint == null && claimPayoutCardHint(req.getUser());
+        if (cardHint) caption += "\n\n💳 С картой банка-партнёра в следующий раз можно вывести больше лимита.";
+        caption += communityInvite(req.getUser(), "расскажи, как прошла выплата");
+        InlineKeyboardButton payoutNudge = referralNudgeButton(req.getUser(), "payout");
+        List<List<InlineKeyboardButton>> payoutRows = new ArrayList<>();
+        if (cardHint) payoutRows.add(List.of(keyboardFactory.callback("💳 Вывести больше", "shop:withdraw:otp")));
+        if (payoutNudge != null) payoutRows.add(List.of(payoutNudge));
+        payoutRows.addAll(communityRows(req.getUser()));
         if (receiptFileId != null) {
             SendPhoto photo = new SendPhoto();
             photo.setChatId(req.getUser().getTelegramId().toString());
             photo.setPhoto(new InputFile(receiptFileId));
             photo.setCaption(caption);
             photo.setParseMode("HTML");
-            InlineKeyboardButton payoutNudge = referralNudgeButton(req.getUser(), "payout");
-            List<List<InlineKeyboardButton>> payoutRows = new ArrayList<>();
-            if (cardHint) payoutRows.add(List.of(keyboardFactory.callback("💳 Как", "shop:withdraw:otp")));
-            if (payoutNudge != null) payoutRows.add(List.of(payoutNudge));
-            if (firstPayout) payoutRows.add(List.of(chatBridgeButton("💬 Расскажи в чате, как прошло")));
-            if (!payoutRows.isEmpty()) photo.setReplyMarkup(keyboardFactory.rowsLayout(payoutRows));
+            photo.setReplyMarkup(keyboardFactory.rowsLayout(payoutRows));
             try { execute(photo); } catch (TelegramApiException e) { log.error("Failed to send receipt", e); }
         } else {
             // Та же защита, что и в promptWithdrawalReview ниже: недоступный игрок не должен ронять
             // остаток флоу (пост в ленту активности, приглашение оценить вывод) с ошибкой у админа.
             try {
-                InlineKeyboardButton payoutNudge = referralNudgeButton(req.getUser(), "payout");
-                List<List<InlineKeyboardButton>> payoutRows = new ArrayList<>();
-                if (cardHint) payoutRows.add(List.of(keyboardFactory.callback("💳 Как", "shop:withdraw:otp")));
-                if (payoutNudge != null) payoutRows.add(List.of(payoutNudge));
-                if (firstPayout) payoutRows.add(List.of(chatBridgeButton("💬 Расскажи в чате, как прошло")));
-                sendText(req.getUser().getTelegramId(), caption,
-                        payoutRows.isEmpty() ? null : keyboardFactory.rowsLayout(payoutRows));
+                sendText(req.getUser().getTelegramId(), caption, keyboardFactory.rowsLayout(payoutRows));
             } catch (Exception e) {
                 log.warn("Failed to notify user {} about withdrawal approval", req.getUser().getTelegramId(), e);
             }
         }
-        sendFirstPayoutPartnerHint(req, firstPayout);
+        boolean partnerHintSent = sendFirstPayoutPartnerHint(req, partnerHint);
         postWithdrawalToActivityFeed(req, receiptFileId, receiptCaption);
         promptWithdrawalReview(req);
+        return partnerHintSent;
     }
 
-    /** Сообщение «Можно получать больше» (владелец, 13.11.2026): один раз, сразу после ПЕРВОЙ выплаты игрока, не-партнёру при включённых уровнях курса и если квест банка ещё доступен.
-     *  Суммы - по EXC этой выплаты: «вывел» по его курсу и «партнёр» по курсу 100%. Шаги и условия в сообщение не входят: они в карточке квеста. */
-    private void sendFirstPayoutPartnerHint(RewardRequest req, boolean firstPayout) {
+    /** EXC или EXCASH - по балансу, с которого оплачена заявка. */
+    private String requestCurrency(RewardRequest req) {
+        return req.isFromSponsor() ? "EXCASH" : "EXC";
+    }
+
+    /** Приглашение в чат игроков и в VPN под сообщениями о выплате и выдаче (владелец, 01.12.2026). Про VPN - только когда VPN-бот игроку виден. */
+    public String communityInvite(AppUser user, String chatPhrase) {
+        return "\n\n💬 Заходи в наш чат игроков и " + chatPhrase + "."
+                + (user != null && vpnBotLinkFor(user) != null ? "\n\n🔐 И попробуй наш VPN." : "");
+    }
+
+    private List<List<InlineKeyboardButton>> communityRows(AppUser user) {
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(chatBridgeButton("💬 Чат игроков")));
+        String vpn = user != null ? vpnBotLinkFor(user) : null;
+        if (vpn != null) rows.add(List.of(keyboardFactory.url("🔐 Попробовать VPN", vpn)));
+        return rows;
+    }
+
+    /** «Можно получать больше» (владелец, 13.11.2026, текст обновлён 01.12.2026): после ПЕРВОЙ выплаты, не-партнёру при включённых уровнях курса и если квест банка ещё доступен.
+     *  Суммы - по EXC этой выплаты: по его курсу и по курсу 100%. null - сообщение не положено. */
+    private String firstPayoutPartnerHintText(RewardRequest req, boolean firstPayout) {
         try {
             AppUser u = req.getUser();
-            if (!firstPayout || !partnerCompareApplies(u)) return;
-            Quest quest = otpPartnerQuestOrNull();
-            if (quest == null) return;
+            if (!firstPayout || req.isFromSponsor() || !partnerCompareApplies(u)) return null;
+            if (otpPartnerQuestOrNull() == null) return null;
             long exc = rewardService.actualPaidPrice(req);
-            if (exc <= 0) return;
+            if (exc <= 0) return null;
             double ratio = withdrawalRatioFor(u, exc, false);
             long ownRub = Math.round(exc * ratio / 100.0);
             long partnerRub = Math.round(exc / 100.0);
-            if (ratio >= 1.0 || partnerRub - ownRub < 1) return;
-            String text = "💡 <b>Можно получать больше</b>\n\n"
-                    + "Ты вывел " + fmtExc(ownRub) + " ₽ по курсу " + Math.round(ratio * 100) + "%.\n"
-                    + "Партнёры выводят по курсу 100%: те же EXC дали бы " + fmtExc(partnerRub) + " ₽.\n\n"
-                    + "Чтобы стать партнёром, выполни квест от банка-партнёра.\n\n"
-                    + "Все условия и шаги описаны в его карточке.";
-            sendText(u.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(List.of(
-                    keyboardFactory.callback("Подробнее", "partner:info:bl"),
-                    keyboardFactory.callback("Не сейчас", "partner:hintclose")))));
+            if (ratio >= 1.0 || partnerRub - ownRub < 1) return null;
+            return "💡 <b>Можно получать больше</b>\n\n"
+                    + "Эта выплата: <b>" + fmtExc(ownRub) + " ₽</b> по курсу " + Math.round(ratio * 100) + "%.\n\n"
+                    + "У партнёра за те же EXC было бы <b>" + fmtExc(partnerRub) + " ₽</b>: курс 100%.\n\n"
+                    + "Чтобы стать партнёром, выполни квест банка-партнёра. Все условия и шаги описаны в его карточке.";
         } catch (Exception e) {
             log.warn("First payout partner hint failed for request {}", req.getId(), e);
+            return null;
+        }
+    }
+
+    private boolean sendFirstPayoutPartnerHint(RewardRequest req, String text) {
+        if (text == null) return false;
+        try {
+            sendText(req.getUser().getTelegramId(), text, keyboardFactory.rowsLayout(List.of(List.of(
+                    keyboardFactory.callback("Подробнее", "partner:info:bl"),
+                    keyboardFactory.callback("Не сейчас", "partner:hintclose")))));
+            return true;
+        } catch (Exception e) {
+            log.warn("First payout partner hint failed for request {}", req.getId(), e);
+            return false;
         }
     }
 
@@ -21839,7 +21886,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      * Собранный отзыв уходит на модерацию ({@link #sendReviewModerationCard}), затем публикуется
      * в канал отзывов ({@link #publishReviewToChannel}). */
     private void promptWithdrawalReview(RewardRequest req) {
-        promptOrderReview(req, "🙏 Оцени, пожалуйста, качество вывода — это необязательно, но очень помогает клубу.");
+        promptOrderReview(req, "⭐ <b>Как прошла выплата?</b>\n\nПоставь оценку. Это необязательно, но очень помогает клубу.");
     }
 
     /** Просьба оценить заявку 1-5 звёзд (вывод или выдача награды): отзыв привязывается к заявке, дальше общий флоу модерации и публикации. */
@@ -21876,7 +21923,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             clearInlineKeyboard(callbackQuery);
             answer(callbackQuery.getId(), "Спасибо!");
             sendText(user.getTelegramId(),
-                    "Спасибо за оценку! Хочешь добавить пару слов и/или скриншот? Отправь текст и/или фото, а затем нажми «Готово» — можно нажать сразу, без текста.",
+                    "🙏 <b>Спасибо за оценку!</b>\n\nМожно добавить пару слов или скриншот.\n\nПотом нажми «Готово». Можно нажать сразу, без текста.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("✅ Готово", "review:finish")))));
             return;
         }
@@ -21893,7 +21940,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             clearInlineKeyboard(callbackQuery);
             answer(callbackQuery.getId(), "Спасибо!");
             sendText(user.getTelegramId(),
-                    "Спасибо за оценку! Добавьте пару слов и/или <b>скриншот скина в инвентаре</b>, затем нажмите «Готово».",
+                    "🙏 <b>Спасибо за оценку!</b>\n\nДобавь пару слов или <b>скриншот скина в инвентаре</b>.\n\nПотом нажми «Готово».",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("✅ Готово", "review:finish")))));
             return;
         }
@@ -21908,7 +21955,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             clearInlineKeyboard(callbackQuery);
             answer(callbackQuery.getId(), "Спасибо!");
             sendText(user.getTelegramId(),
-                    "Спасибо за оценку! Хочешь добавить пару слов и/или скриншот? Отправь текст и/или фото, а затем нажми «Готово» — можно нажать сразу, без текста.",
+                    "🙏 <b>Спасибо за оценку!</b>\n\nМожно добавить пару слов или скриншот.\n\nПотом нажми «Готово». Можно нажать сразу, без текста.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("✅ Готово", "review:finish")))));
             return;
         }
@@ -21951,8 +21998,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean skinReview = "1".equals(session.getData().get("reviewSkin"));
         session.reset();
         sendText(user.getTelegramId(), skinReview
-                        ? "🙏 Спасибо за отзыв! Он появится в канале после проверки модератором, и мы начислим <b>+" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC</b>. Следующий скин теперь доступен."
-                        : "🙏 Спасибо за отзыв! Он появится в канале после проверки модератором.",
+                        ? "🙏 <b>Спасибо за отзыв!</b>\n\nОн появится в канале после проверки, и мы начислим <b>+" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC</b>.\n\nСледующий скин уже доступен."
+                        : "🙏 <b>Спасибо за отзыв!</b>\n\nОн появится в канале после проверки.",
                 backMenuKeyboard(skinReview ? "skin:menu" : "menu:main"));
         sendReviewModerationCard(review);
     }
@@ -22012,7 +22059,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Выдан скин: игроку картинка скина, подпись и оценка покупки (вызывает автовыдача, Cs2CaseAutoIssueService). */
     public void skinIssuedReviewPrompt(Long telegramId, Long requestId, String caption, String imageResource) {
+        AppUser player = userService.findByTelegramId(telegramId).orElse(null);
         InlineKeyboardMarkup keyboard = skinReviewStarsKeyboard(requestId, false);
+        List<List<InlineKeyboardButton>> skinRows = new ArrayList<>(keyboard.getKeyboard());
+        skinRows.addAll(communityRows(player));
+        keyboard = keyboardFactory.rowsLayout(skinRows);
         try {
             if (imageResource != null && getClass().getResource("/" + imageResource) != null) {
                 sendResourceBanner(telegramId, imageResource, caption, keyboard);
@@ -22028,8 +22079,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendSkinReviewGate(AppUser user, RewardRequest lastIssued) {
         String title = lastIssued.getRewardItem().getTitle();
         String image = cs2SkinCatalog.all().stream().filter(k -> k.title().equals(title)).map(ru.gamebot.platform.service.Cs2SkinCatalog.SkinDef::imageResource).findFirst().orElse(null);
-        String text = "⭐ <b>Сначала отзыв о прошлой покупке</b>\n\nЧтобы купить следующий скин, оцените прошлый (заявка <b>М-" + reqDisplayId(lastIssued) + "</b>): это 10 секунд, и после проверки вы получите <b>+"
-                + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC</b>.";
+        String text = "⭐ <b>Сначала оцени прошлый скин</b>\n\nЗаявка <b>М-" + reqDisplayId(lastIssued) + "</b>\n\n"
+                + "Это займёт 10 секунд. После отправки отзыва следующий скин станет доступен.\n\n"
+                + "А когда отзыв пройдёт проверку, ты получишь <b>+" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC</b>.";
         InlineKeyboardMarkup keyboard = skinReviewStarsKeyboard(lastIssued.getId(), true);
         if (image != null && getClass().getResource("/" + image) != null) {
             sendResourceBanner(user.getTelegramId(), image, text, keyboard);
@@ -22048,7 +22100,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             botReviewRepository.save(review);
             excTransactionService.creditExc(review.getUser(), ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC,
                     ru.gamebot.platform.service.ExcTransactionService.BONUS, "Бонус за отзыв о скине");
-            sendText(review.getUser().getTelegramId(), "🎁 <b>Отзыв опубликован</b>\n\n+" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC начислены. Спасибо!", null);
+            sendText(review.getUser().getTelegramId(), "🎁 <b>Отзыв опубликован</b>\n\n+" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC уже на балансе.\n\nСпасибо!", null);
         } catch (Exception e) {
             log.error("Failed to grant skin review reward for review {}", review.getId(), e);
             caseAutoNotify(null, null, "⚠️ Не удалось начислить +" + ru.gamebot.platform.service.Cs2CaseAutoIssueService.REVIEW_REWARD_EXC + " EXC за отзыв о скине #" + review.getId() + ": " + escape(String.valueOf(e.getMessage())) + ". Начислите вручную.");
@@ -22453,9 +22505,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void notifyUserWithdrawalRejected(RewardRequest req) {
         String comment = req.getAdminComment() != null ? req.getAdminComment() : "—";
         sendText(req.getUser().getTelegramId(),
-                "❌ <b>Заявка на вывод " + rewardService.actualPaidPrice(req) + " EXC отклонена</b>\n\n"
+                "❌ <b>Вывод отклонён</b>\n\n"
+                        + "Сумма: <b>" + rewardService.actualPaidPrice(req) + " " + requestCurrency(req) + "</b>\n\n"
                         + "Причина: " + escape(comment) + "\n\n"
-                        + "EXC вернулись на ваш баланс.",
+                        + "🪙 " + requestCurrency(req) + " вернулись на баланс.",
                 null);
     }
 
@@ -32836,9 +32889,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Гемы: название игры берём из заявки (раньше было захардкожено «Brawl Stars» - у заявок Clash Royale /
         // Clash of Clans игрок получал сообщение с чужой игрой). Пропуска (itemLabel) уже несут название игры.
         String gameName = req.getGameName() != null && !req.getGameName().isBlank() ? req.getGameName() : "Brawl Stars";
-        String itemTitle = req.getItemLabel() != null ? req.displayLabel() : req.displayLabel() + " (" + escape(gameName) + ")";
+        String itemTitle = "<b>" + escape(req.displayLabel()) + "</b>" + (req.getItemLabel() != null ? "" : " (" + escape(gameName) + ")");
         String approvedText = "✅ <b>Покупка зачислена</b>\n\n"
-                + itemTitle + " на тег " + escape(req.getGameTag()) + " · бонус +" + req.getXpBonus() + " XP";
+                + itemTitle + "\n"
+                + "Аккаунт: " + escape(req.getGameTag()) + "\n\n"
+                + "Бонус: <b>+" + req.getXpBonus() + " XP</b>\n\n"
+                + "Если что-то не пришло, напиши в поддержку."
+                + communityInvite(req.getUser(), "расскажи, как всё прошло");
+        List<List<InlineKeyboardButton>> approvedRows = communityRows(req.getUser());
+        approvedRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        InlineKeyboardMarkup approvedMarkup = keyboardFactory.rowsLayout(approvedRows);
         if (receiptFileId != null) {
             try {
                 SendPhoto photo = new SendPhoto();
@@ -32846,23 +32906,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 photo.setPhoto(new InputFile(receiptFileId));
                 photo.setCaption(approvedText);
                 photo.setParseMode("HTML");
-                photo.setReplyMarkup(backMenuKeyboard("menu:main"));
+                photo.setReplyMarkup(approvedMarkup);
                 execute(photo);
             } catch (Exception e) {
                 log.warn("Failed to send gem purchase receipt to user {}", req.getUser().getTelegramId(), e);
-                sendText(req.getUser().getTelegramId(), approvedText, backMenuKeyboard("menu:main"));
+                sendText(req.getUser().getTelegramId(), approvedText, approvedMarkup);
             }
             postGemPurchaseToActivityFeed(req, receiptFileId, receiptCaption);
             promptGemPurchaseReview(req.getUser());
         } else {
-            sendText(req.getUser().getTelegramId(), approvedText, backMenuKeyboard("menu:main"));
+            sendText(req.getUser().getTelegramId(), approvedText, approvedMarkup);
         }
         long passPrice = Math.round(req.getPriceRub() / ru.gamebot.platform.service.GemPurchaseService.MARKUP_MULTIPLIER);
         long saving = req.getPriceRub() - passPrice;
         if (saving >= 20) {
             maybeOfferPassAfter(req.getUser(), 2, "FIRST_PURCHASE",
-                    "⭐ <b>С EGC Pass эта покупка стоила бы " + gemPurchaseStarsPrice(passPrice) + " ⭐ вместо " + gemPurchaseStarsPrice(req.getPriceRub())
-                            + " ⭐</b>: закупочная цена, без наценки клуба. К тому же +10% EXC и +5% XP за все квесты, приоритет на вывод и 3 слота квестов.");
+                    "⭐ <b>С EGC Pass было бы дешевле</b>\n\nЭта покупка стоила бы <b>" + gemPurchaseStarsPrice(passPrice) + " ⭐ вместо " + gemPurchaseStarsPrice(req.getPriceRub())
+                            + " ⭐</b>: по закупочной цене, без наценки клуба.\n\nЕщё с Pass:\n• на 10% больше EXC и на 5% больше XP за все квесты;\n• приоритет на вывод;\n• 3 слота квестов.\n\n"
+                            + "Бонус EXC действует в пределах месячного лимита.");
         }
     }
 
@@ -32896,8 +32957,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.callback("⭐️⭐️⭐️", "review:gstars:3"),
                 keyboardFactory.callback("⭐️⭐️", "review:gstars:2"),
                 keyboardFactory.callback("⭐️", "review:gstars:1")));
+        rows.add(List.of(keyboardFactory.callback("Не сейчас", "review:skip:0")));
         try {
-            sendText(user.getTelegramId(), "🙏 Оцени, пожалуйста, как мы выдали покупку - это необязательно, но очень помогает клубу.", keyboardFactory.rowsLayout(rows));
+            sendText(user.getTelegramId(), "⭐ <b>Как прошла покупка?</b>\n\nПоставь оценку. Это необязательно, но очень помогает клубу.", keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
             log.warn("Failed to prompt gem purchase review for user {}", user.getTelegramId(), e);
         }
@@ -32907,8 +32969,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void finishGemPurchaseRejection(AppUser user, Long reqId, String reason) {
                 GemPurchaseRequest req = gemPurchaseService.reject(reqId, reason);
                 String refundNote = "";
+                String playerRefundNote = "";
                 if ("STARS".equals(req.getPaymentMethod())) {
                     boolean refunded = refundStarsPayment(req.getUser().getTelegramId(), req.getTelegramPaymentChargeId());
+                    playerRefundNote = refunded
+                            ? "\n\n💫 Stars уже вернулись тебе."
+                            : "\n\n💫 Stars не удалось вернуть автоматически. Напиши в поддержку, и мы вернём их вручную.";
                     refundNote = refunded
                             ? "\n\n💫 Stars возвращены игроку автоматически."
                             : "\n\n⚠️ Не удалось автоматически вернуть Stars — верните вручную, см. лог сервера.";
@@ -32919,7 +32985,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // инцидент 2026-09-22, жалоба "нельзя отменить заявку" (заявка Д-5, BekaAuraTTM).
                 boolean notified = true;
                 try {
-                    notifyUserGemPurchaseRejected(req, refundNote);
+                    notifyUserGemPurchaseRejected(req, playerRefundNote);
                 } catch (Exception e) {
                     notified = false;
                     log.warn("Failed to notify user {} about gem purchase rejection", req.getUser().getTelegramId(), e);
@@ -32930,11 +32996,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Готовые причины отклонения доната (код кнопки -> текст, который увидит игрок). */
     private static final java.util.Map<String, String> GEM_REJECT_QUICK_REASONS = java.util.Map.of(
-            "price", "Цена пакета изменилась. Оформите заявку заново, мы проведём её по актуальной цене.",
-            "stock", "Сейчас этого пакета нет в наличии у поставщика. Попробуйте позже.",
-            "contact", "Не удалось связаться с вами в личных сообщениях. Напишите в поддержку, и мы продолжим оформление.",
-            "nopay", "Оплата не поступила. Если вы уже оплатили, пришлите подтверждение в поддержку.",
-            "stale", "Отмена игроком: заявка неактуальна (игрок сообщил менеджеру). Если захотите вернуться, оформите новую в разделе Магазин.");
+            "price", "Цена пакета изменилась. Оформи заявку заново, мы проведём её по актуальной цене.",
+            "stock", "Сейчас этого пакета нет в наличии у поставщика. Попробуй позже.",
+            "contact", "Не получилось связаться с тобой в личных сообщениях. Напиши в поддержку, и мы продолжим оформление.",
+            "nopay", "Оплата не поступила. Если оплата уже была, пришли подтверждение в поддержку.",
+            "stale", "Заявка отменена по твоему сообщению менеджеру. Новую можно оформить в разделе «Магазин».");
 
     @org.springframework.context.event.EventListener
     public void onGemPurchaseStale(ru.gamebot.platform.event.GemPurchaseStaleEvent event) {
@@ -32958,10 +33024,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void notifyUserGemPurchaseRejected(GemPurchaseRequest req, String refundNote) {
         sendText(req.getUser().getTelegramId(),
-                "❌ <b>Заявка Д-" + req.getDisplayId() + " отклонена</b>\n\n"
+                "❌ <b>Донат отклонён</b>\n\n"
+                        + "Заявка <b>Д-" + req.getDisplayId() + "</b>\n\n"
                         + "Причина: " + escape(req.getRejectReason() != null ? req.getRejectReason() : "не указана")
                         + refundNote
-                        + "\n\nЕсли это ошибка, напишите в поддержку.",
+                        + "\n\nЕсли это ошибка, напиши в поддержку.",
                 backMenuKeyboard("menu:main"));
     }
 
@@ -33165,8 +33232,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     public void caseAutoNotify(Long userTelegramId, String userText, String adminText) {
+        caseAutoNotify(userTelegramId, userText, adminText, null);
+    }
+
+    /** Приглашение в чат и VPN для сообщения о выданном кейсе или капсуле (текст дописывает автовыдача, кнопки - caseIssuedNotify). */
+    public String communityInviteFor(Long telegramId) {
+        return communityInvite(userService.findByTelegramId(telegramId).orElse(null), "расскажи, как всё прошло");
+    }
+
+    public void caseIssuedNotify(Long userTelegramId, String userText, String adminText) {
+        caseAutoNotify(userTelegramId, userText, adminText, keyboardFactory.rowsLayout(communityRows(userService.findByTelegramId(userTelegramId).orElse(null))));
+    }
+
+    private void caseAutoNotify(Long userTelegramId, String userText, String adminText, InlineKeyboardMarkup userKeyboard) {
         if (userTelegramId != null && userText != null) {
-            sendText(userTelegramId, userText, null);
+            sendText(userTelegramId, userText, userKeyboard);
         }
         if (adminText != null) {
             for (Long adminId : adminService.allAdminIds()) {
@@ -33356,8 +33436,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String passPart = "";
         String text = switch (moment) {
             case "quest" -> "🎉 <b>Первый квест выполнен!</b>\n\nХочешь, чтобы друг заработал так же? Позови его: ему до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + ".";
-            case "payout" -> "💸 <b>Выплата получена!</b>\n\nПокажи другу, что это работает: за каждого друга, который выполнит 3 квеста, ты получаешь <b>+2 500 EXC</b>"
-                    + ".";
+            case "payout" -> "🤝 <b>Позови друга</b>\n\nПокажи ему, что в клубе правда платят.\n\nЗа каждого друга ты получишь <b>+2 500 EXC</b>.\n\n"
+                    + "Бонус придёт, когда друг подпишется на канал и выполнит 3 квеста, но не раньше чем через 3 дня после его регистрации.";
             case "streak3", "streak7" -> "🔥 <b>Серия " + ("streak3".equals(moment) ? "3" : "7") + " дней!</b>\n\nС другом веселее: позови его — ему до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + " за первого.";
             default -> "🤝 <b>Позови друга</b>\n\nЕму до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + " за первого, кто выполнит 3 квеста.";
         };
