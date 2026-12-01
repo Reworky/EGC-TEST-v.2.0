@@ -16237,11 +16237,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendRewardCard(user, reward.getId(), "⚠️ " + exception.getMessage());
             return;
         }
-        if (userGameData != null && !userGameData.isBlank()) {
-            req.setPayoutDetails(userGameData);
-            rewardService.saveRequest(req);
-        }
-
+        // Данные игрока уже записаны в createRewardRequest. Повторно заявку здесь не сохранять: автовыдача CS2 стартует сразу после коммита,
+        // и сохранение старой копии вернуло бы статус «Ожидает» (01.12.2026)
         if (reward.getAvatarFrameColor() != null) {
             sendText(user.getTelegramId(),
                     "✅ <b>Рамка аватара применена!</b>\n\n"

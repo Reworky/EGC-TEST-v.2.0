@@ -200,11 +200,6 @@ public class ShopController {
                     .build());
         }
 
-        if (userData != null && !userData.isBlank()) {
-            req.setPayoutDetails(userData);
-            rewardService.saveRequest(req);
-        }
-
         String message;
         if (item.getAvatarFrameColor() != null) {
             message = "Рамка применена! Открой «Профиль», чтобы увидеть.";
