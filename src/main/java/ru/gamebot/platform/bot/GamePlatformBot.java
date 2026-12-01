@@ -652,6 +652,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             handleGameOfferPayCommand(user, text.trim());
             return;
         }
+        if (text != null && text.equals("/reviewbuttons") && isEffectiveAdmin(user)) {
+            handleReviewButtonsCommand(user);
+            return;
+        }
         if (text != null && (text.equals("/ugcpilot") || text.startsWith("/ugcpilot ")) && isEffectiveAdmin(user)) {
             String[] pilotParts = text.trim().split("\\s+");
             String pilotSub = pilotParts.length > 1 ? pilotParts[1].toLowerCase() : "status";
@@ -9263,6 +9267,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("alfabonus", "ID [скин|вручную|повтор|отказ]", "Квест Альфа-Банк (скин M4A1-S | Black Lotus): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("forabonus", "ID [скин|вручную|повтор|отказ]", "Квест Фора-Банк (скин FAMAS | Rapid Eye Movement): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("excash", "ID [±сумма] [уведомить] [причина]", "Спонсорский баланс EXCASH: без суммы - показать игровой и спонсорский баланс игрока; +сумма - начислить EXCASH, -сумма - списать (ниже нуля нельзя); слово «уведомить» отправляет игроку сообщение о начислении"),
+            new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
@@ -22328,6 +22333,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setPhoto(new InputFile(receiptFileId));
                     photo.setCaption(text);
                     photo.setParseMode("HTML");
+                    photo.setReplyMarkup(startEarningKeyboard());
                     execute(photo);
                 } else {
                     SendMessage msg = new SendMessage();
@@ -22335,6 +22341,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     msg.setText(text);
                     msg.setParseMode("HTML");
                     msg.setDisableWebPagePreview(true);
+                    msg.setReplyMarkup(startEarningKeyboard());
                     execute(msg);
                 }
             } catch (Exception e) {
@@ -22367,12 +22374,66 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Кнопка «Начать зарабатывать с EGC» -> бот, под отзывами и сводкой отзывов в канале; null, если имя бота не задано. */
+    /** Кнопка «Начать зарабатывать с EGC» -> бот, под всеми постами канала отзывов и выплат (отзывы, выплаты и выдачи, сводка); null, если имя бота не задано. */
     private InlineKeyboardMarkup startEarningKeyboard() {
         String botUsername = appProperties.getBotUsername();
         if (botUsername == null || botUsername.isBlank()) return null;
         return keyboardFactory.rowsLayout(List.of(List.of(
                 keyboardFactory.url("Начать зарабатывать с EGC", "https://t.me/" + botUsername.replace("@", "").trim()))));
+    }
+
+    /** /reviewbuttons - добавляет кнопку под уже опубликованные отзывы (для них сохранён id поста). Идёт в фоне с паузами: Telegram ограничивает частоту правок в канале.
+     *  Повторный запуск безопасен. Отзывы-альбомы пропускаем: у альбома кнопок не бывает, приглашение там ссылкой в подписи. */
+    private void handleReviewButtonsCommand(AppUser admin) {
+        String channel = appProperties.getPayoutChannelUsername();
+        InlineKeyboardMarkup keyboard = startEarningKeyboard();
+        if (channel == null || channel.isBlank() || keyboard == null) {
+            sendText(admin.getTelegramId(), "⚠️ Не задан канал выплат или имя бота.", null);
+            return;
+        }
+        List<BotReview> published = botReviewRepository.findAll().stream()
+                .filter(r -> r.getStatus() == ru.gamebot.platform.domain.enums.BotReviewStatus.PUBLISHED && r.getPublishedMessageId() != null)
+                .toList();
+        sendText(admin.getTelegramId(), "⏳ Проверяю отзывы в канале: <b>" + published.size() + "</b>. Это займёт около "
+                + Math.max(1, published.size() * 4 / 60) + " мин. Когда закончу, напишу итог.", null);
+        Long adminChat = admin.getTelegramId();
+        Thread worker = new Thread(() -> {
+            int added = 0;
+            int had = 0;
+            int skipped = 0;
+            int failed = 0;
+            for (BotReview review : published) {
+                if (review.getRewardRequestId() != null && review.getPhotoFileId() != null) {
+                    skipped++;
+                    continue;
+                }
+                try {
+                    EditMessageReplyMarkup edit = new EditMessageReplyMarkup();
+                    edit.setChatId(channel);
+                    edit.setMessageId(review.getPublishedMessageId());
+                    edit.setReplyMarkup(keyboard);
+                    execute(edit);
+                    added++;
+                } catch (Exception e) {
+                    if (String.valueOf(e.getMessage()).contains("message is not modified") || String.valueOf(e).contains("message is not modified")) {
+                        had++;
+                    } else {
+                        failed++;
+                        log.warn("Could not add button to review post {}", review.getPublishedMessageId(), e);
+                    }
+                }
+                try {
+                    Thread.sleep(3500);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            sendText(adminChat, "✅ <b>Кнопки под отзывами</b>\n\nДобавлено: <b>" + added + "</b>\nУже были: <b>" + had + "</b>\nПропущено альбомов и отзывов о скинах: <b>"
+                    + skipped + "</b>\nНе получилось: <b>" + failed + "</b>", null);
+        }, "review-buttons");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void publishReviewToChannel(BotReview review) {
@@ -29447,7 +29508,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     || !ru.gamebot.platform.domain.model.ChannelPostDraft.PENDING.equals(d.getStatus())) {
                 return false;
             }
-            sendBannerAndText(channelTargetFor(d.getType()), d.getPhotoFileId(), d.getPostText(), null);
+            sendBannerAndText(channelTargetFor(d.getType()), d.getPhotoFileId(), d.getPostText(), startEarningKeyboard());
             channelContentService.markPublished(draftId);
             // Копию опубликованного пруфа админам больше не шлём (01.11.2026, по запросу владельца: лишние сообщения в админке)
             return true;
@@ -29603,6 +29664,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         }
                         postKeyboard = keyboardFactory.rowsLayout(List.of(
                                 List.of(keyboardFactory.url("🟢 Нажать зелёную кнопку", bonusCourseService.deepLink(courseBonusId)))));
+                    }
+                    if (ru.gamebot.platform.service.ChannelContentService.WITHDRAW_PROOF.equals(d.getType())) {
+                        postKeyboard = startEarningKeyboard();
                     }
                     Integer publishedId = sendBannerAndTextReturningId(channelTargetFor(d.getType()), d.getPhotoFileId(), d.getPostText(), postKeyboard);
                     channelContentService.markPublished(draftId);
