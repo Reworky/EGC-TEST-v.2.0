@@ -289,12 +289,16 @@ public class UserService {
         return appUserRepository.findById(id);
     }
 
-    /** Страна профиля берётся строго из подтверждённого номера телефона и вручную не меняется.
-     *  Вызывать после сохранения номера. Если код номера не распознан, прежняя страна остаётся. */
+    /** Страна для номера, код которого не распознан: страну вручную указать нельзя, поэтому поле не оставляем пустым и не храним введённое раньше. */
+    public static final String UNKNOWN_PHONE_COUNTRY = "Другая страна";
+
+    /** Страна профиля берётся ТОЛЬКО из подтверждённого номера телефона, вручную не задаётся (владелец, 01.12.2026). Вызывать после сохранения номера. */
     public void applyPhoneCountry(AppUser user) {
+        if (user.getPhoneNumber() == null || user.getPhoneNumber().isBlank()) return;
         String fromPhone = PhoneCountry.fromPhone(user.getPhoneNumber());
-        if (fromPhone != null && !fromPhone.equals(user.getCountry())) {
-            user.setCountry(fromPhone);
+        String country = fromPhone != null ? fromPhone : UNKNOWN_PHONE_COUNTRY;
+        if (!country.equals(user.getCountry())) {
+            user.setCountry(country);
             save(user);
         }
     }

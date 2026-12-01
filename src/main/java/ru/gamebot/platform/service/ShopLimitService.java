@@ -47,12 +47,9 @@ public class ShopLimitService {
         if (user.getPhoneNumber() == null || user.getPhoneNumber().isBlank()) {
             return "🔒 Для покупки нужно подтвердить номер телефона: откройте «Вывод EXC» и поделитесь контактом.";
         }
-        // 08.11.2026 (решение владельца): траты EXC на товары, как и вывод, только с указанными страной и возрастом (оплата деньгами не затрагивается)
-        boolean noCountry = user.getCountry() == null || user.getCountry().isBlank();
-        boolean noAge = user.getAge() == null;
-        if (noCountry || noAge) {
-            return "🔒 Для покупки за EXC нужно указать " + (noCountry && noAge ? "страну и возраст" : (noCountry ? "страну" : "возраст"))
-                    + " в профиле: «👤 Профиль» → «✏️ Редактировать профиль».";
+        // Траты EXC на товары, как и вывод, только с указанным возрастом (оплата деньгами не затрагивается); страна берётся из номера, он проверен выше
+        if (user.getAge() == null) {
+            return "🔒 Для покупки за EXC нужно указать возраст в профиле: «👤 Профиль» → «✏️ Редактировать профиль».";
         }
         boolean tooYoung = user.getCreatedAt() != null && user.getCreatedAt().plusDays(SHOP_MIN_ACCOUNT_AGE_DAYS).isAfter(LocalDateTime.now());
         if (user.getCompletedQuests() < SHOP_MIN_QUESTS || tooYoung) {
@@ -118,12 +115,11 @@ public class ShopLimitService {
     /** Шаг допуска к покупкам за EXC: done - уже выполнен, text - что сделать (для экрана «прежде чем купить», 23.11.2026). */
     public record Requirement(boolean done, String text) {}
 
-    /** Те же условия, что в shopEligibilityBlock (телефон, страна, возраст, 3 квеста, 3 дня с регистрации), но списком с отметками выполненного. */
+    /** Те же условия, что в shopEligibilityBlock (телефон, возраст, 3 квеста, 3 дня с регистрации), но списком с отметками выполненного. */
     public java.util.List<Requirement> shopRequirements(AppUser user) {
         java.util.List<Requirement> list = new java.util.ArrayList<>();
         boolean phone = user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank();
         list.add(new Requirement(phone, "Подтвердить номер телефона"));
-        list.add(new Requirement(user.getCountry() != null && !user.getCountry().isBlank(), "Указать страну в профиле"));
         list.add(new Requirement(user.getAge() != null, "Указать возраст в профиле"));
         int quests = user.getCompletedQuests();
         list.add(new Requirement(quests >= SHOP_MIN_QUESTS, "Выполнить " + SHOP_MIN_QUESTS + " квеста (сейчас " + quests + ")"));

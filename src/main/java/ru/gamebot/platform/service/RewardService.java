@@ -206,15 +206,14 @@ public class RewardService {
         return todo == null ? null : "Чтобы платить EXC, нужно " + todo + ".";
     }
 
-    /** Чего не хватает профилю: страна, возраст, телефон из Telegram. null - всё заполнено. */
+    /** Чего не хватает профилю: возраст, телефон из Telegram (страна берётся из номера). null - всё заполнено. */
     private static String profileGap(AppUser user) {
-        boolean noCountry = user.getCountry() == null || user.getCountry().isBlank();
         boolean noAge = user.getAge() == null;
         boolean noPhone = user.getPhoneNumber() == null || user.getPhoneNumber().isBlank();
-        if (!noCountry && !noAge && !noPhone) return null;
+        if (!noAge && !noPhone) return null;
         StringBuilder todo = new StringBuilder();
-        if (noCountry || noAge) {
-            todo.append("указать ").append(noCountry && noAge ? "страну и возраст" : (noCountry ? "страну" : "возраст")).append(" в профиле игрового бота EGC");
+        if (noAge) {
+            todo.append("указать возраст в профиле игрового бота EGC");
         }
         if (noPhone) {
             if (todo.length() > 0) todo.append(" и ");

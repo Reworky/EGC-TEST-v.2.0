@@ -230,7 +230,7 @@ public class AdvertiserService {
             long c = ((Number) r[1]).longValue();
             geo.add(new String[]{String.valueOf(r[0]), num(c) + (withCountry > 0 ? " (" + dbl(c * 100.0 / withCountry) + "%)" : "")});
         }
-        if (geo.isEmpty()) geo.add(new String[]{"Страны", "данных пока нет (страну указывают в профиле)"});
+        if (geo.isEmpty()) geo.add(new String[]{"Страны", "данных пока нет (страна берётся из подтверждённого номера)"});
         String lang = get(K_GEO);
         String dev = get(K_DEVICES);
         geo.add(new String[]{"Язык аудитории", lang == null || lang.isBlank() ? "не указан" : lang});

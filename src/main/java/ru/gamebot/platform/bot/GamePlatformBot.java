@@ -2036,8 +2036,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendWithdrawalLocked(user, spBlock, "menu:balance", true);
                 return;
             }
-            if (user.getCountry() == null || user.getCountry().isBlank() || user.getAge() == null) {
-                sendWithdrawalMethodChoice(user); // покажет «укажите страну и возраст»
+            if (user.getAge() == null) {
+                sendWithdrawalMethodChoice(user); // попросит указать возраст
                 return;
             }
             if (rewardService.hasWithdrawalTodayOrPending(user)) {
@@ -2324,26 +2324,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (abtAge >= 10 && abtAge <= 99) {
                     user.setAge((int) abtAge);
                     userService.save(user);
-                }
-            } else if (data.startsWith("about:c:")) {
-                String abtCode = data.substring("about:c:".length());
-                String abtCountry = switch (abtCode) {
-                    case "ru" -> "Россия";
-                    case "ua" -> "Украина";
-                    case "kz" -> "Казахстан";
-                    case "by" -> "Беларусь";
-                    case "uz" -> "Узбекистан";
-                    case "kg" -> "Кыргызстан";
-                    default -> null;
-                };
-                if (abtCountry != null && user.getPhoneNumber() == null) {
-                    user.setCountry(abtCountry);
-                    userService.save(user);
-                } else if ("other".equals(abtCode) && user.getPhoneNumber() == null) {
-                    session.reset();
-                    session.setState(SessionState.EDIT_COUNTRY);
-                    sendText(user.getTelegramId(), "🌍 <b>Напиши страну, из которой играешь:</b>", backOnlyKeyboard("menu:profile"));
-                    return;
                 }
             }
             sendAboutStep(user);
@@ -3387,20 +3367,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + "Введи число от 10 до 99:",
                         backOnlyKeyboard("profile:edit"));
             }
+            // Кнопка из старых сообщений: страна берётся только из номера телефона и вручную не меняется (откуда берётся, игрокам не объясняем)
             case "edit_country" -> {
-                if (user.getPhoneNumber() != null) {
-                    // Откуда берётся страна, игрокам не объясняем (решение владельца): просто тихо возвращаем в редактор.
-                    answerSilently(callbackQuery.getId());
-                    sendProfileEdit(user);
-                    return;
-                }
-                session.setState(SessionState.EDIT_COUNTRY);
-                String currentCountry = user.getCountry() != null ? user.getCountry() : "не указана";
-                sendText(user.getTelegramId(),
-                        "🌍 <b>Укажи страну</b>\n\n"
-                                + "Текущая: <b>" + escape(currentCountry) + "</b>\n\n"
-                                + "Напиши страну, из которой играешь:",
-                        backOnlyKeyboard("profile:edit"));
+                answerSilently(callbackQuery.getId());
+                sendProfileEdit(user);
             }
             case "edit_platforms" -> sendProfilePlatformEdit(user, session);
             case "edit_genres" -> sendProfileGenreEdit(user, session);
@@ -3518,32 +3488,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 grantAboutRewardIfDone(user);
                 sendProfileEdit(user);
             }
+            // Состояние из старых сессий: ручного ввода страны больше нет
             case EDIT_COUNTRY -> {
-                if (user.getPhoneNumber() != null) {
-                    session.setState(SessionState.NONE);
-                    sendProfileEdit(user);
-                    return;
-                }
-                String newCountry = text.trim();
-                if (newCountry.isBlank()) {
-                    sendText(user.getTelegramId(),
-                            "⚠️ Напишите название страны:",
-                            backOnlyKeyboard("profile:edit"));
-                    return;
-                }
-                // Поле country - обычный varchar(255), а Telegram пропускает до 4096 символов: без предела длинный текст
-                // ронял бы сохранение (DataIntegrityViolation), и игрок не получал бы ответа.
-                if (newCountry.length() > 64) {
-                    sendText(user.getTelegramId(),
-                            "⚠️ Слишком длинное название. Напишите страну короче (до 64 символов):",
-                            backOnlyKeyboard("profile:edit"));
-                    return;
-                }
-                // Сводим известные написания к одному названию («Україна» -> «Украина»), чтобы гео-статистика не раздваивалась.
-                user.setCountry(ru.gamebot.platform.service.CountryNormalizer.canonical(newCountry));
-                userService.save(user);
                 session.setState(SessionState.NONE);
-                grantAboutRewardIfDone(user);
                 sendProfileEdit(user);
             }
             case ADV_INPUT -> {
@@ -7048,8 +6995,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         // Строка лиги и места в недельном рейтинге убрана из профиля (владелец, 10.11.2026): она есть в «Рейтинге».
 
-        boolean profileIncomplete = user.getAge() == null || user.getCountry() == null;
-        String incompleteHint = profileIncomplete ? "\n💡 <i>Заполни профиль полностью — укажи возраст и страну</i>\n" : "";
+        String incompleteHint = user.getAge() == null ? "\n💡 <i>Заполни профиль полностью — укажи возраст</i>\n" : "";
 
         int onboardingLeft = Math.max(0, QuestService.ONBOARDING_QUEST_THRESHOLD - user.getCompletedQuests());
         String onboardingLine = onboardingLeft > 0
@@ -7089,8 +7035,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         String avatarBtn = user.getAvatarFileId() != null ? "📷 Сменить аватар" : "📷 Загрузить аватар";
         List<List<InlineKeyboardButton>> profileRows = new ArrayList<>();
-        // Анкета «Расскажи о себе»: только в профиле, пока нет возраста или (страны и телефона) (владелец 06.11.2026)
-        if (user.getAge() == null || ((user.getCountry() == null || user.getCountry().isBlank()) && user.getPhoneNumber() == null)) {
+        // Анкета «Расскажи о себе»: только в профиле, пока нет возраста
+        if (user.getAge() == null) {
             profileRows.add(List.of(keyboardFactory.callback("🎁 Расскажи о себе (+" + ABOUT_REWARD_EXC + " EXC)", "about:start")));
         }
         addPartnerRow(profileRows, user, "pf");
@@ -7163,12 +7109,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), sb.toString(), backOnlyKeyboard(backCallback));
     }
 
-    /** Кнопка «Изменить страну» - только пока номер не подтверждён; после подтверждения страна задаётся по номеру и в редакторе не показывается. */
-    private List<InlineKeyboardButton> countryEditRow(AppUser user) {
-        if (user.getPhoneNumber() != null) return List.of();
-        return List.of(keyboardFactory.callback("🌍 " + (user.getCountry() != null ? "Изменить страну" : "Указать страну"), "profile:edit_country"));
-    }
-
     private void sendProfileEdit(AppUser user) {
         String nickname = escape(user.getNickname());
         String age = user.getAge() != null ? String.valueOf(user.getAge()) : "не указан";
@@ -7186,7 +7126,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✏️ Изменить никнейм", "profile:nickname")),
                         List.of(keyboardFactory.callback("🎂 " + (user.getAge() != null ? "Изменить возраст" : "Указать возраст"), "profile:edit_age")),
-                        countryEditRow(user),
                         List.of(keyboardFactory.callback("🎮 " + (user.getPlatformsCsv() != null ? "Изменить платформы" : "Указать платформы"), "profile:edit_platforms")),
                         List.of(keyboardFactory.callback("🧩 " + (user.getInterestsCsv() != null ? "Изменить жанры" : "Указать жанры"), "profile:edit_genres")),
                         List.of(keyboardFactory.callback("🏷️ " + (user.getBrawlStarsTag() != null ? "Изменить тег Brawl Stars" : "Привязать тег Brawl Stars"), "profile:brawl_tag")),
@@ -7990,10 +7929,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 AppUser user = userService.findByTelegramId(telegramId).orElse(null);
                 if (user == null || user.isBlocked()) return;
-                boolean incomplete = user.getAge() == null || ((user.getCountry() == null || user.getCountry().isBlank()) && user.getPhoneNumber() == null);
-                if (!incomplete) return;
+                if (user.getAge() != null) return;
                 if (reminder) {
-                    sendText(telegramId, "👋 Помнишь, мы просили ответить на два коротких вопроса? За них <b>+" + ABOUT_REWARD_EXC + " EXC</b>, это одно нажатие.", null);
+                    sendText(telegramId, "👋 Помнишь, мы спрашивали про возраст? За ответ <b>+" + ABOUT_REWARD_EXC + " EXC</b>, это одно нажатие.", null);
                 }
                 sendAboutStep(user, true);
             } catch (Exception e) {
@@ -12942,13 +12880,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendWithdrawalMethodChoice(AppUser user) {
-        boolean noCountry = user.getCountry() == null || user.getCountry().isBlank();
-        boolean noAge = user.getAge() == null;
-        if (noCountry || noAge) {
-            String missing = (noCountry && noAge) ? "страну и возраст" : (noCountry ? "страну" : "возраст");
+        if (user.getAge() == null) {
             sendText(user.getTelegramId(),
-                    "⚠️ <b>Для вывода средств необходимо указать " + missing + ".</b>\n\n"
-                    + "Перейдите в профиль → «✏️ Редактировать профиль» и заполните данные.",
+                    "⚠️ <b>Для вывода нужно указать возраст</b>\n\n"
+                    + "Открой профиль → «✏️ Редактировать профиль» и заполни его.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("👤 Редактировать профиль", "profile:edit")),
                             List.of(keyboardFactory.callback("❌ Отмена", "menu:balance"))
@@ -34320,7 +34255,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ));
     }
 
-    /** Анкета «Расскажи о себе» (06.11.2026): возраст и страна кнопками, +100 EXC один раз за ответ. Страна по телефону (если он есть) определяется отдельно и перезаписывает ответ. */
+    /** Анкета «Расскажи о себе»: только возраст кнопками, EXC один раз за ответ. Страну не спрашиваем: она берётся только из номера телефона (владелец, 01.12.2026). */
     private void sendAboutStep(AppUser user) {
         sendAboutStep(user, false);
     }
@@ -34333,22 +34268,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String laterData = later ? "menu:main" : "menu:profile";
         if (user.getAge() == null) {
             sendText(user.getTelegramId(),
-                    (prompt ? "✅ <b>Первый квест засчитан!</b>\n\n" : "") + "🎁 <b>Расскажи о себе</b>\n\nСколько тебе лет? Это нужно, чтобы показывать подходящие задания.\n\nЗа ответ на оба вопроса: <b>+" + ABOUT_REWARD_EXC + " EXC</b>.",
+                    (prompt ? "✅ <b>Первый квест засчитан!</b>\n\n" : "") + "🎁 <b>Расскажи о себе</b>\n\nСколько тебе лет? Это нужно, чтобы показывать подходящие задания.\n\nЗа ответ: <b>+" + ABOUT_REWARD_EXC + " EXC</b>.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("до 14", "about:age:13"), keyboardFactory.callback("14–15", "about:age:14")),
                             List.of(keyboardFactory.callback("16–17", "about:age:16"), keyboardFactory.callback("18–24", "about:age:18")),
                             List.of(keyboardFactory.callback("25 и старше", "about:age:25")),
-                            List.of(keyboardFactory.callback(laterText, laterData)))));
-            return;
-        }
-        if ((user.getCountry() == null || user.getCountry().isBlank()) && user.getPhoneNumber() == null) {
-            sendText(user.getTelegramId(),
-                    "🌍 <b>Из какой ты страны?</b>",
-                    keyboardFactory.rowsLayout(List.of(
-                            List.of(keyboardFactory.callback("🇷🇺 Россия", "about:c:ru"), keyboardFactory.callback("🇺🇦 Украина", "about:c:ua")),
-                            List.of(keyboardFactory.callback("🇰🇿 Казахстан", "about:c:kz"), keyboardFactory.callback("🇧🇾 Беларусь", "about:c:by")),
-                            List.of(keyboardFactory.callback("🇺🇿 Узбекистан", "about:c:uz"), keyboardFactory.callback("🇰🇬 Кыргызстан", "about:c:kg")),
-                            List.of(keyboardFactory.callback("🌍 Другая страна", "about:c:other")),
                             List.of(keyboardFactory.callback(laterText, laterData)))));
             return;
         }
@@ -34359,13 +34283,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final long ABOUT_REWARD_EXC = 500; // 10.11.2026: было 100, владелец поднял до 500 (без возраста не понять, кому показывать партнёрство)
 
-    /** +ABOUT_REWARD_EXC один раз, когда у игрока заполнены и возраст, и страна (маркер в app_settings, чтобы не начислить дважды). */
+    /** +ABOUT_REWARD_EXC один раз, когда у игрока заполнен возраст (маркер в app_settings, чтобы не начислить дважды). */
     private void grantAboutRewardIfDone(AppUser user) {
-        if (user.getAge() == null || user.getCountry() == null || user.getCountry().isBlank()) return;
+        if (user.getAge() == null) return;
         String key = "about.rewarded." + user.getTelegramId();
         if (appSettingValue(key) != null) return;
         saveAppSetting(key, "1");
-        userService.addReward(user, 0, ABOUT_REWARD_EXC, ru.gamebot.platform.service.ExcTransactionService.BONUS, "Анкета: возраст и страна");
+        userService.addReward(user, 0, ABOUT_REWARD_EXC, ru.gamebot.platform.service.ExcTransactionService.BONUS, "Анкета: возраст");
         sendText(user.getTelegramId(), "🎁 +" + ABOUT_REWARD_EXC + " EXC за ответ. Спасибо!", null);
     }
 
