@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getMySquad, createSquad, joinSquad, leaveSquad, disbandSquad, kickSquadMember, getSquadLeaderboard, getSquadOverallLeaderboard, getSquadCatalog, joinOpenSquad, setSquadRecruitment, getSquadFlagUrl, getSquadView, requestJoinSquad, getSquadRequests, decideSquadRequest } from '../api/client';
 import BackButton from '../components/BackButton';
+import PurchaseSheet from '../components/PurchaseSheet';
+import { LoadFailed } from '../components/Skeleton';
+import { errorText } from '../utils/errorText';
 import './QuestsPage.css';
 import './ShopPage.css';
 import './ReferralsPage.css';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
+const NO_ANSWER = 'Не получили ответ. Обнови экран, прежде чем повторять.';
 
 function SquadFlag({ squadId, hasFlag }) {
   const [url, setUrl] = useState(null);
@@ -68,9 +72,11 @@ function SquadCatalog({ onChanged, hasSquad, onOpen }) {
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   function load(q) {
-    getSquadCatalog(q).then(setEntries).catch(() => setEntries([]));
+    setFailed(false);
+    getSquadCatalog(q).then(setEntries).catch(() => setFailed(true));
   }
 
   // Поиск по названию: небольшая задержка, чтобы не слать запрос на каждую букву.
@@ -101,7 +107,8 @@ function SquadCatalog({ onChanged, hasSquad, onOpen }) {
       <div className="ref-link-label">🔎 Найти отряд</div>
       <input className="quest-text-input" placeholder="Поиск по названию отряда"
         value={query} onChange={e => setQuery(e.target.value)} maxLength={30} />
-      {entries === null ? <p className="shop-desc">Загрузка...</p>
+      {failed ? <LoadFailed text="Список отрядов не загрузился." onRetry={() => load(query.trim() || undefined)} />
+        : entries === null ? <p className="shop-desc">Загрузка...</p>
         : entries.length === 0 ? (
           <p className="shop-desc">{query.trim() ? 'Не найдено.' : 'Отрядов пока нет. Создай свой.'}</p>
         ) : (
@@ -176,35 +183,51 @@ function SquadRequests({ onChanged }) {
 function SquadCard({ squad, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [kickTarget, setKickTarget] = useState(null);
+  const [error, setError] = useState(null);
+  const [asking, setAsking] = useState(null); // 'leave' | 'disband' - окно подтверждения
+  const [copied, setCopied] = useState(false);
+  const left = useRef(false);
   const inviteLink = squad.inviteLink;
 
-  async function handleLeave() {
-    if (!confirm('Покинуть отряд?')) return;
+  // Сбой действия показываем в карточке: раньше кнопка просто ничего не делала
+  async function run(action) {
     setBusy(true);
-    try { await leaveSquad(); onChanged(); } finally { setBusy(false); }
-  }
-
-  async function handleDisband() {
-    if (!confirm('Расформировать отряд? Это действие необратимо.')) return;
-    setBusy(true);
-    try { await disbandSquad(); onChanged(); } finally { setBusy(false); }
-  }
-
-  async function handleKick(memberTelegramId) {
-    setBusy(true);
-    try { await kickSquadMember(memberTelegramId); onChanged(); } finally {
+    setError(null);
+    try {
+      await action();
+      onChanged();
+    } catch (e) {
+      setError(errorText(e, NO_ANSWER));
+    } finally {
       setBusy(false);
-      setKickTarget(null);
     }
   }
 
-  async function handleToggleRecruitment() {
-    setBusy(true);
-    try { await setSquadRecruitment(!squad.openRecruitment); onChanged(); } finally { setBusy(false); }
+  async function handleKick(memberTelegramId) {
+    await run(() => kickSquadMember(memberTelegramId));
+    setKickTarget(null);
+  }
+
+  const handleToggleRecruitment = () => run(() => setSquadRecruitment(!squad.openRecruitment));
+
+  // Выход и расформирование: подтверждаем в своём окне (системные окна в Telegram работают не везде), экран обновляем после его закрытия
+  async function confirmLeave() {
+    await (asking === 'disband' ? disbandSquad() : leaveSquad());
+    left.current = true;
+    return { success: true, message: asking === 'disband' ? 'Отряд расформирован.' : 'Ты больше не в отряде.' };
+  }
+
+  function closeSheet() {
+    setAsking(null);
+    if (left.current) onChanged();
   }
 
   function copyInvite() {
-    navigator.clipboard?.writeText(inviteLink).catch(() => {});
+    const failed = () => setError('Не удалось скопировать. Открой отряд в боте и перешли ссылку оттуда.');
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(inviteLink)
+      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
+      .catch(failed);
   }
 
   const sortedMembers = [...squad.members].sort((a, b) => b.weeklyXp - a.weeklyXp);
@@ -269,19 +292,34 @@ function SquadCard({ squad, onChanged }) {
           <span style={{ flex: 1, fontSize: 12, opacity: 0.7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Код: {squad.inviteCode}
           </span>
-          <button className="quest-btn" style={{ padding: '6px 14px', fontSize: 13 }} onClick={copyInvite}>
-            📋 Скопировать
+          <button className="quest-btn" style={{ width: 'auto', flexShrink: 0, marginTop: 0, padding: '8px 12px', fontSize: 13 }} onClick={copyInvite}>
+            {copied ? '✓ Скопировано' : '📋 Копировать ссылку'}
           </button>
         </div>
         {squad.isCaptain
-          ? <button className="quest-btn quest-btn-secondary" disabled={busy} onClick={handleDisband}>
+          ? <button className="quest-btn quest-btn-secondary" disabled={busy} onClick={() => setAsking('disband')}>
               🔴 Расформировать отряд
             </button>
-          : <button className="quest-btn quest-btn-secondary" disabled={busy} onClick={handleLeave}>
+          : <button className="quest-btn quest-btn-secondary" disabled={busy} onClick={() => setAsking('leave')}>
               🚪 Покинуть отряд
             </button>
         }
+        {error && <div className="quest-message" role="alert">{error}</div>}
       </div>
+      {asking && (
+        <PurchaseSheet
+          title={asking === 'disband' ? 'Расформировать отряд?' : 'Покинуть отряд?'}
+          subtitle={squad.name}
+          buyLabel={asking === 'disband' ? 'Да, расформировать' : 'Да, покинуть'}
+          noAnswerText={NO_ANSWER}
+          onBuy={confirmLeave}
+          onClose={closeSheet}
+        >
+          <p className="sheet-hint">
+            {asking === 'disband' ? 'Все участники будут исключены. Вернуть отряд нельзя.' : 'Вклад в цель недели этого отряда перестанет считаться.'}
+          </p>
+        </PurchaseSheet>
+      )}
     </div>
   );
 }
@@ -489,7 +527,7 @@ export default function SquadsPage() {
       </div>
 
       {tab === 'squad' && (
-        error ? <div className="page-center error-msg">{error}</div>
+        error ? <LoadFailed text={error} onRetry={reload} />
         : squad === undefined ? <div className="page-center">Загрузка...</div>
         : squad ? <SquadCard squad={squad} onChanged={reload} />
         : <NoSquadView onChanged={reload} />

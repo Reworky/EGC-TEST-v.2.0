@@ -16481,7 +16481,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "⚔️ <b>Отряды</b>" + eventBannerLine() + eventSquadPoolLine() + "\n\n"
                             + "Собирайте отряд — от 2 игроков. Каждую неделю топ-отряд делит <b>10 000 EXC</b> между лучшими игроками недели.\n\n"
                             + "<blockquote expandable>Суммарный XP участников — рейтинг вашего отряда, чем больше отряд, тем сильнее конкуренция за призовые места.\n"
-                            + "🎉 Отряд из 3 человек получает разовый бонус каждому участнику, из 5 — ещё один.\n"
+                            + "🎉 Отряд из 3 человек даёт участникам бонус, из 5 — ещё один. Каждый получает такой бонус один раз.\n"
                             + "🎯 А ещё у отряда от 3 человек есть командная цель недели: выполните вместе нужное число квестов — "
                             + "каждый участник с квестом получит <b>+" + ru.gamebot.platform.service.SquadService.GOAL_BONUS_PER_MEMBER + " EXC</b>.\n"
                             + "Нет отряда? Загляните в каталог: в открытые отряды можно вступить в один клик, в закрытые — подать заявку капитану 🔥</blockquote>",
@@ -16616,11 +16616,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String squadMilestoneProgressLine(ru.gamebot.platform.domain.model.Squad squad, int memberCount) {
         if (!squad.isMilestone3Awarded()) {
             int left = 3 - memberCount;
-            return left <= 0 ? "" : "👉 Ещё " + left + " " + pluralPeople(left) + " — и каждый участник получит бонус EXC\n";
+            return left <= 0 ? "" : "👉 Ещё " + left + " " + pluralPeople(left) + " — и бонус EXC получит каждый, кто ещё не получал\n";
         }
         if (!squad.isMilestone5Awarded()) {
             int left = 5 - memberCount;
-            return left <= 0 ? "" : "👉 Ещё " + left + " " + pluralPeople(left) + " до отряда из 5 — новый бонус каждому\n";
+            return left <= 0 ? "" : "👉 Ещё " + left + " " + pluralPeople(left) + " до отряда из 5 — бонус каждому, кто ещё не получал\n";
         }
         return "";
     }
@@ -28850,7 +28850,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.context.event.EventListener
     public void onSquadMilestoneReached(ru.gamebot.platform.event.SquadMilestoneReachedEvent event) {
         String msg = "🎉 <b>В отряде «" + escape(event.getSquad().getName()) + "» уже " + event.getSize() + " " + pluralPeople(event.getSize()) + "</b>\n\n"
-                + "Каждому <b>+" + event.getBonusPerMember() + " EXC</b>.";
+                + "Тебе <b>+" + event.getBonusPerMember() + " EXC</b>.";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("⚔️ Мой отряд", "menu:squads"))
         ));

@@ -382,12 +382,12 @@ export async function getMySquad() {
 }
 
 export async function createSquad(name) {
-  const { data } = await api.post('/api/squads/create', { name });
+  const { data } = await api.post('/api/squads/create', { name }, { skipOfflineDetection: true });
   return data;
 }
 
 export async function joinSquad(code) {
-  const { data } = await api.post('/api/squads/join', { code });
+  const { data } = await api.post('/api/squads/join', { code }, { skipOfflineDetection: true });
   return data;
 }
 
@@ -408,7 +408,7 @@ export async function getSquadView(squadId) {
 }
 
 export async function requestJoinSquad(squadId) {
-  const { data } = await api.post('/api/squads/request', { squadId });
+  const { data } = await api.post('/api/squads/request', { squadId }, { skipOfflineDetection: true });
   return data;
 }
 
@@ -418,30 +418,30 @@ export async function getSquadRequests() {
 }
 
 export async function decideSquadRequest(requestId, accept) {
-  const { data } = await api.post(`/api/squads/requests/${requestId}/${accept ? 'accept' : 'decline'}`);
+  const { data } = await api.post(`/api/squads/requests/${requestId}/${accept ? 'accept' : 'decline'}`, null, { skipOfflineDetection: true });
   return data;
 }
 
 export async function joinOpenSquad(squadId) {
-  const { data } = await api.post('/api/squads/join-open', { squadId });
+  const { data } = await api.post('/api/squads/join-open', { squadId }, { skipOfflineDetection: true });
   return data;
 }
 
 export async function setSquadRecruitment(open) {
-  const { data } = await api.post('/api/squads/recruitment', { open });
+  const { data } = await api.post('/api/squads/recruitment', { open }, { skipOfflineDetection: true });
   return data;
 }
 
 export async function leaveSquad() {
-  await api.post('/api/squads/leave');
+  await api.post('/api/squads/leave', null, { skipOfflineDetection: true });
 }
 
 export async function disbandSquad() {
-  await api.post('/api/squads/disband');
+  await api.post('/api/squads/disband', null, { skipOfflineDetection: true });
 }
 
 export async function kickSquadMember(memberTelegramId) {
-  await api.post(`/api/squads/kick/${memberTelegramId}`);
+  await api.post(`/api/squads/kick/${memberTelegramId}`, null, { skipOfflineDetection: true });
 }
 
 export async function getSquadLeaderboard() {

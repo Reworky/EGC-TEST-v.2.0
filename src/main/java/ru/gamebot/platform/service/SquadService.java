@@ -59,6 +59,7 @@ public class SquadService {
     private final AppUserRepository appUserRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final ExcTransactionService excTx;
+    private final ru.gamebot.platform.domain.repository.ExcTransactionRepository excTransactionRepository;
     private final QuestSubmissionRepository submissionRepository;
     private final SquadJoinRequestRepository joinRequestRepository;
     private final SeasonalEventService seasonalEventService;
@@ -117,16 +118,23 @@ public class SquadService {
         return squadRepository.existsByNameIgnoreCase(name.trim());
     }
 
+    public static final int NAME_MIN_LENGTH = 2;
+    public static final int NAME_MAX_LENGTH = 30;
+
     @Transactional
     public Squad create(AppUser captain, String name) {
         if (captain.getSquadId() != null) {
             throw new IllegalStateException("Вы уже состоите в отряде.");
         }
-        if (isNameTaken(name)) {
+        String trimmed = name == null ? "" : name.trim();
+        if (trimmed.length() < NAME_MIN_LENGTH || trimmed.length() > NAME_MAX_LENGTH) {
+            throw new IllegalArgumentException("Название должно быть от " + NAME_MIN_LENGTH + " до " + NAME_MAX_LENGTH + " символов.");
+        }
+        if (isNameTaken(trimmed)) {
             throw new IllegalArgumentException("Отряд с таким названием уже существует.");
         }
         Squad squad = new Squad();
-        squad.setName(name.trim());
+        squad.setName(trimmed);
         squad.setCaptainTelegramId(captain.getTelegramId());
         squad.setInviteCode(generateInviteCode());
         squad.setStatus("ACTIVE");
@@ -163,8 +171,9 @@ public class SquadService {
         return squad;
     }
 
-    /** Разовый бонус всем текущим участникам, когда отряд ВПЕРВЫЕ достигает 3 или 5 человек (ТЗ
+    /** Разовый бонус участникам, когда отряд ВПЕРВЫЕ достигает 3 или 5 человек (ТЗ
      *  EGC_TZ_otryady, 2026-10-02) - флаги на Squad защищают от повторной выплаты при колебании состава.
+     *  С 01.12.2026 игрок получает бонус за каждый порог один раз за всё время: иначе расформировать отряд и создать новый давало бы его снова.
      *  Проверяет оба порога за один вызов (join() увеличивает размер максимум на 1, но так надёжнее,
      *  если когда-нибудь появится групповое вступление). */
     private void awardSizeMilestoneIfReached(Squad squad) {
@@ -182,10 +191,15 @@ public class SquadService {
     }
 
     private void awardSizeMilestone(Squad squad, int size, long bonusPerMember) {
-        List<AppUser> members = getMembers(squad);
+        // признак «уже получал» берём из истории операций, поэтому он действует и на выплаты, сделанные раньше
+        String reached = "достиг " + size + " человек";
+        List<AppUser> members = getMembers(squad).stream()
+                .filter(m -> !excTransactionRepository.existsByUserAndTypeAndDescriptionEndingWith(m, ExcTransactionService.SQUAD_MILESTONE, reached))
+                .toList();
+        if (members.isEmpty()) return;
         for (AppUser member : members) {
             excTx.creditExc(member, bonusPerMember, ExcTransactionService.SQUAD_MILESTONE,
-                    "Отряд «" + squad.getName() + "» достиг " + size + " человек");
+                    "Отряд «" + squad.getName() + "» " + reached);
         }
         eventPublisher.publishEvent(new SquadMilestoneReachedEvent(this, squad, members, size, bonusPerMember));
     }
@@ -196,7 +210,7 @@ public class SquadService {
      *  бонусные очки к недельному рейтингу и все участники получают уведомление. */
     private void awardReferralSquadBonus(AppUser invitedUser, Squad squad) {
         Long referrerTelegramId = invitedUser.getReferredByTelegramId();
-        if (referrerTelegramId == null) return;
+        if (referrerTelegramId == null || invitedUser.isSquadReferralBonusUsed()) return;
         if (invitedUser.getCreatedAt() == null
                 || invitedUser.getCreatedAt().plusDays(REFERRAL_SQUAD_JOIN_WINDOW_DAYS).isBefore(LocalDateTime.now())) {
             return; // окно "за счёт приглашения" истекло
@@ -205,6 +219,9 @@ public class SquadService {
         if (referrer == null || referrer.getSquadId() == null || !referrer.getSquadId().equals(squad.getId())) {
             return; // вступил не в отряд именно пригласившего
         }
+        // отметку ставим и в переданном объекте: если его сохранят ещё раз, она не пропадёт
+        invitedUser.setSquadReferralBonusUsed(true);
+        appUserRepository.save(invitedUser);
         squad.setWeeklyBonusPoints(squad.getWeeklyBonusPoints() + REFERRAL_SQUAD_BONUS_POINTS);
         squadRepository.save(squad);
         List<AppUser> members = getMembers(squad);
@@ -224,6 +241,9 @@ public class SquadService {
 
     @Transactional
     public Squad joinByInviteCode(AppUser user, String code) {
+        if (code == null || code.isBlank()) {
+            throw new IllegalArgumentException("Введите код отряда.");
+        }
         Squad squad = squadRepository.findByInviteCode(code.trim().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("Отряд с таким кодом не найден."));
         return join(user, squad.getId());

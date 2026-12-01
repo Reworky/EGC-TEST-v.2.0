@@ -17,6 +17,9 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
 
     boolean existsByUserAndDescription(AppUser user, String description);
 
+    /** Получал ли игрок начисление этого типа с таким окончанием описания (разовые награды, например за размер отряда). */
+    boolean existsByUserAndTypeAndDescriptionEndingWith(AppUser user, String type, String suffix);
+
     /** Сколько раз с указанного момента встретилась запись с точно таким описанием (лимит джекпотов рекламного колеса в сутки). */
     long countByDescriptionAndCreatedAtGreaterThanEqual(String description, LocalDateTime since);
 

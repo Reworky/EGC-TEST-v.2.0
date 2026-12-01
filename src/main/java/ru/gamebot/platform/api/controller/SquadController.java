@@ -35,23 +35,25 @@ public class SquadController {
         return ResponseEntity.ok(toDto(squad.get(), user, telegramId));
     }
 
-    @PostMapping("/create")
-    public ResponseEntity<SquadDto> create(@AuthenticationPrincipal Long telegramId,
-                                           @RequestBody CreateRequest body) {
-        AppUser user = getUser(telegramId);
-        if (user.getSquadId() != null) {
-            return ResponseEntity.badRequest().build();
+    /** Отказ по правилам отряда (занято название, отряд заполнен и т.п.) отдаём с причиной: без этого игрок видел только общую ошибку. */
+    private ResponseEntity<?> withReason(java.util.function.Supplier<Object> action) {
+        try {
+            return ResponseEntity.ok(action.get());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
         }
-        Squad squad = squadService.create(user, body.name());
-        return ResponseEntity.ok(toDto(squad, user, telegramId));
+    }
+
+    @PostMapping("/create")
+    public ResponseEntity<?> create(@AuthenticationPrincipal Long telegramId, @RequestBody CreateRequest body) {
+        AppUser user = getUser(telegramId);
+        return withReason(() -> toDto(squadService.create(user, body.name()), user, telegramId));
     }
 
     @PostMapping("/join")
-    public ResponseEntity<SquadDto> join(@AuthenticationPrincipal Long telegramId,
-                                         @RequestBody JoinRequest body) {
+    public ResponseEntity<?> join(@AuthenticationPrincipal Long telegramId, @RequestBody JoinRequest body) {
         AppUser user = getUser(telegramId);
-        Squad squad = squadService.joinByInviteCode(user, body.code());
-        return ResponseEntity.ok(toDto(squad, user, telegramId));
+        return withReason(() -> toDto(squadService.joinByInviteCode(user, body.code()), user, telegramId));
     }
 
     /** Картинка флага отряда (любой активный отряд — флаг показывается в публичных карточках). */
@@ -188,25 +190,22 @@ public class SquadController {
     }
 
     @PostMapping("/leave")
-    public ResponseEntity<Void> leave(@AuthenticationPrincipal Long telegramId) {
+    public ResponseEntity<?> leave(@AuthenticationPrincipal Long telegramId) {
         AppUser user = getUser(telegramId);
-        squadService.leave(user);
-        return ResponseEntity.ok().build();
+        return withReason(() -> { squadService.leave(user); return java.util.Map.of("success", true); });
     }
 
     @PostMapping("/kick/{memberTelegramId}")
-    public ResponseEntity<Void> kick(@AuthenticationPrincipal Long telegramId,
-                                     @PathVariable Long memberTelegramId) {
+    public ResponseEntity<?> kick(@AuthenticationPrincipal Long telegramId,
+                                  @PathVariable Long memberTelegramId) {
         AppUser user = getUser(telegramId);
-        squadService.kick(user, memberTelegramId);
-        return ResponseEntity.ok().build();
+        return withReason(() -> { squadService.kick(user, memberTelegramId); return java.util.Map.of("success", true); });
     }
 
     @PostMapping("/disband")
-    public ResponseEntity<Void> disband(@AuthenticationPrincipal Long telegramId) {
+    public ResponseEntity<?> disband(@AuthenticationPrincipal Long telegramId) {
         AppUser user = getUser(telegramId);
-        squadService.disband(user);
-        return ResponseEntity.ok().build();
+        return withReason(() -> { squadService.disband(user); return java.util.Map.of("success", true); });
     }
 
     @GetMapping("/leaderboard")

@@ -417,6 +417,10 @@ public class AppUser {
     // Squad membership
     private Long squadId;
 
+    /** За этого приглашённого отряду пригласившего уже начислены очки рейтинга: второй раз (выйти и вступить снова) они не начисляются. */
+    @jakarta.persistence.Column(columnDefinition = "boolean default false")
+    private boolean squadReferralBonusUsed;
+
     /** Когда игрок вступил в текущий отряд (null - вступил до 2026-10-17, дата не сохранена, либо не в отряде). Нужна, чтобы сравнивать
      *  активность одного и того же игрока до и после вступления. Выставляется в SquadService при создании/вступлении, сбрасывается при выходе. */
     private java.time.LocalDateTime squadJoinedAt;
