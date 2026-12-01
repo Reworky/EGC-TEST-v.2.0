@@ -16,6 +16,8 @@ import AdBanner from '../components/AdBanner';
 import PayoutFeedCard from '../components/PayoutFeedCard';
 import DailyTasksCard from '../components/DailyTasksCard';
 import { useParticles } from '../components/ParticlesContext';
+import { errorText } from '../utils/errorText';
+import { LoadFailed } from '../components/Skeleton';
 import './QuestsPage.css';
 import './ShopPage.css';
 import './ReferralsPage.css';
@@ -128,6 +130,30 @@ function sponsorUiOn(wallet) {
   return !!wallet && wallet.sponsorBalanceEnabled === true && (wallet.sponsorApi || 0) >= 1;
 }
 
+// Начисление после оплаты Stars приходит на сервер отдельно от ответа Telegram: перепроверяем кошелёк несколько раз.
+async function waitForWallet(isReady) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await new Promise(r => setTimeout(r, 1200));
+    try {
+      invalidateCache('wallet');
+      const fresh = await getWallet();
+      if (isReady(fresh)) return fresh;
+    } catch {
+      // повторим на следующем круге
+    }
+  }
+  return null;
+}
+
+// Сбой до оплаты: у ошибок запроса текст английский, у ошибок Telegram - наш русский.
+function payErrorText(e) {
+  return !e?.isAxiosError && e?.message ? e.message : errorText(e, 'Не получилось открыть оплату. Попробуй ещё раз.');
+}
+
+const BONUS_NO_ANSWER = 'Не получили ответ. Обнови баланс: бонус мог уже начислиться.';
+const CHEST_NO_ANSWER = 'Не получили ответ. Обнови баланс: сундук мог уже открыться.';
+const WITHDRAW_NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои заявки».';
+
 function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWithdraw }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -202,7 +228,10 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         onChanged();
       } else {
         setMessage(res.message);
+        onChanged();
       }
+    } catch (e) {
+      setMessage(errorText(e, BONUS_NO_ANSWER));
     } finally {
       setBusy(false);
     }
@@ -229,15 +258,18 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         return;
       }
       if (status !== 'paid') return;
-      await new Promise(r => setTimeout(r, 1200));
-      invalidateCache('wallet');
-      const fresh = await getWallet();
-      setMessage(`Серия восстановлена!\nСерия: ${fresh.streakDays} дн.`);
-      setMessageOk(true);
-      playParticles?.('streakBonus', 3000);
+      // Сервер восстановил серию, когда сегодняшний бонус уже начислен
+      const fresh = await waitForWallet(f => !f.dailyBonusAvailable);
+      if (fresh) {
+        setMessage(`Серия восстановлена!\nСерия: ${fresh.streakDays} дн.`);
+        setMessageOk(true);
+        playParticles?.('streakBonus', 3000);
+      } else {
+        setMessage('Оплата прошла. Серия восстановится чуть позже, обнови баланс.');
+      }
       onChanged();
     } catch (e) {
-      setMessage(e.message || 'Не удалось открыть оплату.');
+      setMessage(payErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -303,6 +335,8 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         setMessage(res.message);
       }
       onChanged();
+    } catch (e) {
+      setMessage(errorText(e, BONUS_NO_ANSWER));
     } finally {
       setBusy(false);
     }
@@ -324,7 +358,10 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         onChanged();
       } else {
         setChestMessage(res.message);
+        onChanged();
       }
+    } catch (e) {
+      setChestMessage(errorText(e, CHEST_NO_ANSWER));
     } finally {
       setChestBusy(false);
     }
@@ -335,6 +372,9 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
     setRerollMessage(null);
     setRerollMessageOk(false);
     try {
+      // Баланс до оплаты берём свежий: с сохранённым в приз попали бы чужие начисления
+      invalidateCache('wallet');
+      const before = await getWallet().catch(() => wallet);
       const invoice = await getStarsInvoiceLink('CHEST_REROLL');
       if (!invoice.success) {
         setRerollMessage(invoice.message);
@@ -346,22 +386,23 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
         return;
       }
       if (status !== 'paid') return;
-      // Приз начисляется на сервере асинхронно (successful_payment от Telegram) — даём секунду
-      // и сравниваем баланс до/после, чтобы показать реальный результат, как в боте.
-      await new Promise(r => setTimeout(r, 1200));
-      invalidateCache('wallet');
-      const fresh = await getWallet();
-      let msg = '✅ Сундук открыт!';
-      const dCoins = fresh.coins - wallet.coins;
-      const dTickets = fresh.tickets - wallet.tickets;
-      if (dCoins > 0) msg += `\n+${dCoins} EXC`;
-      if (dTickets > 0) msg += `\n+${dTickets} 🎟️`;
-      setRerollMessage(msg);
-      setRerollMessageOk(true);
-      playParticles?.('streakBonus', 3000);
+      // Приз начисляется на сервере асинхронно (successful_payment от Telegram): ждём изменения баланса или билетов
+      const fresh = await waitForWallet(f => f.coins > before.coins || f.tickets > before.tickets);
+      if (fresh) {
+        let msg = '✅ Сундук открыт!';
+        const dCoins = fresh.coins - before.coins;
+        const dTickets = fresh.tickets - before.tickets;
+        if (dCoins > 0) msg += `\n+${dCoins} EXC`;
+        if (dTickets > 0) msg += `\n+${dTickets} 🎟️`;
+        setRerollMessage(msg);
+        setRerollMessageOk(true);
+        playParticles?.('streakBonus', 3000);
+      } else {
+        setRerollMessage('Оплата прошла. Приз начислится чуть позже, обнови баланс.');
+      }
       onChanged();
     } catch (e) {
-      setRerollMessage(e.message || 'Не удалось открыть оплату.');
+      setRerollMessage(payErrorText(e));
     } finally {
       setRerollBusy(false);
     }
@@ -591,7 +632,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
 
       <div className="category-section" style={{ marginTop: 12 }}>
         <div className="ref-link-label" style={{ marginBottom: 10 }}>🎬 Забери халявные EXC</div>
-        <AdRewardCard placement="wallet" />
+        <AdRewardCard placement="wallet" onRewarded={onChanged} />
         <div style={{ marginTop: 12 }}>
           <AdBanner
             img="https://aflink.ru/b/vzfiwgube7e999950e9542f9f2178b/"
@@ -608,29 +649,43 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onSponsorWi
   );
 }
 
+// Поле суммы -> единицы сервера (0 - введено не число): рубли принимаем с запятой или точкой, EXC только целые
+function parseAmount(value, sponsor) {
+  if (sponsor) return rubToUnits(value);
+  const digits = String(value).replace(/\s/g, '');
+  return /^\d+$/.test(digits) ? Number(digits) : 0;
+}
+
 function WithdrawRubForm({ wallet, onDone, sponsor }) {
   const [amount, setAmount] = useState('');
   const [requisites, setRequisites] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const sending = useRef(false);
 
   async function handleSubmit() {
-    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
+    const amt = parseAmount(amount, sponsor);
     if (!amt) {
       setMessage('Введите сумму числом.');
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     try {
       const res = await withdrawRub(amt, requisites, !!sponsor);
-      setMessage(res.message);
       if (res.success) {
         setAmount('');
         setRequisites('');
-        onDone();
+        onDone(res.message);
+      } else {
+        setMessage(res.message);
       }
+    } catch (e) {
+      setMessage(errorText(e, WITHDRAW_NO_ANSWER));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -641,7 +696,7 @@ function WithdrawRubForm({ wallet, onDone, sponsor }) {
       {sponsor ? (
         <p className="shop-desc">💰 Минимум 50 ₽, без лимита. Доступно: {rub(wallet.sponsorCoins)}.</p>
       ) : <p className="shop-desc">Минимум 5 000 EXC. Курс: 1 000 EXC = {+(10 * (wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent) / 100).toFixed(1)} ₽ ({wallet.withdrawalRatioPercent != null ? `курс ${wallet.withdrawalRatioPercent}%` : `фонд ${wallet.healthRatioPercent}%`}). Доступно: {wallet.remainingWithdrawalLimit.toLocaleString()} EXC. {wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 ? `Партнёр: 1 000 EXC = 10 ₽ (курс 100%).` : ''}</p>}
-      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} style={{ marginTop: 16 }} />
+      <input type="text" inputMode={sponsor ? 'decimal' : 'numeric'} className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} style={{ marginTop: 16 }} />
       <input type="text" className="quest-text-input" placeholder="Банк и номер телефона (СБП, любой банк)" value={requisites} onChange={e => setRequisites(e.target.value)} style={{ marginTop: 8 }} />
       <button className="quest-btn" disabled={busy} onClick={handleSubmit} style={{ marginTop: 16 }}>{busy ? 'Секунду...' : 'Отправить заявку'}</button>
       {message && <div className="quest-message">{message}</div>}
@@ -655,37 +710,46 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
   const [quote, setQuote] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const sending = useRef(false);
 
   useEffect(() => {
-    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
-    if (!amt || amt < 1) {
+    const amt = parseAmount(amount, sponsor);
+    if (amt < 1) {
       setQuote(null);
       return;
     }
+    // alive: ответ на прежнюю сумму не должен заменить расчёт для новой
+    let alive = true;
     const timer = setTimeout(() => {
-      getTonQuote(amt, !!sponsor).then(setQuote).catch(() => setQuote(null));
+      getTonQuote(amt, !!sponsor).then(q => { if (alive) setQuote(q); }).catch(() => { if (alive) setQuote(null); });
     }, 400);
-    return () => clearTimeout(timer);
+    return () => { alive = false; clearTimeout(timer); };
   }, [amount, sponsor]);
 
   async function handleSubmit() {
-    const amt = sponsor ? rubToUnits(amount) : parseInt(amount, 10);
+    const amt = parseAmount(amount, sponsor);
     if (!amt) {
       setMessage('Введите сумму числом.');
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     try {
       const res = await withdrawTon(amt, wallet_, !!sponsor);
-      setMessage(res.message);
       if (res.success) {
         setAmount('');
         setWallet('');
         setQuote(null);
-        onDone();
+        onDone(res.message);
+      } else {
+        setMessage(res.message);
       }
+    } catch (e) {
+      setMessage(errorText(e, WITHDRAW_NO_ANSWER));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -696,7 +760,7 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
       <p className="shop-desc">{sponsor
         ? `💰 Минимум 50 ₽, без лимита. Доступно: ${rub(wallet.sponsorCoins)}.`
         : `Минимум 5 000 EXC. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString()} EXC.`}</p>
-      <input type="number" className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} />
+      <input type="text" inputMode={sponsor ? 'decimal' : 'numeric'} className="quest-text-input" placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'} value={amount} onChange={e => setAmount(e.target.value)} />
       {quote && (
         <div className="shop-status" style={{ marginTop: 6 }}>
           ≈ {quote.rubles.toLocaleString()} ₽ → ≈ {quote.tonAmount} GRAM
@@ -783,6 +847,14 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
   const sponsor = canSponsor && source === 'sponsor';
   const sponsorEmpty = uiOn && !canSponsor && source === 'sponsor';
   const [phoneConfirmed, setPhoneConfirmed] = useState(wallet.phoneConfirmed);
+  // Подтверждение заявки держим здесь: после вывода всех рублей форма исчезает вместе со своими сообщениями
+  const [done, setDone] = useState(null);
+  const doneRef = useRef(null);
+  useEffect(() => { if (done) doneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [done]);
+  function handleDone(text) {
+    setDone(text);
+    onChanged();
+  }
 
   if (!phoneConfirmed) {
     return <PhoneGate again={wallet.phoneReconfirm} onConfirmed={() => { setPhoneConfirmed(true); onChanged(); }} />;
@@ -790,6 +862,9 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
 
   return (
     <>
+      {done && (
+        <div ref={doneRef} className="reward-pop" role="status" style={{ margin: '10px 16px 0' }}>✅ {done}</div>
+      )}
       {wallet.sponsoredPrizeRub > 0 && (
         <div style={{ padding: '10px 16px 0' }}>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}>
@@ -802,11 +877,11 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       )}
       {uiOn && (
         <div className="view-toggle" style={{ padding: '10px 16px 0' }}>
-          <button className={`view-tab ${source === 'game' ? 'active' : ''}`} onClick={() => setSource('game')}>🪙 EXC</button>
-          <button className={`view-tab ${source === 'sponsor' ? 'active' : ''}`} onClick={() => setSource('sponsor')}>💰 Рубли</button>
+          <button className={`view-tab ${source === 'game' ? 'active' : ''}`} onClick={() => { setSource('game'); setDone(null); }}>🪙 EXC</button>
+          <button className={`view-tab ${source === 'sponsor' ? 'active' : ''}`} onClick={() => { setSource('sponsor'); setDone(null); }}>💰 Рубли</button>
         </div>
       )}
-      {sponsorEmpty && (
+      {sponsorEmpty && !done && (
         <div style={{ margin: '12px 16px', padding: '14px 16px', borderRadius: 16, textAlign: 'center',
           background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(168,85,247,0.45)' }}>
           <div style={{ fontSize: 14, marginBottom: 6 }}>💰 На балансе пока 0 ₽</div>
@@ -821,8 +896,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
         <button className={`view-tab ${method === 'rub' ? 'active' : ''}`} onClick={() => setMethod('rub')}>💸 Рубли</button>
         <button className={`view-tab ${method === 'ton' ? 'active' : ''}`} onClick={() => setMethod('ton')}>💎 GRAM (TON)</button>
       </div>
-      {method === 'rub' && <WithdrawRubForm wallet={wallet} onDone={onChanged} sponsor={sponsor} />}
-      {method === 'ton' && <WithdrawTonForm wallet={wallet} onDone={onChanged} sponsor={sponsor} />}
+      {method === 'rub' && <WithdrawRubForm wallet={wallet} onDone={handleDone} sponsor={sponsor} />}
+      {method === 'ton' && <WithdrawTonForm wallet={wallet} onDone={handleDone} sponsor={sponsor} />}
       </>)}
       <PayoutFeedCard />
     </>
@@ -833,6 +908,7 @@ function MyWithdrawalsView({ onWalletChanged }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [cancelError, setCancelError] = useState(null); // { id, text }
 
   function reload() {
     setError(null);
@@ -843,16 +919,21 @@ function MyWithdrawalsView({ onWalletChanged }) {
 
   async function handleCancel(id) {
     setBusyId(id);
+    setCancelError(null);
     try {
-      await cancelReward(id);
+      const res = await cancelReward(id);
+      if (!res.success) setCancelError({ id, text: res.message });
+      // Статус мог измениться и при отказе (заявку уже взяли в работу)
       reload();
       onWalletChanged?.();
+    } catch (e) {
+      setCancelError({ id, text: errorText(e, 'Не получили ответ. Обнови список, прежде чем повторять.') });
     } finally {
       setBusyId(null);
     }
   }
 
-  if (error) return <div className="page-center error-msg">{error}</div>;
+  if (error) return <LoadFailed text={error} onRetry={reload} />;
   if (items === null) return <div className="page-center">Загрузка...</div>;
   if (items.length === 0) return <div className="page-center">📭 У вас ещё нет заявок на вывод EXC.</div>;
 
@@ -876,6 +957,7 @@ function MyWithdrawalsView({ onWalletChanged }) {
               {busyId === r.id ? 'Секунду...' : 'Отменить заявку'}
             </button>
           )}
+          {cancelError?.id === r.id && <div className="quest-message">{cancelError.text}</div>}
         </div>
       ))}
     </div>
@@ -892,13 +974,16 @@ export default function WalletPage() {
   const highlightChest = searchParams.get('section') === 'chest';
 
   function reload() {
-    getWallet().then(setWallet).catch(() => setError('Не удалось загрузить кошелёк. Попробуйте ещё раз.'));
+    getWallet()
+      .then(w => { setWallet(w); setError(null); })
+      .catch(() => setError(true));
   }
 
   // Ручное обновление: в отличие от reload() не прячет страницу при сбое, а отдаёт ошибку кнопке.
   async function refresh() {
     invalidateCache('wallet');
     setWallet(await getWallet());
+    setError(null);
   }
 
   function switchTab(newView) {
@@ -921,10 +1006,12 @@ export default function WalletPage() {
         <button className={`view-tab ${view === 'mine' ? 'active' : ''}`} onClick={() => switchTab('mine')}>Мои заявки</button>
       </div>
 
-      {error && <div className="page-center error-msg">{error}</div>}
+      {error && view !== 'mine' && (
+        <LoadFailed text={wallet ? 'Не удалось обновить баланс.' : 'Не удалось загрузить кошелёк.'} onRetry={reload} />
+      )}
       {!error && view !== 'mine' && wallet === null && <div className="page-center">Загрузка...</div>}
-      {!error && view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} highlightChest={highlightChest} onSponsorWithdraw={() => { setSponsorFirst(true); switchTab('withdraw'); }} />}
-      {!error && view === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
+      {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} highlightChest={highlightChest} onSponsorWithdraw={() => { setSponsorFirst(true); switchTab('withdraw'); }} />}
+      {view === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
       {view === 'mine' && <MyWithdrawalsView onWalletChanged={reload} />}
     </div>
   );

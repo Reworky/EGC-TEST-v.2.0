@@ -1059,6 +1059,10 @@ public class UserService {
         if (!isChestAvailable(user)) {
             return null;
         }
+        // Атомарный замок на сегодня (как у ежедневного бонуса): два параллельных запроса не должны оба получить приз
+        if (appUserRepository.claimChestDay(user.getId(), LocalDate.now()) == 0) {
+            return null;
+        }
         // Подписчикам EGC Pass бесплатный сундук дня сразу крутится по улучшенному пулу (2026-09-15) —
         // один из перков пакета: не нужно отдельно платить 15⭐ за реролл каждый день.
         ChestResult result = isEgcPassActive(user) ? rollAndApplyPremiumChestPrize(user) : rollAndApplyChestPrize(user);

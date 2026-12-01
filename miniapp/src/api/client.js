@@ -306,13 +306,13 @@ export async function getWallet() {
 
 // reset=true — «Начать заново» после предложения восстановить прерванную серию (как streak:reset в боте).
 export async function claimDailyBonus(reset = false) {
-  const { data } = await api.post('/api/wallet/daily-bonus', null, { params: reset ? { reset: true } : undefined });
+  const { data } = await api.post('/api/wallet/daily-bonus', null, { params: reset ? { reset: true } : undefined, skipOfflineDetection: true });
   invalidateCache('wallet');
   return data;
 }
 
 export async function openChest() {
-  const { data } = await api.post('/api/wallet/chest');
+  const { data } = await api.post('/api/wallet/chest', null, { skipOfflineDetection: true });
   invalidateCache('wallet');
   return data;
 }
@@ -323,20 +323,20 @@ export async function getTonQuote(amount, sponsor = false) {
 }
 
 export async function withdrawRub(amount, requisites, sponsor = false) {
-  const { data } = await api.post('/api/wallet/withdraw/rub', { amount, requisites, sponsor });
+  const { data } = await api.post('/api/wallet/withdraw/rub', { amount, requisites, sponsor }, { skipOfflineDetection: true });
   invalidateCache('wallet', 'profile');
   return data;
 }
 
 export async function withdrawTon(amount, walletAddress, sponsor = false) {
-  const { data } = await api.post('/api/wallet/withdraw/ton', { amount, walletAddress, sponsor });
+  const { data } = await api.post('/api/wallet/withdraw/ton', { amount, walletAddress, sponsor }, { skipOfflineDetection: true });
   invalidateCache('wallet', 'profile');
   return data;
 }
 
 // Номер вручную не отправляем (08.11.2026): сервер только проверяет, дошёл ли контакт до бота из Telegram (requestContact).
 export async function confirmPhone() {
-  const { data } = await api.post('/api/wallet/phone', {});
+  const { data } = await api.post('/api/wallet/phone', {}, { skipOfflineDetection: true });
   invalidateCache('wallet');
   return data;
 }
@@ -360,13 +360,13 @@ export async function getAdStatus(source) {
 // purpose='WHEEL' — награда за показ станет спином рекламного колеса (вместо 30 EXC); purpose='STREAK' — право восстановить
 // прерванную серию; placement ('quests' | 'wallet') — место показа для статистики
 export async function requestAdWatch(source, purpose, placement) {
-  const { data } = await api.post('/api/ads/watch', null, { params: { source, ...(purpose ? { purpose } : {}), ...(placement ? { placement } : {}) } });
+  const { data } = await api.post('/api/ads/watch', null, { params: { source, ...(purpose ? { purpose } : {}), ...(placement ? { placement } : {}) }, skipOfflineDetection: true });
   return data;
 }
 
 // Забрать восстановление серии после просмотра рекламы: пока AdsGram не подтвердил просмотр, success=false (повторить через пару секунд)
 export async function restoreStreakByAd() {
-  const { data } = await api.post('/api/wallet/streak/restore-ad');
+  const { data } = await api.post('/api/wallet/streak/restore-ad', null, { skipOfflineDetection: true });
   invalidateCache('wallet');
   return data;
 }
@@ -476,7 +476,7 @@ export async function spinAdWheel() {
 }
 
 export async function getStarsInvoiceLink(itemType) {
-  const { data } = await api.post(`/api/stars/invoice/${itemType}`);
+  const { data } = await api.post(`/api/stars/invoice/${itemType}`, null, { skipOfflineDetection: true });
   return data;
 }
 
