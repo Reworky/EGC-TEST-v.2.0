@@ -407,7 +407,7 @@ public class WalletController {
             }
             if (amount > user.getSponsorCoins()) {
                 return ShopActionResponseDto.builder().success(false)
-                        .message("Не хватает рублей. На балансе: " + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + ".").build();
+                        .message("Недостаточно баланса.").build();
             }
             return null; // лимитов нет
         }

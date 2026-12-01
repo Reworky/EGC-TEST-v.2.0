@@ -978,7 +978,7 @@ public class RewardService {
 
         if (fromSponsor) {
             if (excAmount > lockedUser.getSponsorCoins()) {
-                throw new IllegalArgumentException("Не хватает рублей. На балансе: " + RubleText.rub(lockedUser.getSponsorCoins()) + ".");
+                throw new IllegalArgumentException("Недостаточно баланса.");
             }
         } else {
             long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
@@ -1075,7 +1075,7 @@ public class RewardService {
 
         if (fromSponsor) {
             if (excAmount > lockedUser.getSponsorCoins()) {
-                throw new IllegalArgumentException("Не хватает рублей. На балансе: " + RubleText.rub(lockedUser.getSponsorCoins()) + ".");
+                throw new IllegalArgumentException("Недостаточно баланса.");
             }
         } else {
             long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
@@ -1117,69 +1117,6 @@ public class RewardService {
         request.setRewardItem(saved);
         request.setStatus(RewardRequestStatus.PENDING);
         request.setPayoutDetails(payoutDetails);
-        request.setCreatedAt(LocalDateTime.now());
-        request.setDisplayId(rewardRequestRepository.findMaxWithdrawalDisplayId() + 1);
-        request.setFixedRubValue(rubles);
-        request.setPaidPriceCoins(excAmount);
-        applyBonusFields(request, bonus);
-        return rewardRequestRepository.save(request);
-    }
-
-    /** Общий вывод (владелец, 01.12.2026): одна заявка с двух балансов. Сначала рубли (sponsorUnits, целые рубли: кратно 100), остаток - EXC (excAmount по курсу = excRubles).
-     *  tonWallet != null - вывод в TON, иначе payoutDetails - банк и номер для СБП. Лимит, порог и «курс дня» действуют только на часть в EXC.
-     *  Минимум: 50 ₽ в сумме или 5 000 EXC. Заявки с одного баланса идут прежними методами. */
-    @Transactional
-    public RewardRequest createCombinedWithdrawal(AppUser user, long sponsorUnits, long excAmount, long excRubles, String payoutDetails, String tonWallet) {
-        if (sponsorUnits <= 0 || sponsorUnits % 100 != 0 || excAmount <= 0 || excRubles <= 0) {
-            throw new IllegalArgumentException("Не получилось посчитать сумму. Начните вывод заново.");
-        }
-        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
-        checkWithdrawalAllowed(lockedUser);
-        long sponsorRubles = sponsorUnits / 100;
-        if (excAmount < MIN_WITHDRAWAL_EXC && sponsorRubles + excRubles < 50) {
-            throw new IllegalArgumentException("Минимум для вывода: 50 ₽ или 5 000 EXC.");
-        }
-        if (hasWithdrawalTodayOrPending(lockedUser)) {
-            throw new IllegalArgumentException("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
-        }
-        checkDestinationNotShared(lockedUser, tonWallet != null ? "TON:" + tonWallet : payoutDetails);
-        if (sponsorUnits > lockedUser.getSponsorCoins()) {
-            throw new IllegalArgumentException("Не хватает рублей. На балансе: " + RubleText.rub(lockedUser.getSponsorCoins()) + ".");
-        }
-        long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
-        if (excAmount > remaining) {
-            throw new IllegalArgumentException("Превышен месячный лимит вывода. Доступно ещё: " + remaining + " EXC.");
-        }
-        if (excAmount > lockedUser.getCoins()) {
-            throw new IllegalArgumentException("Недостаточно EXC. Ваш баланс: " + lockedUser.getCoins() + " EXC.");
-        }
-
-        BonusCourseService.Applied bonus = bonusCourseService.applyToWithdrawal(lockedUser, excRubles);
-        long rubles = sponsorRubles + excRubles + (bonus == null ? 0 : bonus.bonusRub());
-        String amountPart = excAmount + " EXC + " + sponsorRubles + " ₽";
-
-        RewardItem withdrawItem = new RewardItem();
-        // итоговая сумма стоит после последней стрелки: по ней считают выплату из фонда и аналитику
-        withdrawItem.setTitle("Вывод " + amountPart + " → " + rubles + " ₽" + (tonWallet != null ? " (GRAM/TON)" : ""));
-        withdrawItem.setDescription(tonWallet != null ? "Заявка на вывод в GRAM (TON) · Кошелёк: " + tonWallet : "Заявка на вывод средств");
-        withdrawItem.setCategory("Вывод");
-        withdrawItem.setPriceCoins(excAmount);
-        withdrawItem.setActive(false);
-        withdrawItem.setCreatedAt(LocalDateTime.now());
-        RewardItem saved = rewardItemRepository.save(withdrawItem);
-
-        sinkShopService.recordWithdrawal(lockedUser, excAmount);
-        excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод → " + rubles + " ₽");
-        excTx.creditSponsor(lockedUser, -sponsorUnits, ExcTransactionService.WITHDRAWAL, "Вывод рублей → " + rubles + " ₽");
-
-        RewardRequest request = new RewardRequest();
-        request.setFromSponsor(false);
-        request.setSponsorPart(sponsorUnits);
-        request.setUser(lockedUser);
-        request.setRewardItem(saved);
-        request.setStatus(RewardRequestStatus.PENDING);
-        request.setPayoutDetails(tonWallet != null ? "TON:" + tonWallet + ":rubles=" + rubles : payoutDetails);
         request.setCreatedAt(LocalDateTime.now());
         request.setDisplayId(rewardRequestRepository.findMaxWithdrawalDisplayId() + 1);
         request.setFixedRubValue(rubles);

@@ -78,8 +78,8 @@ public class RewardRequest {
     @Column(columnDefinition = "boolean default false")
     private boolean fromSponsor;
 
-    /** Смешанный вывод (01.12.2026): сколько списано с рублёвого (спонсорского) баланса, 100 = 1 ₽. Тогда fromSponsor=false, а paidPriceCoins - только часть в EXC:
-     *  лимиты, порог 10 000 и возврат EXC считают ровно эту часть. 0 - заявка с одного баланса. */
+    /** Рублёвая часть смешанного вывода (100 = 1 ₽). Общий вывод убран в тот же день (владелец, 01.12.2026): новые заявки поле не заполняют,
+     *  оно и возврат этой части при отмене и отклонении оставлены для смешанных заявок, созданных во время проверки. */
     @Column(columnDefinition = "bigint default 0")
     private long sponsorPart;
 }
