@@ -2148,6 +2148,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (confirmSpId != null) sendRewardCard(user, confirmSpId, "⚠️ Оформите заявку заново.");
                 return;
             }
+            RewardItem spItem = rewardService.getRewardItem(confirmSpId);
+            if ("telegram_stars".equals(spItem.getPurchaseGroup()) && user.getSponsorCoins() < rewardService.sponsorPriceFor(user, spItem)) {
+                sendText(user.getTelegramId(), "⚠️ <b>Не хватает EXCASH</b>\n\nНужно: " + fmtExc(rewardService.sponsorPriceFor(user, spItem)) + "\nНа балансе: " + fmtExc(user.getSponsorCoins())
+                        + "\n\nМожно выбрать другой баланс кнопкой выше.", null);
+                return;
+            }
             session.getData().remove("confirmRewardId");
             session.getData().remove("confirmRewardData");
             completePurchase(callbackQuery, user, rewardService.getRewardItem(confirmSpId), savedSpData == null || savedSpData.isBlank() ? null : savedSpData, true);
@@ -2160,6 +2166,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String savedData = session.getData().get("confirmRewardData");
             if (confirmId == null || savedId == null || !savedId.equals(String.valueOf(confirmId))) {
                 if (confirmId != null) sendRewardCard(user, confirmId, "⚠️ Оформите заявку заново.");
+                return;
+            }
+            RewardItem excItem = rewardService.getRewardItem(confirmId);
+            if ("telegram_stars".equals(excItem.getPurchaseGroup()) && user.getCoins() < healthRatioService.effectivePriceFor(user, excItem)) {
+                sendText(user.getTelegramId(), "⚠️ <b>Не хватает EXC</b>\n\nНужно: " + fmtExc(healthRatioService.effectivePriceFor(user, excItem)) + "\nНа балансе: " + fmtExc(user.getCoins())
+                        + "\n\nМожно выбрать другой баланс кнопкой выше.", null);
                 return;
             }
             session.getData().remove("confirmRewardId");
@@ -2367,7 +2379,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 AnswerCallbackQuery pickAlert = new AnswerCallbackQuery();
                 pickAlert.setCallbackQueryId(callbackQuery.getId());
                 pickAlert.setShowAlert(true);
-                pickAlert.setText("Вы партнёр: для вас эта позиция дешевле. Нажмите «⬅️ Мои цены», чтобы выбрать её по вашей цене.");
+                pickAlert.setText("Вы партнёр: для вас эта позиция дешевле. Нажмите «⬅️ К выбору звёзд», чтобы выбрать её по вашей цене.");
                 try { execute(pickAlert); } catch (TelegramApiException e) { log.warn("Failed to answer stars pick alert", e); }
             }
             return;
@@ -12882,7 +12894,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 "💎 <b>Вывод EXCASH</b>\n\n"
                         + "Доступно: <b>" + fmtExc(bal) + " EXCASH</b> (≈ " + fmtExc(Math.round(bal / 100.0)) + " ₽)\n"
                         + "Курс 100%, лимитов нет. Минимум " + fmtExc(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + ".\n\n"
-                        + "Звёзды и другие награды — в магазине наград: при оформлении выберите «💎 За EXCASH».\n\n"
+                        + "Звёзды и другие награды — в магазине наград: перед заявкой выбери оплату EXCASH.\n\n"
                         + "Куда выводим?",
                 keyboardFactory.rowsLayout(rows));
     }
@@ -15040,11 +15052,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String groupLabel = groupItemLabel(items.get(0).getTitle());
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (RewardItem item : items) {
-            long price = healthRatioService.effectivePriceFor(user, item);
             String icon = "🎁"; // замки в меню убраны (23.11.2026): причину закрытой покупки называем в момент попытки (showShopRequirementsIfBlocked)
             // Extract denomination part: everything after last space-dash-space
             String denom = item.getTitle().replaceAll(".*- ", "");
-            rows.add(List.of(keyboardFactory.callback(icon + " " + denom + " — " + price + " EXC", "shop:view:" + item.getId())));
+            rows.add(List.of(keyboardFactory.callback(icon + " " + denom, "shop:view:" + item.getId())));
         }
         // Игры с донат-каталогом открывают этот пикер номиналов ИЗ экрана выбора способа оплаты (см.
         // sendGroupPicker) — "Назад" должен вернуть туда, а не сразу в общий Магазин наград.
@@ -15394,14 +15405,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String status = shopLimitService.getItemStatus(user, item);
             String icon = status.startsWith("🔒") ? "🔒" : status.startsWith("⏳") ? "⏳" : "🎁";
             // свои цены - кнопка ведёт в карточку позиции; цены другого уровня - кнопка с подсказкой (stars:pick), как выбрать позицию по этой цене
-            rows.add(List.of(keyboardFactory.callback(icon + " " + denom + " — " + fmtExc(price) + " EXC",
+            rows.add(List.of(keyboardFactory.callback(icon + " " + denom + (showOther ? " — " + fmtExc(price) + " EXC" : ""),
                     showOther ? "stars:pick:" + item.getId() + ":" + (viewPartner ? "p" : "n") : "shop:view:" + item.getId())));
         }
         String header;
         if (!showOther) {
-            header = partner
-                    ? "⭐ <b>Вывод в звёздах</b>\n\nВаши цены партнёра\n\n"
-                    : "⭐ <b>Вывод в звёздах</b>\n\nВаши цены (без партнёра)\n\n";
+            header = "⭐ <b>Вывод в звёздах</b>\n\n";
         } else {
             header = viewPartner
                     ? "⭐ <b>Вывод в звёздах</b>\n\nЦены партнёра\n\n"
@@ -15418,7 +15427,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             footer = viewPartner ? "Это цены игроков с картой банка-партнёра.\n\nВыберите номинал👇" : "Это цены игроков без партнёрства.\n\nВыберите номинал👇";
         }
-        rows.add(List.of(keyboardFactory.callback(showOther ? "⬅️ Мои цены" : (partner ? "Цены без партнёра" : "Цены партнёра"),
+        rows.add(List.of(keyboardFactory.callback(showOther ? "⬅️ К выбору звёзд" : (partner ? "Цены без партнёра" : "Цены партнёра"),
                 showOther ? "stars:tier:mine" : "stars:tier:other")));
         if (showOther && viewPartner) {
             Quest cardQuest = cardOfferQuestFor(user);
@@ -15920,10 +15929,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean instant = reward.getAvatarFrameColor() != null;
         // Спонсорский баланс (18.11.2026): если хватает токенов, предлагаем выбор, чем платить (цена - обычная цена магазина, звёзды - цена партнёра)
         long sponsorPrice = sponsorPayAvailable(user, reward) ? rewardService.sponsorPriceFor(user, reward) : 0;
-        boolean sponsorChoice = sponsorPrice > 0 && user.getSponsorCoins() >= sponsorPrice;
+        // Звёзды (владелец, 01.12.2026): если на EXCASH хоть что-то есть, всегда спрашиваем, с какого баланса списать; остальные товары - только когда EXCASH хватает
+        boolean starsBalanceAsk = sponsorPrice > 0 && "telegram_stars".equals(reward.getPurchaseGroup());
+        boolean sponsorChoice = sponsorPrice > 0 && (starsBalanceAsk || user.getSponsorCoins() >= sponsorPrice);
         boolean autoCaseConfirm = autoIssuedCase(reward); // кейс CS2 уйдёт автовыдачей: предупреждаем про 5 минут на приём обмена
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (sponsorChoice) {
+        if (starsBalanceAsk) {
+            rows.add(List.of(keyboardFactory.callback("🪙 Списать EXC", "shop:confirm:" + reward.getId())));
+            rows.add(List.of(keyboardFactory.callback("💎 Списать EXCASH", "shop:confirmsp:" + reward.getId())));
+        } else if (sponsorChoice) {
             rows.add(List.of(
                     keyboardFactory.callback("🪙 За EXC: " + fmtExc(price), "shop:confirm:" + reward.getId()),
                     keyboardFactory.callback("💎 За EXCASH: " + fmtExc(sponsorPrice), "shop:confirmsp:" + reward.getId())));
@@ -15957,6 +15971,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 : instant
                                 ? "После нажатия «Купить» EXC спишутся, и покупка применится сразу."
                                 : "После нажатия «Оформить заявку» EXC спишутся и заявка уйдёт модератору. Выдача вручную, мы пришлём уведомление.");
+        if (starsBalanceAsk) {
+            confirmText = "📝 <b>Проверь заявку</b>\n\n"
+                    + "🎁 " + escape(reward.getTitle()) + "\n"
+                    + (data != null && !data.isBlank() ? "📋 Ник получателя: <code>" + escape(data) + "</code>\n" : "")
+                    + "\n💳 <b>С какого баланса списать?</b>\n\n"
+                    + "🪙 <b>EXC</b>\nНужно: " + fmtExc(price) + " · на балансе: " + fmtExc(user.getCoins()) + "\n\n"
+                    + "💎 <b>EXCASH</b>\nНужно: " + fmtExc(sponsorPrice) + " · на балансе: " + fmtExc(user.getSponsorCoins()) + "\n\n"
+                    + "После выбора оплата спишется, и заявка уйдёт модератору.";
+        }
         // Кейс, капсула и скин CS2: тот же пост с картинкой покупаемого предмета (28.11.2026, владелец)
         String image = cs2ItemImage(reward);
         if (image != null && getClass().getResource("/" + image) != null) {
