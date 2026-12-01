@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
+import { errorText } from '../utils/errorText';
 import './QuestsPage.css';
 import './ShopPage.css';
 
@@ -45,7 +46,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
         setMessage('Платёж не прошёл. Попробуйте ещё раз.');
       }
     } catch (e) {
-      setMessage(e.message || 'Не удалось оформить заказ.');
+      setMessage(e.response || e.request ? errorText(e) : e.message);
     } finally {
       setBusy(false);
     }
@@ -70,7 +71,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
         onDone?.();
       }
     } catch (e) {
-      setMessage(e.message || 'Не удалось оформить заказ.');
+      setMessage(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -92,12 +93,12 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
                 Оплатить {pkg.starsPrice.toLocaleString('ru-RU')} ⭐
               </button>
               {discount > 0 && (
-                <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={openInBot}>
+                <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} onClick={openInBot}>
                   Со скидкой {discount}% за EXC (в боте)
                 </button>
               )}
               {excItem && !excConfirm && (
-                <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy}
+                <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} disabled={busy}
                   onClick={() => { setExcConfirm(true); setMessage(null); }}>
                   Оплатить {excItem.effectivePrice.toLocaleString('ru-RU')} EXC
                 </button>
@@ -107,7 +108,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
                   {excItem.statusNote && <p className="shop-desc">{excItem.statusNote}</p>}
                   {excItem.userDataPrompt && (
                     <>
-                      <div className="quest-section-title">{excItem.userDataPrompt}</div>
+                      <p className="sheet-hint">{excItem.userDataPrompt}</p>
                       <input type="text" className="quest-text-input" value={userData}
                         onChange={e => setUserData(e.target.value)} placeholder="Введите данные" />
                     </>
@@ -116,13 +117,13 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, expanded, onToggle, onD
                     {busy ? 'Секунду...' : excItem.locked ? 'Недоступно' : `Подтвердить: ${excItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
                   </button>
                   {excItem.sponsorPrice > 0 && (
-                    <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={() => buyExc(true)}>
+                    <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} disabled={busy} onClick={() => buyExc(true)}>
                       Подтвердить: {excItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH
                     </button>
                   )}
                 </div>
               )}
-              <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} onClick={openInBot}>
+              <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} onClick={openInBot}>
                 Рублями: написать менеджеру (в боте)
               </button>
             </>

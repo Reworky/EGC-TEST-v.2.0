@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
+import PurchaseSheet from '../components/PurchaseSheet';
+import { useTelegramBack } from '../hooks/useTelegramBack';
+import { errorText } from '../utils/errorText';
 import DonateView from './DonateView';
 import './QuestsPage.css';
 import PassUpsell from '../components/PassUpsell';
@@ -85,46 +88,16 @@ const STATUS_COLORS = {
 };
 
 function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame }) {
-  const [userData, setUserData] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
-
   const frameKey = item.avatarFrameImage;
   const isFrame = !!frameKey;
   const isOwned = isFrame && ownedFrames?.includes(frameKey);
   const isActive = isFrame && activeFrame === frameKey;
+  const price = `${item.effectivePrice.toLocaleString('ru-RU')} EXC`;
 
-  async function handleBuy(sponsor = false) {
-    if (item.userDataPrompt && !userData.trim()) {
-      setMessage('Заполните поле выше.');
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await purchaseItem(item.id, userData.trim() || null, sponsor === true);
-      setMessage(res.message);
-      if (res.success) {
-        setUserData('');
-        onPurchased();
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleEquip() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      await equipFrame(frameKey);
-      setMessage('✅ Рамка надета!');
-      onPurchased();
-    } catch {
-      setMessage('Ошибка. Попробуйте ещё раз.');
-    } finally {
-      setBusy(false);
-    }
+  async function equip() {
+    await equipFrame(frameKey);
+    onPurchased();
+    return { success: true, message: 'Рамка надета!' };
   }
 
   return (
@@ -133,58 +106,78 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
         <div className="shop-title">{item.title}</div>
         {isOwned
           ? <div className="shop-price" style={{ color: isActive ? '#22c55e' : '#a855f7' }}>{isActive ? '✓ Надета' : 'В коллекции'}</div>
-          : <div className="shop-price">{item.effectivePrice.toLocaleString()} EXC</div>
+          : <div className="shop-price">{price}</div>
         }
       </div>
       {!isOwned && item.sponsorPrice > 0 && (
-        <div className="shop-status" style={{ color: '#c4b5fd' }}>💎 Или за EXCASH: {item.sponsorPrice.toLocaleString()}</div>
+        <div className="shop-status" style={{ color: '#c4b5fd' }}>💎 Или за EXCASH: {item.sponsorPrice.toLocaleString('ru-RU')}</div>
       )}
       {item.statusNote && <div className="shop-status">{item.statusNote}</div>}
       {expanded && (
-        <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          <p className="shop-desc">{item.description}</p>
-          {!isOwned && item.userDataPrompt && (
-            <>
-              <div className="quest-section-title">{item.userDataPrompt}</div>
-              <input
-                type="text"
-                className="quest-text-input"
-                value={userData}
-                onChange={e => setUserData(e.target.value)}
-                placeholder="Введите данные"
-              />
-            </>
-          )}
-          {isOwned ? (
-            <button className="quest-btn" disabled={busy || isActive} onClick={handleEquip}
-              style={isActive ? { opacity: 0.5 } : {}}>
-              {busy ? 'Секунду...' : isActive ? 'Уже надета' : 'Надеть'}
-            </button>
-          ) : (
-            item.sponsorPrice > 0 ? (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="quest-btn" style={{ flex: 1 }} disabled={busy || item.locked} onClick={() => handleBuy(false)}>
-                  {busy ? 'Секунду...' : item.locked ? 'Недоступно' : `Купить за ${item.effectivePrice.toLocaleString()} EXC`}
-                </button>
-                <button className="quest-btn quest-btn-secondary" style={{ flex: 1 }} disabled={busy} onClick={() => handleBuy(true)}>
-                  {busy ? 'Секунду...' : `Купить за ${item.sponsorPrice.toLocaleString()} EXCASH`}
-                </button>
-              </div>
-            ) : (
-              <button className="quest-btn" disabled={busy || item.locked} onClick={() => handleBuy(false)}>
-                {busy ? 'Секунду...' : item.locked ? 'Недоступно' : 'Купить'}
-              </button>
-            )
-          )}
-          {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
-        </div>
+        <PurchaseSheet
+          title={item.title}
+          subtitle={item.description}
+          priceText={isOwned ? null : price}
+          input={!isOwned && item.userDataPrompt ? { label: 'Данные для выдачи', hint: item.userDataPrompt } : null}
+          sponsorPrice={isOwned ? 0 : item.sponsorPrice}
+          buyLabel={isOwned ? 'Надеть' : `Купить за ${price}`}
+          disabledLabel={isActive ? 'Уже надета' : !isOwned && item.locked ? 'Недоступно' : null}
+          note={item.statusNote}
+          onBuy={isOwned ? equip : async (userData, sponsor) => {
+            const res = await purchaseItem(item.id, userData, sponsor);
+            if (res.success) onPurchased();
+            return res;
+          }}
+          onClose={() => onToggle(item.id)}
+        />
       )}
     </div>
   );
 }
 
+// Предметы CS2 (кейсы и скины): одно поле и одно предупреждение
+const tradeUrlInput = lastTradeUrl => ({
+  label: 'Ссылка обмена Steam (Trade URL)',
+  type: 'url',
+  initial: lastTradeUrl || '',
+  placeholder: 'https://steamcommunity.com/tradeoffer/new/?partner=…',
+  emptyMessage: 'Вставь ссылку обмена Steam.',
+  hint: 'Steam → Инвентарь → Предложения обмена. Нужны открытые профиль и инвентарь, мобильный аутентификатор, обмен без ограничений.',
+});
+
+const TRADE_WARNING = (
+  <div className="cs2-warning">
+    <b>⚠️ Прими обмен за 5 минут и не отменяй.</b><br />
+    Иначе кейсы, скины и капсулы закроются на 30 дней, возможны ограничения Steam и маркетплейса.<br />
+    Отменишь принятый: EXC не вернутся, Steam на 30 дней закроет обмены и отменит обмены за 7 дней.
+  </div>
+);
+
+function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, lastTradeUrl, onClose, onPurchased, children }) {
+  const price = `${(shopItem?.effectivePrice ?? catalogPrice).toLocaleString('ru-RU')} EXC`;
+  return (
+    <PurchaseSheet
+      image={image}
+      title={title}
+      subtitle={subtitle}
+      priceText={price}
+      warning={TRADE_WARNING}
+      input={tradeUrlInput(lastTradeUrl)}
+      note={shopItem?.statusNote}
+      sponsorPrice={shopItem?.sponsorPrice || 0}
+      buyLabel={`Купить за ${price}`}
+      disabledLabel={!shopItem ? '🔒 Скоро откроется' : shopItem.locked ? 'Недоступно' : null}
+      onBuy={(url, sponsor) => purchaseItem(shopItem.id, url, sponsor)}
+      onSuccess={onPurchased}
+      onClose={onClose}
+    >
+      {children}
+    </PurchaseSheet>
+  );
+}
+
 // ── Каталог кейсов CS2: плитки с картинками, по нажатию - состав и цена. Виден всем; купить можно только когда обмен включён (itemId != null) ──
-function Cs2CasesSection({ shopItems, onPurchased }) {
+function Cs2CasesSection({ shopItems, lastTradeUrl, onPurchased }) {
   const [cases, setCases] = useState(null);
   const [selected, setSelected] = useState(null);
 
@@ -192,7 +185,8 @@ function Cs2CasesSection({ shopItems, onPurchased }) {
 
   if (!cases || cases.length === 0) return null;
   const imageSrc = c => `${import.meta.env.BASE_URL}cases/${c.key}.jpg`;
-  const shopItem = selected && selected.itemId ? shopItems.find(i => i.id === selected.itemId) : null;
+  // цена и доступность - из списка товаров игрока: в каталоге кейсов цена общая и может отличаться от списываемой
+  const itemFor = c => (c.itemId ? shopItems.find(i => i.id === c.itemId) : null);
 
   return (
     <div className="category-section">
@@ -202,35 +196,32 @@ function Cs2CasesSection({ shopItems, onPurchased }) {
           <button key={c.key} type="button" className="cs2-tile" onClick={() => setSelected(c)}>
             <img className="cs2-tile-img" src={imageSrc(c)} alt={c.name} loading="lazy" />
             <div className="cs2-tile-name">{c.name}</div>
-            <div className="cs2-tile-price">{c.priceExc.toLocaleString()} EXC</div>
+            <div className="cs2-tile-price">{(itemFor(c)?.effectivePrice ?? c.priceExc).toLocaleString('ru-RU')} EXC</div>
           </button>
         ))}
       </div>
 
       {selected && (
-        <div className="fund-modal-overlay" onClick={() => setSelected(null)}>
-          <div className="fund-modal cs2-modal" onClick={e => e.stopPropagation()}>
-            <img className="cs2-modal-img" src={imageSrc(selected)} alt={selected.name} />
-            <div className="fund-modal-title">Кейс «{selected.name}»</div>
-            {selected.skins.length > 0 && (
-              <>
-                <p className="fund-modal-text" style={{ marginBottom: 6 }}><b>Что внутри ({selected.skins.length}):</b></p>
-                <ul className="cs2-skins">
-                  {selected.skins.map(s => <li key={s}>{s}</li>)}
-                </ul>
-                <p className="fund-modal-text" style={{ opacity: 0.6, fontSize: 12 }}>Редкие предметы (ножи, перчатки) в список не входят.</p>
-              </>
-            )}
-            <p className="fund-modal-text">
-              <b>{selected.priceExc.toLocaleString()} EXC</b> · {selected.withKey ? 'кейс + ключ' : 'кейс без ключа'}
-              {!selected.withKey && <><br />🔑 Чтобы открыть кейс, ключ покупается отдельно в Steam.</>}
-            </p>
-            {shopItem
-              ? <ShopItemCard item={shopItem} expanded onToggle={() => {}} onPurchased={() => { setSelected(null); onPurchased(); }} />
-              : <button className="quest-btn" disabled style={{ width: '100%', opacity: 0.6 }}>🔒 Обмен скоро откроется</button>}
-            <button className="fund-modal-close" onClick={() => setSelected(null)}>Закрыть</button>
-          </div>
-        </div>
+        <Cs2PurchaseSheet
+          image={imageSrc(selected)}
+          title={`Кейс «${selected.name}»`}
+          subtitle={selected.withKey ? 'Кейс + ключ' : '🔑 Без ключа: ключ покупается в Steam'}
+          catalogPrice={selected.priceExc}
+          shopItem={itemFor(selected)}
+          lastTradeUrl={lastTradeUrl}
+          onClose={() => setSelected(null)}
+          onPurchased={onPurchased}
+        >
+          {selected.skins.length > 0 && (
+            <details className="sheet-contents">
+              <summary>Что внутри ({selected.skins.length})</summary>
+              <ul className="cs2-skins">
+                {selected.skins.map(s => <li key={s}>{s}</li>)}
+              </ul>
+              Ножи и перчатки в список не входят.
+            </details>
+          )}
+        </Cs2PurchaseSheet>
       )}
     </div>
   );
@@ -241,76 +232,9 @@ function Cs2SkinImage({ skinKey, className }) {
   return <img className={className} src={`${import.meta.env.BASE_URL}skins/${skinKey}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />;
 }
 
-function Cs2SkinModal({ skin, shopItem, lastTradeUrl, onClose, onPurchased }) {
-  const [tradeUrl, setTradeUrl] = useState(lastTradeUrl || '');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [message, setMessage] = useState(null);
-
-  async function handleBuy(sponsor) {
-    if (!tradeUrl.trim()) { setMessage('Вставь ссылку обмена Steam в поле выше.'); return; }
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await purchaseItem(shopItem.id, tradeUrl.trim(), sponsor);
-      setMessage(res.message);
-      if (res.success) { setDone(true); onPurchased(tradeUrl.trim()); }
-    } catch (err) {
-      setMessage(err?.response?.data?.message || 'Нет ответа. Сначала проверь «Мои заявки»: покупка могла пройти.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="fund-modal-overlay" onClick={busy ? undefined : onClose}>
-      <div className="fund-modal cs2-modal" onClick={e => e.stopPropagation()}>
-        <Cs2SkinImage skinKey={skin.key} className="cs2-modal-img" />
-        <div className="fund-modal-title">{skin.name}</div>
-        <p className="fund-modal-text">
-          Состояние: {skin.wear}<br />
-          <b>{(shopItem?.effectivePrice ?? skin.priceExc).toLocaleString('ru-RU')} EXC</b>
-        </p>
-        {!shopItem ? (
-          <button className="quest-btn" disabled style={{ width: '100%', opacity: 0.6 }}>🔒 Скоро откроется</button>
-        ) : (
-          <>
-            {!done && (
-              <>
-                <div className="quest-section-title">Ссылка обмена Steam (Trade URL)</div>
-                <input type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" className="quest-text-input"
-                  value={tradeUrl} onChange={e => setTradeUrl(e.target.value)}
-                  placeholder="https://steamcommunity.com/tradeoffer/new/?partner=…" />
-                <p className="cs2-hint">Steam → Инвентарь → Предложения обмена. Нужны открытые профиль и инвентарь, мобильный аутентификатор, обмен без ограничений.</p>
-                <div className="cs2-warning">
-                  <b>⚠️ Прими обмен за 5 минут и не отменяй.</b><br />
-                  Иначе кейсы, скины и капсулы закроются на 30 дней, возможны ограничения Steam и маркетплейса.<br />
-                  Отменишь принятый: EXC не вернутся, Steam на 30 дней закроет обмены и отменит обмены за 7 дней.
-                </div>
-                {shopItem.statusNote && <div className="shop-status">{shopItem.statusNote}</div>}
-                <button className="quest-btn" disabled={busy || shopItem.locked} onClick={() => handleBuy(false)}>
-                  {busy ? 'Секунду...' : shopItem.locked ? 'Недоступно' : `Купить за ${shopItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
-                </button>
-                {shopItem.sponsorPrice > 0 && (
-                  <button className="quest-btn quest-btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={() => handleBuy(true)}>
-                    {busy ? 'Секунду...' : `Купить за ${shopItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH`}
-                  </button>
-                )}
-              </>
-            )}
-            {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
-          </>
-        )}
-        <button className="fund-modal-close" disabled={busy} onClick={onClose}>Закрыть</button>
-      </div>
-    </div>
-  );
-}
-
-function Cs2SkinsSection({ catalog, shopItems, onPurchased }) {
+function Cs2SkinsSection({ catalog, shopItems, lastTradeUrl, onPurchased }) {
   const [type, setType] = useState('all');
   const [selected, setSelected] = useState(null);
-  const [usedTradeUrl, setUsedTradeUrl] = useState(null);
 
   const shown = type === 'all' ? catalog.skins : catalog.skins.filter(s => s.type === type);
   const itemFor = s => (s.itemId ? shopItems.find(i => i.id === s.itemId) : null);
@@ -338,8 +262,16 @@ function Cs2SkinsSection({ catalog, shopItems, onPurchased }) {
       </div>
 
       {selected && (
-        <Cs2SkinModal skin={selected} shopItem={itemFor(selected)} lastTradeUrl={usedTradeUrl ?? catalog.lastTradeUrl}
-          onClose={() => setSelected(null)} onPurchased={url => { setUsedTradeUrl(url); onPurchased(); }} />
+        <Cs2PurchaseSheet
+          image={`${import.meta.env.BASE_URL}skins/${selected.key}.jpg`}
+          title={selected.name}
+          subtitle={`Состояние: ${selected.wear}`}
+          catalogPrice={selected.priceExc}
+          shopItem={itemFor(selected)}
+          lastTradeUrl={lastTradeUrl}
+          onClose={() => setSelected(null)}
+          onPurchased={onPurchased}
+        />
       )}
     </div>
   );
@@ -355,6 +287,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const [activeGame, setActiveGame] = useState(null);
   const [cs2Tab, setCs2Tab] = useState('skins');
   const [skinCatalog, setSkinCatalog] = useState(null);
+  const [usedTradeUrl, setUsedTradeUrl] = useState(null);
 
   function openGame(cat) {
     // игры с донатом открываются сразу списком товаров: все способы оплаты - в карточке товара
@@ -383,8 +316,14 @@ function ShopItemsView({ expanded, onToggle }) {
   useEffect(() => { reload(); }, []);
   useEffect(() => { getCs2Skins().then(setSkinCatalog).catch(() => {}); }, []);
   const hasSkins = skinCatalog?.skins?.length > 0;
+  // прошлая ссылка обмена общая для кейсов и скинов
+  const lastTradeUrl = usedTradeUrl ?? skinCatalog?.lastTradeUrl;
+  const onCs2Purchased = url => { setUsedTradeUrl(url); reload(); };
 
-  if (error) {
+  useTelegramBack(!!donateGame || activeGame !== null, () => { if (donateGame) setDonateGame(null); else closeGame(); });
+
+  // сбой обновления после покупки не должен закрывать уже открытый магазин и окно с результатом
+  if (error && items === null) {
     return <div className="page-center error-msg">{error}</div>;
   }
   if (items === null) {
@@ -487,9 +426,9 @@ function ShopItemsView({ expanded, onToggle }) {
             <button className={`view-tab ${cs2Tab === 'cases' || !hasSkins ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
           </div>
           {cs2Tab === 'skins' && hasSkins ? (
-            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} onPurchased={reload} />
+            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           ) : (
-            <Cs2CasesSection shopItems={items} onPurchased={reload} />
+            <Cs2CasesSection shopItems={items} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           )}
         </>
       ) : (
@@ -503,61 +442,41 @@ function ShopItemsView({ expanded, onToggle }) {
 }
 
 function PerkCard({ item, state, expanded, onToggle, onPurchased }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
   const active = item.blockedBy && state[item.blockedBy];
   const untilText = active && item.activeUntilField ? state[item.activeUntilField] : null;
-
-  async function handleBuy() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await purchasePerk(item.key);
-      setMessage(res.message);
-      if (res.success) onPurchased();
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const fromPass = item.key === 'extraslot' && state.extraSlotFromEgcPass;
+  const price = item.price === 0 ? 'бесплатно' : `${item.price.toLocaleString('ru-RU')} EXC`;
   // Купленное, но так и не применённое снятие кулдауна можно отменить и вернуть EXC (жалоба игрока 05.10.2026).
-  async function handleRefund() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await purchasePerk('cooldownrefund');
-      setMessage(res.message);
-      if (res.success) onPurchased();
-    } finally {
-      setBusy(false);
-    }
+  const refund = item.key === 'cooldown' && !!active;
+
+  async function run(key) {
+    const res = await purchasePerk(key);
+    if (res.success) onPurchased();
+    return res;
   }
 
   return (
     <div className={`shop-card ${active ? 'shop-card-locked' : ''}`} onClick={() => onToggle(item.key)}>
       <div className="shop-top">
         <div className="shop-title">{item.title}</div>
-        <div className="shop-price">{item.price === 0 ? 'бесплатно' : `${item.price.toLocaleString()} EXC`}</div>
+        <div className="shop-price">{price}</div>
       </div>
       {active && (
-        <div className="shop-status"><i className="ti ti-circle-check"></i> {item.key === 'extraslot' && state.extraSlotFromEgcPass
+        <div className="shop-status"><i className="ti ti-circle-check"></i> {fromPass
           ? 'Включён в EGC Pass ⭐'
           : (item.activeLabel || ('Активен' + (untilText ? ` до ${untilText}` : '')))}</div>
       )}
       {expanded && (
-        <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          {item.description && <p className="shop-desc">{item.description}</p>}
-          <button className="quest-btn" disabled={busy || active} onClick={handleBuy}>
-            {busy ? 'Секунду...' : active ? (item.key === 'extraslot' && state.extraSlotFromEgcPass ? 'Включён в EGC Pass' : (item.activeLabel || 'Уже активен')) : 'Купить'}
-          </button>
-          {item.key === 'cooldown' && active && (
-            <button className="quest-btn quest-btn-secondary" disabled={busy} onClick={handleRefund} style={{ marginTop: 8 }}>
-              ↩️ Отменить и вернуть EXC
-            </button>
-          )}
-          {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
-          <PassUpsell message={message} hide={!!state.egcPass} />
-        </div>
+        <PurchaseSheet
+          title={item.title}
+          subtitle={item.description}
+          priceText={price}
+          buyLabel={refund ? '↩️ Отменить и вернуть EXC' : item.price === 0 ? 'Получить бесплатно' : `Купить за ${price}`}
+          disabledLabel={active && !refund ? (fromPass ? 'Включён в EGC Pass' : (item.activeLabel || 'Уже активен')) : null}
+          onBuy={() => run(refund ? 'cooldownrefund' : item.key)}
+          onClose={() => onToggle(item.key)}
+          footer={result => <PassUpsell message={result?.message} hide={!!state.egcPass} />}
+        />
       )}
     </div>
   );
@@ -663,6 +582,8 @@ function GiftCard({ expanded, onToggle }) {
       const res = await sendGiftBoost(nickname.trim());
       setMessage(res.message);
       if (res.success) setNickname('');
+    } catch (err) {
+      setMessage(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -685,7 +606,7 @@ function GiftCard({ expanded, onToggle }) {
             placeholder="Ник получателя (как в профиле бота)"
           />
           <button className="quest-btn" disabled={busy} onClick={handleSend}>
-            {busy ? 'Секунду...' : 'Отправить'}
+            {busy ? 'Секунду...' : 'Отправить за 4 500 EXC'}
           </button>
           {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
         </div>
@@ -847,8 +768,9 @@ function PerksView({ expanded, onToggle }) {
   }
 
   useEffect(() => { reload(); }, []);
+  useTelegramBack(activeSection !== null, () => setActiveSection(null));
 
-  if (error) return <div className="page-center error-msg">{error}</div>;
+  if (error && state === null) return <div className="page-center error-msg">{error}</div>;
   if (state === null) return <div className="page-center">Загрузка...</div>;
 
   // Раздел скрывается из списка кнопок целиком, если внутри реально нечего показать — та же логика,
@@ -883,7 +805,7 @@ function PerksView({ expanded, onToggle }) {
   }
 
   const cat = PERK_CATEGORIES.find(c => c.title === activeSection);
-  const visible = cat ? cat.items.filter(item => !item.hideIf || !item.hideIf(state)) : [];
+  const visible = cat ? cat.items.filter(item => !item.hideIf || !item.hideIf(state) || expanded === item.key) : [];
   const isCustomization = activeSection === 'Кастомизация';
   const isQuests = activeSection === 'Квесты';
   const isSocial = activeSection === 'Социальные';
@@ -972,6 +894,7 @@ function MyPurchasesView() {
   const [rewards, setRewards] = useState(null);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [cancelError, setCancelError] = useState(null);
 
   function reload() {
     setError(null);
@@ -982,8 +905,13 @@ function MyPurchasesView() {
 
   async function handleCancel(id) {
     setBusyId(id);
+    setCancelError(null);
     try {
-      await cancelReward(id);
+      const res = await cancelReward(id);
+      if (res && res.success === false) setCancelError({ id, text: res.message });
+      reload();
+    } catch (err) {
+      setCancelError({ id, text: errorText(err) });
       reload();
     } finally {
       setBusyId(null);
@@ -1011,6 +939,7 @@ function MyPurchasesView() {
           {r.status === 'REJECTED' && r.adminComment && (
             <div className="quest-mod-comment"><p>{r.adminComment}</p></div>
           )}
+          {cancelError?.id === r.id && <div className="quest-message shop-error">{cancelError.text}</div>}
           {r.status === 'PENDING' && (
             <button className="quest-btn quest-btn-secondary" disabled={busyId === r.id} onClick={() => handleCancel(r.id)}>
               {busyId === r.id ? 'Секунду...' : 'Отменить заявку'}

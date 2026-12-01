@@ -175,7 +175,7 @@ export async function getShopStats() {
 }
 
 export async function purchaseItem(id, userData, sponsor = false) {
-  const { data } = await api.post(`/api/shop/items/${id}/purchase`, { userData, sponsor });
+  const { data } = await api.post(`/api/shop/items/${id}/purchase`, { userData, sponsor }, { skipOfflineDetection: true });
   invalidateCache('shopItems', 'shopStats', 'profile', 'wallet', 'starsWithdrawItems');
   return data;
 }
@@ -201,12 +201,13 @@ export async function getPerksState() {
 }
 
 export async function purchasePerk(key) {
-  const { data } = await api.post('/api/perks/purchase', { key });
+  const { data } = await api.post('/api/perks/purchase', { key }, { skipOfflineDetection: true });
+  invalidateCache('profile', 'wallet', 'shopItems');
   return data;
 }
 
 export async function sendGiftBoost(nickname) {
-  const { data } = await api.post('/api/perks/gift', { nickname });
+  const { data } = await api.post('/api/perks/gift', { nickname }, { skipOfflineDetection: true });
   return data;
 }
 
@@ -345,7 +346,7 @@ export async function getWithdrawals() {
 }
 
 export async function cancelReward(id) {
-  const { data } = await api.post(`/api/profile/rewards/${id}/cancel`);
+  const { data } = await api.post(`/api/profile/rewards/${id}/cancel`, null, { skipOfflineDetection: true });
   invalidateCache('wallet', 'profile');
   return data;
 }
@@ -493,7 +494,7 @@ export async function getDonateCatalog() {
 }
 
 export async function donatePurchase({ gameKey, packageKey, method }) {
-  const { data } = await api.post('/api/donate/purchase', { gameKey, packageKey, method });
+  const { data } = await api.post('/api/donate/purchase', { gameKey, packageKey, method }, { skipOfflineDetection: true });
   return data;
 }
 
