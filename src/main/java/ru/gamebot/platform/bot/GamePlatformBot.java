@@ -8047,30 +8047,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "💰 <b>" + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n\n";
     }
 
-    /** Отступ строк курса под балансом на экране «Баланс» (неразрывные пробелы: Telegram не схлопывает). */
-    private static final String BALANCE_INDENT = "\u00A0\u00A0\u00A0";
-
-    /** Блок EXCASH для экрана «Баланс» (макет владельца 19.11.2026): «💎 EXCASH: N» и строка «Ваш курс: 1 000 EXCASH = 10 ₽ (≈ M ₽)»; пусто, если выключатель выключен. */
+    /** Блок рублей для экрана «Баланс» (макет владельца 01.12.2026): сумма и пояснение цитатой; пусто, если выключатель выключен. */
     private String sponsorBalanceBlock(AppUser user) {
         if (!sponsorBalanceService.enabled()) return "";
         long sp = Math.max(0, user.getSponsorCoins());
-        // «⏳ Ждёт подтверждения банка» (19.11.2026): сколько EXCASH придёт по банковским квестам, где менеджер уже проверил первую часть; на баланс это не входит
+        // «⏳ Ждёт подтверждения банка» (19.11.2026): сколько придёт по банковским квестам, где менеджер уже проверил первую часть; на баланс это не входит
         long pending = 0;
         try {
             pending = questService.pendingClubExcash(user);
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
-        return "💰 <b>Рубли: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n\n"
-                + BALANCE_INDENT + "За спонсорские квесты. Вывод 1 к 1, без лимита.\n"
-                + (pending > 0 ? BALANCE_INDENT + "⏳ Ждёт подтверждения банка: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "\n" : "")
-                + "\n";
+        return "💰 <b>Рубли: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
+                + "<blockquote>Выводятся полностью, без лимита"
+                + (pending > 0 ? "\n⏳ Ждёт подтверждения банка: +" + ru.gamebot.platform.service.RubleText.rub(pending) : "")
+                + "</blockquote>\n";
     }
 
-    /** Строка «Статус» в раскрывающемся блоке «Баланса» (только при включённых уровнях вывода). */
-    private String balanceStatusLine(AppUser user) {
-        if (!withdrawalTiersEnabled()) return "";
-        return healthRatioService.isPartner(user) ? "🏷 Статус: 🤝 <b>Партнёр</b>\n" : "🏷 Статус: Стандарт\n";
+    /** Начало строки статуса на «Балансе»: «🏷 Стандарт · бонус» / «🤝 Партнёр · бонус»; без уровней вывода - только бонус. */
+    private String balanceStatusPrefix(AppUser user) {
+        if (!withdrawalTiersEnabled()) return "💠 Бонус";
+        return (healthRatioService.isPartner(user) ? "🤝 <b>Партнёр</b>" : "🏷 Стандарт") + " · бонус";
     }
 
     /** Курсы вывода EXC в конце раскрывающегося блока: «1 000 EXC = 3,6 ₽ (стандарт)» и «… = 10 ₽ (партнёр)»; при выключенных уровнях - прежнее объяснение. */
@@ -8089,26 +8086,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         double ratio = healthRatioService.getCurrentRatio();
         int ratioPercent = (int) Math.round(ratio * 100);
         long effectiveQuestReward = healthRatioService.applyRatio(100);
-        long rub = Math.round(user.getCoins() * ratio / 100.0);
-        String equivalent = user.getCoins() > 0
-                ? healthRatioService.starsApprox(user.getCoins()) + " · ≈ " + fmtExc(rub) + " ₽ (курс фонда " + ratioPercent + "%)\n\n"
-                : "";
-        if (withdrawalTiersEnabled()) {
-            // 19.11.2026 (макет владельца): под каждым балансом - его курс. У EXC: «Ваш курс» и (только не партнёрам) «Партнёр: 100%»
-            double ownRatio = withdrawalRatioFor(user, Math.max(1, user.getCoins()), false);
-            long partnerRub = Math.round(user.getCoins() / 100.0);
+        // Макет владельца 01.12.2026: под EXC цитатой - сколько это в рублях по своему курсу и (только не партнёрам) по партнёрскому
+        String equivalent = "";
+        if (user.getCoins() > 0) {
+            boolean tiers = withdrawalTiersEnabled();
+            double ownRatio = tiers ? withdrawalRatioFor(user, user.getCoins(), false) : ratio;
             long ownRub = Math.round(user.getCoins() * ownRatio / 100.0);
-            StringBuilder el = new StringBuilder(BALANCE_INDENT + "Твой курс: " + Math.round(ownRatio * 100) + "%");
-            if (user.getCoins() > 0) el.append(" → ≈ ").append(fmtExc(ownRub)).append(" ₽");
-            el.append("\n");
-            if (ownRatio < 1.0 && partnerCompareApplies(user)) {
-                el.append(BALANCE_INDENT).append("Партнёр: 100%");
-                if (user.getCoins() > 0 && partnerRub - ownRub >= 1) el.append(" → ≈ ").append(fmtExc(partnerRub)).append(" ₽");
-                el.append("\n");
-            }
-            equivalent = el.toString() + "\n";
-        } else {
-            equivalent = equivalent.isBlank() ? "" : BALANCE_INDENT + equivalent.stripTrailing() + "\n\n";
+            long partnerRub = Math.round(user.getCoins() / 100.0);
+            equivalent = "<blockquote>Сейчас ≈ " + fmtExc(ownRub) + " ₽"
+                    + (tiers && ownRatio < 1.0 && partnerCompareApplies(user) && partnerRub - ownRub >= 1
+                            ? "\nС партнёрским курсом ≈ " + fmtExc(partnerRub) + " ₽" : "")
+                    + "</blockquote>";
         }
         // Ежедневный бонус забирается в «Заданиях дня»; на балансе он появляется лишь пока задания выключены (app_settings).
         List<List<InlineKeyboardButton>> balanceRows = new ArrayList<>();
@@ -8135,16 +8123,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
-                "👛 <b>Баланс</b>\n\n"
-                        + "🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n\n"
-                        + equivalent
+                "👛 <b>Твой баланс</b>\n\n"
                         + sponsorBalanceBlock(user)
-                        + "<blockquote expandable>" + balanceStatusLine(user)
-                        + "💠 Бонус к EXC: <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
+                        + "\n🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n"
+                        + equivalent
+                        + "\n\n<blockquote expandable><b>Курс и фонд</b>\n"
+                        + balanceRatesLines(ratioPercent, effectiveQuestReward) + "\n"
+                        + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
+                        + "<blockquote expandable>" + balanceStatusPrefix(user)
+                        + " к EXC <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
                         + "🎟️ Билеты сезона: <b>" + user.getTickets() + "</b>\n"
-                        + "✨ XP: <b>" + user.getXp() + "</b> · за неделю: <b>" + user.getWeeklyXp() + "</b>\n\n"
-                        + "📊 Фонд клуба: <b>" + ratioPercent + "%</b>\n"
-                        + balanceRatesLines(ratioPercent, effectiveQuestReward) + "</blockquote>\n"
+                        + "✨ XP: <b>" + user.getXp() + "</b> · за неделю: <b>" + user.getWeeklyXp() + "</b></blockquote>\n"
                         + withdrawalProgressBlock(user),
                 keyboardFactory.rowsLayout(balanceRows));
     }
