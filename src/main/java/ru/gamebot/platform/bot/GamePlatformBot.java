@@ -9270,7 +9270,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("alfabonus", "ID [скин|вручную|повтор|отказ]", "Квест Альфа-Банк (скин M4A1-S | Black Lotus): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("forabonus", "ID [скин|вручную|повтор|отказ]", "Квест Фора-Банк (скин FAMAS | Rapid Eye Movement): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("excash", "ID [±сумма] [уведомить] [причина]", "Спонсорский баланс EXCASH: без суммы - показать игровой и спонсорский баланс игрока; +сумма - начислить EXCASH, -сумма - списать (ниже нуля нельзя); слово «уведомить» отправляет игроку сообщение о начислении"),
-            new AdminCommand("wdcombined", "status|on|off", "Общий вывод рублей и EXC одной заявкой: on - всем игрокам, off - только админам (проверка)"),
+            new AdminCommand("wdcombined", "status|on|off|test ID|untest ID", "Общий вывод рублей и EXC одной заявкой: on - всем игрокам, off - только админам и тестовым аккаунтам; test ID - дать проверить одному аккаунту"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
@@ -12947,7 +12947,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Общий вывод показываем, когда есть хотя бы 1 ₽ на рублёвом балансе; при выключенных уровнях курса остаётся прежний путь (там свои правила бирж и банков). */
     private boolean combinedApplies(AppUser user) {
         return sponsorBalanceService.enabled() && withdrawalTiersEnabled() && user.getSponsorCoins() >= 100
-                && (combinedSwitchOn() || adminService.isAdmin(user.getTelegramId()));
+                && (combinedSwitchOn() || adminService.isAdmin(user.getTelegramId()) || combinedTesters().contains(String.valueOf(user.getTelegramId())));
+    }
+
+    /** Аккаунты для проверки до общего включения (app_settings «wd.combined.testers», ID через запятую). */
+    private static final String WD_COMBINED_TESTERS_KEY = "wd.combined.testers";
+
+    private java.util.Set<String> combinedTesters() {
+        String value = appSettingValue(WD_COMBINED_TESTERS_KEY);
+        java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+        if (value != null) {
+            for (String id : value.split(",")) {
+                if (!id.isBlank()) ids.add(id.trim());
+            }
+        }
+        return ids;
     }
 
     private long combinedPart(AppUser user) {
@@ -13097,14 +13111,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendCombinedAmountPrompt(user);
     }
 
-    /** /wdcombined on|off|status - включить общий вывод всем игрокам (выключен - видят только админы). */
+    /** /wdcombined on|off|status - включить общий вывод всем игрокам (выключен - видят админы и тестовые аккаунты); test ID / untest ID - добавить или убрать тестовый. */
     private void handleCombinedCommand(AppUser admin, String text) {
         String[] parts = text.trim().split("\\s+");
         String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
         if ("on".equals(sub) || "off".equals(sub)) saveAppSetting(WD_COMBINED_KEY, String.valueOf("on".equals(sub)));
-        sendText(admin.getTelegramId(), "💸 <b>Общий вывод (рубли + EXC)</b>\n\nИгрокам: <b>" + (combinedSwitchOn() ? "включён" : "выключен, видят только админы")
+        if ("test".equals(sub) || "untest".equals(sub)) {
+            Long testId = parts.length > 2 ? parseLong(parts[2]) : null;
+            if (testId == null || userService.findByTelegramId(testId).isEmpty()) {
+                sendText(admin.getTelegramId(), "⚠️ Игрок не найден. Формат: <code>/wdcombined " + sub + " 123456789</code> (числовой Telegram ID).", null);
+                return;
+            }
+            java.util.Set<String> testers = combinedTesters();
+            if ("test".equals(sub)) testers.add(String.valueOf(testId));
+            else testers.remove(String.valueOf(testId));
+            saveAppSetting(WD_COMBINED_TESTERS_KEY, String.join(",", testers));
+        }
+        sendText(admin.getTelegramId(), "💸 <b>Общий вывод (рубли + EXC)</b>\n\nИгрокам: <b>" + (combinedSwitchOn() ? "включён" : "выключен, видят админы и тестовые аккаунты")
+                + "</b>\nТестовые аккаунты: <b>" + (combinedTesters().isEmpty() ? "нет" : String.join(", ", combinedTesters()))
                 + "</b>\n\nНужны включённые спонсорский баланс и уровни курса. Игрок видит новый путь, когда на рублёвом балансе есть хотя бы 1 ₽.\n\n"
-                + "<code>/wdcombined on</code> · <code>/wdcombined off</code>", null);
+                + "<code>/wdcombined on</code> · <code>/wdcombined off</code>\n<code>/wdcombined test ID</code> · <code>/wdcombined untest ID</code>", null);
     }
 
     /** Сумма заявки для игрока: у смешанной - обе части. */
