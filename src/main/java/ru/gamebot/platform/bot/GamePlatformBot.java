@@ -6001,7 +6001,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<blockquote>CS2, PUBG PC и другие игры. Выполняй квесты, копи EXC, трать на донат и скины или выводи.</blockquote>\n\n\n"
                 + "Другой путь всегда есть в меню 😉";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("💳 Спонсорские квесты" + (sum > 0 ? " · до " + fmtExc(sum) + " ₽" : ""), "onboarding:cards")),
+                List.of(keyboardFactory.callback("💳 Спонсорские квесты", "onboarding:cards")),
                 List.of(keyboardFactory.callback("🎮 Играть и копить EXC", "onboarding:games")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
         // Всегда с баннером (и при возврате): экраны выбора пути, игр и спонсорских квестов - картинки, поэтому между ними правка на месте, а не новое сообщение
