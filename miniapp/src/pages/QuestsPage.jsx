@@ -1179,7 +1179,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
                 ? <span className="reward-exc">💰 {rub(m.rewardCoins)}</span>
                 : <span className="reward-exc"><i className="ti ti-coin"></i> {m.rewardCoins.toLocaleString()} EXC{fundRatio != null && <> ({starsApprox(m.rewardCoins, fundRatio)})</>}</span>
             )}
-            {!(m.rewardXp === 0 && (m.bankRewardRub > 0 || m.ugcExcash)) && (
+            {m.rewardXp > 0 && (
               <span className="reward-xp"><i className="ti ti-star"></i> {m.rewardXp} XP</span>
             )}
           </div>
