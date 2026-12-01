@@ -178,7 +178,7 @@ public class ShopController {
         if (paySponsor && !sponsorPayAvailable(user, item)) {
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(false)
-                    .message("Оплата EXCASH для этой позиции недоступна.")
+                    .message("Оплата рублями для этой позиции недоступна.")
                     .build());
         }
         if (!"Вывод".equals(item.getCategory()) && !"avatar_frame".equals(item.getPurchaseGroup())) {
