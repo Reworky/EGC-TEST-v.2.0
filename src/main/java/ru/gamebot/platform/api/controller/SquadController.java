@@ -83,10 +83,11 @@ public class SquadController {
     public ResponseEntity<List<CatalogEntry>> catalog(@AuthenticationPrincipal Long telegramId,
                                                       @RequestParam(required = false) String q) {
         AppUser user = getUser(telegramId);
+        java.util.Set<Long> requested = squadService.pendingSquadIds(user);
         List<CatalogEntry> result = squadService.findCatalog(q).stream()
                 .limit(30)
                 .map(e -> new CatalogEntry(e.squad().getId(), e.squad().getName(), e.memberCount(), e.weeklyXp(),
-                        e.squad().isOpenRecruitment(), squadService.hasPendingRequest(user, e.squad().getId())))
+                        e.squad().isOpenRecruitment(), requested.contains(e.squad().getId())))
                 .toList();
         return ResponseEntity.ok(result);
     }

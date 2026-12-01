@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getMySquad, createSquad, joinSquad, leaveSquad, disbandSquad, kickSquadMember, getSquadLeaderboard, getSquadOverallLeaderboard, getSquadCatalog, joinOpenSquad, setSquadRecruitment, getSquadFlagUrl, getSquadView, requestJoinSquad, getSquadRequests, decideSquadRequest } from '../api/client';
 import BackButton from '../components/BackButton';
 import PurchaseSheet from '../components/PurchaseSheet';
-import { LoadFailed } from '../components/Skeleton';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { errorText } from '../utils/errorText';
 import './QuestsPage.css';
 import './ShopPage.css';
@@ -11,17 +11,30 @@ import './ReferralsPage.css';
 const MEDALS = ['🥇', '🥈', '🥉'];
 const NO_ANSWER = 'Не получили ответ. Обнови экран, прежде чем повторять.';
 
+// Прошлые ответы держим в памяти, пока открыт мини-апп: раздел и вкладки показываются сразу, свежие данные подменяют их в фоне.
+// На телефон не пишем: здесь чужие ники и идентификаторы участников.
+const memory = { squad: undefined, catalog: null, boards: {}, views: {}, flags: new Map() };
+const FLAG_TTL = 5 * 60_000;
+// Состав изменился: каталог, рейтинг и карточки отрядов устарели
+function forgetLists() { memory.catalog = null; memory.boards = {}; memory.views = {}; }
+
 function SquadFlag({ squadId, hasFlag }) {
-  const [url, setUrl] = useState(null);
+  const [loaded, setLoaded] = useState(() => ({ id: squadId, url: memory.flags.get(squadId)?.url || null }));
+  const url = !hasFlag ? null : loaded.id === squadId ? loaded.url : memory.flags.get(squadId)?.url || null;
 
   useEffect(() => {
-    if (!hasFlag) { setUrl(null); return undefined; }
+    if (!hasFlag) return undefined;
+    const cached = memory.flags.get(squadId);
+    if (cached && Date.now() - cached.at < FLAG_TTL) return undefined;
     let alive = true;
-    let objectUrl = null;
-    getSquadFlagUrl(squadId).then(u => {
-      if (alive) { objectUrl = u; setUrl(u); } else { URL.revokeObjectURL(u); }
+    getSquadFlagUrl(squadId).then(fresh => {
+      const old = memory.flags.get(squadId)?.url;
+      memory.flags.set(squadId, { url: fresh, at: Date.now() });
+      if (alive) setLoaded({ id: squadId, url: fresh });
+      // прежнюю ссылку освобождаем, когда картинка уже заменена
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
     }).catch(() => {});
-    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => { alive = false; };
   }, [squadId, hasFlag]);
 
   if (!url) return null;
@@ -68,21 +81,31 @@ function SquadGoal({ squad }) {
 }
 
 function SquadCatalog({ onChanged, hasSquad, onOpen }) {
-  const [entries, setEntries] = useState(null);
+  const [entries, setEntries] = useState(memory.catalog);
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
 
+  // latest: ответ на прежний запрос поиска не должен заменить более новый
   function load(q) {
+    const id = ++latest.current;
     setFailed(false);
-    getSquadCatalog(q).then(setEntries).catch(() => setFailed(true));
+    getSquadCatalog(q)
+      .then(list => {
+        if (id !== latest.current) return;
+        if (!q) memory.catalog = list;
+        setEntries(list);
+      })
+      .catch(() => { if (id === latest.current) setFailed(true); });
   }
 
-  // Поиск по названию: небольшая задержка, чтобы не слать запрос на каждую букву.
+  // Поиск по названию: небольшая задержка, чтобы не слать запрос на каждую букву; без поиска грузим сразу.
   useEffect(() => {
-    const t = setTimeout(() => load(query.trim() || undefined), 300);
-    return () => clearTimeout(t);
+    const q = query.trim() || undefined;
+    const t = setTimeout(() => load(q), q ? 300 : 0);
+    return () => { clearTimeout(t); latest.current += 1; };
   }, [query]);
 
   async function handleJoin(e) {
@@ -93,6 +116,7 @@ function SquadCatalog({ onChanged, hasSquad, onOpen }) {
         onChanged();
       } else {
         await requestJoinSquad(e.id);
+        forgetLists();
         setEntries(prev => prev.map(x => x.id === e.id ? { ...x, requested: true } : x));
         setBusyId(null);
       }
@@ -107,8 +131,8 @@ function SquadCatalog({ onChanged, hasSquad, onOpen }) {
       <div className="ref-link-label">🔎 Найти отряд</div>
       <input className="quest-text-input" placeholder="Поиск по названию отряда"
         value={query} onChange={e => setQuery(e.target.value)} maxLength={30} />
-      {failed ? <LoadFailed text="Список отрядов не загрузился." onRetry={() => load(query.trim() || undefined)} />
-        : entries === null ? <p className="shop-desc">Загрузка...</p>
+      {failed && <LoadFailed text="Список отрядов не загрузился." onRetry={() => load(query.trim() || undefined)} />}
+      {entries === null ? (failed ? null : <div style={{ marginTop: 8 }}><Skeleton count={3} /></div>)
         : entries.length === 0 ? (
           <p className="shop-desc">{query.trim() ? 'Не найдено.' : 'Отрядов пока нет. Создай свой.'}</p>
         ) : (
@@ -151,8 +175,8 @@ function SquadRequests({ onChanged }) {
     setBusyId(id); setError(null);
     try {
       await decideSquadRequest(id, accept);
-      if (accept) { onChanged(); return; }
       setRequests(prev => prev.filter(r => r.id !== id));
+      if (accept) { forgetLists(); await onChanged(); }
     } catch (err) {
       setError(err?.response?.data?.message || 'Не удалось обработать заявку.');
     } finally { setBusyId(null); }
@@ -180,7 +204,7 @@ function SquadRequests({ onChanged }) {
   );
 }
 
-function SquadCard({ squad, onChanged }) {
+function SquadCard({ squad, onChanged, onGone }) {
   const [busy, setBusy] = useState(false);
   const [kickTarget, setKickTarget] = useState(null);
   const [error, setError] = useState(null);
@@ -195,7 +219,9 @@ function SquadCard({ squad, onChanged }) {
     setError(null);
     try {
       await action();
-      onChanged();
+      forgetLists();
+      // кнопки остаются выключенными, пока не придут свежие данные
+      await onChanged();
     } catch (e) {
       setError(errorText(e, NO_ANSWER));
     } finally {
@@ -219,7 +245,7 @@ function SquadCard({ squad, onChanged }) {
 
   function closeSheet() {
     setAsking(null);
-    if (left.current) onChanged();
+    if (left.current) onGone();
   }
 
   function copyInvite() {
@@ -384,19 +410,27 @@ function NoSquadView({ onChanged }) {
 }
 
 function SquadPublic({ squadId, onBack, onJoined }) {
-  const [data, setData] = useState(undefined); // undefined=загрузка, null=не найден
+  const [data, setData] = useState(memory.views[squadId]); // undefined=загрузка, null=не найден
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    getSquadView(squadId).then(setData).catch(() => setData(null));
-  }, [squadId]);
+    let alive = true;
+    getSquadView(squadId)
+      .then(view => { memory.views[squadId] = view; if (alive) { setData(view); setFailed(false); } })
+      // «не найден» говорим только на 404: при сбое сети отряд никуда не делся
+      .catch(e => { if (alive) { if (e?.response?.status === 404) setData(null); else setFailed(true); } });
+    return () => { alive = false; };
+  }, [squadId, attempt]);
 
   async function handleJoin() {
     setBusy(true); setError(null);
     try {
       if (data.open) { await joinOpenSquad(squadId); onJoined(); return; }
       await requestJoinSquad(squadId);
+      forgetLists();
       setData({ ...data, requested: true });
     } catch (e) {
       setError(e?.response?.data?.message || 'Не удалось выполнить действие.');
@@ -406,7 +440,8 @@ function SquadPublic({ squadId, onBack, onJoined }) {
   return (
     <div className="ref-link-card" style={{ margin: '12px 16px' }}>
       <button className="quest-btn quest-btn-secondary" style={{ marginBottom: 8 }} onClick={onBack}>⬅️ К рейтингу</button>
-      {data === undefined ? <p className="shop-desc">Загрузка...</p>
+      {failed && <LoadFailed text="Не удалось загрузить отряд." onRetry={() => { setFailed(false); setAttempt(n => n + 1); }} />}
+      {data === undefined ? (failed ? null : <Skeleton count={3} />)
         : data === null ? <p className="shop-desc">Отряд не найден или уже расформирован.</p>
         : (
           <>
@@ -453,16 +488,24 @@ function FindTab({ hasSquad, onChanged, onJoined }) {
 
 function LeaderboardView({ onJoined }) {
   const [period, setPeriod] = useState('week'); // 'week' | 'overall'
-  const [entries, setEntries] = useState(null);
-  const [error, setError] = useState(null);
+  const [boards, setBoards] = useState(memory.boards);
+  const [failedPeriod, setFailedPeriod] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(null);
+  const entries = boards[period];
+  const failed = failedPeriod === period;
 
   useEffect(() => {
-    setEntries(null);
-    setError(null);
+    let alive = true;
     const fetcher = period === 'week' ? getSquadLeaderboard : getSquadOverallLeaderboard;
-    fetcher().then(setEntries).catch(() => setError('Не удалось загрузить рейтинг.'));
-  }, [period]);
+    fetcher()
+      .then(list => {
+        memory.boards = { ...memory.boards, [period]: list };
+        if (alive) { setBoards(prev => ({ ...prev, [period]: list })); setFailedPeriod(null); }
+      })
+      .catch(() => { if (alive) setFailedPeriod(period); });
+    return () => { alive = false; };
+  }, [period, attempt]);
 
   if (selected) {
     return <SquadPublic squadId={selected} onBack={() => setSelected(null)} onJoined={onJoined} />;
@@ -475,8 +518,12 @@ function LeaderboardView({ onJoined }) {
         <button className={`view-tab ${period === 'overall' ? 'active' : ''}`} onClick={() => setPeriod('overall')}>Общий</button>
       </div>
 
-      {error ? <div className="page-center error-msg">{error}</div>
-        : !entries ? <div className="page-center">Загрузка...</div>
+      {failed && (
+        <div style={{ padding: '12px 16px 0' }}>
+          <LoadFailed text="Не удалось загрузить рейтинг." onRetry={() => { setFailedPeriod(null); setAttempt(n => n + 1); }} />
+        </div>
+      )}
+      {!entries ? (failed ? null : <div style={{ padding: '12px 16px' }}><Skeleton count={5} /></div>)
         : entries.length === 0 ? <div className="page-center">Рейтинг отрядов пуст.</div>
         : (
           <div className="category-section" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -500,16 +547,34 @@ function LeaderboardView({ onJoined }) {
 
 export default function SquadsPage() {
   const [tab, setTab] = useState('squad');
-  const [squad, setSquad] = useState(undefined); // undefined=loading, null=no squad
+  const [squad, setSquad] = useState(memory.squad); // undefined=loading, null=no squad
   const [error, setError] = useState(null);
+  const latest = useRef(0);
 
+  // Обновление в фоне: прежняя карточка остаётся на экране
   function reload() {
+    const id = ++latest.current;
     setError(null);
-    setSquad(undefined);
-    getMySquad()
-      .then(data => setSquad(data))
-      .catch(() => setError('Не удалось загрузить данные отряда.'));
+    return getMySquad()
+      .then(data => {
+        if (id !== latest.current) return;
+        memory.squad = data || null;
+        setSquad(memory.squad);
+      })
+      .catch(() => {
+        if (id === latest.current) setError(memory.squad === undefined ? 'Не удалось загрузить данные отряда.' : 'Отряд не обновился.');
+      });
   }
+
+  // Вступил или создал: прежнее «ты не в отряде» уже неверно, показываем заготовки. Вышел: это известно сразу.
+  function changeSquad(next) {
+    forgetLists();
+    memory.squad = next;
+    setSquad(next);
+    reload();
+  }
+
+  const joined = () => { setTab('squad'); changeSquad(undefined); };
 
   useEffect(() => { reload(); }, []);
 
@@ -527,18 +592,19 @@ export default function SquadsPage() {
       </div>
 
       {tab === 'squad' && (
-        error ? <LoadFailed text={error} onRetry={reload} />
-        : squad === undefined ? <div className="page-center">Загрузка...</div>
-        : squad ? <SquadCard squad={squad} onChanged={reload} />
-        : <NoSquadView onChanged={reload} />
+        <>
+          {error && <div style={{ padding: '8px 16px 0' }}><LoadFailed text={error} onRetry={reload} /></div>}
+          {squad === undefined ? (error ? null : <div style={{ padding: '12px 16px' }}><Skeleton count={4} /></div>)
+            : squad ? <SquadCard squad={squad} onChanged={reload} onGone={() => changeSquad(null)} />
+            : <NoSquadView onChanged={() => changeSquad(undefined)} />}
+        </>
       )}
 
       {tab === 'find' && (
-        <FindTab hasSquad={!!squad} onChanged={() => { setTab('squad'); reload(); }}
-          onJoined={() => { setTab('squad'); reload(); }} />
+        <FindTab hasSquad={!!squad} onChanged={joined} onJoined={joined} />
       )}
 
-      {tab === 'lb' && <LeaderboardView onJoined={() => { setTab('squad'); reload(); }} />}
+      {tab === 'lb' && <LeaderboardView onJoined={joined} />}
     </div>
   );
 }

@@ -283,6 +283,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     List<AppUser> findAllBySquadId(Long squadId);
 
+    /** Все участники всех отрядов одним запросом: рейтинг и каталог считают XP и состав без запроса на каждый отряд. */
+    List<AppUser> findAllBySquadIdIsNotNull();
+
     long countBySquadId(Long squadId);
 
     /** Топ стран по числу игроков — для статистики под рекламодателя. country — свободный текст

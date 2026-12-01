@@ -4,6 +4,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.stream.Collectors;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -320,16 +322,23 @@ public class SquadService {
 
     /** Все активные отряды с недельным XP больше нуля по убыванию (без лимита top-20): нужен, чтобы сообщить любому отряду его место. */
     public List<SquadRankEntry> getFullLeaderboard() {
-        List<Squad> active = squadRepository.findAllByStatus("ACTIVE");
-        return active.stream()
-                .map(s -> {
-                    long xp = squadWeeklyXp(s);
-                    long count = memberCount(s);
-                    return new SquadRankEntry(s, xp, count);
-                })
+        Map<Long, List<AppUser>> members = membersBySquad();
+        return squadRepository.findAllByStatus("ACTIVE").stream()
+                .map(s -> weeklyEntry(s, members))
                 .filter(e -> e.weeklyXp() > 0)
                 .sorted(Comparator.comparingLong(SquadRankEntry::weeklyXp).reversed())
                 .toList();
+    }
+
+    private Map<Long, List<AppUser>> membersBySquad() {
+        return appUserRepository.findAllBySquadIdIsNotNull().stream().collect(Collectors.groupingBy(AppUser::getSquadId));
+    }
+
+    /** То же, что squadWeeklyXp() и memberCount(), по заранее загруженным участникам. */
+    private SquadRankEntry weeklyEntry(Squad squad, Map<Long, List<AppUser>> members) {
+        List<AppUser> own = members.getOrDefault(squad.getId(), List.of());
+        long xp = own.stream().mapToLong(AppUser::getWeeklyXp).sum() + squad.getWeeklyBonusPoints();
+        return new SquadRankEntry(squad, xp, own.size());
     }
 
     /** Сумма ПОСТОЯННОГО (не недельного) XP текущих участников — не сбрасывается никогда,
@@ -341,12 +350,11 @@ public class SquadService {
 
     /** Общий (не сбрасывающийся) рейтинг топ-20 активных отрядов по сумме постоянного XP участников. */
     public List<SquadRankEntry> getOverallLeaderboard() {
-        List<Squad> active = squadRepository.findAllByStatus("ACTIVE");
-        return active.stream()
+        Map<Long, List<AppUser>> members = membersBySquad();
+        return squadRepository.findAllByStatus("ACTIVE").stream()
                 .map(s -> {
-                    long xp = squadTotalXp(s);
-                    long count = memberCount(s);
-                    return new SquadRankEntry(s, xp, count);
+                    List<AppUser> own = members.getOrDefault(s.getId(), List.of());
+                    return new SquadRankEntry(s, own.stream().mapToLong(AppUser::getXp).sum(), own.size());
                 })
                 .filter(e -> e.weeklyXp() > 0)
                 .sorted(Comparator.comparingLong(SquadRankEntry::weeklyXp).reversed())
@@ -434,9 +442,10 @@ public class SquadService {
      *  по недельной активности. query — часть названия для поиска (пусто — весь каталог). */
     public List<SquadRankEntry> findCatalog(String query) {
         String q = query == null ? "" : query.trim().toLowerCase();
+        Map<Long, List<AppUser>> members = membersBySquad();
         return squadRepository.findAll().stream()
                 .filter(s -> "ACTIVE".equals(s.getStatus()) && (q.isEmpty() || s.getName().toLowerCase().contains(q)))
-                .map(s -> new SquadRankEntry(s, squadWeeklyXp(s), memberCount(s)))
+                .map(s -> weeklyEntry(s, members))
                 .filter(e -> e.memberCount() > 0 && e.memberCount() < MAX_MEMBERS)
                 .sorted(Comparator.comparingLong(SquadRankEntry::weeklyXp).reversed()
                         .thenComparing(Comparator.comparingLong(SquadRankEntry::memberCount).reversed()))
@@ -454,6 +463,14 @@ public class SquadService {
     public boolean hasPendingRequest(AppUser user, Long squadId) {
         return joinRequestRepository.findAllByUserIdAndStatus(user.getId(), SquadJoinRequest.PENDING).stream()
                 .anyMatch(r -> r.getSquadId().equals(squadId) && r.getCreatedAt().isAfter(requestsSince()));
+    }
+
+    /** В какие отряды у игрока есть живые заявки (для каталога - одним запросом вместо запроса на каждую строку). */
+    public Set<Long> pendingSquadIds(AppUser user) {
+        return joinRequestRepository.findAllByUserIdAndStatus(user.getId(), SquadJoinRequest.PENDING).stream()
+                .filter(r -> r.getCreatedAt().isAfter(requestsSince()))
+                .map(SquadJoinRequest::getSquadId)
+                .collect(Collectors.toSet());
     }
 
     @Transactional
