@@ -4,11 +4,34 @@ import { rub } from '../../utils/rub';
 
 const fmt = n => n.toLocaleString('ru-RU');
 
+/** Строка блока: сколько есть и, если известно, сколько останется. */
+function Row({ label, value, rest, rubles }) {
+  return (
+    <div className={`sheet-balance-row${rubles ? ' sheet-balance-rubles' : ''}`}>
+      <div>
+        <span>{label}</span>
+        <b>{value}</b>
+      </div>
+      {rest != null && (
+        <>
+          <i aria-hidden="true">→</i>
+          <div className="sheet-balance-rest">
+            <span>Останется</span>
+            <b>{rest}</b>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
- * Баланс в окне покупки: сколько есть и сколько останется. Берём свежий кошелёк при открытии окна и ещё раз после покупки.
- * fallback - баланс EXC со страницы, пока кошелёк не ответил. cost/sponsorPrice без значения - строку «после покупки» не пишем.
+ * Баланс в окне покупки над кнопкой оплаты: «Твой баланс → Останется» (вариант 1, выбран владельцем 01.12).
+ * Берём свежий кошелёк при открытии окна и ещё раз после покупки. fallback - баланс EXC со страницы, пока кошелёк не ответил.
+ * cost/sponsorPrice без значения или больше баланса - правую часть «Останется» не показываем.
+ * withRubles - этим товаром можно заплатить рублями, тогда есть и строка рублей.
  */
-export default function SheetBalance({ cost, sponsorPrice = 0, fallback = null, done = false }) {
+export default function SheetBalance({ cost, sponsorPrice = 0, withRubles = false, fallback = null, done = false }) {
   // after: после покупки старый ответ показывать нельзя, ждём новый
   const [loaded, setLoaded] = useState({ wallet: null, after: false });
 
@@ -21,25 +44,16 @@ export default function SheetBalance({ cost, sponsorPrice = 0, fallback = null, 
 
   const wallet = loaded.after === done ? loaded.wallet : null;
   const coins = wallet ? wallet.coins : done ? null : fallback;
-  // рубли показываем, только когда ими можно оплатить этот товар
-  const rubles = sponsorPrice > 0 && wallet ? wallet.sponsorCoins : null;
   if (coins == null) return null;
+  const rubles = withRubles && wallet ? wallet.sponsorCoins : null;
 
   return (
     <div className="sheet-balance">
-      <div>
-        <span>{done ? 'Остаток' : 'Твой баланс'}</span>
-        <b>{fmt(coins)} EXC</b>
-      </div>
-      {!done && cost > 0 && coins >= cost && <small>после покупки {fmt(coins - cost)} EXC</small>}
+      <Row label={done ? 'Остаток' : 'Твой баланс'} value={done ? `${fmt(coins)} EXC` : fmt(coins)}
+        rest={!done && cost > 0 && coins >= cost ? fmt(coins - cost) : null} />
       {rubles != null && (
-        <>
-          <div>
-            <span>Рубли</span>
-            <b className="sheet-balance-rub">{rub(rubles)}</b>
-          </div>
-          {!done && rubles >= sponsorPrice && <small>после оплаты рублями {rub(rubles - sponsorPrice)}</small>}
-        </>
+        <Row rubles label="Рубли" value={rub(rubles)}
+          rest={!done && sponsorPrice > 0 && rubles >= sponsorPrice ? rub(rubles - sponsorPrice) : null} />
       )}
     </div>
   );

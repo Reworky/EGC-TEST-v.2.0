@@ -110,12 +110,6 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
           <img className="sheet-image sheet-image-cover" src={image} alt="" />
           <div className="sheet-title">{pkg.label}</div>
           <div className="sheet-subtitle">+{pkg.xpBonus.toLocaleString('ru-RU')} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</div>
-          {excItem && (
-            <div style={{ marginTop: 10 }}>
-              <SheetBalance cost={tagLinked ? excItem.effectivePrice : null} sponsorPrice={tagLinked ? excItem.sponsorPrice || 0 : 0}
-                fallback={balance ?? null} done={messageOk && !excConfirm && boughtExc} />
-            </div>
-          )}
           {!tagLinked ? (
             <p className="sheet-hint">Сначала укажите логин или тег (кнопка на экране игры).</p>
           ) : (
@@ -126,6 +120,10 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
                 ⚠️ Зачисляем вручную, не мгновенно.<br />
                 {warning}
               </div>
+              {excItem && (
+                <SheetBalance cost={excItem.effectivePrice} sponsorPrice={excItem.sponsorPrice || 0}
+                  withRubles={!!excItem.sponsorPrice} fallback={balance ?? null} done={messageOk && !excConfirm && boughtExc} />
+              )}
               <button className="quest-btn" disabled={busy || !!pending} onClick={buyStars}>
                 {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>

@@ -67,16 +67,17 @@ function Cs2Grid({ entries, balance, pending, lastTradeUrl, onPurchased, filters
           image={selected.image}
           title={selected.sheetTitle || selected.title}
           subtitle={selected.subtitle}
-          priceText={price}
+          priceText={selected.buyWhat ? null : price}
           balance={balance}
           cost={selected.price}
           warning={TRADE_WARNING}
           input={tradeUrlInput(lastTradeUrl)}
           note={item?.statusNote}
           sponsorPrice={item?.sponsorPrice || 0}
-          buyLabel={`Купить за ${price}`}
+          buyLabel={selected.buyWhat ? `Купить ${selected.buyWhat} за ${price}` : `Купить за ${price}`}
           pending={pending}
-          disabledLabel={pending ? null : !item ? '🔒 Скоро откроется' : item.locked ? 'Недоступно' : null}
+          disabledLabel={pending || (item && !item.locked) ? null
+            : `${!item ? '🔒 Скоро откроется' : 'Недоступно'}${selected.buyWhat ? ` · ${price}` : ''}`}
           onBuy={(url, sponsor) => purchaseItem(item.id, url, sponsor)}
           onSuccess={onPurchased}
           onClose={() => setSelectedKey(null)}
@@ -125,9 +126,11 @@ export function Cs2Cases({ shopItems, itemsState, ...rest }) {
       key: c.key, title: c.name, sheetTitle: `Кейс «${c.name}»`, image: asset(`cases/${c.key}.jpg`), shopItem,
       subtitle: c.withKey ? 'Кейс + ключ' : '🔑 Без ключа: ключ покупается в Steam',
       price: shopItem?.effectivePrice ?? c.priceExc,
+      // игроки принимали список за товары без цен: цену кейса показываем в самой кнопке «Купить кейс за ...»
+      buyWhat: 'кейс',
       details: c.skins.length > 0 && (
         <details className="sheet-contents">
-          <summary>Что внутри ({c.skins.length})</summary>
+          <summary>Что может выпасть ({c.skins.length})</summary>
           <ul className="cs2-skins">{c.skins.map(s => <li key={s}>{s}</li>)}</ul>
           Ножи и перчатки в список не входят.
         </details>

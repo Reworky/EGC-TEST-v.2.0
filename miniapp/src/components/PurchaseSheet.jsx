@@ -59,14 +59,12 @@ export default function PurchaseSheet({
         <div className="sheet-title">{title}</div>
         {subtitle && <div className="sheet-subtitle">{subtitle}</div>}
         {priceText && <div className="sheet-price">{priceText}</div>}
-        {/* окна без цены в EXC (отмена, звёзды) баланс не показывают */}
-        {cost > 0 && (
-          <SheetBalance cost={disabledLabel || balance === null ? null : cost} sponsorPrice={disabledLabel ? 0 : sponsorPrice}
-            fallback={balance ?? null} done={done} />
-        )}
 
         {done ? (
-          <div className="sheet-success">✅ {result.message}</div>
+          <>
+            <div className="sheet-success">✅ {result.message}</div>
+            {cost > 0 && <SheetBalance withRubles={sponsorPrice > 0} done />}
+          </>
         ) : (
           <>
             {children}
@@ -81,11 +79,23 @@ export default function PurchaseSheet({
               </>
             )}
             {note && <div className="shop-status">{note}</div>}
+            {/* окна без цены в EXC (отмена, звёзды) баланс не показывают */}
+            {cost > 0 && (
+              // при выключенной покупке и устаревшей цене (balance === null) «Останется» не считаем
+              <SheetBalance cost={disabledLabel || balance === null ? null : cost} sponsorPrice={sponsorPrice}
+                withRubles={!disabledLabel && sponsorPrice > 0} fallback={balance ?? null} />
+            )}
             {disabledLabel ? (
               <button className="quest-btn" disabled>{disabledLabel}</button>
             ) : (
               <>
-                {short ? <Shortfall balance={balance} cost={cost} /> : (
+                {short ? (
+                  <>
+                    {/* цена только в кнопке: когда не хватает EXC, кнопка остаётся на месте выключенной, иначе цену не увидеть */}
+                    {!priceText && <button type="button" className="quest-btn" disabled>{buyLabel}</button>}
+                    <Shortfall balance={balance} cost={cost} />
+                  </>
+                ) : (
                   <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(false)}>
                     {busy ? 'Секунду...' : pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : buyLabel}
                   </button>
