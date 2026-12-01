@@ -16,13 +16,16 @@ function rub(n) {
   return `${Number(n || 0).toLocaleString('ru-RU')} ₽`;
 }
 
+// Прошлая лента показывается сразу при переключении вкладок, свежая подменяет её в фоне
+let lastFeed = null;
+
 /** «Недавно выплатили»: та же лента, что в боте (последние выплаты с замаскированными никами, итоги за 24 ч и 7 дней). */
 export default function PayoutFeedCard() {
-  const [feed, setFeed] = useState(null);
+  const [feed, setFeed] = useState(lastFeed);
 
   useEffect(() => {
     let alive = true;
-    getPayoutFeed().then(d => { if (alive) setFeed(d); }).catch(() => {});
+    getPayoutFeed().then(d => { lastFeed = d; if (alive) setFeed(d); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 

@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, confirmPhone, invalidateCache, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
-import chestRegularImg from '../assets/chests/regular.png';
-import chestPremiumImg from '../assets/chests/premium.png';
+import chestRegularImg from '../assets/chests/regular.webp';
+import chestPremiumImg from '../assets/chests/premium.webp';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
 import BackButton from '../components/BackButton';
 import BorderBeamCard from '../components/BorderBeamCard';
@@ -17,7 +17,8 @@ import PayoutFeedCard from '../components/PayoutFeedCard';
 import DailyTasksCard from '../components/DailyTasksCard';
 import { useParticles } from '../components/ParticlesContext';
 import { errorText } from '../utils/errorText';
-import { LoadFailed } from '../components/Skeleton';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
+import { peekSaved, save } from '../utils/savedData';
 import './QuestsPage.css';
 import './ShopPage.css';
 import './ReferralsPage.css';
@@ -904,15 +905,23 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
   );
 }
 
+// Список заявок с прошлого открытия вкладки: только в памяти, на телефон не пишем
+let lastWithdrawals = null;
+
 function MyWithdrawalsView({ onWalletChanged }) {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(lastWithdrawals);
+  // Пока список не обновлён, об этом говорим: иначе после сбоя вывода игрок не увидит новую заявку и отправит повтор
+  const [fresh, setFresh] = useState(false);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [cancelError, setCancelError] = useState(null); // { id, text }
 
   function reload() {
     setError(null);
-    getWithdrawals().then(setItems).catch(() => setError('Не удалось загрузить заявки. Попробуйте ещё раз.'));
+    setFresh(false);
+    getWithdrawals()
+      .then(list => { lastWithdrawals = list; setItems(list); setFresh(true); })
+      .catch(() => setError(lastWithdrawals ? 'Список не обновился.' : 'Не удалось загрузить заявки.'));
   }
 
   useEffect(() => { reload(); }, []);
@@ -933,12 +942,16 @@ function MyWithdrawalsView({ onWalletChanged }) {
     }
   }
 
-  if (error) return <LoadFailed text={error} onRetry={reload} />;
-  if (items === null) return <div className="page-center">Загрузка...</div>;
-  if (items.length === 0) return <div className="page-center">📭 У вас ещё нет заявок на вывод EXC.</div>;
+  const status = error
+    ? <LoadFailed text={error} onRetry={reload} />
+    : !fresh && items !== null && <div className="w-updating" role="status">Обновляем список…</div>;
+
+  if (items === null) return error ? status : <div className="w-sk"><Skeleton count={3} /></div>;
+  if (items.length === 0) return <>{status}<div className="page-center">📭 {fresh ? 'У вас ещё нет заявок на вывод EXC.' : 'Раньше заявок не было.'}</div></>;
 
   return (
     <div className="category-section" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {status}
       {items.map(r => (
         <div key={r.id} className="shop-card">
           <div className="shop-top">
@@ -964,25 +977,58 @@ function MyWithdrawalsView({ onWalletChanged }) {
   );
 }
 
+// На телефоне держим только то, что нужно для первой карточки баланса: ни рублей, ни телефона, ни доступности действий
+const SAVED_WALLET_FIELDS = ['coins', 'healthRatioPercent', 'withdrawalRatioPercent'];
+const rememberWallet = w => save('walletView', Object.fromEntries(SAVED_WALLET_FIELDS.map(f => [f, w[f]])));
+
+/** Пока нет свежего ответа: прошлый баланс без кнопок и заготовки вместо остального. */
+function WalletPlaceholder({ saved, failed }) {
+  const ratio = saved?.withdrawalRatioPercent ?? saved?.healthRatioPercent;
+  return (
+    <>
+      {saved?.coins != null && (
+        <BorderBeamCard style={{ margin: '12px 16px', textAlign: 'center' }}>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+            <i className="ti ti-wallet" /> Твой баланс{failed ? ' (сохранённый)' : ' · обновляем…'}
+          </div>
+          <div style={{ fontSize: 30, fontWeight: 600, color: '#F5A623' }}>
+            <i className="ti ti-coin" style={{ marginRight: 4 }} />{saved.coins.toLocaleString('ru-RU')} EXC
+          </div>
+          {ratio != null && (
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+              Ваш курс: {ratio}% → ≈ {+(saved.coins * ratio / 100 / 100).toFixed(1)} ₽
+            </div>
+          )}
+        </BorderBeamCard>
+      )}
+      {!failed && <div className="w-sk"><Skeleton count={3} /></div>}
+    </>
+  );
+}
+
 export default function WalletPage() {
   // ?section=withdraw - переход сразу на вкладку вывода (кнопка «Вывести» в профиле)
   const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('section') === 'withdraw' ? 'withdraw' : 'balance');
   const [sponsorFirst, setSponsorFirst] = useState(false);
   const [wallet, setWallet] = useState(null);
   const [error, setError] = useState(null);
+  // Баланс с прошлого раза (кошелька или профиля) показываем сразу, пока идёт запрос
+  const [saved] = useState(() => peekSaved('walletView') || peekSaved('profileView'));
   const [searchParams] = useSearchParams();
   const highlightChest = searchParams.get('section') === 'chest';
 
   function reload() {
     getWallet()
-      .then(w => { setWallet(w); setError(null); })
+      .then(w => { setWallet(w); setError(null); rememberWallet(w); })
       .catch(() => setError(true));
   }
 
   // Ручное обновление: в отличие от reload() не прячет страницу при сбое, а отдаёт ошибку кнопке.
   async function refresh() {
     invalidateCache('wallet');
-    setWallet(await getWallet());
+    const fresh = await getWallet();
+    setWallet(fresh);
+    rememberWallet(fresh);
     setError(null);
   }
 
@@ -1009,7 +1055,7 @@ export default function WalletPage() {
       {error && view !== 'mine' && (
         <LoadFailed text={wallet ? 'Не удалось обновить баланс.' : 'Не удалось загрузить кошелёк.'} onRetry={reload} />
       )}
-      {!error && view !== 'mine' && wallet === null && <div className="page-center">Загрузка...</div>}
+      {view !== 'mine' && wallet === null && <WalletPlaceholder saved={saved} failed={!!error} />}
       {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} highlightChest={highlightChest} onSponsorWithdraw={() => { setSponsorFirst(true); switchTab('withdraw'); }} />}
       {view === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
       {view === 'mine' && <MyWithdrawalsView onWalletChanged={reload} />}
