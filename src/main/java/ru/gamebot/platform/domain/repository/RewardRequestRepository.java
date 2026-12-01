@@ -182,6 +182,13 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     @Query("SELECT r FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.fromSponsor = true AND r.status = 'APPROVED' AND r.createdAt >= :from AND r.createdAt < :to")
     List<RewardRequest> findApprovedSponsorWithdrawalsBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** Рублёвые части смешанных выводов: выплаченные в окне [from, to) и ждущие выплаты (для аналитики рублёвого баланса). */
+    @Query("SELECT COALESCE(SUM(r.sponsorPart), 0) FROM RewardRequest r WHERE r.sponsorPart > 0 AND r.status = 'APPROVED' AND r.createdAt >= :from AND r.createdAt < :to")
+    long sumApprovedMixedSponsorPartBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("SELECT COALESCE(SUM(r.sponsorPart), 0) FROM RewardRequest r WHERE r.sponsorPart > 0 AND r.status IN ('PENDING', 'IN_PROGRESS')")
+    long sumPendingMixedSponsorPart();
+
     /** Заявки вывода со спонсорского баланса, ждущие выплаты. */
     @Query("SELECT r FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.fromSponsor = true AND r.status IN ('PENDING', 'IN_PROGRESS')")
     List<RewardRequest> findPendingSponsorWithdrawals();

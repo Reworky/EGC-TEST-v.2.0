@@ -77,4 +77,9 @@ public class RewardRequest {
     /** Заявка оплачена со СПОНСОРСКОГО баланса (18.11.2026): отмена и отклонение возвращают токены на спонсорский баланс, месячные счётчики вывода не трогают. */
     @Column(columnDefinition = "boolean default false")
     private boolean fromSponsor;
+
+    /** Смешанный вывод (01.12.2026): сколько списано с рублёвого (спонсорского) баланса, 100 = 1 ₽. Тогда fromSponsor=false, а paidPriceCoins - только часть в EXC:
+     *  лимиты, порог 10 000 и возврат EXC считают ровно эту часть. 0 - заявка с одного баланса. */
+    @Column(columnDefinition = "bigint default 0")
+    private long sponsorPart;
 }
