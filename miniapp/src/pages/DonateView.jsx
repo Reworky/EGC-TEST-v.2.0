@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
+import Tile from '../components/shop/Tile';
+import Shortfall from '../components/shop/Shortfall';
+import { useTelegramBack } from '../hooks/useTelegramBack';
+import { asset } from '../utils/shopImages';
 import { errorText } from '../utils/errorText';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { useSaved, pendingLabel } from '../hooks/useSaved';
@@ -12,13 +17,15 @@ import './ShopPage.css';
 // скидка за EXC и рубли через менеджера - в карточке товара в боте. Цен в рублях нет.
 // Тег игры привязывается только в боте, как у квестов: без тега показываем кнопку «Открыть бота и привязать тег».
 
+const STEAM_COUNTRIES = 'RU, BY, KZ, UZ, AM, KG, MD, TJ, TM';
+
 function openBotForTag(startParam) {
   const tg = window.Telegram?.WebApp;
   const url = `https://t.me/invitetogamebot?start=${startParam}`;
   if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
 }
 
-function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, expanded, onToggle, onDone }) {
+function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, balance, account, note, warning, expanded, onToggle, onDone }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [messageOk, setMessageOk] = useState(false);
@@ -29,7 +36,11 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, exp
   const discount = pkg.excStars > 0 && pkg.starsPrice > 0 ? Math.round(100 * (pkg.starsPrice - pkg.excStars) / pkg.starsPrice) : 0;
   const openInBot = () => openBotForTag(`buy_${pkg.gameKey}-${pkg.key}`);
 
+  const sending = useRef(false);
+
   async function buyStars() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     setMessageOk(false);
@@ -50,6 +61,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, exp
     } catch (e) {
       setMessage(e.response || e.request ? errorText(e) : e.message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -60,6 +72,8 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, exp
       setMessageOk(false);
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     setMessageOk(false);
@@ -75,36 +89,46 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, exp
     } catch (e) {
       setMessage(errorText(e));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
 
+  const kind = pkg.pass ? (pkg.key.toLowerCase().includes('plus') ? '_passplus' : '_pass') : '';
+  const image = asset(`donate/${pkg.gameKey}${kind}.jpg`);
+  const excShort = excItem && shopFresh && !pending && balance != null && excItem.effectivePrice > balance;
+
   return (
-    <div className="shop-card" onClick={() => onToggle(pkg.key)}>
-      <div className="shop-top">
-        <div className="shop-title">{pkg.label}</div>
-      </div>
+    <>
+      <Tile cover image={image} title={pkg.label} sub={`+${pkg.xpBonus.toLocaleString('ru-RU')} XP`} onClick={() => onToggle(pkg.key)} />
       {expanded && (
-        <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          <p className="shop-desc">+{pkg.xpBonus.toLocaleString()} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</p>
+        <DonateSheet busy={busy} onClose={() => onToggle(pkg.key)}>
+          <img className="sheet-image sheet-image-cover" src={image} alt="" />
+          <div className="sheet-title">{pkg.label}</div>
+          <div className="sheet-subtitle">+{pkg.xpBonus.toLocaleString('ru-RU')} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</div>
           {!tagLinked ? (
-            <p className="shop-desc">Сначала укажите логин или тег (кнопка выше).</p>
+            <p className="sheet-hint">Сначала укажите логин или тег (кнопка на экране игры).</p>
           ) : (
             <>
+              <div className="cs2-warning" style={{ marginTop: 10 }}>
+                {account && <>Зачисление на <b>{account}</b>.<br /></>}
+                {note && <>{note}<br /></>}
+                ⚠️ Зачисляем вручную, не мгновенно.<br />
+                {warning}
+              </div>
               <button className="quest-btn" disabled={busy || !!pending} onClick={buyStars}>
                 {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>
               {discount > 0 && (
-                <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} onClick={openInBot}>
-                  Со скидкой {discount}% за EXC (в боте)
-                </button>
+                <button className="quest-btn shop-btn-alt" onClick={openInBot}>Со скидкой {discount}% за EXC (в боте)</button>
               )}
               {excItem && shopFresh && !pending && !excConfirm && (
-                <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} disabled={busy}
+                <button className="quest-btn shop-btn-alt" disabled={busy || excShort}
                   onClick={() => { setExcConfirm(true); setMessage(null); }}>
                   Оплатить {excItem.effectivePrice.toLocaleString('ru-RU')} EXC
                 </button>
               )}
+              {excShort && <Shortfall balance={balance} cost={excItem.effectivePrice} />}
               {excItem && shopFresh && !pending && excConfirm && (
                 <div style={{ marginTop: 12 }}>
                   {excItem.statusNote && <p className="shop-desc">{excItem.statusNote}</p>}
@@ -119,25 +143,38 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, exp
                     {busy ? 'Секунду...' : excItem.locked ? 'Недоступно' : `Подтвердить: ${excItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
                   </button>
                   {excItem.sponsorPrice > 0 && (
-                    <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} disabled={busy} onClick={() => buyExc(true)}>
+                    <button className="quest-btn shop-btn-alt" disabled={busy} onClick={() => buyExc(true)}>
                       Подтвердить: {excItem.sponsorPrice.toLocaleString('ru-RU')} EXCASH
                     </button>
                   )}
                 </div>
               )}
-              <button className="quest-btn shop-btn-alt" style={{ marginTop: 8 }} onClick={openInBot}>
-                Рублями: написать менеджеру (в боте)
-              </button>
+              <button className="quest-btn shop-btn-alt" onClick={openInBot}>Рублями: менеджер (в боте)</button>
             </>
           )}
-          {message && <div className={messageOk ? 'reward-pop' : 'quest-message'} style={{ marginTop: 10, whiteSpace: 'pre-line' }}>{messageOk && '🎉 '}{message}</div>}
-        </div>
+          {message && <div className={messageOk ? 'sheet-success' : 'quest-message sheet-error'}>{messageOk && '🎉 '}{message}</div>}
+        </DonateSheet>
       )}
-    </div>
+    </>
   );
 }
 
-export default function DonateView({ gameKey, shopItems = [], shopFresh, onPurchased, onBack }) {
+/** Окно пакета доната: несколько способов оплаты, поэтому отдельное от PurchaseSheet. */
+function DonateSheet({ busy, onClose, children }) {
+  const close = () => { if (!busy) onClose(); };
+  useTelegramBack(true, close);
+  return createPortal(
+    <div className="sheet-overlay" onClick={e => { e.stopPropagation(); close(); }}>
+      <div className="sheet" onClick={e => e.stopPropagation()}>
+        {children}
+        <button className="sheet-close" disabled={busy} onClick={close}>Закрыть</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export default function DonateView({ gameKey, shopItems = [], shopFresh, balance, onPurchased, onBack }) {
   const catalogState = useSaved('donateCatalog', getDonateCatalog);
   const { data: catalog, failed, reload } = catalogState;
   const [type, setType] = useState('currency');
@@ -178,31 +215,27 @@ export default function DonateView({ gameKey, shopItems = [], shopFresh, onPurch
       <div className="category-header">{game.name}</div>
       {failed && <LoadFailed text="Не удалось обновить цены." onRetry={reload} />}
 
-      {game.gameKey === 'steam_topup' && (
-        <p className="shop-desc">Только Steam из стран: RU, BY, KZ, UZ, AM, KG, MD, TJ, TM. Нужен логин (не ник и не email), без пароля.</p>
-      )}
       {game.tagLinked ? (
-        <p className="shop-desc">{game.gameKey === 'steam_topup' ? 'Зачисление на логин Steam' : 'Зачисление на аккаунт'} <b>{game.tag}</b>.</p>
+        <div className="chip-line">
+          <span className="chip">{game.gameKey === 'steam_topup' ? 'Логин Steam' : 'Аккаунт'}: <b>{game.tag}</b></span>
+          {catalog.egcPass && <span className="chip">⭐ Цены EGC Pass</span>}
+        </div>
       ) : (
         <div className="shop-card" style={{ marginBottom: 12 }}>
           <p className="shop-desc">{game.gameKey === 'steam_topup' ? '🎮 Один раз укажите логин Steam в боте.' : `🏷️ Один раз привяжите тег ${game.name} в боте.`}</p>
           <button className="quest-btn" onClick={() => openBotForTag(game.tagStartParam)}>{game.gameKey === 'steam_topup' ? '🎮 Указать логин' : '🏷️ Привязать тег'}</button>
         </div>
       )}
-
-      {catalog.egcPass && <p className="shop-desc">⭐ У вас EGC Pass — цены ниже, без наценки клуба.</p>}
-      <p className="shop-desc">Способ оплаты — внутри позиции. За покупку бонус XP.</p>
-      <p className="shop-desc">Оплата рублями только через менеджера: напишите ему в личные сообщения.</p>
-      <p className="shop-desc">⚠️ Зачисляем вручную, не мгновенно.</p>
-      <p className="shop-desc">⚠️ <b>Важно перед покупкой:</b> {catalog.warning}</p>
+      {game.gameKey === 'steam_topup' && <p className="sheet-hint">Только Steam из стран: {STEAM_COUNTRIES}.</p>}
 
       {hasBoth && (
         <div className="view-toggle" style={{ margin: '12px 0' }}>
-          <button className={`view-tab ${type === 'currency' ? 'active' : ''}`} onClick={() => { setType('currency'); setExpanded(null); }}>🪙 Гемы</button>
-          <button className={`view-tab ${type === 'pass' ? 'active' : ''}`} onClick={() => { setType('pass'); setExpanded(null); }}>🎫 Пропуски</button>
+          <button className={`view-tab ${type === 'currency' ? 'active' : ''}`} onClick={() => { setType('currency'); setExpanded(null); }}>Гемы</button>
+          <button className={`view-tab ${type === 'pass' ? 'active' : ''}`} onClick={() => { setType('pass'); setExpanded(null); }}>Пропуски</button>
         </div>
       )}
 
+      <div className="tile-grid">
       {shown.map(pkg => (
         <PackageCard
           key={pkg.key}
@@ -211,12 +244,17 @@ export default function DonateView({ gameKey, shopItems = [], shopFresh, onPurch
           egcPass={catalog.egcPass}
           tagLinked={game.tagLinked}
           pending={pendingLabel(catalogState)}
+          balance={balance}
+          account={game.tag}
+          note={game.gameKey === 'steam_topup' ? `Только страны ${STEAM_COUNTRIES}. Нужен логин (не ник и не email), пароль не нужен.` : null}
+          warning={catalog.warning}
           shopFresh={shopFresh}
           expanded={expanded === pkg.key}
           onToggle={k => setExpanded(prev => (prev === k ? null : k))}
           onDone={() => { reload(); onPurchased?.(); }}
         />
       ))}
+      </div>
     </div>
   );
 }

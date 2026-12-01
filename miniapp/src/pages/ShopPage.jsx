@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getDonateCatalog, getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
+import Tile from '../components/shop/Tile';
+import { Cs2Skins, Cs2Cases, Cs2Capsules } from '../components/shop/Cs2';
+import { asset, itemImage, shortTitle } from '../utils/shopImages';
+import fireFrame from '../assets/frames/fire.png';
+import iceFrame from '../assets/frames/ice.png';
+import purpleFrame from '../assets/frames/purple.png';
+import goldFrame from '../assets/frames/gold.png';
+import egcFrame from '../assets/frames/egc.png';
 import PurchaseSheet from '../components/PurchaseSheet';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { useSaved, pendingLabel } from '../hooks/useSaved';
@@ -60,6 +69,7 @@ const CARD_ORDER = ['CS2', STEAM_CARD, 'PUBG Mobile', 'PUBG PC', 'Brawl Stars', 
 
 // Карточки на первом экране: картинка (из баннеров бота) или пустой градиент. Значков и подписей нет - только название (позже будут логотипы игр).
 const GAME_META = {
+  'Пополнение Steam': { img: 'steam' },
   'Brawl Stars': { img: 'brawl_stars' },
   'Clash Royale': { img: 'clash_royale' },
   'Clash of Clans': { img: 'clash_of_clans' },
@@ -87,10 +97,12 @@ const STATUS_COLORS = {
   IN_PROGRESS: '#ffa726',
   APPROVED: '#66bb6a',
   REJECTED: '#ef5350',
-  CANCELLED: '#888',
+  CANCELLED: '#888888',
 };
 
-function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame, pending }) {
+const FRAME_IMAGES = { fire: fireFrame, ice: iceFrame, purple: purpleFrame, gold: goldFrame, egc: egcFrame };
+
+function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame, pending, balance }) {
   const frameKey = item.avatarFrameImage;
   const isFrame = !!frameKey;
   const isOwned = isFrame && ownedFrames?.includes(frameKey);
@@ -104,20 +116,21 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
   }
 
   return (
-    <div className={`shop-card ${item.locked ? 'shop-card-locked' : ''}`} onClick={() => onToggle(item.id)}>
-      <div className="shop-top">
-        <div className="shop-title">{item.title}</div>
-        {isOwned
-          ? <div className="shop-price" style={{ color: isActive ? '#22c55e' : '#a855f7' }}>{isActive ? '✓ Надета' : 'В коллекции'}</div>
-          : <div className="shop-price">{price}</div>
-        }
-      </div>
-      {!isOwned && item.sponsorPrice > 0 && (
-        <div className="shop-status" style={{ color: '#c4b5fd' }}>💎 Или за EXCASH: {item.sponsorPrice.toLocaleString('ru-RU')}</div>
-      )}
-      {item.statusNote && <div className="shop-status">{item.statusNote}</div>}
+    <>
+      <Tile
+        image={isFrame ? FRAME_IMAGES[frameKey] : itemImage(item.title)}
+        emoji="🎁"
+        title={isFrame ? item.title.replace(/^\S+\s/, '').replace(/ рамка аватара$/, '') : item.title}
+        price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : item.effectivePrice}
+        dim={item.locked && !isOwned}
+        progress={!isOwned && balance != null && item.effectivePrice > balance ? balance / item.effectivePrice : null}
+        onClick={() => onToggle(item.id)}
+      />
       {expanded && (
         <PurchaseSheet
+          image={isFrame ? FRAME_IMAGES[frameKey] : null}
+          balance={isOwned ? null : balance}
+          cost={item.effectivePrice}
           title={item.title}
           subtitle={item.description}
           priceText={isOwned ? null : price}
@@ -135,154 +148,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
           onClose={() => onToggle(item.id)}
         />
       )}
-    </div>
-  );
-}
-
-// Предметы CS2 (кейсы и скины): одно поле и одно предупреждение
-const tradeUrlInput = lastTradeUrl => ({
-  label: 'Ссылка обмена Steam (Trade URL)',
-  type: 'url',
-  initial: lastTradeUrl || '',
-  placeholder: 'https://steamcommunity.com/tradeoffer/new/?partner=…',
-  emptyMessage: 'Вставь ссылку обмена Steam.',
-  hint: 'Steam → Инвентарь → Предложения обмена. Нужны открытые профиль и инвентарь, мобильный аутентификатор, обмен без ограничений.',
-});
-
-const TRADE_WARNING = (
-  <div className="cs2-warning">
-    <b>⚠️ Прими обмен за 5 минут и не отменяй.</b><br />
-    Иначе кейсы, скины и капсулы закроются на 30 дней, возможны ограничения Steam и маркетплейса.<br />
-    Отменишь принятый: EXC не вернутся, Steam на 30 дней закроет обмены и отменит обмены за 7 дней.
-  </div>
-);
-
-function Cs2PurchaseSheet({ image, title, subtitle, catalogPrice, shopItem, pending, lastTradeUrl, onClose, onPurchased, children }) {
-  const price = `${(shopItem?.effectivePrice ?? catalogPrice).toLocaleString('ru-RU')} EXC`;
-  return (
-    <PurchaseSheet
-      image={image}
-      title={title}
-      subtitle={subtitle}
-      priceText={price}
-      warning={TRADE_WARNING}
-      input={tradeUrlInput(lastTradeUrl)}
-      note={shopItem?.statusNote}
-      sponsorPrice={shopItem?.sponsorPrice || 0}
-      buyLabel={`Купить за ${price}`}
-      pending={pending}
-      disabledLabel={pending ? null : !shopItem ? '🔒 Скоро откроется' : shopItem.locked ? 'Недоступно' : null}
-      onBuy={(url, sponsor) => purchaseItem(shopItem.id, url, sponsor)}
-      onSuccess={onPurchased}
-      onClose={onClose}
-    >
-      {children}
-    </PurchaseSheet>
-  );
-}
-
-// ── Каталог кейсов CS2: плитки с картинками, по нажатию - состав и цена. Виден всем; купить можно только когда обмен включён (itemId != null) ──
-function Cs2CasesSection({ shopItems, itemsState, lastTradeUrl, onPurchased }) {
-  const casesState = useSaved('cs2Cases', getCs2Cases);
-  const { data: cases, failed, reload } = casesState;
-  const [selected, setSelected] = useState(null);
-
-  if (!cases) {
-    return <div className="category-section">{failed ? <LoadFailed text="Кейсы не загрузились." onRetry={reload} /> : <Skeleton tiles />}</div>;
-  }
-  if (cases.length === 0) return null;
-  const imageSrc = c => `${import.meta.env.BASE_URL}cases/${c.key}.jpg`;
-  // цена и доступность - из списка товаров игрока: в каталоге кейсов цена общая и может отличаться от списываемой
-  const itemFor = c => (c.itemId ? shopItems.find(i => i.id === c.itemId) : null);
-
-  return (
-    <div className="category-section">
-      <div className="category-header">CS2 · Кейсы</div>
-      <div className="cs2-grid">
-        {cases.map(c => (
-          <button key={c.key} type="button" className="cs2-tile" onClick={() => setSelected(c)}>
-            <img className="cs2-tile-img" src={imageSrc(c)} alt={c.name} loading="lazy" />
-            <div className="cs2-tile-name">{c.name}</div>
-            <div className="cs2-tile-price">{(itemFor(c)?.effectivePrice ?? c.priceExc).toLocaleString('ru-RU')} EXC</div>
-          </button>
-        ))}
-      </div>
-
-      {selected && (
-        <Cs2PurchaseSheet
-          image={imageSrc(selected)}
-          title={`Кейс «${selected.name}»`}
-          subtitle={selected.withKey ? 'Кейс + ключ' : '🔑 Без ключа: ключ покупается в Steam'}
-          catalogPrice={selected.priceExc}
-          shopItem={itemFor(selected)}
-          pending={pendingLabel(itemsState, casesState)}
-          lastTradeUrl={lastTradeUrl}
-          onClose={() => setSelected(null)}
-          onPurchased={onPurchased}
-        >
-          {selected.skins.length > 0 && (
-            <details className="sheet-contents">
-              <summary>Что внутри ({selected.skins.length})</summary>
-              <ul className="cs2-skins">
-                {selected.skins.map(s => <li key={s}>{s}</li>)}
-              </ul>
-              Ножи и перчатки в список не входят.
-            </details>
-          )}
-        </Cs2PurchaseSheet>
-      )}
-    </div>
-  );
-}
-
-// ── Скины CS2: плитки с фильтром по типу оружия, покупка в окне. Раздел появляется, только когда сервер отдаёт каталог /cs2-skins ──
-function Cs2SkinImage({ skinKey, className }) {
-  return <img className={className} src={`${import.meta.env.BASE_URL}skins/${skinKey}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />;
-}
-
-function Cs2SkinsSection({ catalog, shopItems, pending, lastTradeUrl, onPurchased }) {
-  const [type, setType] = useState('all');
-  const [selected, setSelected] = useState(null);
-
-  const shown = type === 'all' ? catalog.skins : catalog.skins.filter(s => s.type === type);
-  const itemFor = s => (s.itemId ? shopItems.find(i => i.id === s.itemId) : null);
-
-  return (
-    <div className="category-section">
-      <div className="category-header">CS2 · Скины</div>
-      <div className="cs2-types">
-        {[['all', 'Все'], ...Object.entries(catalog.types)].map(([key, label]) => (
-          <button key={key} type="button" className={`cs2-type ${type === key ? 'active' : ''}`} onClick={() => setType(key)}>{label}</button>
-        ))}
-      </div>
-      <div className="cs2-grid">
-        {shown.map(s => {
-          const [weapon, finish] = s.name.split(' | ');
-          return (
-            <button key={s.key} type="button" className="cs2-tile" onClick={() => setSelected(s)}>
-              <Cs2SkinImage skinKey={s.key} className="cs2-tile-img" />
-              <div className="cs2-tile-name">{finish || s.name}</div>
-              {finish && <div className="cs2-tile-weapon">{weapon}</div>}
-              <div className="cs2-tile-price">{(itemFor(s)?.effectivePrice ?? s.priceExc).toLocaleString('ru-RU')} EXC</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {selected && (
-        <Cs2PurchaseSheet
-          image={`${import.meta.env.BASE_URL}skins/${selected.key}.jpg`}
-          title={selected.name}
-          subtitle={`Состояние: ${selected.wear}`}
-          catalogPrice={selected.priceExc}
-          shopItem={itemFor(selected)}
-          pending={pending}
-          lastTradeUrl={lastTradeUrl}
-          onClose={() => setSelected(null)}
-          onPurchased={onPurchased}
-        />
-      )}
-    </div>
+    </>
   );
 }
 
@@ -290,9 +156,13 @@ function Cs2SkinsSection({ catalog, shopItems, pending, lastTradeUrl, onPurchase
 const loadCoins = () => getProfile().then(p => save('shopCoins', p.coins));
 
 function ShopItemsView({ expanded, onToggle }) {
+  const navigate = useNavigate();
   const itemsState = useSaved('shopItems', getShopItems);
   const { data: stats, reload: reloadStats } = useSaved('shopStats', getShopStats);
-  const { data: coins, reload: reloadCoins } = useSaved('shopCoins', loadCoins);
+  const coinsState = useSaved('shopCoins', loadCoins);
+  const { data: coins, reload: reloadCoins } = coinsState;
+  // «не хватает» и «хватает EXC» считаем только по свежему балансу
+  const balance = coinsState.fresh ? coins : null;
   const skinState = useSaved('cs2Skins', getCs2Skins);
   const [showFundInfo, setShowFundInfo] = useState(false);
   const [donateGame, setDonateGame] = useState(null);
@@ -340,7 +210,7 @@ function ShopItemsView({ expanded, onToggle }) {
   useTelegramBack(!!donateGame || activeGame !== null, () => { if (donateGame) setDonateGame(null); else closeGame(); });
 
   if (donateGame) {
-    return <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} onPurchased={reload} onBack={() => setDonateGame(null)} />;
+    return <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={balance} onPurchased={reload} onBack={() => setDonateGame(null)} />;
   }
 
   // Кастомизация (рамки аватара) объединена с титулами в разделе «Предметы» — здесь не дублируем;
@@ -359,28 +229,27 @@ function ShopItemsView({ expanded, onToggle }) {
   Object.keys(allCards).forEach(cat => { if (!grouped[cat]) grouped[cat] = allCards[cat]; });
 
   const header = (
-    <div className="shop-header">
-      {coins !== null && <div className="shop-balance"><i className="ti ti-coin"></i> {coins.toLocaleString('ru-RU')} EXC</div>}
-      {stats && (
-        <>
-          <div className="shop-ratio" onClick={() => setShowFundInfo(true)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            📊 Состояние фонда: {stats.healthRatioPercent}% <span style={{ fontSize: '11px', opacity: 0.6 }}>ⓘ</span>
+    <>
+      <div className="wallet-card">
+        <div>
+          <div className="wallet-sum">{coins !== null ? coins.toLocaleString('ru-RU') : '…'}<small>EXC</small></div>
+          {stats && <button type="button" className="wallet-fund" onClick={() => setShowFundInfo(true)}>Фонд {stats.healthRatioPercent}% ⓘ</button>}
+        </div>
+        <button type="button" className="wallet-earn" onClick={() => navigate('/quests')}>Заработать</button>
+      </div>
+      {stats && showFundInfo && (
+        <div className="fund-modal-overlay" onClick={() => setShowFundInfo(false)}>
+          <div className="fund-modal" onClick={e => e.stopPropagation()}>
+            <div className="fund-modal-title">📊 Состояние фонда</div>
+            <p className="fund-modal-text">
+              <b>Сейчас: {stats.healthRatioPercent}%</b><br />
+              Рубли фонда к сумме EXC у игроков. При 100% цены базовые, чем ниже — тем дороже.
+            </p>
+            <button className="fund-modal-close" onClick={() => setShowFundInfo(false)}>Понятно</button>
           </div>
-          {showFundInfo && (
-            <div className="fund-modal-overlay" onClick={() => setShowFundInfo(false)}>
-              <div className="fund-modal" onClick={e => e.stopPropagation()}>
-                <div className="fund-modal-title">📊 Состояние фонда</div>
-                <p className="fund-modal-text">
-                  <b>Сейчас: {stats.healthRatioPercent}%</b><br />
-                  Рубли фонда к сумме EXC у игроков. При 100% цены базовые, чем ниже — тем дороже.
-                </p>
-                <button className="fund-modal-close" onClick={() => setShowFundInfo(false)}>Понятно</button>
-              </div>
-            </div>
-          )}
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 
   const updateFailed = itemsState.failed && (
@@ -389,32 +258,20 @@ function ShopItemsView({ expanded, onToggle }) {
 
   // ── Первый экран: карточки игр ──
   if (activeGame === null || !grouped[activeGame]) {
+    const cover = img => asset(`games/${img}.jpg`);
+    const others = Object.keys(grouped).filter(cat => cat !== 'CS2');
     return (
       <>
-        <div style={{ padding: '12px 16px 0' }}><BackButton label="Назад" /></div>
         {header}
         {updateFailed}
 
         <div className="category-section">
-          <div className="sg-grid">
-            <button type="button" className="sg-card" onClick={openStarsInBot}>
-              <div className="sg-card-img sg-card-noimg" />
-              <div className="sg-card-info">
-                <div className="sg-card-name">Telegram Stars</div>
-              </div>
-            </button>
-            {Object.keys(grouped).map(cat => {
-              const meta = GAME_META[cat] || {};
-              return (
-                <button key={cat} type="button" className="sg-card" onClick={() => openGame(cat)}>
-                  {meta.img
-                    ? <img className="sg-card-img" src={`${import.meta.env.BASE_URL}games/${meta.img}.jpg`} alt={cat} decoding="async" />
-                    : <div className="sg-card-img sg-card-noimg" />}
-                  <div className="sg-card-info">
-                    <div className="sg-card-name">{cat}</div>
-                  </div>
-                </button>
-              );
+          <div className="tile-grid">
+            {grouped.CS2 && <Tile wide cover image={cover('cs2')} title="CS2 · скины, кейсы, капсулы" onClick={() => openGame('CS2')} />}
+            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={openStarsInBot} />
+            {others.map(cat => {
+              const img = GAME_META[cat]?.img;
+              return <Tile key={cat} cover image={img ? cover(img) : null} emoji="🎁" title={cat} onClick={() => openGame(cat)} />;
             })}
           </div>
         </div>
@@ -425,8 +282,9 @@ function ShopItemsView({ expanded, onToggle }) {
   // ── Экран игры: внутри разделение на товары ──
   const gameItems = grouped[activeGame];
   const isCs2 = activeGame === 'CS2';
+  const shownTab = cs2Tab === 'skins' && !hasSkins && (skinCatalog || skinState.failed) ? 'cases' : cs2Tab;
   const itemsList = gameItems.map(item => (
-    <ShopItemCard key={item.id} item={item} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} pending={pendingLabel(itemsState)} />
+    <ShopItemCard key={item.id} item={item} balance={balance} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} pending={pendingLabel(itemsState)} />
   ));
 
   return (
@@ -438,27 +296,33 @@ function ShopItemsView({ expanded, onToggle }) {
       {isCs2 ? (
         <>
           <div className="view-toggle" style={{ margin: '12px 16px 0' }}>
-            {(hasSkins || (!skinCatalog && !skinState.failed)) && <button className={`view-tab ${cs2Tab === 'skins' ? 'active' : ''}`} onClick={() => setCs2Tab('skins')}>Скины</button>}
-            <button className={`view-tab ${cs2Tab === 'cases' || !hasSkins ? 'active' : ''}`} onClick={() => setCs2Tab('cases')}>Кейсы</button>
+            {[...(hasSkins || (!skinCatalog && !skinState.failed) ? [['skins', 'Скины']] : []), ['cases', 'Кейсы'], ['capsules', 'Капсулы']].map(([key, label]) => (
+              <button key={key} className={`view-tab ${shownTab === key ? 'active' : ''}`} onClick={() => setCs2Tab(key)}>{label}</button>
+            ))}
           </div>
-          {cs2Tab === 'skins' && !skinCatalog && !skinState.failed ? (
+          {shownTab === 'capsules' ? (
+            <Cs2Capsules shopItems={items} itemsState={itemsState} balance={balance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+          ) : shownTab === 'cases' ? (
+            <Cs2Cases shopItems={items} itemsState={itemsState} balance={balance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+          ) : !skinCatalog ? (
             <div className="category-section"><Skeleton tiles /></div>
-          ) : cs2Tab === 'skins' && hasSkins ? (
-            <Cs2SkinsSection catalog={skinCatalog} shopItems={items} pending={pendingLabel(itemsState, skinState)}
-              lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           ) : (
-            <Cs2CasesSection shopItems={items} itemsState={itemsState} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+            <Cs2Skins catalog={skinCatalog} shopItems={items} pending={pendingLabel(itemsState, skinState)} balance={balance}
+              lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           )}
         </>
       ) : (
         <div className="category-section" style={{ marginTop: 12 }}>
           <div className="category-header">{activeGame}</div>
-          {itemsList}
+          <div className="tile-grid">{itemsList}</div>
         </div>
       )}
     </>
   );
 }
+
+// Значок в начале названия идёт на плитку крупно
+const splitIcon = title => { const [icon, ...rest] = title.split(' '); return { icon, name: rest.join(' ') }; };
 
 function PerkCard({ item, state, expanded, onToggle, onPurchased }) {
   const active = item.blockedBy && state[item.blockedBy];
@@ -467,6 +331,8 @@ function PerkCard({ item, state, expanded, onToggle, onPurchased }) {
   const price = item.price === 0 ? 'бесплатно' : `${item.price.toLocaleString('ru-RU')} EXC`;
   // Купленное, но так и не применённое снятие кулдауна можно отменить и вернуть EXC (жалоба игрока 05.10.2026).
   const refund = item.key === 'cooldown' && !!active;
+  const activeText = fromPass ? 'Включён в EGC Pass ⭐' : (item.activeLabel || ('Активен' + (untilText ? ` до ${untilText}` : '')));
+  const { icon, name } = splitIcon(item.title);
 
   async function run(key) {
     const res = await purchasePerk(key);
@@ -475,29 +341,23 @@ function PerkCard({ item, state, expanded, onToggle, onPurchased }) {
   }
 
   return (
-    <div className={`shop-card ${active ? 'shop-card-locked' : ''}`} onClick={() => onToggle(item.key)}>
-      <div className="shop-top">
-        <div className="shop-title">{item.title}</div>
-        <div className="shop-price">{price}</div>
-      </div>
-      {active && (
-        <div className="shop-status"><i className="ti ti-circle-check"></i> {fromPass
-          ? 'Включён в EGC Pass ⭐'
-          : (item.activeLabel || ('Активен' + (untilText ? ` до ${untilText}` : '')))}</div>
-      )}
+    <>
+      <Tile emoji={icon} title={name} price={price} badge={active ? '✓' : null} sub={active ? activeText : null} onClick={() => onToggle(item.key)} />
       {expanded && (
         <PurchaseSheet
           title={item.title}
           subtitle={item.description}
           priceText={price}
+          balance={refund ? null : state.coins}
+          cost={item.price}
           buyLabel={refund ? '↩️ Отменить и вернуть EXC' : item.price === 0 ? 'Получить бесплатно' : `Купить за ${price}`}
-          disabledLabel={active && !refund ? (fromPass ? 'Включён в EGC Pass' : (item.activeLabel || 'Уже активен')) : null}
+          disabledLabel={active && !refund ? activeText : null}
           onBuy={() => run(refund ? 'cooldownrefund' : item.key)}
           onClose={() => onToggle(item.key)}
           footer={result => <PassUpsell message={result?.message} hide={!!state.egcPass} />}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -585,52 +445,24 @@ function TransferCard({ expanded, onToggle }) {
   );
 }
 
-function GiftCard({ expanded, onToggle }) {
-  const [nickname, setNickname] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
-
-  async function handleSend() {
-    if (!nickname.trim()) {
-      setMessage('Введите ник получателя.');
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await sendGiftBoost(nickname.trim());
-      setMessage(res.message);
-      if (res.success) setNickname('');
-    } catch (err) {
-      setMessage(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function GiftCard({ expanded, onToggle, balance }) {
   return (
-    <div className="shop-card" onClick={() => onToggle('gift')}>
-      <div className="shop-top">
-        <div className="shop-title">🎁 Подарок другу (буст)</div>
-        <div className="shop-price">4 500 EXC</div>
-      </div>
+    <>
+      <Tile emoji="🎁" title="Буст другу" price="4 500 EXC" onClick={() => onToggle('gift')} />
       {expanded && (
-        <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          <p className="shop-desc">XP-буст на 24ч другу. 2 в сутки.</p>
-          <input
-            type="text"
-            className="quest-text-input"
-            value={nickname}
-            onChange={e => setNickname(e.target.value)}
-            placeholder="Ник получателя (как в профиле бота)"
-          />
-          <button className="quest-btn" disabled={busy} onClick={handleSend}>
-            {busy ? 'Секунду...' : 'Отправить за 4 500 EXC'}
-          </button>
-          {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
-        </div>
+        <PurchaseSheet
+          title="🎁 Подарок другу (буст)"
+          subtitle="XP-буст на 24ч другу. 2 в сутки."
+          priceText="4 500 EXC"
+          balance={balance}
+          cost={4500}
+          input={{ label: 'Ник получателя', placeholder: 'Как в профиле бота', emptyMessage: 'Введите ник получателя.' }}
+          buyLabel="Отправить за 4 500 EXC"
+          onBuy={nickname => sendGiftBoost(nickname)}
+          onClose={() => onToggle('gift')}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -641,50 +473,38 @@ function GiftCard({ expanded, onToggle }) {
  * ей место в магазине, а не на главной. Стилизована как обычная shop-card (2026-09-15) — раньше
  * была отдельным фиолетовым блоком и визуально "выделялась" на фоне остальных EXC-товаров того же
  * раздела, хотя это просто ещё один товар с другим способом оплаты. */
-function StarsShopCard({ itemType, icon, title, description, price, onPurchased, successMessage, expanded, onToggle }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
-
-  async function handleBuy() {
-    setBusy(true);
-    setMessage(null);
+function StarsShopCard({ itemType, icon, image, title, description, price, onPurchased, successMessage, expanded, onToggle }) {
+  async function pay() {
     try {
       const invoice = await getStarsInvoiceLink(itemType);
-      if (!invoice.success) {
-        setMessage(invoice.message);
-        return;
-      }
+      if (!invoice.success) return invoice;
       const status = await openStarsInvoice(invoice.url);
       if (status === 'paid') {
-        setMessage(successMessage);
         await new Promise(r => setTimeout(r, 800));
         await onPurchased();
-      } else if (status === 'failed') {
-        setMessage('Платёж не прошёл. Попробуйте ещё раз.');
+        return { success: true, message: successMessage };
       }
+      return { success: false, message: status === 'failed' ? 'Платёж не прошёл. Попробуйте ещё раз.' : 'Оплата не завершена.' };
     } catch (e) {
-      setMessage(e.message || 'Не удалось открыть оплату.');
-    } finally {
-      setBusy(false);
+      return { success: false, message: e.response || e.request ? errorText(e) : e.message || 'Не удалось открыть оплату.' };
     }
   }
 
   return (
-    <div className="shop-card" onClick={() => onToggle(`stars-${itemType}`)}>
-      <div className="shop-top">
-        <div className="shop-title">{icon} {title}</div>
-        <div className="shop-price">{price} ⭐</div>
-      </div>
+    <>
+      <Tile image={image} emoji={icon} title={title} price={`${price} ⭐`} onClick={() => onToggle(`stars-${itemType}`)} />
       {expanded && (
-        <div className="shop-detail" onClick={e => e.stopPropagation()}>
-          <p className="shop-desc">{description}</p>
-          <button className="quest-btn" disabled={busy} onClick={handleBuy}>
-            {busy ? 'Секунду...' : 'Купить'}
-          </button>
-          {message && <div className="quest-message" style={{ whiteSpace: 'pre-line' }}>{message}</div>}
-        </div>
+        <PurchaseSheet
+          image={image}
+          title={title}
+          subtitle={description}
+          priceText={`${price} ⭐`}
+          buyLabel={`Купить за ${price} ⭐`}
+          onBuy={pay}
+          onClose={() => onToggle(`stars-${itemType}`)}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -697,26 +517,12 @@ const STARS_PRICE_FALLBACK = { AVATAR_FRAME: 35, PATRON_TITLE: 60, PERMANENT_SLO
 // игрока) — иконка/градиент/подпись для каждого раздела. Сами товары внутри разделов не изменились,
 // просто раньше все показывались одним длинным списком, теперь сначала выбор раздела, затем список.
 const SECTION_META = {
-  'Мои предметы': { icon: '🎒', gradient: 'teal', subtitle: 'Рамки, титулы, бусты, билеты' },
-  'Бусты': { icon: '⚡', gradient: 'gold', subtitle: 'Временные ускорители XP и EXC' },
-  'Квесты': { icon: '🎯', gradient: 'purple', subtitle: 'Страховка, доп. слот, снятие кулдауна' },
-  'Кастомизация': { icon: '🎭', gradient: 'fire', subtitle: 'Рамки и титулы профиля' },
-  'Социальные': { icon: '🤝', gradient: 'teal', subtitle: 'Подарки друзьям' },
+  'Мои предметы': { icon: '🎒' },
+  'Бусты': { icon: '⚡' },
+  'Квесты': { icon: '🎯' },
+  'Кастомизация': { icon: '🎭' },
+  'Социальные': { icon: '🤝' },
 };
-
-function SectionButton({ title, onClick }) {
-  const meta = SECTION_META[title];
-  return (
-    <div className={`boost-card boost-card-wide section-button boost-${meta.gradient}`} onClick={onClick}>
-      <div className="boost-icon">{meta.icon}</div>
-      <div>
-        <div className="boost-title">{title}</div>
-        <div className="boost-duration">{meta.subtitle}</div>
-      </div>
-      <i className="ti ti-chevron-right section-button-arrow"></i>
-    </div>
-  );
-}
 
 const FRAME_NAMES = {
   fire: '🔥 Огненная',
@@ -809,15 +615,19 @@ function PerksView({ expanded, onToggle }) {
   if (activeSection === null) {
     return (
       <>
-        <div className="shop-header">
-          <div className="shop-balance"><i className="ti ti-coin"></i> {state.coins.toLocaleString()} EXC</div>
-          {state.profileTitle && <div className="shop-ratio">🏅 {state.profileTitle}</div>}
+        <div className="wallet-card">
+          <div>
+            <div className="wallet-sum">{state.coins.toLocaleString('ru-RU')}<small>EXC</small></div>
+            {state.profileTitle && <div className="wallet-fund">🏅 {state.profileTitle}</div>}
+          </div>
         </div>
 
         <div className="category-section">
-          {Object.keys(SECTION_META).filter(sectionHasContent).map(title => (
-            <SectionButton key={title} title={title} onClick={() => setActiveSection(title)} />
-          ))}
+          <div className="tile-grid">
+            {Object.keys(SECTION_META).filter(sectionHasContent).map((title, i) => (
+              <Tile key={title} wide={i === 0} cover emoji={SECTION_META[title].icon} title={title} onClick={() => setActiveSection(title)} />
+            ))}
+          </div>
         </div>
       </>
     );
@@ -839,9 +649,9 @@ function PerksView({ expanded, onToggle }) {
         {isMyItems ? (
           <MyItemsView state={state} profile={profile} tickets={tickets} />
         ) : isSocial ? (
-          <GiftCard expanded={expanded === 'gift'} onToggle={onToggle} />
+          <div className="tile-grid"><GiftCard expanded={expanded === 'gift'} onToggle={onToggle} balance={state.coins} /></div>
         ) : (
-          <>
+          <div className="tile-grid">
             {visible.map(item => (
               <PerkCard
                 key={item.key}
@@ -859,6 +669,7 @@ function PerksView({ expanded, onToggle }) {
                 expanded={expanded === item.id}
                 onToggle={onToggle}
                 onPurchased={reload}
+                balance={state.coins}
                 ownedFrames={profile?.ownedFrames}
                 activeFrame={profile?.avatarFrameImage}
               />
@@ -866,6 +677,7 @@ function PerksView({ expanded, onToggle }) {
             {isCustomization && !(profile?.ownedFrames || []).includes('egc') && (
               <StarsShopCard
                 itemType="AVATAR_FRAME"
+                image={egcFrame}
                 icon="👑"
                 title="Рамка «EGC»"
                 description="Эксклюзивная рамка клуба, навсегда"
@@ -902,7 +714,7 @@ function PerksView({ expanded, onToggle }) {
                 onToggle={onToggle}
               />
             )}
-          </>
+          </div>
         )}
       </div>
     </>
@@ -940,20 +752,25 @@ function MyPurchasesView() {
   if (error) return <div className="page-center error-msg">{error}</div>;
   if (rewards === null) return <div className="category-section"><Skeleton /></div>;
   if (rewards.length === 0) {
-    return <div className="page-center">📭 Заявок пока нет.</div>;
+    return <div className="shop-empty"><div className="tile-emoji">📭</div>Заявок пока нет.</div>;
   }
 
   return (
     <div className="category-section" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {rewards.map(r => (
-        <div key={r.id} className="shop-card">
-          <div className="shop-top">
-            <div className="shop-title">{r.rewardTitle}</div>
-            <div className="shop-price">{r.priceCoins.toLocaleString()} EXC</div>
-          </div>
-          <div className="shop-meta">
-            <span style={{ color: STATUS_COLORS[r.status] }}>● {STATUS_LABELS[r.status] || r.status}</span>
-            <span className="shop-date">{r.createdAt}</span>
+        <div key={r.id}>
+          <div className="order-card">
+            <div className="order-art">
+              {itemImage(r.rewardTitle) ? <img src={itemImage(r.rewardTitle)} alt="" loading="lazy" /> : '🎁'}
+            </div>
+            <div className="order-body">
+              <div className="order-title">{shortTitle(r.rewardTitle)}</div>
+              <div className="order-meta">
+                <span className="order-status" style={{ color: STATUS_COLORS[r.status], background: `${STATUS_COLORS[r.status] || '#888888'}22` }}>{STATUS_LABELS[r.status] || r.status}</span>
+                <span>{r.priceCoins.toLocaleString('ru-RU')} EXC</span>
+                <span>{r.createdAt}</span>
+              </div>
+            </div>
           </div>
           {r.status === 'REJECTED' && r.adminComment && (
             <div className="quest-mod-comment"><p>{r.adminComment}</p></div>

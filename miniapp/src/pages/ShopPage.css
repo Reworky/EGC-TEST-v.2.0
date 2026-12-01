@@ -437,3 +437,48 @@
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .sk-failed { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: #ffd9a0; background: rgba(245,166,35,0.10); border: 1px solid rgba(245,166,35,0.35); }
 .sk-failed button { border: 0; border-radius: 9px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #1a1030; background: #F5A623; cursor: pointer; }
+
+/* ── Этап 3: плитки, шапка баланса, прогресс ── */
+.tile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 7px 7px 9px; border-radius: 16px; border: 0.5px solid rgba(255,255,255,0.09); background: rgba(255,255,255,0.04); color: #fff; text-align: left; cursor: pointer; font: inherit; transition: transform 0.1s; }
+.tile:active { transform: scale(0.97); }
+.tile-wide { grid-column: 1 / -1; }
+.tile-dim { opacity: 0.55; }
+.tile-art { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 11px; overflow: hidden; background: radial-gradient(circle at 50% 45%, rgba(139,92,246,0.28), #10101a 72%); }
+.tile-art img { width: 100%; height: 100%; object-fit: cover; }
+.tile-art-cover { aspect-ratio: 16 / 9; }
+.tile-emoji { font-size: 40px; line-height: 1; }
+.tile-badge { position: absolute; top: 6px; right: 6px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(10,10,18,0.78); }
+.tile-title { margin: 6px 2px 0; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tile-sub { margin: 0 2px; font-size: 11px; color: rgba(255,255,255,0.5); }
+.tile-price { margin: 0 2px; font-size: 13px; font-weight: 800; color: #F5A623; }
+.tile-progress { display: block; height: 4px; margin: 6px 2px 0; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,0.09); }
+.tile-progress span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #7c3aed, #F5A623); }
+.tile-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+.wallet-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 16px 0; padding: 14px 16px; border-radius: 18px; background: linear-gradient(120deg, rgba(124,58,237,0.34), rgba(245,166,35,0.14)); border: 0.5px solid rgba(167,139,250,0.35); }
+.wallet-sum { font-size: 24px; font-weight: 800; color: #fff; line-height: 1.15; }
+.wallet-sum small { font-size: 13px; font-weight: 700; color: #F5A623; margin-left: 5px; }
+.wallet-fund { padding: 0; border: 0; background: none; font-size: 12px; color: rgba(255,255,255,0.6); cursor: pointer; }
+.wallet-earn { flex-shrink: 0; padding: 10px 14px; border: 0; border-radius: 12px; font-size: 13px; font-weight: 800; color: #1a1030; background: linear-gradient(90deg, #ffc53d, #f59023); cursor: pointer; }
+
+.shop-tools { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.cs2-type:disabled { opacity: 0.4; }
+.shop-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: rgba(255,255,255,0.55); }
+.shortfall { margin-top: 10px; }
+.shortfall-text { font-size: 14px; color: rgba(255,255,255,0.85); }
+.chip-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; color: rgba(255,255,255,0.75); background: rgba(255,255,255,0.07); }
+
+.order-card { display: flex; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.08); }
+.order-art { width: 76px; height: 58px; flex-shrink: 0; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 26px; background: #10101a; }
+.order-art img { width: 100%; height: 100%; object-fit: cover; }
+.order-body { flex: 1; min-width: 0; }
+.order-title { font-size: 13px; font-weight: 700; color: #fff; line-height: 1.3; }
+.order-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 12px; color: rgba(255,255,255,0.5); }
+.order-status { padding: 3px 9px; border-radius: 999px; font-weight: 700; }
+.sheet-image-cover { height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.tile-grid .tile-wide.tile .tile-art-cover { aspect-ratio: 16 / 7; }
+.tile-art-cover img { object-position: center; }
+.wallet-card { margin-bottom: 10px; }
+.cs2-grid .tile-title { -webkit-line-clamp: 3; }
+.tile-grid .tile-wide.tile .tile-art-cover:has(.tile-emoji) { aspect-ratio: 16 / 5; }

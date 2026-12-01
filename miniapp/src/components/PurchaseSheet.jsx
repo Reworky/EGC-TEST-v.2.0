@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
+import Shortfall from './shop/Shortfall';
 
 const fmt = n => n.toLocaleString('ru-RU');
 
@@ -12,7 +13,7 @@ const fmt = n => n.toLocaleString('ru-RU');
  */
 export default function PurchaseSheet({
   image, title, subtitle, priceText, input, warning, note, sponsorPrice = 0, buyLabel,
-  disabledLabel, pending = false, onBuy, onSuccess, onClose, children, footer,
+  disabledLabel, pending = false, balance, cost, onBuy, onSuccess, onClose, children, footer,
 }) {
   const [value, setValue] = useState(input?.initial || '');
   const [busy, setBusy] = useState(false);
@@ -22,6 +23,9 @@ export default function PurchaseSheet({
   const sending = useRef(false);
 
   const close = () => { if (!busy) onClose(); };
+  // не хватает EXC: судим только по свежим данным. Поле и предупреждение нужны, лишь если остаётся оплата EXCASH
+  const short = !pending && !disabledLabel && balance != null && cost > balance;
+  const canPay = !disabledLabel && (!short || sponsorPrice > 0);
   useTelegramBack(true, close);
 
   async function buy(sponsor) {
@@ -58,8 +62,8 @@ export default function PurchaseSheet({
         ) : (
           <>
             {children}
-            {!disabledLabel && warning}
-            {!disabledLabel && input && (
+            {canPay && warning}
+            {canPay && input && (
               <>
                 <div className="sheet-label">{input.label}</div>
                 <input className="quest-text-input" type={input.type || 'text'} inputMode={input.type === 'url' ? 'url' : undefined}
@@ -73,9 +77,11 @@ export default function PurchaseSheet({
               <button className="quest-btn" disabled>{disabledLabel}</button>
             ) : (
               <>
-                <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(false)}>
-                  {busy ? 'Секунду...' : pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : buyLabel}
-                </button>
+                {short ? <Shortfall balance={balance} cost={cost} /> : (
+                  <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(false)}>
+                    {busy ? 'Секунду...' : pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : buyLabel}
+                  </button>
+                )}
                 {sponsorPrice > 0 && (
                   <button className="quest-btn shop-btn-alt" disabled={busy || !!pending} onClick={() => buy(true)}>
                     {busy ? 'Секунду...' : `Купить за ${fmt(sponsorPrice)} EXCASH`}
