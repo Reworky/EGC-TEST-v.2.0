@@ -713,7 +713,7 @@ function WithdrawTonForm({ wallet, onDone, sponsor }) {
   );
 }
 
-function PhoneGate({ onConfirmed }) {
+function PhoneGate({ onConfirmed, again }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -759,9 +759,11 @@ function PhoneGate({ onConfirmed }) {
   return (
     <div className="ref-link-card" style={{ margin: '16px', textAlign: 'center' }}>
       <div style={{ fontSize: 40, marginBottom: 12 }}>📱</div>
-      <div className="ref-link-label">Подтверждение телефона</div>
+      <div className="ref-link-label">{again ? 'Подтверди номер ещё раз' : 'Подтверждение телефона'}</div>
       <p className="shop-desc">
-        Нужно для вывода, один раз. Защита от мультиаккаунтов.
+        {again
+          ? 'Мы усилили проверку страны. Это нужно сделать один раз.'
+          : 'Нужно для вывода, один раз. По номеру определяется страна.'}
       </p>
       <button className="quest-btn" disabled={busy} onClick={handleRequest}>
         {busy ? 'Ожидание Telegram...' : '📲 Подтвердить номер'}
@@ -782,7 +784,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
   const [phoneConfirmed, setPhoneConfirmed] = useState(wallet.phoneConfirmed);
 
   if (!phoneConfirmed) {
-    return <PhoneGate onConfirmed={() => { setPhoneConfirmed(true); onChanged(); }} />;
+    return <PhoneGate again={wallet.phoneReconfirm} onConfirmed={() => { setPhoneConfirmed(true); onChanged(); }} />;
   }
 
   return (

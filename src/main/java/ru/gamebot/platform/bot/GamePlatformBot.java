@@ -497,9 +497,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         // Контакт принимаем и вне шага «поделитесь номером»: мини-апп просит номер через Telegram.WebApp.requestContact, и Telegram присылает его боту
-        // отдельным сообщением (08.11.2026: телефон берём только из Telegram, вручную его ввести нельзя). Уже подтверждённый номер не перезаписываем.
+        // отдельным сообщением (08.11.2026: телефон берём только из Telegram, вручную его ввести нельзя). Уже проверенный номер не перезаписываем; без отметки проверки - перезаписываем.
         if (message.hasContact() && (session.getState() == SessionState.AWAITING_PHONE_SHARE
-                || user.getPhoneNumber() == null || user.getPhoneNumber().isBlank())) {
+                || !user.isPhoneTelegramVerified())) {
             handlePhoneShare(user, session, message.getContact());
             return;
         }
@@ -1209,7 +1209,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Deep link из мини-аппа: карточка «Telegram Stars» в магазине - те же проверки, что у кнопки shop:stars
         if (startPayload.equals("shopstars") && user.isRegistrationCompleted()) {
             session.reset();
-            if (isStarsWithdrawalOpen() && user.getPhoneNumber() == null) {
+            if (isStarsWithdrawalOpen() && !user.isPhoneTelegramVerified()) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "stars");
                 sendPhoneShareRequest(user.getTelegramId());
@@ -2059,7 +2059,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.getData().put(SPONSOR_WD_KEY, "1");
             if (data.endsWith(":rub")) {
                 startRubWithdrawal(user, session);
-            } else if (user.getPhoneNumber() == null) {
+            } else if (!user.isPhoneTelegramVerified()) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "ton");
                 sendPhoneShareRequest(user.getTelegramId());
@@ -2413,7 +2413,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("shop:withdraw:ton")) {
             answerSilently(callbackQuery.getId());
             session.getData().remove(SPONSOR_WD_KEY);
-            if (user.getPhoneNumber() == null) {
+            if (!user.isPhoneTelegramVerified()) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "ton");
                 sendPhoneShareRequest(user.getTelegramId());
@@ -2476,7 +2476,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             // 07.11.2026 (владелец): вывод звёздами без порога 10 000 EXC и партнёрского квеста - только баланс и месячный лимит ранга
-            if ("telegram_stars".equals(groupKey) && user.getPhoneNumber() == null) {
+            if ("telegram_stars".equals(groupKey) && !user.isPhoneTelegramVerified()) {
                 answerSilently(callbackQuery.getId());
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "stars");
@@ -7047,7 +7047,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String avatarBtn = user.getAvatarFileId() != null ? "📷 Сменить аватар" : "📷 Загрузить аватар";
         List<List<InlineKeyboardButton>> profileRows = new ArrayList<>();
         // Анкета «Расскажи о себе»: только в профиле, пока нет возраста или страны (из номера)
-        if (user.getAge() == null || !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+        if ((user.getAge() == null || !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user))
+                && appSettingValue("about.rewarded." + user.getTelegramId()) == null) {
             profileRows.add(List.of(keyboardFactory.callback("🎁 Расскажи о себе (+" + ABOUT_REWARD_EXC + " EXC)", "about:start")));
         }
         addPartnerRow(profileRows, user, "pf");
@@ -7941,6 +7942,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 AppUser user = userService.findByTelegramId(telegramId).orElse(null);
                 if (user == null || user.isBlocked()) return;
                 if (user.getAge() != null && ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) return;
+                if (appSettingValue("about.rewarded." + telegramId) != null) return;
                 if (reminder) {
                     sendText(telegramId, "👋 Помнишь про анкету? За возраст и страну <b>+" + ABOUT_REWARD_EXC + " EXC</b>.", null);
                 }
@@ -12800,6 +12802,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(), escape(block), backMenuKeyboard(backTarget));
             return true;
         }
+        if (ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user)) {
+            sendText(user.getTelegramId(), escape(block), keyboardFactory.rowsLayout(List.of(
+                    List.of(keyboardFactory.callback("📱 Подтвердить номер", "profile:share_phone")),
+                    List.of(keyboardFactory.callback("⬅️ Назад", backTarget), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+            return true;
+        }
         StringBuilder sb = new StringBuilder("🔐 <b>Прежде чем платить EXC, нужно:</b>\n\n");
         List<ru.gamebot.platform.service.ShopLimitService.Requirement> steps = shopLimitService.shopRequirements(user);
         for (ru.gamebot.platform.service.ShopLimitService.Requirement step : steps) {
@@ -12808,8 +12816,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (moneyAlternative) sb.append("\nОплата звёздами или рублями через менеджера этих шагов не требует.");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (!steps.get(0).done()) rows.add(List.of(keyboardFactory.callback("📞 Подтвердить телефон", "shop:withdraw")));
-        if (!steps.get(1).done() || !steps.get(2).done()) rows.add(List.of(keyboardFactory.callback("👤 Заполнить профиль", "menu:profile")));
-        if (!steps.get(3).done()) rows.add(List.of(keyboardFactory.callback("🎯 К квестам", "menu:cat:quests")));
+        if (!steps.get(1).done()) rows.add(List.of(keyboardFactory.callback("👤 Заполнить профиль", "menu:profile")));
+        if (!steps.get(2).done()) rows.add(List.of(keyboardFactory.callback("🎯 К квестам", "menu:cat:quests")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", backTarget), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
         return true;
@@ -12880,7 +12888,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void startRubWithdrawal(AppUser user, UserSession session) {
-        if (user.getPhoneNumber() == null) {
+        if (!user.isPhoneTelegramVerified()) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", "rub");
             sendPhoneShareRequest(user.getTelegramId());
@@ -12893,6 +12901,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendWithdrawalMethodChoice(AppUser user) {
         boolean noCountry = !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user);
         boolean noAge = user.getAge() == null;
+        if (ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user)) {
+            List<List<InlineKeyboardButton>> againRows = new ArrayList<>();
+            againRows.add(List.of(keyboardFactory.callback("📱 Подтвердить номер", "profile:share_phone")));
+            if (noAge) againRows.add(List.of(keyboardFactory.callback("👤 Редактировать профиль", "profile:edit")));
+            againRows.add(List.of(keyboardFactory.callback("❌ Отмена", "menu:balance")));
+            sendText(user.getTelegramId(),
+                    "📱 <b>Подтверди номер ещё раз</b>\n\nМы усилили проверку страны. Это нужно сделать один раз.\n\nНажми кнопку ниже. После этого вывод снова будет доступен."
+                    + (noAge ? "\n\n🎂 Ещё укажи возраст в профиле: «✏️ Редактировать профиль»." : ""),
+                    keyboardFactory.rowsLayout(againRows));
+            return;
+        }
         if (noCountry || noAge) {
             String missing = (noCountry && noAge) ? "страна и возраст" : (noCountry ? "страна" : "возраст");
             List<List<InlineKeyboardButton>> missingRows = new ArrayList<>();
@@ -30764,6 +30783,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pendingWithdrawal = session.getData().get("pendingWithdrawal");
         boolean wasAwaitingShare = session.getState() == SessionState.AWAITING_PHONE_SHARE;
         session.reset();
+        boolean reconfirmed = ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user);
         user.setPhoneNumber(phone);
         user.setPhoneTelegramVerified(true); // выше проверено: контакт прислал сам Telegram и он принадлежит этому игроку
         user.setQuickKeyboardShown(false); // removeReplyKeyboard убирает и нижнюю клавиатуру: при следующем главном меню пришлём заново
@@ -30776,6 +30796,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             userService.save(user);
             log.warn("Phone duplicate detected: {} and {} share phone {}", user.getTelegramId(), dup.getTelegramId(), phone);
         });
+        if (reconfirmed) {
+            sendText(user.getTelegramId(), "✅ <b>Номер подтверждён</b>\n\nТеперь можно продолжить вывод или покупку.", null);
+        }
         if ("rub".equals(pendingWithdrawal)) {
             session.setState(SessionState.WITHDRAWAL_INPUT);
             sendWithdrawalScreen(user);
@@ -30786,7 +30809,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendGroupPicker(user, "telegram_stars");
         } else if (wasAwaitingShare) {
             sendMainMenu(user, null);
-        } else {
+        } else if (!reconfirmed) {
             // номер пришёл из мини-аппа (requestContact): возвращать в главное меню не нужно, игрок продолжает вывод в приложении
             sendText(user.getTelegramId(), "✅ Номер телефона подтверждён. Вернитесь в приложение и продолжите вывод.", null);
         }
@@ -34308,7 +34331,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             sendText(user.getTelegramId(),
-                    "🌍 <b>Остался последний шаг</b>\n\nПодтверди номер телефона: по нему определится страна.\n\nПосле этого начислим <b>+" + ABOUT_REWARD_EXC + " EXC</b>.",
+                    "🌍 <b>Остался последний шаг</b>\n\nПодтверди номер телефона: по нему определится страна."
+                    + (appSettingValue("about.rewarded." + user.getTelegramId()) == null ? "\n\nПосле этого начислим <b>+" + ABOUT_REWARD_EXC + " EXC</b>." : ""),
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("📱 Подтвердить номер", "profile:share_phone")),
                             List.of(keyboardFactory.callback(laterText, laterData)))));
@@ -35741,6 +35765,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendPhoneShareRequest(Long chatId) {
         // запрос номера подменяет нижнюю клавиатуру игрока: после подтверждения телефона главное меню пришлёт её заново
+        boolean again = userService.findByTelegramId(chatId).map(ru.gamebot.platform.service.RewardService::needsPhoneReconfirm).orElse(false);
         userService.findByTelegramId(chatId).ifPresent(u -> {
             if (u.isQuickKeyboardShown()) {
                 u.setQuickKeyboardShown(false);
@@ -35758,7 +35783,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .build();
         SendMessage message = new SendMessage();
         message.setChatId(chatId.toString());
-        message.setText("📱 <b>Подтверждение номера</b>\n\nДля вывода и покупок нужно один раз поделиться номером телефона.\n\nПо нему определяется страна. Номер также защищает от мультиаккаунтов.\n\nНажми кнопку ниже.");
+        message.setText(again
+                ? "📱 <b>Подтверждение номера</b>\n\nПоделись номером своего Telegram. По нему определится страна.\n\nНажми кнопку ниже."
+                : "📱 <b>Подтверждение номера</b>\n\nДля вывода и покупок нужно один раз поделиться номером телефона.\n\nПо нему определяется страна. Номер также защищает от мультиаккаунтов.\n\nНажми кнопку ниже.");
         message.setParseMode("HTML");
         message.setReplyMarkup(keyboard);
         try {

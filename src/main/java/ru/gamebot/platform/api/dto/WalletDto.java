@@ -31,6 +31,8 @@ public class WalletDto {
     private boolean egcPass;
     private long fixedRubBalance;
     private boolean phoneConfirmed;
+    /** Номер был, но без отметки проверки: просим подтвердить ещё раз (другой текст на экране). */
+    private boolean phoneReconfirm;
     /** >0 — серия входов прервалась и есть предложение восстановить её за Stars. */
     private int restorableStreakDays;
     private int streakRestorePriceStars;

@@ -125,7 +125,8 @@ public class WalletController {
                 .chestAvailable(userService.isChestAvailable(user))
                 .egcPass(userService.isEgcPassActive(user))
                 .fixedRubBalance(user.getFixedRubBalance())
-                .phoneConfirmed(user.getPhoneNumber() != null)
+                .phoneConfirmed(user.isPhoneTelegramVerified())
+                .phoneReconfirm(ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user))
                 .restorableStreakDays(restorableDays)
                 .streakRestorePriceStars(restorePrice)
                 .streakAdRestoreAvailable(bonusAvailable && userService.canRestoreStreakByAd(user))
@@ -345,7 +346,7 @@ public class WalletController {
         // 08.11.2026 (решение владельца): телефон берём ТОЛЬКО из Telegram, введённый или присланный через API вручную не принимаем.
         // Мини-апп просит контакт через Telegram.WebApp.requestContact, Telegram присылает его боту, а бот сохраняет номер только если контакт
         // игрока свой (handlePhoneShare). Здесь лишь сообщаем, дошёл ли номер до бота.
-        if (user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()) {
+        if (user.isPhoneTelegramVerified()) {
             return ResponseEntity.ok(ShopActionResponseDto.builder().success(true).message("Телефон подтверждён.").build());
         }
         return ResponseEntity.ok(ShopActionResponseDto.builder().success(false)

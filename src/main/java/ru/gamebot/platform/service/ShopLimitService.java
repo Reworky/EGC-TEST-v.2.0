@@ -44,6 +44,9 @@ public class ShopLimitService {
     public String shopEligibilityBlock(AppUser user) {
         if (user.isBlocked()) return "🔒 Аккаунт заблокирован. Напишите в поддержку.";
         if (user.isWithdrawalFrozen()) return "🔒 Покупки временно приостановлены на проверку. Напишите в поддержку.";
+        if (RewardService.needsPhoneReconfirm(user)) {
+            return "🔒 Нужно подтвердить номер.\n\nМы усилили проверку страны. Это нужно сделать один раз.\n\nОткрой «Вывод EXC» и поделись номером. После этого покупки снова будут доступны.";
+        }
         if (!RewardService.hasPhoneCountry(user)) {
             return "🔒 Для покупки нужна страна, она определяется по номеру телефона: откройте «Вывод EXC» и поделитесь контактом.";
         }

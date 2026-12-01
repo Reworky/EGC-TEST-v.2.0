@@ -206,9 +206,14 @@ public class RewardService {
         return todo == null ? null : "Чтобы платить EXC, нужно " + todo + ".";
     }
 
+    /** Номер есть, но без отметки проверки (сохранён до 01.12.2026): перед выводом и покупкой за EXC его нужно один раз подтвердить заново. */
+    public static boolean needsPhoneReconfirm(AppUser user) {
+        return !user.isPhoneTelegramVerified() && user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank();
+    }
+
     /** Страна есть только вместе с подтверждённым номером: берётся строго из него, введённая раньше вручную без номера не считается (владелец, 01.12.2026). */
     public static boolean hasPhoneCountry(AppUser user) {
-        return user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()
+        return user.isPhoneTelegramVerified() && user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()
                 && user.getCountry() != null && !user.getCountry().isBlank();
     }
 
@@ -223,7 +228,9 @@ public class RewardService {
         }
         if (noPhone) {
             if (todo.length() > 0) todo.append(" и ");
-            todo.append("подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)");
+            todo.append(needsPhoneReconfirm(user)
+                    ? "один раз подтвердить номер телефона ещё раз в боте EGC (мы усилили проверку страны): откройте «Профиль» или «Вывод EXC» и поделитесь контактом"
+                    : "подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)");
         }
         return todo.toString();
     }
@@ -317,7 +324,7 @@ public class RewardService {
                 throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
-            if (lockedUser.getPhoneNumber() == null) {
+            if (!lockedUser.isPhoneTelegramVerified()) {
                 throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона: откройте «Вывод» в боте и поделитесь контактом.");
             }
             checkStarsUsernameNotShared(lockedUser, userData);
