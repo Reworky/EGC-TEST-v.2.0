@@ -1,6 +1,6 @@
-# Cloudflare Pages: файлы сборки имеют хэш в имени и не меняются; картинки без хэша держим сутки и обновляем в фоне.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Cloudflare Pages: картинки держим сутки и обновляем в фоне.
+# Долгий кэш на /assets/* НЕ ставить: на отсутствующий файл Pages отвечает index.html с кодом 200,
+# и во время выкладки телефон запомнил бы HTML вместо скрипта на год.
 
 /games/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
