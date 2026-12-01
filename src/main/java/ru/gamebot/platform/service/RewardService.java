@@ -23,6 +23,9 @@ public class RewardService {
     private static final String WITHDRAWAL_CATEGORY = "Вывод";
     /** Минимальная сумма вывода в рубли/TON (то же число проверяют бот и мини-апп; здесь — страховка внутри сервиса). */
     public static final long MIN_WITHDRAWAL_EXC = 5_000;
+    /** Спонсорский баланс выводят только целыми рублями (01.12.2026): выплата считается в рублях, и копейки иначе терялись бы при округлении. */
+    public static final long UNITS_PER_RUB = 100;
+    public static final String WHOLE_RUBLES_ONLY = "Выводим только целые рубли. Копейки останутся на балансе.";
 
     private final RewardItemRepository rewardItemRepository;
     private final RewardRequestRepository rewardRequestRepository;
@@ -977,6 +980,9 @@ public class RewardService {
         checkDestinationNotShared(lockedUser, "TON:" + tonWallet);
 
         if (fromSponsor) {
+            if (excAmount % UNITS_PER_RUB != 0) {
+                throw new IllegalArgumentException(WHOLE_RUBLES_ONLY);
+            }
             if (excAmount > lockedUser.getSponsorCoins()) {
                 throw new IllegalArgumentException("Недостаточно баланса.");
             }
@@ -1074,6 +1080,9 @@ public class RewardService {
         checkDestinationNotShared(lockedUser, payoutDetails);
 
         if (fromSponsor) {
+            if (excAmount % UNITS_PER_RUB != 0) {
+                throw new IllegalArgumentException(WHOLE_RUBLES_ONLY);
+            }
             if (excAmount > lockedUser.getSponsorCoins()) {
                 throw new IllegalArgumentException("Недостаточно баланса.");
             }

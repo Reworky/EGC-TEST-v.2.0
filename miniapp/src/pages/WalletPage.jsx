@@ -590,7 +590,8 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
   const sending = useRef(false);
 
   const amt = parseAmount(amount, sponsor);
-  const max = Math.max(0, sponsor ? wallet.sponsorCoins : Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
+  // Рубли выводят только целыми: «Всё» оставляет копейки на балансе
+  const max = Math.max(0, sponsor ? wallet.sponsorCoins - wallet.sponsorCoins % 100 : Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
 
   useEffect(() => {
@@ -604,13 +605,14 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
   }, [amt, sponsor]);
 
   // Точную сумму в рублях считает сервер; пока ответа нет - та же формула на месте (рубли сервер округляет до целых)
-  const exact = quote && quote.amt === amt ? quote : null;
+  const exact = quote && quote.amt === amt && typeof quote.rubles === 'number' ? quote : null;
   const rubles = exact ? exact.rubles : sponsor ? Math.round(amt / 100) : Math.round(amt * ratio / 100 / 100);
   const gram = exact ? `≈ ${exact.tonAmount} GRAM${exact.usingFallback ? ' (курс приблизительный)' : ''}` : null;
 
   function problem() {
     if (!amt) return 'Введите сумму числом.';
     if (amt < MIN_WITHDRAWAL) return sponsor ? 'Минимум для вывода: 50 ₽.' : 'Минимальная сумма вывода — 5 000 EXC.';
+    if (sponsor && amt % 100 !== 0) return 'Выводим только целые рубли. Копейки останутся на балансе.';
     if (sponsor && amt > wallet.sponsorCoins) return `Недостаточно баланса. Доступно: ${rub(wallet.sponsorCoins)}.`;
     if (!sponsor && amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
     if (!sponsor && amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
@@ -658,11 +660,11 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
   return (
     <div className="wl-form">
       <div className="wl-input">
-        <input type="text" inputMode={sponsor ? 'decimal' : 'numeric'} value={amount} aria-label="Сумма"
+        <input type="text" inputMode="numeric" value={amount} aria-label="Сумма"
           placeholder={sponsor ? 'Сколько рублей вывести' : 'Сумма в EXC'}
           onChange={e => { setAmount(e.target.value); setMessage(null); }} />
         <button type="button" className="wl-all" disabled={!max}
-          onClick={() => { setAmount(sponsor ? String(max / 100).replace('.', ',') : String(max)); setMessage(null); }}>Всё</button>
+          onClick={() => { setAmount(String(sponsor ? max / 100 : max)); setMessage(null); }}>Всё</button>
       </div>
       {amt > 0 && (
         <div className="wl-get">
@@ -674,7 +676,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
         {!sponsor && wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 && (
           <>🤝 Партнёр: 100%{amt > 0 ? ` → ≈ ${Math.round(amt / 100).toLocaleString('ru-RU')} ₽` : ''} · </>
         )}
-        {sponsor ? 'мин. 50 ₽, без лимита' : `курс ${ratio}% · мин. 5 000 EXC`}
+        {sponsor ? 'целые рубли · мин. 50 ₽, без лимита' : `курс ${ratio}% · мин. 5 000 EXC`}
       </div>
       <div className="wl-input">
         <input type="text" value={destination} autoCapitalize="none" autoCorrect="off" aria-label={ton ? 'Адрес кошелька' : 'Реквизиты'}

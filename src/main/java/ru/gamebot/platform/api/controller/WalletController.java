@@ -406,6 +406,9 @@ public class WalletController {
             if (!sponsorBalanceService.enabled()) {
                 return ShopActionResponseDto.builder().success(false).message("Вывод рублей сейчас недоступен.").build();
             }
+            if (amount % RewardService.UNITS_PER_RUB != 0) {
+                return ShopActionResponseDto.builder().success(false).message(RewardService.WHOLE_RUBLES_ONLY).build();
+            }
             if (amount > user.getSponsorCoins()) {
                 return ShopActionResponseDto.builder().success(false)
                         .message("Недостаточно баланса.").build();

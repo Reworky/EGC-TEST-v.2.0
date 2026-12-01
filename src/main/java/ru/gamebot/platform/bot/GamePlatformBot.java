@@ -13176,7 +13176,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalTonAmountScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💰 <b>Вывод рублей в TON</b>" : "💎 <b>Вывод в TON</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести?" : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💰 <b>Вывод рублей в TON</b>" : "💎 <b>Вывод в TON</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести? Только целые, копейки останутся на балансе." : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
     }
 
@@ -13191,6 +13191,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (amount < 5000) {
             sendText(user.getTelegramId(), spTon ? "⚠️ Минимум для вывода: <b>50 ₽</b>." : "⚠️ Минимальная сумма вывода — <b>5 000 EXC</b>.", cancelKeyboard());
+            return;
+        }
+        if (spTon && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
+            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY + "\n\nВведи сумму без копеек, например: <b>100</b>", cancelKeyboard());
             return;
         }
         long remaining = spTon ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(user);
@@ -13413,7 +13417,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💰 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести?" : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💰 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести? Только целые, копейки останутся на балансе." : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
     }
 
@@ -30851,7 +30855,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Игровой баланс вводят в EXC, спонсорский - в рублях (копейки через запятую); внутри обе суммы в одних единицах: 1 ₽ = 100. */
+    /** Игровой баланс вводят в EXC, спонсорский - в рублях; внутри обе суммы в одних единицах: 1 ₽ = 100. Копейки разбираем, чтобы дальше объяснить: выводим только целые рубли. */
     private static long parseWithdrawalAmount(String text, boolean rubles) {
         String value = text.trim().replace(" ", "").replace("\u00A0", "");
         if (!rubles) return Long.parseLong(value);
@@ -30869,6 +30873,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (amount < 5000) {
             sendText(user.getTelegramId(), spRub ? "⚠️ Минимум для вывода: <b>50 ₽</b>." : "⚠️ Минимальная сумма вывода — <b>5 000 EXC</b>.", cancelKeyboard());
+            return;
+        }
+        if (spRub && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
+            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY + "\n\nВведи сумму без копеек, например: <b>100</b>", cancelKeyboard());
             return;
         }
         long remaining = spRub ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(user);
