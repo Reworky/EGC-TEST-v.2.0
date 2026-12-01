@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
 import Shortfall from './shop/Shortfall';
+import SheetBalance from './shop/SheetBalance';
 import '../pages/ShopPage.css';
 
 const fmt = n => n.toLocaleString('ru-RU');
@@ -58,6 +59,11 @@ export default function PurchaseSheet({
         <div className="sheet-title">{title}</div>
         {subtitle && <div className="sheet-subtitle">{subtitle}</div>}
         {priceText && <div className="sheet-price">{priceText}</div>}
+        {/* окна без цены в EXC (отмена, звёзды) баланс не показывают */}
+        {cost > 0 && (
+          <SheetBalance cost={disabledLabel || balance === null ? null : cost} sponsorPrice={disabledLabel ? 0 : sponsorPrice}
+            fallback={balance ?? null} done={done} />
+        )}
 
         {done ? (
           <div className="sheet-success">✅ {result.message}</div>

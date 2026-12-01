@@ -1335,6 +1335,7 @@ function TournamentView() {
             title="Участвовать в турнире?"
             subtitle={tournament.name}
             priceText={`${tournament.entryFeeExc.toLocaleString('ru-RU')} EXC`}
+            cost={tournament.entryFeeExc}
             buyLabel={`Внести ${tournament.entryFeeExc.toLocaleString('ru-RU')} EXC`}
             noAnswerText="Не получили ответ. Прежде чем повторять, проверь баланс и участие."
             onBuy={handleJoin}

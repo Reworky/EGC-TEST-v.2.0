@@ -6,6 +6,7 @@ import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import Tile from '../components/shop/Tile';
 import Shortfall from '../components/shop/Shortfall';
+import SheetBalance from '../components/shop/SheetBalance';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { asset } from '../utils/shopImages';
 import { errorText } from '../utils/errorText';
@@ -32,6 +33,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
   const [messageOk, setMessageOk] = useState(false);
   const [excConfirm, setExcConfirm] = useState(false);
   const [userData, setUserData] = useState('');
+  const [boughtExc, setBoughtExc] = useState(false);
 
   // 29.11.2026 (владелец): цен в рублях нет. Скидка за EXC и оплата рублями оформляются в карточке товара в боте.
   const discount = pkg.excStars > 0 && pkg.starsPrice > 0 ? Math.round(100 * (pkg.starsPrice - pkg.excStars) / pkg.starsPrice) : 0;
@@ -83,6 +85,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
       setMessage(res.message);
       setMessageOk(res.success);
       if (res.success) {
+        setBoughtExc(true);
         setExcConfirm(false);
         setUserData('');
         onDone?.();
@@ -107,6 +110,12 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
           <img className="sheet-image sheet-image-cover" src={image} alt="" />
           <div className="sheet-title">{pkg.label}</div>
           <div className="sheet-subtitle">+{pkg.xpBonus.toLocaleString('ru-RU')} XP к покупке{egcPass ? ' · цена EGC Pass' : ''}</div>
+          {excItem && (
+            <div style={{ marginTop: 10 }}>
+              <SheetBalance cost={tagLinked ? excItem.effectivePrice : null} sponsorPrice={tagLinked ? excItem.sponsorPrice || 0 : 0}
+                fallback={balance ?? null} done={messageOk && !excConfirm && boughtExc} />
+            </div>
+          )}
           {!tagLinked ? (
             <p className="sheet-hint">Сначала укажите логин или тег (кнопка на экране игры).</p>
           ) : (
@@ -175,7 +184,7 @@ function DonateSheet({ busy, onClose, children }) {
   );
 }
 
-export default function DonateView({ gameKey, shopItems = [], shopFresh, balance, onPurchased, onBack }) {
+export default function DonateView({ gameKey, shopItems = [], shopFresh, balance, onPurchased, onBack, header }) {
   const catalogState = useSaved('donateCatalog', getDonateCatalog);
   const { data: catalog, failed, reload } = catalogState;
   const [type, setType] = useState('currency');
@@ -214,6 +223,7 @@ export default function DonateView({ gameKey, shopItems = [], shopFresh, balance
     <div className="category-section">
       <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={onBack} /></div>
       <div className="category-header">{game.name}</div>
+      {header && <div className="section-balance">{header}</div>}
       {failed && <LoadFailed text="Не удалось обновить цены." onRetry={reload} />}
 
       {game.tagLinked ? (

@@ -130,7 +130,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
         <PurchaseSheet
           image={isFrame ? FRAME_IMAGES[frameKey] : null}
           balance={isOwned ? null : balance}
-          cost={item.effectivePrice}
+          cost={isOwned ? 0 : item.effectivePrice}
           title={item.title}
           subtitle={item.description}
           priceText={isOwned ? null : price}
@@ -210,7 +210,10 @@ function ShopItemsView({ expanded, onToggle }) {
   useTelegramBack(!!donateGame || activeGame !== null, () => { if (donateGame) setDonateGame(null); else closeGame(); });
 
   if (donateGame) {
-    return <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={balance} onPurchased={reload} onBack={() => setDonateGame(null)} />;
+    return (
+      <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={balance} onPurchased={reload}
+        onBack={() => setDonateGame(null)} header={<BalanceHeader coins={coins} />} />
+    );
   }
 
   // Кастомизация (рамки аватара) объединена с титулами в разделе «Предметы» — здесь не дублируем;
@@ -318,6 +321,15 @@ function ShopItemsView({ expanded, onToggle }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Строка баланса на экранах покупки, где нет большой карточки магазина. */
+function BalanceHeader({ coins }) {
+  return (
+    <div className="wallet-card">
+      <div className="wallet-sum">{coins != null ? coins.toLocaleString('ru-RU') : '…'}<small>EXC</small></div>
+    </div>
   );
 }
 
@@ -445,7 +457,7 @@ function TransferCard({ expanded, onToggle }) {
   );
 }
 
-function GiftCard({ expanded, onToggle, balance }) {
+function GiftCard({ expanded, onToggle, balance, onPurchased }) {
   return (
     <>
       <Tile emoji="🎁" title="Буст другу" price="4 500 EXC" onClick={() => onToggle('gift')} />
@@ -459,6 +471,7 @@ function GiftCard({ expanded, onToggle, balance }) {
           input={{ label: 'Ник получателя', placeholder: 'Как в профиле бота', emptyMessage: 'Введите ник получателя.' }}
           buyLabel="Отправить за 4 500 EXC"
           onBuy={nickname => sendGiftBoost(nickname)}
+          onSuccess={onPurchased}
           onClose={() => onToggle('gift')}
         />
       )}
@@ -645,11 +658,12 @@ function PerksView({ expanded, onToggle }) {
       <div className="category-section">
         <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={() => setActiveSection(null)} /></div>
         <div className="category-header">{SECTION_META[activeSection].icon} {activeSection}</div>
+        {!isMyItems && <div className="section-balance"><BalanceHeader coins={state.coins} /></div>}
 
         {isMyItems ? (
           <MyItemsView state={state} profile={profile} tickets={tickets} />
         ) : isSocial ? (
-          <div className="tile-grid"><GiftCard expanded={expanded === 'gift'} onToggle={onToggle} balance={state.coins} /></div>
+          <div className="tile-grid"><GiftCard expanded={expanded === 'gift'} onToggle={onToggle} balance={state.coins} onPurchased={reload} /></div>
         ) : (
           <div className="tile-grid">
             {visible.map(item => (

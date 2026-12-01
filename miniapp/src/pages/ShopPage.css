@@ -482,3 +482,10 @@
 .wallet-card { margin-bottom: 10px; }
 .cs2-grid .tile-title { -webkit-line-clamp: 3; }
 .tile-grid .tile-wide.tile .tile-art-cover:has(.tile-emoji) { aspect-ratio: 16 / 5; }
+.sheet-balance { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+.sheet-balance div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: rgba(255,255,255,0.6); }
+.sheet-balance b { font-size: 16px; color: #F5A623; white-space: nowrap; }
+.sheet-balance .sheet-balance-rub { color: #c4b5fd; }
+.sheet-balance small { display: block; margin: 1px 0 4px; text-align: right; font-size: 11px; color: rgba(255,255,255,0.45); }
+.sheet-price + .sheet-balance { margin-top: -2px; }
+.section-balance .wallet-card { margin: 0 0 12px; }
