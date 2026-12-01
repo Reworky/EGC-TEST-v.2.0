@@ -1186,8 +1186,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(user, code);
                 sendText(user.getTelegramId(),
-                        "⚔️ <b>Вы вступили в отряд «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
-                                + "Зарабатывайте XP вместе — топ-отряд получает 10 000 EXC каждую неделю!",
+                        "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
+                                + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                         backMenuKeyboard("menu:squads"));
                 return;
             } catch (Exception e) {
@@ -4829,9 +4829,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 userService.blockUser(targetId, text.trim());
                 sendText(targetId,
-                        "🚫 <b>Ваш аккаунт заблокирован</b>\n\n"
+                        "🚫 <b>Аккаунт заблокирован</b>\n\n"
                                 + "Причина: <i>" + escape(text.trim()) + "</i>\n\n"
-                                + "Если считаете это ошибкой — обратитесь в поддержку клуба.",
+                                + "Если это ошибка, напиши в поддержку клуба.",
                         null);
                 sendAdminUserCard(user, targetId, blockPage, "✅ Пользователь заблокирован.");
             }
@@ -4870,14 +4870,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 userService.blockAndConfiscate(targetId, reason);
                 userService.blockAndConfiscate(otherId, reason);
                 sendText(targetId,
-                        "🚫 <b>Ваш аккаунт заблокирован</b>\n\n"
+                        "🚫 <b>Аккаунт заблокирован</b>\n\n"
                                 + "Причина: <i>" + escape(reason) + "</i>\n\n"
-                                + "Если считаете это ошибкой — обратитесь в поддержку клуба.",
+                                + "Если это ошибка, напиши в поддержку клуба.",
                         null);
                 sendText(otherId,
-                        "🚫 <b>Ваш аккаунт заблокирован</b>\n\n"
+                        "🚫 <b>Аккаунт заблокирован</b>\n\n"
                                 + "Причина: <i>" + escape(reason) + "</i>\n\n"
-                                + "Если считаете это ошибкой — обратитесь в поддержку клуба.",
+                                + "Если это ошибка, напиши в поддержку клуба.",
                         null);
                 sendAdminUserCard(user, targetId, blockPage,
                         "✅ Оба аккаунта заблокированы, EXC конфискован: "
@@ -4900,7 +4900,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         notifyOtpReportDecision(submission, true);
                     } else {
                         notifyUser(submission.getUser().getTelegramId(),
-                                "⚠️ Отчёт по квесту <b>" + escape(submission.getQuest().getTitle()) + "</b> отклонён.\n\n"
+                                "⚠️ <b>Отчёт отклонён</b>\n\nКвест: <b>" + escape(submission.getQuest().getTitle()) + "</b>\n\n"
                                         + escape(submission.getModeratorComment())
                                         + "\n\nНе получается? Спроси у других игроков в чате или напиши менеджеру.",
                                 chatBridgeButton("💬 Спросить в чате"));
@@ -5666,8 +5666,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (activated.getSquadId() == null) {
                 ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(activated, code);
                 sendText(activated.getTelegramId(),
-                        "⚔️ <b>Вы вступили в отряд «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
-                                + "Зарабатывайте XP вместе — топ-отряд получает 10 000 EXC каждую неделю!",
+                        "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
+                                + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                         backMenuKeyboard("menu:squads"));
             }
         } catch (Exception e) {
@@ -9120,7 +9120,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         session.reset();
         UserService.RewardGrant g = r.grant();
         notifyUser(targetId,
-                "🎁 Модератор клуба начислил вам бонус.\n\n"
+                "🎁 <b>Тебе начислен бонус</b>\n\nОт модератора клуба.\n\n"
                         + "✨ XP: <b>+" + g.xp() + "</b>\n"
                         + "🪙 EXC: <b>+" + g.totalExc() + "</b>" + starsNote(g.totalExc()) + "\n"
                         + formatExcBonusLine(g)
@@ -14737,8 +14737,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             notifyAdminsAboutGemPurchase(gxReq);
             sendText(telegramId,
                     "✅ <b>Оплата прошла!</b>\n\n"
-                            + "Списано: <b>" + fmtExc(gxExc) + " EXC + " + payment.getTotalAmount() + " ⭐</b>. Заявка Д-" + gxReq.getDisplayId() + " на <b>" + gxPkg.displayLabel()
-                            + "</b> создана, менеджер напишет вам в личные сообщения для выдачи.",
+                            + "Списано: <b>" + fmtExc(gxExc) + " EXC + " + payment.getTotalAmount() + " ⭐</b>\n\nЗаявка Д-" + gxReq.getDisplayId() + " на <b>" + gxPkg.displayLabel()
+                            + "</b> создана.\n\nДля выдачи менеджер напишет тебе в личные сообщения.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("🔐 Про доступ к аккаунту", "gemfaq:access")),
                             List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
@@ -14772,8 +14772,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             notifyAdminsAboutGemPurchase(req);
             sendText(telegramId,
                     "✅ <b>Оплата прошла!</b>\n\n"
-                            + "Заявка Д-" + req.getDisplayId() + " на <b>" + pkg.displayLabel() + "</b> создана — оплата уже подтверждена, зачислим на тег " + escape(tag) + " в ближайшее время.\n\n"
-                            + "Менеджер напишет вам в личные сообщения: понадобятся email вашего Supercell ID и одноразовый код из письма. Подготовьте их заранее.",
+                            + "Заявка Д-" + req.getDisplayId() + " на <b>" + pkg.displayLabel() + "</b> создана.\n\nЗачислим в ближайшее время.\nАккаунт: " + escape(tag) + "\n\n"
+                            + "Менеджер напишет тебе в личные сообщения: понадобятся email твоего Supercell ID и одноразовый код из письма. Подготовь их заранее.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("🔐 Про доступ к аккаунту", "gemfaq:access")),
                             List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop"), keyboardFactory.callback("🏠 Меню", "menu:main"))
@@ -14824,12 +14824,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String giftUntil = recipient.getEgcPassActiveUntil().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
             sendText(telegramId,
                     "🎁 <b>Подарок отправлен!</b>\n\nИгрок <b>" + escape(displayUserName(recipient)) + "</b> получил EGC Pass на 30 дней (до " + giftUntil
-                            + "). Вам начислено <b>+" + PASS_GIFT_SENDER_BONUS_EXC + " EXC</b>.",
+                            + ").\n\nТебе начислено <b>+" + PASS_GIFT_SENDER_BONUS_EXC + " EXC</b>.",
                     backMenuKeyboard("menu:main"));
             try {
                 sendText(recipient.getTelegramId(),
-                        "🎁 <b>" + escape(displayUserName(user)) + "</b> подарил(а) вам EGC Pass на 30 дней!\n\nДействует до <b>" + giftUntil
-                                + "</b>. Бонус: <b>+" + PASS_GIFT_RECIPIENT_BONUS_EXC + " EXC</b>. 3 слота квеста, XP-буст +40%, выше лимиты и приоритет на вывод уже работают.",
+                        "🎁 <b>Тебе подарили EGC Pass на 30 дней!</b>\n\nПодарок от <b>" + escape(displayUserName(user)) + "</b>.\nДействует до <b>" + giftUntil
+                                + "</b>.\n\nБонус: <b>+" + PASS_GIFT_RECIPIENT_BONUS_EXC + " EXC</b>\n\nУже работают: 3 слота квеста, XP-буст +40%, лимиты выше и приоритет на вывод.",
                         backMenuKeyboard("menu:main"));
             } catch (Exception e) {
                 log.warn("Failed to notify Pass gift recipient {}", recipientId, e);
@@ -17431,7 +17431,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     try {
                         squadService.kick(user, targetId);
                         sendText(user.getTelegramId(), "✅ Участник исключён из отряда.", backMenuKeyboard("menu:squads"));
-                        notifyUser(targetId, "⚠️ Вас исключили из отряда. Вы можете вступить в другой или создать свой.");
+                        notifyUser(targetId, "⚠️ <b>Ты больше не в отряде</b>\n\nТебя исключили. Можно вступить в другой отряд или создать свой.");
                     } catch (Exception e) {
                         sendText(user.getTelegramId(), "⚠️ " + e.getMessage(), backMenuKeyboard("menu:squads"));
                     }
@@ -18168,7 +18168,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (action.startsWith("close:")) {
             SupportTicket ticket = supportService.closeTicket(parseLong(action.substring("close:".length())), user.getTelegramId());
             notifyUser(ticket.getUser().getTelegramId(),
-                    "✅ Ваша заявка в поддержку закрыта.\n\nЕсли проблема останется, вы всегда можете создать новую заявку.");
+                    "✅ <b>Заявка в поддержку закрыта</b>\n\nЕсли проблема останется, создай новую заявку.");
             sendSupportQueue(user.getTelegramId());
             answerSilently(callbackQuery.getId());
             return;
@@ -18583,7 +18583,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String message = fillRejectTemplate(rejectTemplateFor(reasonCode), current);
         QuestSubmission submission = questService.rejectSubmission(submissionId, message, reasonCode, moderator.getTelegramId());
         notifyUser(submission.getUser().getTelegramId(),
-                "⚠️ Отчёт по квесту <b>" + escape(submission.getQuest().getTitle()) + "</b> отклонён.\n\n"
+                "⚠️ <b>Отчёт отклонён</b>\n\nКвест: <b>" + escape(submission.getQuest().getTitle()) + "</b>\n\n"
                         + escape(submission.getModeratorComment())
                         + "\n\nНе получается? Спроси у других игроков в чате или напиши менеджеру.",
                 chatBridgeButton("💬 Спросить в чате"));
@@ -18797,7 +18797,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         QuestSubmission submission = questService.requestClarification(submissionId);
         notifyUser(submission.getUser().getTelegramId(),
-                "❓ По вашему отчёту по квесту <b>" + escape(submission.getQuest().getTitle()) + "</b> нужны уточнения.\n\n"
+                "❓ <b>Нужны уточнения по отчёту</b>\n\nКвест: <b>" + escape(submission.getQuest().getTitle()) + "</b>\n\n"
                         + escape(submission.getModeratorComment()));
         sendModerationQueue(callbackQuery.getFrom().getId());
         answer(callbackQuery.getId(), "Запрошены уточнения");
@@ -19278,8 +19278,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     } else if ("del".equals(parts[0])) {
                         squadService.clearFlag(squadId);
                         notifyUser(flagSquad.getCaptainTelegramId(),
-                                "🚩 Флаг вашего отряда «" + escape(flagSquad.getName()) + "» убран администрацией. "
-                                        + "Загрузите другой, без нарушающих правила изображений.");
+                                "🚩 <b>Флаг отряда убран</b>\n\nАдминистрация убрала флаг отряда «" + escape(flagSquad.getName()) + "».\n\n"
+                                        + "Загрузи другой, без нарушающих правила изображений.");
                         answer(callbackQuery.getId(), "Флаг убран");
                         sendAdminSquadCard(user, flagSquad, 0);
                     }
@@ -22482,8 +22482,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 try {
                     sendText(rejected.getUser().getTelegramId(),
                             "⚠️ <b>Заявка на вывод В-" + reqDisplayId(rejected) + " на " + price + " EXC возвращена</b>\n\n"
-                                    + "Из-за технического сбоя мы не смогли её обработать. EXC уже снова на вашем балансе.\n\n"
-                                    + "Пожалуйста, создайте заявку заново. Актуальный курс вы увидите на экране вывода. Приносим извинения за неудобства.",
+                                    + "Из-за технического сбоя мы не смогли её обработать.\n\nEXC уже снова на балансе.\n\n"
+                                    + "Создай заявку заново: актуальный курс будет на экране вывода.\n\nИзвини за неудобства.",
                             keyboardFactory.rowsLayout(List.of(
                                     List.of(keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw")),
                                     List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
@@ -27279,7 +27279,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 questService.cancelSubmission(submissionId, target);
                 sendText(target.getTelegramId(),
-                        "ℹ️ Администратор отменил вашу заявку на квест. При вопросах обратитесь в поддержку.", null);
+                        "ℹ️ <b>Заявка на квест отменена</b>\n\nЕё отменил администратор. Если есть вопросы, напиши в поддержку.", null);
             } catch (IllegalArgumentException e) {
                 // Уже одобрен/отменён — просто покажем список заново, без падения
             }
@@ -27377,8 +27377,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String pairReason = "Мультиаккаунт — нарушение п. 6 Правил EGC";
             userService.blockAndConfiscate(first.getTelegramId(), pairReason);
             userService.blockAndConfiscate(second.getTelegramId(), pairReason);
-            String pairNotice = "🚫 <b>Ваш аккаунт заблокирован</b>\n\nПричина: <i>" + pairReason
-                    + "</i>\n\nЕсли считаете это ошибкой — обратитесь в поддержку клуба.";
+            String pairNotice = "🚫 <b>Аккаунт заблокирован</b>\n\nПричина: <i>" + pairReason
+                    + "</i>\n\nЕсли это ошибка, напиши в поддержку клуба.";
             sendText(first.getTelegramId(), pairNotice, null);
             sendText(second.getTelegramId(), pairNotice, null);
             sendText(admin.getTelegramId(),
@@ -27413,7 +27413,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             userService.unblockUser(telegramId);
-            sendText(telegramId, "✅ Вы разблокированы администратором. Снова доступны все функции клуба.", null);
+            sendText(telegramId, "✅ <b>Аккаунт разблокирован</b>\n\nСнова доступны все функции клуба.", null);
             sendAdminUserCard(admin, telegramId, page == null ? 0 : page, "✅ Пользователь разблокирован.");
             return;
         }
@@ -27430,8 +27430,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             sendText(telegramId,
-                    "ℹ️ Администратор освободил ваш никнейм «" + escape(oldNickname) + "». "
-                            + "Задайте новый через профиль, если понадобится.",
+                    "ℹ️ <b>Никнейм освобождён</b>\n\nАдминистратор освободил никнейм «" + escape(oldNickname) + "».\n\n"
+                            + "Если нужно, задай новый в профиле.",
                     null);
             sendAdminUserCard(admin, telegramId, page == null ? 0 : page,
                     "✅ Никнейм «" + escape(oldNickname) + "» освобождён и доступен для новой регистрации.");
@@ -28053,7 +28053,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "\n\n🔒 Для этого аккаунта также действует закреплённая роль через ENV: <b>" + escape(humanRole(configuredRole)) + "</b>.";
         sendText(telegramId,
                 "🛡️ <b>Роль обновлена</b>\n\n"
-                        + "Администратор назначил вам роль: <b>" + escape(humanRole(normalizedRole)) + "</b>."
+                        + "Администратор назначил тебе роль: <b>" + escape(humanRole(normalizedRole)) + "</b>."
                         + extraNote,
                 mainMenuKeyboard(target));
     }
@@ -28192,7 +28192,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             UserService.RewardGrant rewardGrant = userService.addManualBonus(telegramId, xp, coins, tickets);
             session.reset();
             notifyUser(telegramId,
-                    "🎁 Администратор начислил вам бонус.\n\n"
+                    "🎁 <b>Тебе начислен бонус</b>\n\nОт администратора клуба.\n\n"
                             + "✨ XP: <b>+" + rewardGrant.xp() + "</b>\n"
                             + "🪙 EXC: <b>+" + rewardGrant.totalExc() + "</b>" + starsNote(rewardGrant.totalExc()) + "\n"
                             + formatExcBonusLine(rewardGrant)
@@ -28223,7 +28223,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         UserService.RewardGrant rewardGrant = userService.addManualBonus(telegramId, xp, coins, tickets);
         session.reset();
         notifyUser(telegramId,
-                "🎁 Администратор начислил вам бонус.\n\n"
+                "🎁 <b>Тебе начислен бонус</b>\n\nОт администратора клуба.\n\n"
                         + "✨ XP: <b>+" + rewardGrant.xp() + "</b>\n"
                         + "🪙 EXC: <b>+" + rewardGrant.totalExc() + "</b>" + starsNote(rewardGrant.totalExc()) + "\n"
                         + formatExcBonusLine(rewardGrant)
@@ -31847,7 +31847,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answer(callbackQuery.getId(), "Отклонено");
             sendText(admin.getTelegramId(), "❌ Оплата #" + order.getId() + " отклонена.", null);
             if (buyer != null) {
-                sendText(buyer.getTelegramId(), "❌ <b>Оплата не подтверждена</b>\n\nНе нашли поступление. Если вы оплатили, напишите менеджеру, мы разберёмся.", null);
+                sendText(buyer.getTelegramId(), "❌ <b>Оплата не подтверждена</b>\n\nНе нашли поступление.\n\nЕсли оплата была, напиши менеджеру, мы разберёмся.", null);
             }
             return;
         }
@@ -31882,8 +31882,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answer(callbackQuery.getId(), "Подтверждено");
             sendText(admin.getTelegramId(), "✅ Оплата #" + order.getId() + " подтверждена, заявка Д-" + req.getDisplayId() + " создана.", null);
             sendText(buyer.getTelegramId(),
-                    "✅ <b>Оплата подтверждена!</b>\n\nСписано: <b>" + fmtExc(order.getExcAmount()) + " EXC</b> и получено <b>" + order.getRubAmount() + " ₽</b>. Заявка Д-" + req.getDisplayId()
-                            + " на <b>" + escape(pkg.displayLabel()) + "</b> создана, менеджер напишет вам в личные сообщения для выдачи.",
+                    "✅ <b>Оплата подтверждена!</b>\n\nСписано: <b>" + fmtExc(order.getExcAmount()) + " EXC</b>\nПолучено: <b>" + order.getRubAmount() + " ₽</b>\n\nЗаявка Д-" + req.getDisplayId()
+                            + " на <b>" + escape(pkg.displayLabel()) + "</b> создана.\n\nДля выдачи менеджер напишет тебе в личные сообщения.",
                     null);
         } catch (Exception e) {
             log.error("Failed to confirm ruble order {}", order.getId(), e);
@@ -34406,7 +34406,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Быстрый ответ при отказе в выводе: причина уходит игроку как есть (EXC возвращаются). */
     private static final String QUICK_REJECT_REGION =
-            "Отправка в ваш регион временно недоступна. Ожидайте, мы сообщим, как только появится возможность.";
+            "Отправка в твой регион временно недоступна. Мы сообщим, как только появится возможность.";
 
     /** Быстрый ответ при отказе в заявке на награду (не вывод): товара нет в наличии (EXC возвращаются). */
     private static final String QUICK_REJECT_OUT_OF_STOCK =
@@ -34414,14 +34414,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final String QUICK_REJECT_REQUISITE =
             "Не удалось отправить выплату на указанные реквизиты: они не работают или на них нельзя сделать перевод.\n\n"
-                    + "Укажите другие реквизиты и отправьте заявку на вывод заново.";
+                    + "Укажи другие реквизиты и отправь заявку на вывод заново.";
 
     /** Игрок указал реквизиты способа, с которым мы не работаем (иностранный банк, номер телефона не из РФ и т.п.). Причина пишется в reward_requests.admin_comment (varchar(255)): текст держать короче 255 символов (290 символов уже ломали отклонение). */
     private static final String QUICK_REJECT_PIONEX =
-            "Аккаунт с этим UID не найден среди наших рефералов на бирже.\n\nЗарегистрируйтесь на бирже по нашей ссылке, создайте аккаунт и подайте заявку заново с вашим UID.";
+            "Аккаунт с этим UID не найден среди наших рефералов на бирже.\n\nЗарегистрируйся на бирже по нашей ссылке, создай аккаунт и подай заявку заново со своим UID.";
 
     private static final String QUICK_REJECT_UNSUPPORTED =
-            "Мы не работаем с этим способом вывода (например, с банками и номерами других стран). Доступны: рубли по СБП на номер российского банка, криптовалюта (GRAM, TON) и звёзды Telegram. Подайте заявку заново.";
+            "Мы не работаем с этим способом вывода (например, с банками и номерами других стран). Доступны: рубли по СБП на номер российского банка, криптовалюта (GRAM, TON) и звёзды Telegram. Подай заявку заново.";
 
     /** Быстрый ответ при отказе в заявке на награду (не вывод): тот же текст про регион, что и у вывода. */
     private InlineKeyboardMarkup rewardRejectKeyboard() {
@@ -35269,9 +35269,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendBlockedNotice(AppUser user) {
         String reason = user.getBlockReason();
         sendText(user.getTelegramId(),
-                "🚫 <b>Ваш аккаунт заблокирован</b>\n\n"
+                "🚫 <b>Аккаунт заблокирован</b>\n\n"
                         + (reason != null && !reason.isBlank() ? "Причина: <i>" + escape(reason) + "</i>\n\n" : "")
-                        + "Если считаете это ошибкой — обратитесь в поддержку клуба.",
+                        + "Если это ошибка, напиши в поддержку клуба.",
                 null);
     }
 
