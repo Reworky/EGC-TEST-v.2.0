@@ -206,10 +206,16 @@ public class RewardService {
         return todo == null ? null : "Чтобы платить EXC, нужно " + todo + ".";
     }
 
-    /** Чего не хватает профилю: возраст, телефон из Telegram (страна берётся из номера). null - всё заполнено. */
+    /** Страна есть только вместе с подтверждённым номером: берётся строго из него, введённая раньше вручную без номера не считается (владелец, 01.12.2026). */
+    public static boolean hasPhoneCountry(AppUser user) {
+        return user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()
+                && user.getCountry() != null && !user.getCountry().isBlank();
+    }
+
+    /** Чего не хватает профилю: страна (из номера телефона), возраст, телефон из Telegram. null - всё заполнено. */
     private static String profileGap(AppUser user) {
         boolean noAge = user.getAge() == null;
-        boolean noPhone = user.getPhoneNumber() == null || user.getPhoneNumber().isBlank();
+        boolean noPhone = !hasPhoneCountry(user);
         if (!noAge && !noPhone) return null;
         StringBuilder todo = new StringBuilder();
         if (noAge) {
@@ -217,7 +223,7 @@ public class RewardService {
         }
         if (noPhone) {
             if (todo.length() > 0) todo.append(" и ");
-            todo.append("подтвердить номер телефона кнопкой «Поделиться номером» в боте (вручную номер ввести нельзя: мы берём его только из Telegram)");
+            todo.append("подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)");
         }
         return todo.toString();
     }

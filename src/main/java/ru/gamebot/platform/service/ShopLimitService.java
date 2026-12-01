@@ -44,10 +44,10 @@ public class ShopLimitService {
     public String shopEligibilityBlock(AppUser user) {
         if (user.isBlocked()) return "🔒 Аккаунт заблокирован. Напишите в поддержку.";
         if (user.isWithdrawalFrozen()) return "🔒 Покупки временно приостановлены на проверку. Напишите в поддержку.";
-        if (user.getPhoneNumber() == null || user.getPhoneNumber().isBlank()) {
-            return "🔒 Для покупки нужно подтвердить номер телефона: откройте «Вывод EXC» и поделитесь контактом.";
+        if (!RewardService.hasPhoneCountry(user)) {
+            return "🔒 Для покупки нужна страна, она определяется по номеру телефона: откройте «Вывод EXC» и поделитесь контактом.";
         }
-        // Траты EXC на товары, как и вывод, только с указанным возрастом (оплата деньгами не затрагивается); страна берётся из номера, он проверен выше
+        // Траты EXC на товары, как и вывод, только со страной (из номера, проверена выше) и возрастом (оплата деньгами не затрагивается)
         if (user.getAge() == null) {
             return "🔒 Для покупки за EXC нужно указать возраст в профиле: «👤 Профиль» → «✏️ Редактировать профиль».";
         }
@@ -115,11 +115,10 @@ public class ShopLimitService {
     /** Шаг допуска к покупкам за EXC: done - уже выполнен, text - что сделать (для экрана «прежде чем купить», 23.11.2026). */
     public record Requirement(boolean done, String text) {}
 
-    /** Те же условия, что в shopEligibilityBlock (телефон, возраст, 3 квеста, 3 дня с регистрации), но списком с отметками выполненного. */
+    /** Те же условия, что в shopEligibilityBlock (страна из номера телефона, возраст, 3 квеста, 3 дня с регистрации), но списком с отметками выполненного. */
     public java.util.List<Requirement> shopRequirements(AppUser user) {
         java.util.List<Requirement> list = new java.util.ArrayList<>();
-        boolean phone = user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank();
-        list.add(new Requirement(phone, "Подтвердить номер телефона"));
+        list.add(new Requirement(RewardService.hasPhoneCountry(user), "Подтвердить номер телефона (по нему определяется страна)"));
         list.add(new Requirement(user.getAge() != null, "Указать возраст в профиле"));
         int quests = user.getCompletedQuests();
         list.add(new Requirement(quests >= SHOP_MIN_QUESTS, "Выполнить " + SHOP_MIN_QUESTS + " квеста (сейчас " + quests + ")"));

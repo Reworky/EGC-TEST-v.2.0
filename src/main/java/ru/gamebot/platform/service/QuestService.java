@@ -1609,9 +1609,9 @@ public class QuestService {
         // Обещанный сообщением «вернись и выполни квест» бонус за возвращение - выдаём здесь, на реальном возврате
         userService.claimDormancyReturnBonus(user);
         user.setCompletedQuests(user.getCompletedQuests() + 1);
-        // Первый одобренный квест: предлагаем ответить на вопрос про возраст за награду (10.11.2026; без возраста нельзя понять, кому показывать партнёрство)
+        // Первый одобренный квест: предлагаем анкету (возраст и страна из номера) за награду (10.11.2026; без возраста нельзя понять, кому показывать партнёрство)
         if (user.getCompletedQuests() == 1 && user.getAboutPromptedAt() == null
-                && user.getAge() == null) {
+                && (user.getAge() == null || !RewardService.hasPhoneCountry(user))) {
             user.setAboutPromptedAt(LocalDateTime.now());
             eventPublisher.publishEvent(new ru.gamebot.platform.event.AboutPromptEvent(this, user.getTelegramId(), false));
         }

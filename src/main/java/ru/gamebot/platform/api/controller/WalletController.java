@@ -260,8 +260,8 @@ public class WalletController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        if (user.getAge() == null) {
-            return errorResponse("Укажите возраст в профиле перед выводом средств.");
+        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
+            return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
         }
         String requisites = body.getRequisites() != null ? body.getRequisites().trim() : "";
         if (requisites.length() < 6) {
@@ -300,8 +300,8 @@ public class WalletController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        if (user.getAge() == null) {
-            return errorResponse("Укажите возраст в профиле перед выводом средств.");
+        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
+            return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
         }
         String wallet = body.getWalletAddress() != null ? body.getWalletAddress().trim() : "";
         if (wallet.length() < 20 || wallet.contains(" ")) {
