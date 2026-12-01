@@ -9810,26 +9810,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return false;
     }
 
-    private volatile List<Quest> sponsoredMenuQuestsCached = List.of();
-    private volatile long sponsoredMenuQuestsAt = 0;
-
-    /** Подпись кнопки главного меню: «💎 Спонсорские квесты · до 2 000 ₽» - сумма по активным квестам, которые игрок ещё не выполнил (список квестов в кэше на минуту). */
-    private String sponsoredMenuLabel(AppUser user) {
-        String base = "💎 Спонсорские квесты";
-        try {
-            long now = System.currentTimeMillis();
-            if (now - sponsoredMenuQuestsAt > 60_000) {
-                sponsoredMenuQuestsCached = activeSponsoredQuests();
-                sponsoredMenuQuestsAt = now;
-            }
-            long sum = sponsoredBankRub(user, sponsoredNotDone(user, sponsoredMenuQuestsCached));
-            return base + (sum > 0 ? " · до " + fmtExc(sum) + " ₽" : "");
-        } catch (Exception e) {
-            log.warn("Failed to build sponsored menu label", e);
-            return base;
-        }
-    }
-
     /** Все активные спонсорские квесты в порядке листания карточек: по разделам (как кнопки на экране разделов), внутри раздела - как в списке. */
     private List<Quest> sponsoredQuestsInDisplayOrder() {
         List<Quest> all = activeSponsoredQuests();
@@ -33520,9 +33500,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         // Главное меню игрока — «одна цель + 4 кнопки» (2026-10-10, по образцу Mistplay): главное действие, задания дня
         // с наградой, деньги, люди, а всё остальное — в «⋯ Ещё» (см. sendMoreCategory).
-        // 15.11.2026 (владелец): вместо «🎯 Играть» - сразу «Игровые квесты» и «Спонсорские квесты» (с суммой), затем «Задания дня»; кнопка «Квест от спонсора» стала лишней
+        // 15.11.2026 (владелец): вместо «🎯 Играть» - сразу «Игровые квесты» и «Спонсорские квесты», затем «Задания дня»; кнопка «Квест от спонсора» стала лишней
         // 27.11.2026 (владелец): порядок под монетизацию - Спонсорские, VPN, Игровые квесты, UGC
-        rows.add(List.of(keyboardFactory.callback(sponsoredMenuLabel(user), "quests:section:sponsored")));
+        // 01.12.2026 (владелец): без суммы в рублях - на кнопке она читалась как стоимость квестов
+        rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
         rows.add(List.of(vpnMenuButton(user)));
         rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
