@@ -977,7 +977,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="sponsor-title">💼 Спонсорские квесты</div>
               {sponsorOverview.prizeRub > 0 && (
                 <div className="sponsor-prize">
-                  🎁 Рубли и скины CS2. Каждый квест — 1 раз.
+                  🎁 Выполни все квесты и забери награды на сумму до {sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽: деньги в рублях и скины CS2 в Steam.
+                  <div className="sponsor-prize-note">Каждый квест — 1 раз.</div>
                 </div>
               )}
               {sponsorOverview.categories.map(c => (
