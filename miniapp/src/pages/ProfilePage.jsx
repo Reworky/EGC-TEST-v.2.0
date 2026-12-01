@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, invalidateCache } from '../api/client';
 import { RANKS_DATA } from '../data/ranks';
@@ -8,7 +8,8 @@ import iceFrame from '../assets/frames/ice.png';
 import purpleFrame from '../assets/frames/purple.png';
 import goldFrame from '../assets/frames/gold.png';
 import egcFrame from '../assets/frames/egc.png';
-import { LoadFailed } from '../components/Skeleton';
+import Skeleton, { LoadFailed } from '../components/Skeleton';
+import { useSaved } from '../hooks/useSaved';
 import './ShopPage.css';
 import './ProfilePage.css';
 
@@ -163,6 +164,23 @@ const SVG_MENU_SUPPORT = (
   </svg>
 );
 
+// В память телефона пишем только то, что видно на экране профиля (без Telegram ID, телефона и остального из кошелька)
+const SAVED_PROFILE_FIELDS = ['nickname', 'level', 'levelName', 'xp', 'coins', 'completedQuests', 'streakDays',
+  'monthlyWithdrawalLimit', 'remainingWithdrawalLimit', 'hasEgcPass', 'egcPassActiveUntil', 'egcPassBoostUsedThisMonth',
+  'egcPassBoostMonthlyCap', 'onboardingQuestsLeft', 'ownedFrames', 'avatarFrameImage', 'avatarFrameColor', 'profileTitle',
+  'friendBadgeName', 'isCouncilMember', 'hasAvatar', 'country', 'platformsCsv'];
+const pick = (source, fields) => Object.fromEntries(fields.map(f => [f, source[f]]));
+
+// 404 отличаем от сбоя: «не зарегистрирован» показываем только при нём
+let profileMissing = false;
+const loadProfileView = () => getProfile()
+  .then(p => { profileMissing = false; return pick(p, SAVED_PROFILE_FIELDS); })
+  .catch(e => { profileMissing = e?.response?.status === 404; throw e; });
+const loadProfileWallet = () => getWallet().then(w => pick(w, ['coins', 'monthlyWithdrawalLimit', 'remainingWithdrawalLimit']));
+
+// Аватар держим в памяти, пока открыт мини-апп: при возвращении в профиль он виден сразу и обновляется в фоне
+let lastAvatarUrl = null;
+
 function pluralQuests(n) {
   if (n % 100 >= 11 && n % 100 <= 14) return 'квестов';
   switch (n % 10) {
@@ -264,12 +282,12 @@ function RanksModal({ currentLevel, onClose }) {
 const FRAME_LABELS = { fire: '🔥 Огонь', ice: '❄️ Лёд', purple: '💜 Фиолет', gold: '👑 Золото', egc: '👑 EGC' };
 const FRAME_COLORS = { fire: '#ef4444', ice: '#38bdf8', purple: '#a855f7', gold: '#fbbf24', egc: '#7C3AED' };
 
-function FrameCollection({ ownedFrames, activeFrame, onEquip }) {
+function FrameCollection({ ownedFrames, activeFrame, onEquip, locked }) {
   const [busy, setBusy] = useState(null);
   const [failed, setFailed] = useState(false);
 
   async function handleEquip(key) {
-    if (key === activeFrame || busy) return;
+    if (key === activeFrame || busy || locked) return;
     setBusy(key);
     setFailed(false);
     try { await onEquip(key); } catch { setFailed(true); } finally { setBusy(null); }
@@ -290,7 +308,7 @@ function FrameCollection({ ownedFrames, activeFrame, onEquip }) {
             <button
               key={key}
               onClick={() => handleEquip(key)}
-              disabled={isActive || !!busy}
+              disabled={isActive || !!busy || locked}
               style={{
                 position: 'relative', width: 64, height: 64, borderRadius: 12, border: `2px solid ${isActive ? color : 'rgba(255,255,255,0.1)'}`,
                 background: isActive ? `${color}18` : 'rgba(255,255,255,0.04)',
@@ -328,42 +346,48 @@ function FrameCollection({ ownedFrames, activeFrame, onEquip }) {
 }
 
 export default function ProfilePage() {
-  const [profile, setProfile] = useState(null);
-  const [wallet, setWallet] = useState(null);
-  const [avatarUrl, setAvatarUrl] = useState(null);
-  const [error, setError] = useState(null);
-  const [attempt, setAttempt] = useState(0);
+  const profileState = useSaved('profileView', loadProfileView);
+  const walletState = useSaved('profileWallet', loadProfileWallet);
+  // рамка, надетая в этой открытой странице: сервер уже подтвердил, даже если обновить профиль не вышло
+  const [equippedFrame, setEquippedFrame] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState(lastAvatarUrl);
   const navigate = useNavigate();
   const [showRanks, setShowRanks] = useState(false);
   const [passPrice, setPassPrice] = useState(null);
 
   useEffect(() => {
-    setError(null);
-    Promise.all([
-      getProfile(),
-      getWallet().catch(() => null),
-    ]).then(([p, w]) => {
-      setProfile(p);
-      setWallet(w);
-    }).catch(e => setError(e?.response?.status === 404 ? 'missing' : 'failed'));
-  }, [attempt]);
-
-  useEffect(() => {
     getStarsPrices().then(p => { if (p?.EGC_PASS) setPassPrice(p.EGC_PASS); }).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!profile?.hasAvatar) return;
-    let objectUrl;
-    getAvatarUrl()
-      .then(url => { objectUrl = url; setAvatarUrl(url); })
-      .catch(() => setAvatarUrl(null));
-    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [profile?.hasAvatar]);
+  const profile = profileState.data && (equippedFrame ? { ...profileState.data, avatarFrameImage: equippedFrame } : profileState.data);
+  const reloadAll = () => { profileState.reload(); walletState.reload(); };
 
-  if (error === 'missing') return <div className="page-center error-msg">Профиль не найден. Зарегистрируйтесь через бота.</div>;
-  if (error) return <div style={{ padding: 16 }}><LoadFailed text="Не удалось загрузить профиль." onRetry={() => setAttempt(a => a + 1)} /></div>;
-  if (!profile) return <div className="page-center">Загрузка...</div>;
+  useEffect(() => {
+    if (!profileState.fresh || !profileState.data) return undefined;
+    if (!profileState.data.hasAvatar) { lastAvatarUrl = null; setAvatarUrl(null); return undefined; }
+    let cancelled = false;
+    getAvatarUrl()
+      .then(url => {
+        if (cancelled) { URL.revokeObjectURL(url); return; }
+        if (lastAvatarUrl) URL.revokeObjectURL(lastAvatarUrl);
+        lastAvatarUrl = url;
+        setAvatarUrl(url);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [profileState.fresh, profileState.data?.hasAvatar]);
+
+  if (profileState.failed && profileMissing) return <div className="page-center error-msg">Профиль не найден. Зарегистрируйтесь через бота.</div>;
+  if (!profile) {
+    return (
+      <div style={{ padding: 16 }}>
+        {profileState.failed ? <LoadFailed text="Не удалось загрузить профиль." onRetry={reloadAll} /> : <Skeleton tiles />}
+      </div>
+    );
+  }
+
+  // сохранённый кошелёк не должен перебивать свежий профиль (например, если кошелёк не обновился)
+  const wallet = walletState.fresh || !profileState.fresh ? walletState.data : null;
 
   const rank = RANK_STYLES[profile.levelName] || DEFAULT_RANK;
   const frameImage = FRAME_IMAGES[profile.avatarFrameImage];
@@ -378,6 +402,9 @@ export default function ProfilePage() {
 
   return (
     <div className="p-page">
+      {profileState.failed && (
+        <div style={{ padding: '10px 16px 0' }}><LoadFailed text="Не удалось обновить профиль." onRetry={reloadAll} /></div>
+      )}
 
       {/* ── Hero ─────────────────────────────────────────────── */}
       <div className="p-hero">
@@ -483,13 +510,14 @@ export default function ProfilePage() {
         <FrameCollection
           ownedFrames={profile.ownedFrames}
           activeFrame={profile.avatarFrameImage}
+          locked={!profileState.fresh}
           onEquip={async (key) => {
             const res = await equipFrame(key);
             if (res?.success === false) throw new Error(res.message);
             invalidateCache('profile');
-            // рамка уже надета: если обновить профиль не вышло, показываем новую без перезагрузки
-            const updated = await getProfile().catch(() => ({ ...profile, avatarFrameImage: key }));
-            setProfile(updated);
+            // рамка уже надета: показываем новую, даже если обновить профиль не получится
+            setEquippedFrame(key);
+            profileState.reload();
           }}
         />
       )}
