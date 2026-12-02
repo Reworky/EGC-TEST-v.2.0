@@ -672,7 +672,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
     : { emoji: q.sponsored ? (partnerKey ? '💳' : '🎮') : questIcon(q.title) };
   const meta = skinCard ? null : (
     <>
-      {isNew && q.sponsored && <span className="q3-fire">🔥 Новое</span>}
+      {isNew && q.sponsored && <span className="q3-fire">⚡️ Новое</span>}
       {q.category && !q.sponsored && !isUgc && <span style={{ color: CATEGORY_COLORS[q.category] }}>{q.category}</span>}
       {q.durationDays > 0 && <span>⏱ {q.durationDays === 1 ? '24 ч' : q.durationDays + ' дн'}</span>}
       {isUgc && <span>{q.platform}</span>}
