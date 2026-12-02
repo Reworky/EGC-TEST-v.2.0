@@ -57,6 +57,29 @@ public class GameStageRewardService {
     }
     private static final String RODINA_MARK = "gamestage.rodina.";
 
+    /** «Амазинг Онлайн» (02.12.2026): четыре цели партнёра, всем странам одинаково, игроку 30% выплаты сети (100 EXCASH = 1 ₽). */
+    public static final java.util.Map<String, Stage> AMAZING_STAGES = new java.util.LinkedHashMap<>();
+    static {
+        AMAZING_STAGES.put("quests", new Stage("игровые квесты", 10_577L));    // 352,56 ₽ -> 105,77 ₽
+        AMAZING_STAGES.put("org", new Stage("вступление в организацию", 6_731L));   // 224,36 ₽ -> 67,31 ₽
+        AMAZING_STAGES.put("novice", new Stage("цель «Новичок»", 6_731L));          // 224,36 ₽ -> 67,31 ₽
+        AMAZING_STAGES.put("donat", new Stage("первый донат", 4_808L));        // 160,26 ₽ -> 48,08 ₽
+    }
+
+    /** Игры с оплатой по шагам: ключ оффера -> шаги. */
+    public static java.util.Map<String, Stage> stagesOf(String offer) {
+        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : null;
+    }
+
+    private static String gameNameOf(String offer) {
+        return "amazing".equals(offer) ? "Амазинг Онлайн" : "Родина РП";
+    }
+
+    /** Две цели с одинаковой выплатой, которые сеть может не назвать: занимаем свободную из двух. */
+    private static String[] jobPairOf(String offer) {
+        return "amazing".equals(offer) ? new String[] {"org", "novice"} : new String[] {"ticket", "org"};
+    }
+
     private final QuestService questService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final AppUserRepository appUserRepository;
@@ -117,58 +140,68 @@ public class GameStageRewardService {
      * Ответ «ok» - начислено сейчас или раньше; любой другой текст - не начислено, запись остаётся в списке конверсий.
      */
     public String payRodinaStage(String subid, String stageKey, String conversionId) {
+        return payStage("rodina", subid, stageKey, conversionId);
+    }
+
+    /** Шаг игры с оплатой по шагам (rodina, amazing): то же, что payRodinaStage. */
+    public String payStage(String offer, String subid, String stageKey, String conversionId) {
+        java.util.Map<String, Stage> stages = stagesOf(offer);
+        if (stages == null) return "unknown offer";
+        final String mark = "gamestage." + offer + ".";
+        final String game = gameNameOf(offer);
+        final String[] pair = jobPairOf(offer);
         long telegramId;
         try {
             telegramId = Long.parseLong(String.valueOf(subid).trim());
         } catch (NumberFormatException e) {
             return "bad subaccount";
         }
-        if (!"job".equals(stageKey) && !RODINA_STAGES.containsKey(stageKey)) return "unknown stage";
+        if (!"job".equals(stageKey) && !stages.containsKey(stageKey)) return "unknown stage";
         AppUser found = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (found == null) return "user not found";
-        var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", "rodina").orElse(null);
+        var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offer).orElse(null);
         if (quest == null) {
-            log.warn("[GameStage] rodina {}: no active quest, telegramId={}", stageKey, telegramId);
+            log.warn("[GameStage] {} {}: no active quest, telegramId={}", offer, stageKey, telegramId);
             return "no active quest for this offer";
         }
         Long userId = found.getId();
         StagePaid paid = tx.execute(st -> {
             AppUser user = appUserRepository.findByIdForUpdate(userId).orElseThrow();
             // ключ настройки не длиннее 64 символов, поэтому ID действия сети храним свёрнутым в UUID (36 символов)
-            String idKey = conversionId == null || conversionId.isBlank() ? null : RODINA_MARK + "id."
+            String idKey = conversionId == null || conversionId.isBlank() ? null : mark + "id."
                     + java.util.UUID.nameUUIDFromBytes(conversionId.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (idKey != null && appSettingRepository.findById(idKey).isPresent()) return StagePaid.of("ok");
             String key = stageKey;
             if ("job".equals(key)) {
-                key = !paidStage(userId, "ticket") ? "ticket" : !paidStage(userId, "org") ? "org" : null;
+                key = !paidStage(userId, offer, pair[0]) ? pair[0] : !paidStage(userId, offer, pair[1]) ? pair[1] : null;
                 if (key == null) return StagePaid.of("both job steps already paid");
             }
-            if (paidStage(userId, key)) return StagePaid.of("ok");
+            if (paidStage(userId, offer, key)) return StagePaid.of("ok");
             var submission = questService.getLatestSubmission(user, quest);
             boolean closed = submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED;
             // квест, одобренный по прежней схеме (одна награда за «активного игрока»): этот шаг уже оплачен
-            if (closed && "active".equals(key)) return StagePaid.of("ok");
+            if (closed && "rodina".equals(offer) && "active".equals(key)) return StagePaid.of("ok");
             if (submission == null) submission = questService.createDraftSubmission(user, quest);
-            saveMark(RODINA_MARK + key + "." + userId);
+            saveMark(mark + key + "." + userId);
             if (idKey != null) saveMark(idKey);
-            int done = (int) RODINA_STAGES.keySet().stream().filter(k -> paidStage(userId, k)).count();
-            long amount = RODINA_STAGES.get(key).exc();
-            if (done == RODINA_STAGES.size() && !closed) {
+            int done = (int) stages.keySet().stream().filter(k -> paidStage(userId, offer, k)).count();
+            long amount = stages.get(key).exc();
+            if (done == stages.size() && !closed) {
                 questService.approveStagedSubmission(submission.getId(), amount);
                 return new StagePaid("ok", key, done, submission.getId());
             }
-            credit(user, amount, "Родина РП: " + RODINA_STAGES.get(key).label());
+            credit(user, amount, game + ": " + stages.get(key).label());
             return new StagePaid("ok", key, done, null);
         });
         if (paid.closedSubmissionId() != null) {
             eventPublisher.publishEvent(new ru.gamebot.platform.event.ExternalQuestApprovedEvent(this, paid.closedSubmissionId()));
         } else if (paid.stageKey() != null) {
-            Stage stage = RODINA_STAGES.get(paid.stageKey());
+            Stage stage = stages.get(paid.stageKey());
             try {
-                bot.caseAutoNotify(telegramId, "✅ <b>Родина РП: шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
+                bot.caseAutoNotify(telegramId, "✅ <b>" + game + ": шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
                         + (sponsorBalanceService.enabled() ? "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс. Их можно вывести без лимитов."
                                 : "\nНачислили " + stage.exc() + " EXC.")
-                        + "\n\nЗасчитано шагов: " + paid.done() + " из " + RODINA_STAGES.size() + ".", null);
+                        + "\n\nЗасчитано шагов: " + paid.done() + " из " + stages.size() + ".", null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
             }
@@ -176,8 +209,8 @@ public class GameStageRewardService {
         return paid.answer();
     }
 
-    private boolean paidStage(Long userId, String stageKey) {
-        return appSettingRepository.findById(RODINA_MARK + stageKey + "." + userId).isPresent();
+    private boolean paidStage(Long userId, String offer, String stageKey) {
+        return appSettingRepository.findById("gamestage." + offer + "." + stageKey + "." + userId).isPresent();
     }
 
     private void saveMark(String key) {
@@ -205,10 +238,10 @@ public class GameStageRewardService {
         if (extra != null) total += extra.exc();
         if ("sacralium".equals(offer)) {
             if (userId == null || appSettingRepository.findById("gamestage.sacralium.1." + userId).isEmpty()) total += SACRALIUM_STAGE1_RU_EXC;
-        } else if ("rodina".equals(offer) && userId != null) {
-            // награда квеста «Родина РП» - сумма всех шагов: убираем оплаченные
-            for (var stage : RODINA_STAGES.entrySet()) {
-                if (paidStage(userId, stage.getKey())) total -= stage.getValue().exc();
+        } else if (stagesOf(offer) != null && userId != null) {
+            // награда квеста «Родина РП» и «Амазинг Онлайн» - сумма всех шагов: убираем оплаченные
+            for (var stage : stagesOf(offer).entrySet()) {
+                if (paidStage(userId, offer, stage.getKey())) total -= stage.getValue().exc();
             }
         }
         return Math.max(0, total);

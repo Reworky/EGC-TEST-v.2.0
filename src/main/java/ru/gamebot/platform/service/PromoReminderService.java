@@ -136,8 +136,9 @@ public class PromoReminderService {
 
     private boolean hasGameStagePaid(Long userId, String offerId) {
         if ("sacralium".equals(offerId) && get("gamestage.sacralium.1." + userId) != null) return true;
-        return "rodina".equals(offerId)
-                && GameStageRewardService.RODINA_STAGES.keySet().stream().anyMatch(k -> get("gamestage.rodina." + k + "." + userId) != null);
+        var stages = GameStageRewardService.stagesOf(offerId);
+        return stages != null
+                && stages.keySet().stream().anyMatch(k -> get("gamestage." + offerId + "." + k + "." + userId) != null);
     }
 
     /** Открыл карточку спонсорского квеста сутки назад и не взял: одно сообщение про последний квест, не чаще раза в 7 дней. */

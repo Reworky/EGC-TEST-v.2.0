@@ -9276,7 +9276,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
-            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
+            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("sovcombonus", "ID [скин|вручную|повтор|отказ]", "Квест «Совкомбанк, кредитная карта» (1 500 ₽ или скин USP-S | Monster Mashup): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -9936,7 +9936,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!isGameOfferQuest(q) || !sponsorBalanceService.applies(q)) return null;
         long maxExc = gameStageRewardService.remainingMaxExc(q, userId);
         if (maxExc <= 0) return null;
-        boolean several = maxExc != q.getRewardCoins() || "rodina".equals(q.getExternalOfferId());
+        boolean several = maxExc != q.getRewardCoins() || "rodina".equals(q.getExternalOfferId()) || "amazing".equals(q.getExternalOfferId());
         return (several ? "до " : "") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(maxExc) + " ₽";
     }
 
@@ -11288,7 +11288,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     private boolean isGameOfferQuest(Quest quest) {
@@ -11328,7 +11328,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             head = "Награда";
             rewards.add("🇷🇺 Россия: " + rubWithKopecks(coins + russiaExtra.exc()) + " ₽");
             rewards.add("🌍 Другие страны: " + rubWithKopecks(coins) + " ₽");
-        } else if ("rodina".equals(quest.getExternalOfferId())) {
+        } else if ("rodina".equals(quest.getExternalOfferId()) || "amazing".equals(quest.getExternalOfferId())) {
             // Награда квеста - сумма всех шагов, суммы по шагам - в «Как получить»
             head = "Награда: до " + rubWithKopecks(coins) + " ₽";
         } else if (sponsorBalanceService.applies(quest)) {
@@ -11484,6 +11484,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         : "⚠️ Не начислено: " + escape(result), null);
                 return;
             }
+            if (offerKey.equals("amazing") || offerKey.startsWith("amazing_")) {
+                // «Амазинг Онлайн» оплачивается по шагам: целиком награду (сумму всех шагов) командой не начисляем
+                String stage = offerKey.startsWith("amazing_") ? offerKey.substring("amazing_".length()) : "";
+                if (!stage.equals("job") && !ru.gamebot.platform.service.GameStageRewardService.AMAZING_STAGES.containsKey(stage)) {
+                    sendText(admin.getTelegramId(), "⚠️ «Амазинг Онлайн» оплачивается по шагам: <code>/wowpay ID amazing_quests</code> (игровые квесты, 105,77 ₽), "
+                            + "<code>amazing_org</code> (организация, 67,31 ₽), <code>amazing_novice</code> (новичок, 67,31 ₽), <code>amazing_donat</code> (донат, 48,08 ₽).", null);
+                    return;
+                }
+                String amazingResult = gameStageRewardService.payStage("amazing", String.valueOf(targetId), stage, null);
+                sendText(admin.getTelegramId(), "ok".equals(amazingResult)
+                        ? "✅ Амазинг Онлайн, шаг начислен игроку " + targetId + " (или был начислен раньше)."
+                        : "⚠️ Не начислено: " + escape(amazingResult), null);
+                return;
+            }
             AppUser target = userService.findByTelegramId(targetId).orElse(null);
             if (target == null) {
                 sendText(admin.getTelegramId(), "⚠️ Игрок с ID " + targetId + " не найден.", null);
@@ -11533,6 +11547,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "pathofdoompc".equals(quest.getExternalOfferId()) && getClass().getResource("/pathofdoompc_quest_banner.jpg") != null) return "pathofdoompc_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "eldenquest".equals(quest.getExternalOfferId()) && getClass().getResource("/eldenquest_quest_banner.jpg") != null) return "eldenquest_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "demonseal".equals(quest.getExternalOfferId()) && getClass().getResource("/demonseal_quest_banner.jpg") != null) return "demonseal_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "amazing".equals(quest.getExternalOfferId()) && getClass().getResource("/amazing_quest_banner.jpg") != null) return "amazing_quest_banner.jpg";
         ru.gamebot.platform.service.PartnerMission bannerPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         return bannerPm != null && bannerPm.bannerResource() != null && getClass().getResource("/" + bannerPm.bannerResource()) != null ? bannerPm.bannerResource() : null;
     }
@@ -28722,7 +28737,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (sponsorBalanceService.applies(quest)) {
             long max = gameStageRewardService.remainingMaxExc(quest, user.getId());
-            boolean several = max != quest.getRewardCoins() || "rodina".equals(quest.getExternalOfferId());
+            boolean several = max != quest.getRewardCoins() || "rodina".equals(quest.getExternalOfferId()) || "amazing".equals(quest.getExternalOfferId());
             return (several ? "до " : "") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(max) + " ₽";
         }
         return fmtExc(quest.getRewardCoins()) + " EXC";

@@ -220,6 +220,14 @@ public class PostbackController {
                 return ResponseEntity.ok("error");
             }
         }
+        if (offer.startsWith("amazing_")) {   // «Амазинг Онлайн»: четыре цели, каждая оплачивается отдельно (amazing_quests, amazing_org, amazing_novice, amazing_donat, amazing_job)
+            try {
+                return ResponseEntity.ok(gameStageRewardService.payStage("amazing", params.get("subid"), offer.substring("amazing_".length()), params.get("id")));
+            } catch (Exception e) {
+                log.error("[LandingOffer] {} failed, subid={}", offer, params.get("subid"), e);
+                return ResponseEntity.ok("error");
+            }
+        }
         String ruBase = offer.endsWith("_ru") ? offer.substring(0, offer.length() - 3) : null;
         if (ruBase != null && ru.gamebot.platform.service.GameStageRewardService.RUSSIA_EXTRAS.containsKey(ruBase)) {   // Россия: обычное одобрение квеста и разовая доплата
             ResponseEntity<String> approved = processConversion("landing", params.get("subid"), ruBase, params.get("id"), null);

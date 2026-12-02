@@ -2573,6 +2573,49 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Печать демонов (landing), reward {} EXC", DEMONSEAL_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Амазинг Онлайн (Admitad, CPP), 02.12.2026 ──
+        // Четыре цели партнёра, одинаково для всех стран: Квесты 352,56 ₽, Организация 224,36 ₽, Новичок 224,36 ₽, Донат 160,26 ₽. Игроку 30%, каждая цель оплачивается отдельно
+        // (GameStageRewardService.AMAZING_STAGES): 105,77 + 67,31 + 67,31 + 48,08 = 288,47 ₽. Правила программы: геотаргетинг только РФ.
+        gameCatalogService.setDifficultyMode("Амазинг Онлайн", "FLAT", AMAZING_REWARD_EXC, 0);
+        if (appSettingRepository.findById(AMAZING_CARD_KEY).isEmpty()) {
+            Quest am = questRepository.findFirstByTitleAndGameName(AMAZING_TITLE, "Амазинг Онлайн").orElse(null);
+            if (am == null) {
+                am = new Quest();
+                am.setGameName("Амазинг Онлайн");
+                am.setTitle(AMAZING_TITLE);
+                am.setParticipantLimit(1000);
+                am.setActive(false);
+                am.setCreatedAt(LocalDateTime.now());
+            }
+            am.setPlatform("Онлайн-игра · Россия");
+            am.setDurationDays(0);
+            am.setDurationText("Бессрочно");
+            am.setRewardXp(0);
+            am.setRewardCoins(AMAZING_REWARD_EXC);
+            am.setDescription("Бесплатная онлайн-игра про современную Россию в стиле GTA. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            am.setInstruction("Открой страницу игры, установи её и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#amazing\n\n"
+                    + "Дальше проходи шаги: игровые квесты (105,77 ₽), вступление в организацию (67,31 ₽), задания новичка (67,31 ₽). "
+                    + "По желанию: первый донат своими деньгами (48,08 ₽).");
+            am.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры и зарегистрируйся: без награды\n"
+                    + "2. Выполняй игровые квесты: 105,77 ₽\n"
+                    + "3. Вступи в организацию: 67,31 ₽\n"
+                    + "4. Пройди задания новичка: 67,31 ₽\n"
+                    + "5. По желанию: первый донат своими деньгами: 48,08 ₽\n"
+                    + "Без доната можно получить 240,39 ₽.\n\n"
+                    + "🔞 16+ · 🌍 Россия\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. Рубли начислим в EXCASH, они выводятся без лимитов.");
+            am.setExternalAutoApprove(true);
+            am.setExternalOfferId("amazing");
+            am.setExternalNetwork("landing");
+            am.setExternalTargetType("REGISTRATION");
+            am.setExternalMinPaymentRub(null);
+            questRepository.save(am);
+            saveSetting(AMAZING_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Амазинг Онлайн (landing), reward {} EXC", AMAZING_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2581,6 +2624,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.enable.pathofdoompc.v1");
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
+        enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
@@ -3918,6 +3962,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ELDENQUEST_TITLE = "Вызов Древних: зарегистрируйся";
     private static final long ELDENQUEST_REWARD_EXC = 1_680L;
     private static final String ELDENQUEST_CARD_KEY = "eldenquest.card.v1.done";
+
+    private static final String AMAZING_TITLE = "Амазинг Онлайн: зарегистрируйся и поиграй";
+    private static final long AMAZING_REWARD_EXC = 28_847L;   // сумма всех шагов (GameStageRewardService.AMAZING_STAGES)
+    private static final String AMAZING_CARD_KEY = "amazing.card.v1.done";
 
     private static final String DEMONSEAL_TITLE = "Печать демонов: зарегистрируйся";
     private static final long DEMONSEAL_REWARD_EXC = 1_440L;
