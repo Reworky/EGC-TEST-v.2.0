@@ -18,6 +18,16 @@ public class SponsoredQuestsService {
     /** Раздел: ключ, подпись кнопки, название в заголовке. Порядок - как на экране. */
     public record Category(String key, String label, String title) { }
 
+    /** Огонёк «новое» у спонсорских квестов считаем только с 02.12.2026 (владелец): квесты, добавленные раньше, им не отмечаются. */
+    private static final java.time.LocalDateTime FIRE_SINCE = java.time.LocalDateTime.of(2026, 12, 2, 0, 0);
+
+    /** Новый спонсорский квест для огонька: создан не раньше FIRE_SINCE и не старше 7 дней, либо действует ручная подсветка. */
+    public static boolean isFresh(Quest q) {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        if (q.getHighlightNewUntil() != null && q.getHighlightNewUntil().isAfter(now)) return true;
+        return q.getCreatedAt() != null && !q.getCreatedAt().isBefore(FIRE_SINCE) && q.getCreatedAt().isAfter(now.minusDays(7));
+    }
+
     public static final List<Category> CATEGORIES = List.of(
             new Category("debit", "💳 Дебетовые карты", "Дебетовые карты"),
             new Category("games", "🎮 Игровые партнёры", "Игровые партнёры"),

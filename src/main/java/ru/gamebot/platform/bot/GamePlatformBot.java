@@ -9749,7 +9749,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Отметка статуса игрока по спонсорскому квесту в списке: ✅ выполнен, ⏳ в процессе / на проверке, ❌ отклонён, 🎯 ещё не брал. */
     /** Новый спонсорский квест (Quest.isEffectivelyNew: 7 дней или ручная подсветка), который игрок ещё не брал: огонёк в списке и на кнопке раздела. */
     private boolean freshForUser(AppUser user, Quest quest) {
-        return quest.isEffectivelyNew() && "🎯 ".equals(sponsoredQuestTag(user, quest));
+        return ru.gamebot.platform.service.SponsoredQuestsService.isFresh(quest) && "🎯 ".equals(sponsoredQuestTag(user, quest));
     }
 
     private String sponsoredQuestTag(AppUser user, Quest quest) {

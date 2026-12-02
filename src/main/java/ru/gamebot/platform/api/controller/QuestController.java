@@ -315,7 +315,7 @@ public class QuestController {
         var quests = new java.util.ArrayList<>(questService.findAllSponsored().stream()
                 .filter(Quest::isActive)
                 .toList());
-        quests.sort(java.util.Comparator.comparing(Quest::isEffectivelyNew, java.util.Comparator.reverseOrder()));   // новые сверху, как в боте (02.12.2026)
+        quests.sort(java.util.Comparator.comparing(ru.gamebot.platform.service.SponsoredQuestsService::isFresh, java.util.Comparator.reverseOrder()));   // новые сверху, как в боте (02.12.2026)
         Map<Long, String> statusByQuestId = new java.util.HashMap<>();
         if (currentUser != null) {
             for (var q : quests) {
@@ -348,7 +348,7 @@ public class QuestController {
                 .bonusItem(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bonusItem).orElse(null))
                 .externalAutoApprove(q.isExternalAutoApprove())
                 .brawlAutoVerify(q.getBrawlVerifyType() != null || q.getClashVerifyType() != null || q.getClashRoyaleVerifyType() != null || q.getDotaVerifyType() != null || q.getCs2VerifyType() != null || q.getPubgVerifyType() != null)
-                .highlightNew(q.isEffectivelyNew())
+                .highlightNew(ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q))
                 .submissionStatus(statusByQuestId.get(q.getId()))
                 .channelCheck(q.getChannelCheckChatId() != null)
                 .seatsLeft(seatsLeft(q))
