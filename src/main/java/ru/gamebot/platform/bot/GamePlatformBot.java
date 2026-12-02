@@ -1095,7 +1095,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         // /start всегда заново ставит нижнюю кнопку «Главное меню» (владелец, 01.12.2026): игрок мог её удалить. До переходов по ссылкам - они могут заменить клавиатуру своей (запрос номера)
-        if (user.isProfileCompleted()) {
+        // 02.12.2026: только на обычный /start - переход по ссылке ?start=... тоже приходит как /start, и значок 🏠 приходил на каждую ссылку
+        boolean plainStart = message.getText() == null || !message.getText().trim().contains(" ");
+        if (user.isProfileCompleted() && plainStart) {
             user.setQuickKeyboardShown(false);
             ensureQuickKeyboard(user);
         }
