@@ -1335,6 +1335,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "tournament" -> sendTournament(user);
                 case "vpn" -> sendVpnScreen(user);
                 case "ugc" -> sendUgcQuestList(user);
+                case "games" -> sendSponsoredQuestList(user, "games");   // спонсорские квесты, раздел «Игровые партнёры» (02.12.2026)
                 default -> { return false; }
             }
             session.reset();
