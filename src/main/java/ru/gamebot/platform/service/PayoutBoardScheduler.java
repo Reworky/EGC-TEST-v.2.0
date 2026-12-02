@@ -24,15 +24,19 @@ public class PayoutBoardScheduler {
     @Scheduled(fixedDelay = 600_000, initialDelay = 120_000)
     public void refresh() {
         try {
-            boolean enabled = appSettingRepository.findById(ENABLED_KEY)
-                    .map(AppSetting::getValue)
-                    .map(v -> "true".equalsIgnoreCase(v.trim()))
-                    .orElse(false);
+            boolean enabled = isOn(ENABLED_KEY) || isOn("reviews.board.enabled");
             if (enabled) {
                 eventPublisher.publishEvent(new PayoutBoardRefreshEvent(this));
             }
         } catch (Exception e) {
             log.warn("Payout board refresh tick failed", e);
         }
+    }
+
+    private boolean isOn(String key) {
+        return appSettingRepository.findById(key)
+                .map(AppSetting::getValue)
+                .map(v -> "true".equalsIgnoreCase(v.trim()))
+                .orElse(false);
     }
 }

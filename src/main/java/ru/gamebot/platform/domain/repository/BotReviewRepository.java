@@ -38,4 +38,9 @@ public interface BotReviewRepository extends JpaRepository<BotReview, Long> {
             + "AND LENGTH(TRIM(r.text)) >= :minLen ORDER BY r.createdAt DESC")
     List<BotReview> findPublicWithText(@Param("status") BotReviewStatus status, @Param("stars") int stars,
                                        @Param("minLen") int minLen, org.springframework.data.domain.Pageable pageable);
+
+    long countByStatus(BotReviewStatus status);
+
+    @Query("SELECT AVG(r.stars) FROM BotReview r WHERE r.status = :status")
+    Double averageStarsByStatus(@Param("status") BotReviewStatus status);
 }

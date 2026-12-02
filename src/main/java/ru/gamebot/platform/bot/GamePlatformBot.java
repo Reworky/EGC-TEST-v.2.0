@@ -19012,6 +19012,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 answerSilently(callbackQuery.getId());
                 return;
             }
+            case "reviewsboard" -> { sendReviewsBoardAdmin(user, null); answerSilently(callbackQuery.getId()); return; }
+            case "reviewsboard:on" -> {
+                saveAppSetting(REVIEWS_BOARD_ENABLED_KEY, "true");
+                String result = refreshReviewsBoard();
+                sendReviewsBoardAdmin(user, "Включено: " + result);
+                answerSilently(callbackQuery.getId());
+                return;
+            }
+            case "reviewsboard:off" -> {
+                saveAppSetting(REVIEWS_BOARD_ENABLED_KEY, "false");
+                sendReviewsBoardAdmin(user, "Выключено: пост остался в канале как был, обновляться больше не будет.");
+                answerSilently(callbackQuery.getId());
+                return;
+            }
+            case "reviewsboard:now" -> {
+                String result = refreshReviewsBoard();
+                sendReviewsBoardAdmin(user, "Обновление: " + result);
+                answerSilently(callbackQuery.getId());
+                return;
+            }
             case "proof" -> { sendProofStatsAdmin(user); answerSilently(callbackQuery.getId()); return; }
             case "proof:csv" -> {
                 try {
@@ -22149,6 +22169,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 review.setStatus(ru.gamebot.platform.domain.enums.BotReviewStatus.PUBLISHED);
                 botReviewRepository.save(review);
                 publishReviewToChannel(review);
+                refreshReviewsBoardIfEnabled();
                 grantSkinReviewReward(review);
             });
             clearInlineKeyboard(callbackQuery);
@@ -23859,6 +23880,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("📈 Курс дня и красная кнопка", "admin:course")));
                 rows.add(List.of(keyboardFactory.callback("🔑 Код дня и 🎯 цель клуба", "admin:club")));
                 rows.add(List.of(keyboardFactory.callback("📌 Живая лента выплат в канале", "admin:payoutboard")));
+                rows.add(List.of(keyboardFactory.callback("📌 Закреп в канале отзывов", "admin:reviewsboard")));
                 long pendingJoin = channelJoinRequestRepository.countByStatus(ChannelJoinRequest.PENDING);
                 rows.add(List.of(keyboardFactory.callback(
                         pendingJoin > 0 ? "📥 Заявки на канал (" + pendingJoin + ")" : "📥 Заявки на канал", "admin:joinreq")));
@@ -33891,7 +33913,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     @org.springframework.context.event.EventListener
     public void onPayoutBoardRefresh(ru.gamebot.platform.event.PayoutBoardRefreshEvent event) {
-        refreshPayoutBoard();
+        if ("true".equalsIgnoreCase(String.valueOf(appSettingValue(ru.gamebot.platform.service.PayoutBoardScheduler.ENABLED_KEY)))) {
+            refreshPayoutBoard();
+        }
+        refreshReviewsBoardIfEnabled();
     }
 
     /** Живая «лента выплат» в канале: один закреплённый пост правится на месте. Нет поста (или он удалён) - создаём и закрепляем заново. */
@@ -33944,6 +33969,143 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             log.warn("Failed to create payout board message", e);
             return "ошибка: " + e.getMessage();
         }
+    }
+
+    private static final String REVIEWS_BOARD_MSG_KEY = "reviews.board.message_id";
+    private static final String REVIEWS_BOARD_ENABLED_KEY = "reviews.board.enabled";
+
+    private void refreshReviewsBoardIfEnabled() {
+        try {
+            if ("true".equalsIgnoreCase(String.valueOf(appSettingValue(REVIEWS_BOARD_ENABLED_KEY)))) {
+                refreshReviewsBoard();
+            }
+        } catch (Exception e) {
+            log.warn("Reviews board refresh failed", e);
+        }
+    }
+
+    /** Текст закрепа канала отзывов: выплаты за всё время и за 7 дней (выводы, награды магазина, донат - в рублях) и число/средняя оценка опубликованных отзывов. */
+    private String reviewsBoardText() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime weekAgo = now.minusDays(7);
+        LocalDateTime allTime = LocalDateTime.of(2020, 1, 1, 0, 0);
+        long totalRub = 0, totalCount = 0, weekRub = 0, weekCount = 0;
+        for (ru.gamebot.platform.domain.model.RewardRequest r : rewardService.approvedWithdrawalsSince(allTime)) {
+            long rub = fixedOrCurrentRub(r);
+            totalRub += rub;
+            totalCount++;
+            if (payoutMoment(r) != null && payoutMoment(r).isAfter(weekAgo)) {
+                weekRub += rub;
+                weekCount++;
+            }
+        }
+        try {
+            for (ru.gamebot.platform.domain.model.RewardRequest r : rewardService.issuedRewardsSince(allTime)) {
+                long rub = rewardService.shopRewardRub(r);
+                totalRub += rub;
+                totalCount++;
+                if (payoutMoment(r) != null && payoutMoment(r).isAfter(weekAgo)) {
+                    weekRub += rub;
+                    weekCount++;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load issued rewards for reviews board", e);
+        }
+        try {
+            for (GemPurchaseRequest g : gemPurchaseService.completedSince(allTime)) {
+                long rub = gemPurchaseService.purchaseCostRub(g);
+                LocalDateTime at = g.getUpdatedAt() != null ? g.getUpdatedAt() : g.getCreatedAt();
+                totalRub += rub;
+                totalCount++;
+                if (at != null && at.isAfter(weekAgo)) {
+                    weekRub += rub;
+                    weekCount++;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load completed donats for reviews board", e);
+        }
+        long reviewCount = botReviewRepository.countByStatus(ru.gamebot.platform.domain.enums.BotReviewStatus.PUBLISHED);
+        Double avg = botReviewRepository.averageStarsByStatus(ru.gamebot.platform.domain.enums.BotReviewStatus.PUBLISHED);
+        StringBuilder sb = new StringBuilder("💸 <b>Выплачено игрокам EGC</b>\n\n");
+        sb.append("Всего: <b>").append(fmtExc(totalRub)).append(" ₽</b> · ").append(totalCount).append(" выплат\n");
+        sb.append("За 7 дней: <b>").append(fmtExc(weekRub)).append(" ₽</b> · ").append(weekCount).append(" выплат\n\n");
+        sb.append("⭐ Отзывов от игроков: <b>").append(reviewCount).append("</b>");
+        if (avg != null && reviewCount > 0) {
+            sb.append(" · средняя оценка <b>").append(String.format(java.util.Locale.forLanguageTag("ru"), "%.1f", avg)).append("</b>");
+        }
+        sb.append("\n\nКаждый отзыв — реальная выплата. Цифры обновляются автоматически.");
+        return sb.toString();
+    }
+
+    /** Живой закреп в канале отзывов: один пост правится на месте; нет поста (или удалён) - создаём и закрепляем заново. */
+    private String refreshReviewsBoard() {
+        String chat = appProperties.getPayoutChannelUsername();
+        if (chat == null || chat.isBlank()) return "канал отзывов не задан";
+        String text = reviewsBoardText();
+        InlineKeyboardMarkup keyboard = startEarningKeyboard();
+        String existing = appSettingValue(REVIEWS_BOARD_MSG_KEY);
+        if (existing != null && !existing.isBlank()) {
+            try {
+                EditMessageText edit = new EditMessageText();
+                edit.setChatId(chat);
+                edit.setMessageId(Integer.parseInt(existing.trim()));
+                edit.setText(text);
+                edit.setParseMode("HTML");
+                edit.setReplyMarkup(keyboard);
+                execute(edit);
+                return "обновлено";
+            } catch (TelegramApiException e) {
+                if (String.valueOf(e.getMessage()).contains("message is not modified")) {
+                    return "без изменений";
+                }
+                log.warn("Reviews board edit failed, recreating the message", e);
+            } catch (NumberFormatException e) {
+                log.warn("Bad reviews board message id '{}'", existing);
+            }
+        }
+        try {
+            SendMessage send = new SendMessage();
+            send.setChatId(chat);
+            send.setText(text);
+            send.setParseMode("HTML");
+            send.setReplyMarkup(keyboard);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(send);
+            saveAppSetting(REVIEWS_BOARD_MSG_KEY, String.valueOf(sent.getMessageId()));
+            try {
+                org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage pin =
+                        new org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage();
+                pin.setChatId(chat);
+                pin.setMessageId(sent.getMessageId());
+                pin.setDisableNotification(true);
+                execute(pin);
+            } catch (TelegramApiException pinFailure) {
+                log.warn("Failed to pin reviews board message (bot needs the pin right)", pinFailure);
+                return "создано, но не закреплено (нет права закреплять)";
+            }
+            return "создано и закреплено";
+        } catch (TelegramApiException e) {
+            log.warn("Failed to create reviews board message", e);
+            return "ошибка: " + e.getMessage();
+        }
+    }
+
+    private void sendReviewsBoardAdmin(AppUser user, String note) {
+        boolean enabled = "true".equalsIgnoreCase(String.valueOf(appSettingValue(REVIEWS_BOARD_ENABLED_KEY)));
+        String existing = appSettingValue(REVIEWS_BOARD_MSG_KEY);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback(enabled ? "⏹ Выключить" : "▶️ Включить и закрепить", enabled ? "admin:reviewsboard:off" : "admin:reviewsboard:on")));
+        rows.add(List.of(keyboardFactory.callback("🔄 Обновить сейчас", "admin:reviewsboard:now")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm")));
+        sendText(user.getTelegramId(),
+                "📌 <b>Закреп в канале отзывов</b>\n\n"
+                        + "Один закреплённый пост в канале отзывов: выплачено за всё время и за 7 дней, число отзывов и средняя оценка. Правится сам после каждого опубликованного отзыва и раз в 10 минут, новых постов не создаёт.\n\n"
+                        + "Статус: <b>" + (enabled ? "🟢 включён" : "⚫ выключен") + "</b>\n"
+                        + "Пост: " + (existing == null || existing.isBlank() ? "ещё не создан" : "#" + escape(existing)) + "\n"
+                        + "Нужно, чтобы бот был админом канала отзывов с правом закреплять сообщения."
+                        + (note == null ? "" : "\n\n" + escape(note)),
+                keyboardFactory.rowsLayout(rows));
     }
 
     private static String proofPct(Integer v, long sample) {
