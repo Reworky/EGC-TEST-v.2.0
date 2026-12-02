@@ -26662,10 +26662,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendReferralBoostAnnounceFinal(AppUser user, long boostId) {
         referralBoostService.findById(boostId).ifPresentOrElse(boost -> {
             String announceText = resolveReferralBoostAnnounceText(boost);
-            int delivered = broadcastToAll(announceText);
-
-            sendText(user.getTelegramId(),
-                    "✅ Анонс разослан в боте: <b>" + delivered + "</b> игрокам.\n\n"
+            Long adminChat = user.getTelegramId();
+            runBroadcastInBackground("refboost", () -> broadcastToAll(announceText),
+                    delivered -> sendText(adminChat, "✅ Анонс разослан в боте: <b>" + delivered + "</b> игрокам.", null));
+            sendText(adminChat,
+                    "🚀 Анонс рассылается в фоне, отчёт придёт по окончании.\n\n"
                     + "📋 <b>Текст для ручной публикации в канал:</b>\n\n<code>" + escape(announceText.replace("<b>", "").replace("</b>", "")) + "</code>",
                     backMenuKeyboard("admin:refboost"));
         }, () -> sendText(user.getTelegramId(), "❌ Буст не найден.", backMenuKeyboard("admin:refboost")));
@@ -28481,11 +28482,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String bcastCaption = session.getData().get("bcastCaption");
 
         if ("0".equals(trimmed)) {
-            int delivered = bcastPhotoFileId != null
-                    ? broadcastPhotoToAll(bcastPhotoFileId, (bcastCaption == null || bcastCaption.isBlank()) ? "" : escape(bcastCaption))
-                    : broadcastToAll(escape(bcastText));
             session.reset();
-            sendText(user.getTelegramId(), "✅ Рассылка отправлена. Получателей: <b>" + delivered + "</b>.", mainMenuKeyboard(user));
+            Long adminChat = user.getTelegramId();
+            boolean queued = runBroadcastInBackground("manual", () -> bcastPhotoFileId != null
+                    ? broadcastPhotoToAll(bcastPhotoFileId, (bcastCaption == null || bcastCaption.isBlank()) ? "" : escape(bcastCaption))
+                    : broadcastToAll(escape(bcastText)),
+                    delivered -> sendText(adminChat, "✅ Рассылка завершена. Получателей: <b>" + delivered + "</b>.", null));
+            sendText(adminChat, (queued ? "⏳ Рассылка встала в очередь: сейчас идёт другая, эта начнётся сразу после неё."
+                    : "🚀 Рассылка запущена.") + "\n\nБот продолжает отвечать игрокам. Отчёт придёт, когда рассылка закончится.", mainMenuKeyboard(user));
             return;
         }
 
@@ -28521,8 +28525,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 execute(photo);
                 delivered++;
             } catch (Exception e) {
-                log.warn("Failed to broadcast photo to {}", player.getTelegramId(), e);
+                log.warn("Failed to broadcast photo to {}: {}", player.getTelegramId(), e.getMessage());
             }
+            broadcastPause();
         }
         return delivered;
     }
@@ -30850,8 +30855,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.context.event.EventListener
     public void onNewsPublished(NewsPublishedEvent event) {
         String message = "📰 <b>" + escape(event.getTitle()) + "</b>\n\n" + event.getBody();
-        int delivered = broadcastToAll(message);
-        log.info("[News] Broadcast '{}' → {} users", event.getTitle(), delivered);
+        runBroadcastInBackground("news '" + event.getTitle() + "'", () -> broadcastToAll(message), null);
     }
 
     @org.springframework.context.event.EventListener
@@ -30903,6 +30907,46 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Рассылки идут в отдельном потоке по одной (02.12.2026): раньше рассылка шла в потоке обработки сообщений, и пока она
+     *  проходила по всей базе (десятки минут), бот не отвечал никому. */
+    private final java.util.concurrent.ExecutorService broadcastExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "broadcast");
+        t.setDaemon(true);
+        return t;
+    });
+    private final java.util.concurrent.atomic.AtomicInteger broadcastsQueued = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Запускает рассылку в фоне; onDone получает число доставленных. true - перед ней в очереди уже есть другая рассылка. */
+    private boolean runBroadcastInBackground(String label, java.util.function.IntSupplier job, java.util.function.IntConsumer onDone) {
+        boolean busy = broadcastsQueued.getAndIncrement() > 0;
+        broadcastExecutor.submit(() -> {
+            int delivered = 0;
+            try {
+                delivered = job.getAsInt();
+                log.info("[Broadcast] {} -> {} users", label, delivered);
+            } catch (Exception e) {
+                log.error("[Broadcast] {} failed", label, e);
+            } finally {
+                broadcastsQueued.decrementAndGet();
+            }
+            try {
+                if (onDone != null) onDone.accept(delivered);
+            } catch (Exception e) {
+                log.warn("[Broadcast] {} report failed", label, e);
+            }
+        });
+        return busy;
+    }
+
+    /** Пауза между сообщениями рассылки: Telegram ограничивает бота примерно 30 сообщениями в секунду. */
+    private static void broadcastPause() {
+        try {
+            Thread.sleep(40);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private int broadcastToAll(String html) {
         int delivered = 0;
         for (AppUser player : userService.allRegisteredUsers()) {
@@ -30910,8 +30954,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(player.getTelegramId(), html, singleMenuKeyboard());
                 delivered++;
             } catch (Exception exception) {
-                log.warn("Failed to broadcast to {}", player.getTelegramId(), exception);
+                // заблокировавшие бота - обычное дело, стектрейс не нужен
+                log.warn("Failed to broadcast to {}: {}", player.getTelegramId(), exception.getCause() != null ? exception.getCause().getMessage() : exception.getMessage());
             }
+            broadcastPause();
         }
         return delivered;
     }
