@@ -2654,6 +2654,44 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Evolve Role Play (landing), reward {} EXC", EVOLVE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Малиновка (Admitad, CPP), 02.12.2026 ──
+        // Одна цель «2 уровень»: 1000 ₽ партнёра, игроку 30% = 300 ₽, всем странам одинаково. Тестовый лимит рекламодателя - 100 регистраций.
+        gameCatalogService.setDifficultyMode("Малиновка", "FLAT", MALINOVKA_REWARD_EXC, 0);
+        if (appSettingRepository.findById(MALINOVKA_CARD_KEY).isEmpty()) {
+            Quest ml = questRepository.findFirstByTitleAndGameName(MALINOVKA_TITLE, "Малиновка").orElse(null);
+            if (ml == null) {
+                ml = new Quest();
+                ml.setGameName("Малиновка");
+                ml.setTitle(MALINOVKA_TITLE);
+                ml.setParticipantLimit(100);
+                ml.setActive(false);
+                ml.setCreatedAt(LocalDateTime.now());
+            }
+            ml.setPlatform("Онлайн-игра");
+            ml.setDurationDays(0);
+            ml.setDurationText("Бессрочно");
+            ml.setRewardXp(0);
+            ml.setRewardCoins(MALINOVKA_REWARD_EXC);
+            ml.setDescription("Онлайн-игра про Россию с большим открытым миром и свободой действий. Зарегистрируйся и дойди до 2 уровня: награду начислим, когда партнёр подтвердит цель.");
+            ml.setInstruction("Открой страницу игры, установи её и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#malinovka\n\n"
+                    + "Награда: 300 ₽ за 2 уровень.");
+            ml.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры.\n"
+                    + "2. Установи игру и зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Играй и получи 2 уровень.\n\n"
+                    + "🔞 16+\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            ml.setExternalAutoApprove(true);
+            ml.setExternalOfferId("malinovka");
+            ml.setExternalNetwork("landing");
+            ml.setExternalTargetType("REGISTRATION");
+            ml.setExternalMinPaymentRub(null);
+            questRepository.save(ml);
+            saveSetting(MALINOVKA_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Малиновка (landing), reward {} EXC", MALINOVKA_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2662,6 +2700,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.enable.pathofdoompc.v1");
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
+        enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
@@ -4001,6 +4040,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ELDENQUEST_TITLE = "Вызов Древних: зарегистрируйся";
     private static final long ELDENQUEST_REWARD_EXC = 1_680L;
     private static final String ELDENQUEST_CARD_KEY = "eldenquest.card.v1.done";
+
+    private static final String MALINOVKA_TITLE = "Малиновка: дойди до 2 уровня";
+    private static final long MALINOVKA_REWARD_EXC = 30_000L;
+    private static final String MALINOVKA_CARD_KEY = "malinovka.card.v1.done";
 
     private static final String EVOLVE_TITLE = "Evolve Role Play: зарегистрируйся";
     private static final long EVOLVE_REWARD_EXC = 3_500L;
