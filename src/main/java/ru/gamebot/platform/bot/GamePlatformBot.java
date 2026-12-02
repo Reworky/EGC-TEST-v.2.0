@@ -9747,6 +9747,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Отметка статуса игрока по спонсорскому квесту в списке: ✅ выполнен, ⏳ в процессе / на проверке, ❌ отклонён, 🎯 ещё не брал. */
+    /** Новый спонсорский квест (Quest.isEffectivelyNew: 7 дней или ручная подсветка), который игрок ещё не брал: огонёк в списке и на кнопке раздела. */
+    private boolean freshForUser(AppUser user, Quest quest) {
+        return quest.isEffectivelyNew() && "🎯 ".equals(sponsoredQuestTag(user, quest));
+    }
+
     private String sponsoredQuestTag(AppUser user, Quest quest) {
         QuestSubmission latest = questService.getLatestSubmission(user, quest);
         if (latest == null) return "🎯 ";
@@ -9851,7 +9856,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<Quest> activeNow = activeSponsoredQuests();
         for (String[] c : SPONSOR_CATEGORIES) {
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
-            rows.add(keyboardFactory.callback(c[1] + " · " + inside, "quests:sponsored:cat:" + c[0]));
+            // 02.12.2026 (владелец): огонёк - сколько в разделе новых квестов, которые игрок ещё не брал
+            long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
+            rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? " · 🔥 " + fresh : ""), "quests:sponsored:cat:" + c[0]));
         }
         rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
         // «Экси рекомендует»: партнёрские рекомендации без EXC; кнопка только если есть что показать этому игроку
@@ -9900,11 +9907,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     backMenuKeyboard("quests:section:sponsored"));
             return;
         }
+        // 02.12.2026 (владелец): новые квесты, которые игрок ещё не брал, - первыми и с огоньком
+        java.util.Set<Long> freshIds = quests.stream().filter(q -> freshForUser(user, q)).map(Quest::getId).collect(java.util.stream.Collectors.toSet());
+        quests.sort(java.util.Comparator.comparing((Quest q) -> !freshIds.contains(q.getId())));
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         boolean anyDone = false;
         boolean anyInProgress = false;
         for (Quest q : quests) {
-            String tag = sponsoredQuestTag(user, q);
+            String tag = freshIds.contains(q.getId()) ? "🔥 " : sponsoredQuestTag(user, q);
             if ("✅ ".equals(tag)) anyDone = true;
             if ("⏳ ".equals(tag)) anyInProgress = true;
             // У партнёрского квеста «ОТП Карта» в списке своя подпись кнопки (как в рекламе банка: «получи 1 000 ₽»), название квеста длиннее и обрезалось на 60 символах

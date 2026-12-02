@@ -315,6 +315,7 @@ public class QuestController {
         var quests = new java.util.ArrayList<>(questService.findAllSponsored().stream()
                 .filter(Quest::isActive)
                 .toList());
+        quests.sort(java.util.Comparator.comparing(Quest::isEffectivelyNew, java.util.Comparator.reverseOrder()));   // новые сверху, как в боте (02.12.2026)
         Map<Long, String> statusByQuestId = new java.util.HashMap<>();
         if (currentUser != null) {
             for (var q : quests) {
