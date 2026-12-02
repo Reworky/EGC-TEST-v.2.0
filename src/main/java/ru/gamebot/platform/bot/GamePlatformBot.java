@@ -9934,10 +9934,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String maxReward = gameOfferRewardLabel(q, user.getId());
                 listLabel = q.getGameName() + ("✅ ".equals(tag) || maxReward == null ? "" : " · " + maxReward);
             }
-            // 02.12.2026 (владелец): новый квест - зелёная кнопка с молнией
-            buttons.add(freshIds.contains(q.getId())
-                    ? keyboardFactory.callbackStyled(tag + listLabel, "quest:view:sponsored:all:" + q.getId(), "success")
-                    : keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
+            buttons.add(keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
         }
         String legend = (anyInProgress || anyDone)
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")

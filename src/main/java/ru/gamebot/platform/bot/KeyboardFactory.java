@@ -84,15 +84,6 @@ public class KeyboardFactory {
         return button;
     }
 
-    /** Цветная кнопка (style: success - зелёная, primary - синяя, danger - красная), см. StyledInlineKeyboardButton. */
-    public InlineKeyboardButton callbackStyled(String text, String data, String style) {
-        StyledInlineKeyboardButton button = new StyledInlineKeyboardButton();
-        button.setText(text);
-        button.setCallbackData(data);
-        button.setStyle(style);
-        return button;
-    }
-
     public InlineKeyboardButton url(String text, String url) {
         InlineKeyboardButton button = new InlineKeyboardButton();
         button.setText(text);
