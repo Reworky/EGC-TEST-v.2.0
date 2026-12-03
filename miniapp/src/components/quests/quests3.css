@@ -68,3 +68,22 @@
 .glink-found-detail { margin-top: 3px; font-size: 13px; color: rgba(255,255,255,0.6); }
 .glink-ask { text-align: center; font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.85); }
 .glink-error { color: #ff8a8a; }
+
+/* ── «Спонсоры», главный экран, вариант 3 (03.12.2026) ── */
+.sp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 16px 12px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(245,166,35,0.22), rgba(124,58,237,0.18)); border: 1px solid rgba(255,214,106,0.3); }
+.sp-top-label { font-size: 12px; color: rgba(255,255,255,0.6); }
+.sp-top-sum { font-size: 24px; font-weight: 900; line-height: 1.15; color: #ffd76a; }
+.sp-top-side { text-align: right; flex-shrink: 0; }
+.sp-top-side b { font-size: 16px; color: #fff; }
+.sp-cats { display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+.sp-cat { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border-radius: 18px; border: 1px solid rgba(255,255,255,0.12); background: #15112a; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+/* картинка раздела сверху, строка с суммой - под ней: надписи на картинках не перекрываются */
+.sp-cat img { display: block; width: 100%; height: 118px; object-fit: cover; }
+.sp-cat-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px 10px; background: linear-gradient(90deg, rgba(124,58,237,0.16), rgba(245,166,35,0.10)); }
+.sp-cat-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sp-cat-title { font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-cat-left { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: rgba(255,255,255,0.75); }
+.sp-cat-chip { padding: 3px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: rgba(124,58,237,0.45); color: #ede9fe; }
+.sp-cat-done { color: #6ee7a0; font-weight: 700; }
+.sp-cat-sum { font-size: 19px; font-weight: 900; color: #ffd76a; white-space: nowrap; }
+.sp-cat:active { transform: scale(0.99); }

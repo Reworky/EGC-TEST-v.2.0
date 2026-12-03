@@ -127,6 +127,8 @@ function SponsorDescription({ text, mission, instruction, requirements }) {
 
 // Баннеры UGC-квестов по площадке (quest.platform): youtube есть, tiktok и instagram появятся с одобрением картинок (onError прячет отсутствующий файл)
 const UGC_BANNERS = { youtube: '/ugc/youtube.jpg', tiktok: '/ugc/tiktok.jpg', instagram: '/ugc/instagram.jpg' };
+// Какую часть картинки раздела показывать в карточке (картинки с Экси 21:9, 03.12.2026): у «Игровых» монитор выше центра
+const SPONSOR_CAT_FOCUS = { games: '50% 40%' };
 const PARTNER_BANNERS = { otp: '/sponsored/otp.webp', vtb: '/sponsored/vtb.webp', alfa: '/sponsored/alfa.webp', fora: '/sponsored/fora.webp', psb: '/sponsored/psb.webp', ubrr: '/sponsored/ubrr.webp', sovcom: '/sponsored/sovcom.webp', otpcredit: '/sponsored/otpcredit.webp', tbankcredit: '/sponsored/tbankcredit.webp', vtbcredit: '/sponsored/vtbcredit.webp', tblack: '/sponsored/tblack.webp', tmobile: '/sponsored/tmobile.webp' };
 
 // Квесты банков, где награда клуба - скин: у них своя шапка карточки с картинкой самого скина.
@@ -976,29 +978,48 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           {failed.sponsored && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={() => { sponsoredState.reload(); overviewState.reload(); }} /></div>}
           {!sponsorCategory && sponsorOverview && (
             <>
-              <div className="q3-sum">
-                <img src="/sponsored/quests.webp" alt="" />
-                {sponsorOverview.prizeRub > 0 && (
-                  <div className="q3-sum-text">
-                    🎁 Выполни все квесты и забери награды на сумму до {sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽: деньги в рублях и скины CS2 в Steam.
-                    <small>Каждый квест — 1 раз.</small>
-                  </div>
-                )}
-              </div>
-              <div className="q3-cats">
-                {sponsorOverview.categories.filter(c => c.count > 0).map(c => (
-                  <button key={c.key} type="button" className="q3-cat" onClick={() => setSponsorCategory(c.key)}>
-                    <img src={`/sponsored/${c.key}.webp`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                    <span className="q3-cat-title">{c.title}</span>
-                    {/* done приходит с 03.12.2026: у старого сервера показываем общее число квестов */}
-                    <small className={`q3-cat-left${c.done != null && c.done >= c.count ? ' all' : ''}`}>
-                      {c.done == null ? `${c.count} ${pluralQuests(c.count)}`
-                        : c.done >= c.count ? '✓ Всё выполнено'
-                        : `Осталось ${c.count - c.done} из ${c.count}`}
-                    </small>
-                  </button>
-                ))}
-              </div>
+              {(() => {
+                // Главный экран «Спонсоров», вариант 3 (03.12.2026): строка с суммой и прогрессом, разделы - крупные карточки-картинки
+                const cats = sponsorOverview.categories.filter(c => c.count > 0);
+                const total = cats.reduce((n, c) => n + c.count, 0);
+                const hasDone = cats.length > 0 && cats.every(c => c.done != null);
+                const doneAll = hasDone ? cats.reduce((n, c) => n + c.done, 0) : 0;
+                return (
+                  <>
+                    <div className="sp-top">
+                      <div>
+                        <div className="sp-top-label">Можно получить</div>
+                        <div className="sp-top-sum">{sponsorOverview.prizeRub > 0 ? `до ${sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽` : 'Всё получено'}</div>
+                      </div>
+                      <div className="sp-top-side">
+                        <div className="sp-top-label">{hasDone ? 'выполнено' : 'квестов'}</div>
+                        <b>{hasDone ? `${doneAll} из ${total}` : total}</b>
+                      </div>
+                    </div>
+                    <div className="sp-cats">
+                      {cats.map(c => {
+                        const left = c.done != null ? c.count - c.done : null;
+                        return (
+                          <button key={c.key} type="button" className="sp-cat" onClick={() => setSponsorCategory(c.key)}>
+                            <img src={`/sponsored/${c.key}.webp`} alt={c.title} loading="lazy" style={{ objectPosition: SPONSOR_CAT_FOCUS[c.key] || '50% 50%' }}
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                            <span className="sp-cat-info">
+                              <span className="sp-cat-text">
+                              <b className="sp-cat-title">{c.title}</b>
+                              <span className="sp-cat-left">
+                                {left === 0 ? <span className="sp-cat-done">✓ Всё выполнено</span>
+                                  : <>{left != null ? `осталось ${left}` : `${c.count} ${pluralQuests(c.count)}`}{c.premium && <span className="sp-cat-chip">скины</span>}</>}
+                              </span>
+                              </span>
+                              {c.prizeRub > 0 && left !== 0 && <span className="sp-cat-sum">до {c.prizeRub.toLocaleString('ru-RU')} ₽</span>}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
               {sponsorOverview.picks?.length > 0 && (
                 <div className="category-section" style={{ marginTop: 10 }}>
                   <button className="sponsor-cat-btn" onClick={() => setSponsorCategory('picks')}>🤝 Экси рекомендует</button>
