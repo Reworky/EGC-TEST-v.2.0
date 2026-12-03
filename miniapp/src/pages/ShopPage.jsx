@@ -1,3 +1,4 @@
+import { rub } from '../utils/rub';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDonateCatalog, getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
@@ -153,7 +154,12 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
 }
 
 // баланс сохраняем отдельным числом: остальной профиль в память телефона не пишем
-const loadCoins = () => getProfile().then(p => save('shopCoins', p.coins));
+// Рубли на телефон не сохраняем: держим в памяти до закрытия мини-аппа (null - рублёвый баланс выключен)
+let lastShopRub = null;
+const loadCoins = () => getProfile().then(p => {
+  lastShopRub = p.sponsorBalanceEnabled === true ? (p.sponsorCoins || 0) : null;
+  return save('shopCoins', p.coins);
+});
 
 function ShopItemsView({ expanded, onToggle }) {
   const navigate = useNavigate();
@@ -212,7 +218,7 @@ function ShopItemsView({ expanded, onToggle }) {
   if (donateGame) {
     return (
       <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={balance} onPurchased={reload}
-        onBack={() => setDonateGame(null)} header={<BalanceHeader coins={coins} />} />
+        onBack={() => setDonateGame(null)} header={<BalanceHeader coins={coins} rubles={coinsState.fresh ? lastShopRub : null} />} />
     );
   }
 
@@ -233,11 +239,9 @@ function ShopItemsView({ expanded, onToggle }) {
 
   const header = (
     <>
-      <div className="wallet-card">
-        <div>
-          <div className="wallet-sum">{coins !== null ? coins.toLocaleString('ru-RU') : '…'}<small>EXC</small></div>
-          {stats && <button type="button" className="wallet-fund" onClick={() => setShowFundInfo(true)}>Фонд {stats.healthRatioPercent}% ⓘ</button>}
-        </div>
+      <BalanceHeader coins={coins} rubles={coinsState.fresh ? lastShopRub : null} />
+      <div className="wallet-under">
+        {stats ? <button type="button" className="wallet-fund" onClick={() => setShowFundInfo(true)}>Фонд {stats.healthRatioPercent}% ⓘ</button> : <span />}
         <button type="button" className="wallet-earn" onClick={() => navigate('/quests')}>Заработать</button>
       </div>
       {stats && showFundInfo && (
@@ -324,11 +328,21 @@ function ShopItemsView({ expanded, onToggle }) {
   );
 }
 
-/** Строка баланса на экранах покупки, где нет большой карточки магазина. */
-function BalanceHeader({ coins }) {
+/** Два баланса, как в кошельке (03.12.2026): EXC и рубли. rubles - в копейках-единицах, null - рублёвого баланса нет. Нажатие открывает кошелёк. */
+function BalanceHeader({ coins, rubles = null }) {
+  const navigate = useNavigate();
   return (
-    <div className="wallet-card">
-      <div className="wallet-sum">{coins != null ? coins.toLocaleString('ru-RU') : '…'}<small>EXC</small></div>
+    <div className={`wallet-duo${rubles != null ? '' : ' wallet-duo-one'}`}>
+      <button type="button" className="wallet-pocket wallet-pocket-exc" onClick={() => navigate('/wallet')}>
+        <span className="wallet-coin">E</span>
+        <span className="wallet-pocket-text"><small>EXC</small><b>{coins != null ? coins.toLocaleString('ru-RU') : '…'}</b></span>
+      </button>
+      {rubles != null && (
+        <button type="button" className="wallet-pocket wallet-pocket-rub" onClick={() => navigate('/wallet')}>
+          <span className="wallet-coin wallet-coin-rub">₽</span>
+          <span className="wallet-pocket-text"><small>Рубли</small><b>{rub(rubles)}</b></span>
+        </button>
+      )}
     </div>
   );
 }
@@ -658,7 +672,7 @@ function PerksView({ expanded, onToggle }) {
       <div className="category-section">
         <div style={{ marginBottom: 14 }}><BackButton label="Назад" onClick={() => setActiveSection(null)} /></div>
         <div className="category-header">{SECTION_META[activeSection].icon} {activeSection}</div>
-        {!isMyItems && <div className="section-balance"><BalanceHeader coins={state.coins} /></div>}
+        {!isMyItems && <div className="section-balance"><BalanceHeader coins={state.coins} rubles={profile?.sponsorBalanceEnabled === true ? (profile.sponsorCoins || 0) : null} /></div>}
 
         {isMyItems ? (
           <MyItemsView state={state} profile={profile} tickets={tickets} />
