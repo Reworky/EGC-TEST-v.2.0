@@ -170,7 +170,6 @@ function ShopItemsView({ expanded, onToggle }) {
   // «не хватает» и «хватает EXC» считаем только по свежему балансу
   const balance = coinsState.fresh ? coins : null;
   const skinState = useSaved('cs2Skins', getCs2Skins);
-  const [showFundInfo, setShowFundInfo] = useState(false);
   const [donateGame, setDonateGame] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
   const [cs2Tab, setCs2Tab] = useState('skins');
@@ -240,22 +239,6 @@ function ShopItemsView({ expanded, onToggle }) {
   const header = (
     <>
       <BalanceHeader coins={coins} rubles={coinsState.fresh ? lastShopRub : null} />
-      <div className="wallet-under">
-        {stats ? <button type="button" className="wallet-fund" onClick={() => setShowFundInfo(true)}>Фонд {stats.healthRatioPercent}% ⓘ</button> : <span />}
-        <button type="button" className="wallet-earn" onClick={() => navigate('/quests')}>Заработать</button>
-      </div>
-      {stats && showFundInfo && (
-        <div className="fund-modal-overlay" onClick={() => setShowFundInfo(false)}>
-          <div className="fund-modal" onClick={e => e.stopPropagation()}>
-            <div className="fund-modal-title">📊 Состояние фонда</div>
-            <p className="fund-modal-text">
-              <b>Сейчас: {stats.healthRatioPercent}%</b><br />
-              Рубли фонда к сумме EXC у игроков. При 100% цены базовые, чем ниже — тем дороже.
-            </p>
-            <button className="fund-modal-close" onClick={() => setShowFundInfo(false)}>Понятно</button>
-          </div>
-        </div>
-      )}
     </>
   );
 

@@ -495,7 +495,7 @@
 .sheet-subtitle + .sheet-contents { margin-top: 14px; }
 
 /* ── Два баланса в магазине (03.12.2026), стиль как в кошельке ── */
-.wallet-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 16px 0; }
+.wallet-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 16px 12px; }
 .wallet-duo-one { grid-template-columns: 1fr; }
 .wallet-pocket { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 16px; color: #fff; font: inherit; text-align: left; cursor: pointer; }
 .wallet-pocket-exc { background: linear-gradient(135deg, rgba(245,166,35,0.22), rgba(245,166,35,0.05)); border: 1px solid rgba(255,214,106,0.35); }
