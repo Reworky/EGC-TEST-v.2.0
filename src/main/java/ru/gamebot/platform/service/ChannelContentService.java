@@ -1047,34 +1047,38 @@ public class ChannelContentService {
                 .limit(3).toList();
         if (top.isEmpty() || (!force && top.size() < 2)) return Optional.empty();
         String[] marks = {"🥇", "🥈", "🥉"};
-        // 04.11.2026: пост выходит в среду (экватор недели), а читался как итоги. Текст утверждён владельцем (он поправил вручную): «Экватор недели», «сейчас», дней до финиша
-        StringBuilder sb = new StringBuilder("🏁 <b>Экватор недели</b>, вот кто впереди сейчас:\n\n");
-        for (int i = 0; i < top.size(); i++) {
-            SquadService.SquadRankEntry e = top.get(i);
-            sb.append(marks[i]).append(" <b>").append(esc(safeName(e.squad().getName()))).append("</b>\n")
-              .append("     ").append(num(e.weeklyXp())).append(" XP · ").append(e.memberCount()).append(" ").append(plural((int) e.memberCount(), "чел.", "чел.", "чел.")).append("\n\n");
-        }
+        // Вид поста задан владельцем 04.12.2026 под ленту Telegram: первая строка - интрига с цифрой, отряды и игроки по строке на место, финиш по Москве
+        StringBuilder sb = new StringBuilder("🏁 <b>Экватор недели: ");
         if (top.size() >= 2) {
             long gap = top.get(0).weeklyXp() - top.get(1).weeklyXp();
-            sb.append("До лидера второму отряду не хватает <b>").append(num(gap)).append(" XP</b>.\n\n");
+            sb.append("«").append(esc(safeName(top.get(1).squad().getName()))).append("» отстаёт от лидера на ").append(num(gap)).append(" XP!</b>\n\n");
+        } else {
+            sb.append("«").append(esc(safeName(top.get(0).squad().getName()))).append("» впереди: ").append(num(top.get(0).weeklyXp())).append(" XP!</b>\n\n");
         }
+        sb.append("Отряды:\n");
+        for (int i = 0; i < top.size(); i++) {
+            SquadService.SquadRankEntry e = top.get(i);
+            sb.append(marks[i]).append(" «").append(esc(safeName(e.squad().getName()))).append("» - ").append(num(e.weeklyXp())).append(" XP · ")
+              .append(e.memberCount()).append(" чел.\n");
+        }
+        sb.append("\n");
         // 26.10.2026: сюда влита «Гонка за Зал славы» - топ-3 игроков по XP на этот момент (при 10+ активных игроков или ручном запуске)
         List<AppUser> topPlayers = appUserRepository.findTop20ByRegistrationCompletedTrueAndWeeklyXpGreaterThanOrderByWeeklyXpDescTelegramIdAsc(0)
                 .stream().limit(3).toList();
         if (!topPlayers.isEmpty() && (force || appUserRepository.countActiveThisWeek() >= MIN_ACTIVE_FOR_WEEK_POSTS)) {
-            sb.append("👤 <b>Лидеры среди игроков сейчас:</b>\n\n");
+            sb.append("Игроки:\n");
             for (int i = 0; i < topPlayers.size(); i++) {
-                sb.append(marks[i]).append(" <b>").append(esc(publicNick(topPlayers.get(i).getNickname()))).append("</b>: ")
-                  .append(num(topPlayers.get(i).getWeeklyXp())).append(" XP\n\n");
+                sb.append(marks[i]).append(" ").append(esc(publicNick(topPlayers.get(i).getNickname()))).append(" - ")
+                  .append(num(topPlayers.get(i).getWeeklyXp())).append(" XP\n");
             }
+            sb.append("\n");
         }
-        // Сколько полных суток до финиша (понедельник 00:00 UTC): в среду 4, в четверг 3 и т. д.
+        // Сколько полных суток до финиша (понедельник 00:00 UTC = 03:00 МСК): в среду 4, в четверг 3 и т. д.
         LocalDateTime nowUtc = LocalDateTime.now(java.time.ZoneOffset.UTC);
         long daysLeft = Duration.between(nowUtc, nowUtc.toLocalDate().with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY)).atStartOfDay()).toDays();
-        // 18.11.2026: текст и баннер (пушистый Экси) утверждены владельцем: 🤩 вместо 🏆, без финальной реплики, ссылка-текст «Отряды EGC» ведёт в раздел отрядов
-        sb.append("🤩 Приз победителю - <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>: ")
-          .append(daysLeft >= 1 ? "до финиша ещё <b>" + daysLeft + " " + plural((int) daysLeft, "день", "дня", "дней") + "</b>.\n\n" : "до финиша меньше суток.\n\n")
-          .append("Неделя закончится в понедельник в 00:00 UTC.");
+        sb.append("🤩 Приз лучшему отряду - <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>, ")
+          .append(daysLeft >= 1 ? "до финиша ещё " + daysLeft + " " + plural((int) daysLeft, "день", "дня", "дней") : "до финиша меньше суток")
+          .append(" (понедельник, 03:00 по Москве).");
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n📲 Отряды в нашем боте ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_squads\">Отряды EGC</a>");
         }
