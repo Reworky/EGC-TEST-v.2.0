@@ -13690,7 +13690,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  прямой убыток для Payout Pool. Принцип зафиксирован 2026-09-20, см. project_economic_model. */
     public void notifyAdminsPricingImbalance(String text) {
         for (Long adminId : adminService.allAdminIds()) {
-            sendText(adminId, text, null);
+            try {
+                sendText(adminId, text, null);
+            } catch (Exception e) {
+                // админ не запускал бота (новый бот, пустая база): на старте это не должно ронять приложение
+                log.warn("Pricing imbalance alert not delivered to admin {}: {}", adminId, e.getMessage());
+            }
         }
     }
 
@@ -31195,7 +31200,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     public void requestNewsApproval(String title, String body) {
         pendingNewsQueue.add(new String[]{title, body});
-        drainNewsQueue();
+        try {
+            drainNewsQueue();
+        } catch (Exception e) {
+            // вызывается сидерами на старте: недоставленная карточка новости не должна ронять приложение
+            log.warn("News approval card not delivered: {}", e.getMessage());
+        }
     }
 
     private void drainNewsQueue() {
