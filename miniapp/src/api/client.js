@@ -96,6 +96,17 @@ export async function getQuestDetail(id) {
   return data;
 }
 
+/** Привязка игрового аккаунта в мини-аппе: поиск игрока и подтверждение «это я». game: brawl|coc|cr|dota|cs2|pubg */
+export async function lookupGameAccount(game, value) {
+  const { data } = await api.post('/api/game-link/lookup', { game, value }, { skipOfflineDetection: true });
+  return data;
+}
+
+export async function confirmGameAccount(game, value) {
+  const { data } = await api.post('/api/game-link/confirm', { game, value }, { skipOfflineDetection: true });
+  return data;
+}
+
 export async function takeQuest(id) {
   const { data } = await api.post(`/api/quests/${id}/take`, null, { skipOfflineDetection: true });
   return data;

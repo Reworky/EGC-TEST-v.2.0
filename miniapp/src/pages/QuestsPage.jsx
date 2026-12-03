@@ -15,6 +15,7 @@ import PassUpsell from '../components/PassUpsell';
 import './QuestsPage.css';
 import QuestRow, { questIcon, timeLeft } from '../components/quests/QuestRow';
 import QuestSheet from '../components/quests/QuestSheet';
+import GameLinkForm, { GAME_LINK } from '../components/quests/GameLinkForm';
 import '../components/quests/quests3.css';
 
 const loadUgcQuests = () => getQuests('UGC');
@@ -208,9 +209,9 @@ function renderTextWithLinks(text) {
 function GoPlayHint({ gameName, auto }) {
   return (
     <div className="quest-go-hint">
-      <div className="quest-go-hint-title">🎮 Играйте{gameName ? ` в «${gameName}»` : ''}</div>
+      <div className="quest-go-hint-title">🎮 Запускай {gameName ? `«${gameName}»` : 'игру'} и выполняй!</div>
       <div className="quest-go-hint-text">
-        {auto ? 'Прогресс засчитается сам.' : 'Потом отправьте отчёт здесь.'}
+        {auto ? 'Квест уже идёт, прогресс засчитается сам.' : 'Потом отправь отчёт здесь.'}
       </div>
     </div>
   );
@@ -277,6 +278,7 @@ function QuestActions({ quest, detail, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [needsTagLink, setNeedsTagLink] = useState(null);
+  const [gameLink, setGameLink] = useState(null);
   // busy обновляется только после перерисовки: второе мгновенное нажатие отсекаем сразу
   const sending = useRef(false);
   const [photo, setPhoto] = useState(null);
@@ -303,12 +305,7 @@ function QuestActions({ quest, detail, onChanged }) {
   }
 
   const TAG_LINK_DEEPLINK = {
-    NEEDS_BRAWL_TAG: { startParam: 'brawltag', label: '🏷️ Открыть бота и привязать тег' },
-    NEEDS_CLASH_TAG: { startParam: 'clashtag', label: '🏷️ Открыть бота и привязать тег' },
-    NEEDS_CLASH_ROYALE_TAG: { startParam: 'crtag', label: '🏷️ Открыть бота и привязать тег' },
-    NEEDS_DOTA_LINK: { startParam: 'dotalink', label: '🏷️ Открыть бота и привязать тег' },
-    NEEDS_CS2_LINK: { startParam: 'cs2link', label: '🏷️ Открыть бота и привязать тег' },
-    NEEDS_PUBG_LINK: { startParam: 'pubglink', label: '🏷️ Открыть бота и привязать тег' },
+    // Теги и игровые аккаунты привязываются прямо здесь (GameLinkForm, 03.12.2026).
     // Подписка на канал теперь проверяется при взятии квеста, а не сразу после анкеты (2026-09-14) —
     // тот же принцип, что и с привязкой тега: показать сообщение и увести в бота для завершения шага.
     NEEDS_CHANNEL_SUBSCRIPTION: { startParam: 'subscribe', label: '📢 Открыть бота и подписаться' },
@@ -326,9 +323,12 @@ function QuestActions({ quest, detail, onChanged }) {
     setBusy(true);
     setMessage(null);
     setNeedsTagLink(null);
+    setGameLink(null);
     try {
       const res = await takeQuest(quest.id);
-      setMessage(res.message);
+      const link = GAME_LINK[res.status] || null;
+      setGameLink(link);
+      setMessage(link ? null : res.message);
       setNeedsTagLink(TAG_LINK_DEEPLINK[res.status] || null);
       if (res.success) onChanged();
     } catch (e) {
@@ -526,7 +526,6 @@ function QuestActions({ quest, detail, onChanged }) {
       const pct = Math.min(100, Math.round((progress / target) * 100));
       return (
         <>
-        <GoPlayHint gameName={detail.gameName} auto />
         <div className="quest-status quest-status-pending">
           <div><i className="ti ti-clock"></i> Считаем прогресс в {detail.gameName}</div>
           <div className="quest-progress-track">
@@ -544,15 +543,16 @@ function QuestActions({ quest, detail, onChanged }) {
             <div className="quest-progress-hint">{stepHint(progress, target)}</div>
           )}
         </div>
+        <GoPlayHint gameName={detail.gameName} auto />
         </>
       );
     }
     return (
       <>
-      <GoPlayHint gameName={detail.gameName} auto />
       <div className="quest-status quest-status-pending">
-        <i className="ti ti-clock"></i> Первый замер в {detail.gameName}…
+        <i className="ti ti-check"></i> Квест взят
       </div>
+      <GoPlayHint gameName={detail.gameName} auto />
       </>
     );
   }
@@ -597,9 +597,13 @@ function QuestActions({ quest, detail, onChanged }) {
   return (
     <div>
       {seatsLine}
-      <button className="quest-btn" disabled={busy} onClick={handleTake}>
-        {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : 'Взять квест'}
-      </button>
+      {gameLink ? (
+        <GameLinkForm link={gameLink} onLinked={handleTake} />
+      ) : (
+        <button className="quest-btn" disabled={busy} onClick={handleTake}>
+          {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : 'Взять квест'}
+        </button>
+      )}
       {message && (
         <div className="quest-message">
           {message}
@@ -710,8 +714,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
             <p className="quest-desc">
               {(details[q.id]?.description ?? q.description)
                 ? renderTextWithLinks(details[q.id]?.description ?? q.description)
-                : simplifyAutoInstruction(details[q.id]?.instruction)}{' '}
-              Отчёт не нужен.
+                : simplifyAutoInstruction(details[q.id]?.instruction)}
             </p>
           ) : (q.sponsored || details[q.id]?.sponsored) ? (
             <>

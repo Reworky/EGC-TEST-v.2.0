@@ -1071,6 +1071,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "К одному аккаунту клуба можно привязать только свой игровой аккаунт, и наоборот. "
                         + "Если вы потеряли доступ к старому Telegram, напишите в поддержку: мы поможем перенести привязку.",
                 backMenuKeyboard("menu:main"));
+        alertAdminsTakenGameAccount(user, gameLabel, accountValue);
+    }
+
+    /** Админам: попытка привязать чужой игровой аккаунт (бот и мини-апп, GameLinkController). */
+    public void alertAdminsTakenGameAccount(AppUser user, String gameLabel, String accountValue) {
         try {
             for (Long adminId : adminService.allAdminIds()) {
                 sendText(adminId, "ℹ️ Попытка привязать занятый игровой аккаунт: <b>" + escape(user.getNickname()) + "</b> (<code>" + user.getTelegramId()
