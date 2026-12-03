@@ -1020,11 +1020,6 @@ public class ChannelContentService {
         return name.trim();
     }
 
-    private String squadLink() {
-        if (botUsername == null || botUsername.isBlank()) return "";
-        return "\n\n⚔️ Отряды в нашем боте: <a href=\"https://t.me/" + botUsername + "\">@" + botUsername + "</a>";
-    }
-
     /** Декоративный баннер «Гонка отрядов» - один и тот же на каждый пост, зашит в ресурсы бота (не Telegram file_id),
      *  см. GamePlatformBot.RESOURCE_BANNER_PREFIX/sendBannerAndText. */
     private static final String SQUAD_MIDWEEK_BANNER = "resource:squad_race_midweek_fluffy.jpg"; // 18.11.2026: пушистый Экси, «Гонка отрядов / Экватор недели»
@@ -1141,16 +1136,18 @@ public class ChannelContentService {
         }
         LocalDateTime weekAgo = LocalDateTime.now().minusDays(7);
         long fresh = active.stream().filter(sq -> sq.getCreatedAt() != null && sq.getCreatedAt().isAfter(weekAgo)).count();
-        StringBuilder sb = new StringBuilder("📈 <b>Отряды в цифрах!</b>\n\n");
-        sb.append("В клубе уже <b>").append(active.size()).append("</b> ").append(plural(active.size(), "отряд", "отряда", "отрядов"))
-          .append(", а в них <b>").append(members).append("</b> ").append(plural((int) members, "игрок", "игрока", "игроков")).append(" 💪\n");
-        if (fresh > 0) sb.append("За неделю появилось новых отрядов: <b>").append(fresh).append("</b>, растём.\n");
-        if (biggest != null) sb.append("Самый большой отряд: <b>«").append(esc(safeName(biggest.getName()))).append("»</b>, ").append(biggestCount).append(" ")
+        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: первая строка - главные цифры, вместо вопроса строка про приз недели
+        StringBuilder sb = new StringBuilder("📈 <b>В клубе уже ").append(active.size()).append(" ").append(plural(active.size(), "отряд", "отряда", "отрядов"))
+                .append(" и ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(" в них!</b>\n\n");
+        if (fresh > 0) sb.append("За неделю ").append(plural((int) fresh, "появился", "появилось", "появилось")).append(" ").append(fresh).append(" ")
+                .append(plural((int) fresh, "новый отряд", "новых отряда", "новых отрядов")).append(".\n");
+        if (biggest != null) sb.append("Самый большой отряд: «").append(esc(safeName(biggest.getName()))).append("», ").append(biggestCount).append(" ")
                 .append(plural((int) biggestCount, "человек", "человека", "человек")).append(".\n");
-        sb.append("\n");
-        String link = squadLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(active.size(), "Твой отряд уже в списке?", "Ставь ⚔️, если ищешь команду", "Собрать свой отряд можно за минуту, залетай"));
+        if (fresh > 0 || biggest != null) sb.append("\n");
+        sb.append("Лучший отряд недели делит приз <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>.");
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n⚔️ Собери свой отряд в боте ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
+        }
         return Optional.of(saveDraft(SQUAD_STATS, sb.toString(), null));
     }
 
