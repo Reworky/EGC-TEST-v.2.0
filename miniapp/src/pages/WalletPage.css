@@ -206,3 +206,4 @@
 .wl-fold-body > .wl-btn:first-child { margin-top: 0; }
 .wl-fold-body .wl-split { margin-top: 10px; }
 .wl-fold-ads { padding: 0 8px 8px; }
+.wl-pocket-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

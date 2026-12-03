@@ -186,6 +186,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
     setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   };
   const playParticles = useParticles();
+  const navigate = useNavigate();
 
   // Переход из бота по ссылке "Сундук дня" (?section=chest) — скроллим к карточке и подсвечиваем
   // её, вместо того чтобы открывать сундук прямо в чате бота (запрошено 2026-09-15).
@@ -486,7 +487,10 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
             <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>
           </>
         )}
-        <button type="button" className="wl-btn wl-btn-gold" onClick={() => onWithdraw(false)}>Вывести EXC</button>
+        <div className="wl-pocket-btns">
+          <button type="button" className="wl-btn wl-btn-gold" onClick={() => onWithdraw(false)}>Вывести</button>
+          <button type="button" className="wl-btn wl-btn-ghost" onClick={() => navigate('/quests')}>Заработать</button>
+        </div>
       </div>
 
       {/* ── Рубли ── */}
@@ -502,9 +506,12 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
           {wallet.sponsorPendingExcash > 0 && (
             <div className="wl-vio">⏳ Ждёт подтверждения банка: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
-          <button type="button" className="wl-btn wl-btn-vio" disabled={wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
-            {wallet.sponsorCoins < MIN_WITHDRAWAL ? `Вывод от ${rub(MIN_WITHDRAWAL)}` : 'Вывести рубли'}
-          </button>
+          <div className="wl-pocket-btns">
+            <button type="button" className="wl-btn wl-btn-vio" disabled={wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
+              {wallet.sponsorCoins < MIN_WITHDRAWAL ? `От ${rub(MIN_WITHDRAWAL)}` : 'Вывести'}
+            </button>
+            <button type="button" className="wl-btn wl-btn-ghost" onClick={() => navigate('/quests?section=sponsored')}>Заработать</button>
+          </div>
         </div>
       )}
 
