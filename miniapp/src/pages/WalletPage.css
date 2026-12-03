@@ -170,3 +170,39 @@
 .wl-amount { flex-shrink: 0; color: #F5A623; }
 .wl-details { margin-top: 4px; overflow-wrap: anywhere; }
 .wl-state { margin-top: 6px; }
+
+/* ── Баланс «Два кошелька» (03.12.2026): EXC и рубли отдельными карточками ── */
+.wl-pockets-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 18px 6px; font-size: 12px; color: rgba(255,255,255,0.55); }
+.wl-pockets-head .wl-refresh { position: static; width: 28px; height: 28px; }
+.wl-pockets-error { margin: -2px 18px 8px; }
+.wl-pocket { margin: 0 16px 10px; padding: 14px; border-radius: 18px; color: #fff; }
+.wl-pocket-exc { background: linear-gradient(135deg, rgba(245,166,35,0.22), rgba(245,166,35,0.05)); border: 1px solid rgba(255,214,106,0.35); }
+.wl-pocket-rub { background: linear-gradient(135deg, rgba(139,92,246,0.28), rgba(139,92,246,0.06)); border: 1px solid rgba(196,181,253,0.35); }
+.wl-pocket-top { display: flex; align-items: center; gap: 10px; }
+.wl-coin { width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 16px; font-weight: 900; color: #6b3b00; background: radial-gradient(circle at 35% 30%, #fff3b0, #f6c65a 45%, #d9822b); box-shadow: 0 0 0 2px rgba(255,214,106,0.35), 0 4px 14px rgba(245,166,35,0.45); }
+.wl-coin-rub { color: #fff; background: radial-gradient(circle at 35% 30%, #e9d5ff, #a78bfa 45%, #6d28d9); box-shadow: 0 0 0 2px rgba(196,181,253,0.35), 0 4px 14px rgba(124,58,237,0.5); }
+.wl-pocket-label { font-size: 12px; color: rgba(255,255,255,0.6); }
+.wl-pocket-sum { font-size: 27px; font-weight: 900; line-height: 1.12; }
+.wl-pocket-sum small { margin-left: 5px; font-size: 13px; font-weight: 800; color: #ffd76a; }
+.wl-pocket-side { flex-shrink: 0; text-align: right; }
+.wl-pocket-side span { display: block; font-size: 12px; color: rgba(255,255,255,0.6); }
+.wl-pocket-side b { font-size: 16px; font-weight: 800; }
+.wl-pocket-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; color: rgba(255,255,255,0.6); }
+.wl-pocket-row .wl-link { padding: 0; }
+.wl-bar-gold i { background: linear-gradient(90deg, #f6c65a, #e8953f); }
+.wl-btn-vio { background: linear-gradient(90deg, #8b5cf6, #6d28d9); }
+
+/* ── Свёрнутые разделы кошелька: бонус, сундук, халявные EXC (03.12.2026) ── */
+.wl-fold { padding: 0; overflow: hidden; }
+.wl-fold-head { width: 100%; display: flex; align-items: center; gap: 11px; padding: 12px 14px; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.wl-fold-head b { display: block; font-size: 14px; }
+.wl-fold-head .wl-muted { display: block; margin-top: 1px; }
+.wl-fold-icon { width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 20px; background: rgba(255,255,255,0.06); }
+.wl-fold-img { width: 40px; height: 40px; flex-shrink: 0; object-fit: contain; }
+.wl-fold-badge { flex-shrink: 0; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #1b1530; background: linear-gradient(90deg, #f6c65a, #e8953f); }
+.wl-fold-chev { flex-shrink: 0; font-style: normal; font-size: 20px; line-height: 1; color: rgba(255,255,255,0.4); transition: transform 0.2s; }
+.wl-fold-chev.open { transform: rotate(90deg); }
+.wl-fold-body { padding: 0 14px 13px; }
+.wl-fold-body > .wl-btn:first-child { margin-top: 0; }
+.wl-fold-body .wl-split { margin-top: 10px; }
+.wl-fold-ads { padding: 0 8px 8px; }

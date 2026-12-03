@@ -9,12 +9,10 @@ import chestRegularImg from '../assets/chests/regular.webp';
 import chestPremiumImg from '../assets/chests/premium.webp';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
 import BackButton from '../components/BackButton';
-import BorderBeamCard from '../components/BorderBeamCard';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
 import RewardAdButton from '../components/RewardAdButton';
 import { useAdsgram } from '../hooks/useAdsgram';
-import AdBanner from '../components/AdBanner';
 import PayoutFeedCard from '../components/PayoutFeedCard';
 import DailyTasksCard from '../components/DailyTasksCard';
 import { useParticles } from '../components/ParticlesContext';
@@ -180,13 +178,20 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
   const [chestRerollPrice, setChestRerollPrice] = useState(CHEST_REROLL_STARS_PRICE);
   const chestRef = useRef(null);
   const bonusRef = useRef(null);
-  const scrollTo = ref => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  // Бонус, сундук и реклама свёрнуты (03.12.2026): открываются нажатием на строку
+  const [open, setOpen] = useState(() => (highlightChest ? { chest: true } : {}));
+  const toggle = key => setOpen(o => ({ ...o, [key]: !o[key] }));
+  const scrollTo = (ref, key) => {
+    if (key) setOpen(o => ({ ...o, [key]: true }));
+    setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  };
   const playParticles = useParticles();
 
   // Переход из бота по ссылке "Сундук дня" (?section=chest) — скроллим к карточке и подсвечиваем
   // её, вместо того чтобы открывать сундук прямо в чате бота (запрошено 2026-09-15).
   useEffect(() => {
     if (!highlightChest || !chestRef.current) return;
+    setOpen(o => ({ ...o, chest: true }));
     chestRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setChestPulse(true);
     const t = setTimeout(() => setChestPulse(false), 2200);
@@ -425,30 +430,37 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
 
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
   const showRubles = sponsorUiOn(wallet);
-  // Кнопка «Вывести» открывает рубли, если EXC до минимума не хватает, а рублями вывести уже можно
-  const preferRubles = showRubles && wallet.sponsorCoins >= MIN_WITHDRAWAL && wallet.coins < MIN_WITHDRAWAL;
+  // Карточка рублей видна, когда есть рубли или ожидаемое начисление (03.12.2026, «Два кошелька»)
+  const rublesCard = showRubles && (wallet.sponsorCoins > 0 || wallet.sponsorPendingExcash > 0);
   const restoreOffered = wallet.dailyBonusAvailable && wallet.restorableStreakDays > 0;
+  const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
   return (
     <>
-      <div className="wl-hero">
-        <div className="wl-head">
-          <span>Твой баланс</span>
-          <button type="button" className={`w-refresh-btn wl-refresh${refreshing ? ' spinning' : ''}`}
-            onClick={handleRefresh} disabled={refreshing} aria-label="Обновить баланс" title="Обновить баланс">
-            <i className="ti ti-refresh" />
-          </button>
+      <div className="wl-pockets-head">
+        <span>Твой баланс</span>
+        <button type="button" className={`w-refresh-btn wl-refresh${refreshing ? ' spinning' : ''}`}
+          onClick={handleRefresh} disabled={refreshing} aria-label="Обновить баланс" title="Обновить баланс">
+          <i className="ti ti-refresh" />
+        </button>
+      </div>
+      {refreshFailed && <div className="wl-error wl-pockets-error">Не удалось обновить. Попробуйте ещё раз.</div>}
+
+      {/* ── EXC ── */}
+      <div className="wl-pocket wl-pocket-exc">
+        <div className="wl-pocket-top">
+          <span className="wl-coin">E</span>
+          <div className="wl-grow">
+            <div className="wl-pocket-label">EXC</div>
+            <div className="wl-pocket-sum"><AnimatedNumber value={wallet.coins} flashColor="#F5A623" /><small>EXC</small></div>
+          </div>
+          <div className="wl-pocket-side">
+            <span>при выводе</span>
+            <b>≈ {estimateRub(wallet.coins, ratio)} ₽</b>
+          </div>
         </div>
-        <div className="wl-money">
-          <div className="wl-big"><AnimatedNumber value={wallet.coins} flashColor="#F5A623" /><small>EXC</small></div>
-          {showRubles && <div className="wl-rub">{rub(wallet.sponsorCoins)}</div>}
-        </div>
-        <div className="wl-muted">Курс {ratio}% → ≈ {estimateRub(wallet.coins, ratio)} ₽</div>
         {wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 && (
           <div className="wl-vio">🤝 Партнёр: 100%{wallet.coins * (100 - wallet.withdrawalRatioPercent) / 100 / 100 >= 1 ? ` → ≈ ${Math.round(wallet.coins / 100).toLocaleString('ru-RU')} ₽` : ''}</div>
-        )}
-        {showRubles && wallet.sponsorPendingExcash > 0 && (
-          <div className="wl-vio">⏳ Ждёт подтверждения банка: +{rub(wallet.sponsorPendingExcash)}</div>
         )}
         {(wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
           <div className="wl-vio">
@@ -460,37 +472,58 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         {codesMissing(wallet) && (
           <div className="wl-vio">🔑 Для вывода нужны коды дня: {wallet.withdrawalCodesHave} из {wallet.withdrawalCodesNeed}</div>
         )}
-        {wallet.coins < MIN_WITHDRAWAL && (
+        {wallet.coins < MIN_WITHDRAWAL ? (
           <>
-            <div className="wl-vio">🎯 До вывода EXC осталось {(MIN_WITHDRAWAL - wallet.coins).toLocaleString('ru-RU')}</div>
-            <div className="wl-bar"><i style={{ width: `${Math.max(2, Math.round(wallet.coins * 100 / MIN_WITHDRAWAL))}%` }} /></div>
+            <div className="wl-pocket-row"><span>До вывода</span><span>ещё {(MIN_WITHDRAWAL - wallet.coins).toLocaleString('ru-RU')} EXC</span></div>
+            <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, Math.round(wallet.coins * 100 / MIN_WITHDRAWAL))}%` }} /></div>
+          </>
+        ) : (
+          <>
+            <div className="wl-pocket-row">
+              <span>Лимит месяца · <button type="button" className="wl-link" onClick={() => setShowRanks(true)}>Ранги ›</button></span>
+              <span>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')}</span>
+            </div>
+            <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>
           </>
         )}
-        {refreshFailed && <div className="wl-error">Не удалось обновить. Попробуйте ещё раз.</div>}
-        <button type="button" className="wl-btn wl-btn-gold" onClick={() => onWithdraw(preferRubles)}>Вывести</button>
+        <button type="button" className="wl-btn wl-btn-gold" onClick={() => onWithdraw(false)}>Вывести EXC</button>
       </div>
 
-      <div className="wl-line">
-        <span>Лимит {wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')} EXC · фонд {wallet.healthRatioPercent}%</span>
-        <button type="button" className="wl-link" onClick={() => setShowRanks(true)}>Ранги ›</button>
-      </div>
-
-      <div ref={bonusRef} className="wl-card">
-        <div className="wl-row">
-          <div className="wl-grow">
-            <b>Ежедневный бонус</b>
-            <div className="wl-muted">
-              {restoreOffered
-                ? `Серия ${wallet.restorableStreakDays} дн. прервалась`
-                : wallet.dailyBonusAvailable
-                  ? `Серия ${wallet.streakDays} дн. · +${wallet.nextDailyBonusExc} EXC`
-                  : `Получено · серия ${wallet.streakDays} дн. · завтра +${wallet.nextDailyBonusExc} EXC`}
+      {/* ── Рубли ── */}
+      {rublesCard && (
+        <div className="wl-pocket wl-pocket-rub">
+          <div className="wl-pocket-top">
+            <span className="wl-coin wl-coin-rub">₽</span>
+            <div className="wl-grow">
+              <div className="wl-pocket-label">Рубли</div>
+              <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
             </div>
           </div>
-          {wallet.dailyBonusAvailable && !restoreOffered && (
-            <button type="button" className="wl-sm" disabled={busy} onClick={handleClaim}>{busy ? 'Секунду...' : 'Забрать'}</button>
+          {wallet.sponsorPendingExcash > 0 && (
+            <div className="wl-vio">⏳ Ждёт подтверждения банка: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
+          <button type="button" className="wl-btn wl-btn-vio" disabled={wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
+            {wallet.sponsorCoins < MIN_WITHDRAWAL ? `Вывод от ${rub(MIN_WITHDRAWAL)}` : 'Вывести рубли'}
+          </button>
         </div>
+      )}
+
+      <div ref={bonusRef} className="wl-card wl-fold">
+        <FoldHead icon="🎁" title="Ежедневный бонус" open={!!open.bonus} onClick={() => toggle('bonus')}
+          badge={restoreOffered ? 'Серия прервалась' : wallet.dailyBonusAvailable ? 'Доступен' : null}
+          sub={restoreOffered
+            ? `Серия ${wallet.restorableStreakDays} дн. прервалась`
+            : wallet.dailyBonusAvailable
+              ? `Серия ${wallet.streakDays} дн. · +${wallet.nextDailyBonusExc} EXC`
+              : `Получено · завтра +${wallet.nextDailyBonusExc} EXC`} />
+        {open.bonus && (
+        <div className="wl-fold-body">
+        {wallet.dailyBonusAvailable && !restoreOffered && (
+          <button type="button" className="wl-btn" disabled={busy} onClick={handleClaim}>{busy ? 'Секунду...' : `Забрать +${wallet.nextDailyBonusExc} EXC`}</button>
+        )}
+        {!wallet.dailyBonusAvailable && !message && (
+          <div className="wl-muted">Серия {wallet.streakDays} дн. Заходи завтра, чтобы не прервать её.</div>
+        )}
         {restoreOffered && (
           <>
             <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={handleRestoreStreak}>
@@ -506,21 +539,20 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
           <div className={messageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{messageOk && '🎉 '}{message}</div>
         )}
         {bonusAd && <RewardAdButton placement="daily" onRewarded={onChanged} />}
+        </div>
+        )}
       </div>
 
-      <div ref={chestRef} className={`wl-card${chestPulse ? ' chest-pulse' : ''}`}>
-        <div className="wl-row">
-          <img className="wl-chest" src={wallet.egcPass ? chestPremiumImg : chestRegularImg} alt="" style={{ opacity: wallet.chestAvailable ? 1 : 0.4 }} />
-          <div className="wl-grow">
-            <b>{wallet.egcPass ? '⭐ Улучшенный сундук дня' : 'Сундук дня'}</b>
-            <div className="wl-muted">
-              {wallet.chestAvailable ? (wallet.egcPass ? 'Бесплатно по EGC Pass' : 'Бесплатно раз в сутки') : 'Открыт. Новый — завтра.'}
-            </div>
-          </div>
-          {wallet.chestAvailable && (
-            <button type="button" className="wl-sm" disabled={chestBusy} onClick={handleOpenChest}>{chestBusy ? 'Открываем...' : 'Открыть'}</button>
-          )}
-        </div>
+      <div ref={chestRef} className={`wl-card wl-fold${chestPulse ? ' chest-pulse' : ''}`}>
+        <FoldHead img={wallet.egcPass ? chestPremiumImg : chestRegularImg} imgDim={!wallet.chestAvailable}
+          title={wallet.egcPass ? 'Улучшенный сундук дня' : 'Сундук дня'} open={!!open.chest} onClick={() => toggle('chest')}
+          badge={wallet.chestAvailable ? 'Доступен' : null}
+          sub={wallet.chestAvailable ? (wallet.egcPass ? 'Бесплатно по EGC Pass' : 'Бесплатно раз в сутки') : 'Открыт. Новый — завтра.'} />
+        {open.chest && (
+        <div className="wl-fold-body">
+        {wallet.chestAvailable && (
+          <button type="button" className="wl-btn" disabled={chestBusy} onClick={handleOpenChest}>{chestBusy ? 'Открываем...' : 'Открыть сундук'}</button>
+        )}
         {chestMessage && (
           <div className={chestMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{chestMessageOk && '🎉 '}{chestMessage}</div>
         )}
@@ -534,26 +566,24 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         {rerollMessage && (
           <div className={rerollMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{rerollMessageOk && '🎉 '}{rerollMessage}</div>
         )}
+        </div>
+        )}
       </div>
 
       <DailyTasksCard
         refreshKey={`${wallet.coins}-${wallet.dailyBonusAvailable}-${wallet.chestAvailable}`}
         onClaimed={onChanged}
-        onBonus={() => scrollTo(bonusRef)}
-        onChest={() => scrollTo(chestRef)}
+        onBonus={() => scrollTo(bonusRef, 'bonus')}
+        onChest={() => scrollTo(chestRef, 'chest')}
       />
 
-      <div className="category-section" style={{ marginTop: 12 }}>
-        <div className="ref-link-label" style={{ marginBottom: 10 }}>🎬 Забери халявные EXC</div>
-        <AdRewardCard placement="wallet" onRewarded={onChanged} />
-        <div style={{ marginTop: 12 }}>
-          <AdBanner
-            img="https://aflink.ru/b/vzfiwgube7e999950e9542f9f2178b/"
-            link="https://dhwnh.com/g/vzfiwgube7e999950e9542f9f2178b/?i=4&erid=2bL9aMPo2e49hMef4piV5ABPED"
-            alt="Puzzle Movies"
-            erid="2bL9aMPo2e49hMef4piV5ABPED"
-          />
-        </div>
+      <div className="wl-card wl-fold">
+        <FoldHead icon="🎬" title="Халявные EXC" sub="Смотри рекламу и получай EXC" open={!!open.ads} onClick={() => toggle('ads')} />
+        {open.ads && (
+          <div className="wl-fold-body wl-fold-ads">
+            <AdRewardCard placement="wallet" onRewarded={onChanged} />
+          </div>
+        )}
       </div>
 
       <PayoutFeedCard />
@@ -561,6 +591,21 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
       {showRanks && <RanksModal currentXp={wallet.xp} onClose={() => setShowRanks(false)} />}
       {showChestPrizes && <ChestPrizesModal price={chestRerollPrice} onClose={() => setShowChestPrizes(false)} />}
     </>
+  );
+}
+
+/** Заголовок свёрнутого раздела кошелька: нажатие раскрывает и сворачивает. badge - что-то ждёт игрока. */
+function FoldHead({ icon, img, imgDim, title, sub, badge, open, onClick }) {
+  return (
+    <button type="button" className="wl-fold-head" aria-expanded={open} onClick={onClick}>
+      {img ? <img className="wl-fold-img" src={img} alt="" style={{ opacity: imgDim ? 0.4 : 1 }} /> : <span className="wl-fold-icon">{icon}</span>}
+      <span className="wl-grow">
+        <b>{title}</b>
+        <span className="wl-muted">{sub}</span>
+      </span>
+      {badge && <span className="wl-fold-badge">{badge}</span>}
+      <i className={`wl-fold-chev${open ? ' open' : ''}`}>›</i>
+    </button>
   );
 }
 
@@ -994,19 +1039,21 @@ function WalletPlaceholder({ saved, failed }) {
   return (
     <>
       {saved?.coins != null && (
-        <BorderBeamCard style={{ margin: '12px 16px', textAlign: 'center' }}>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-            <i className="ti ti-wallet" /> Твой баланс{failed ? ' (сохранённый)' : ' · обновляем…'}
-          </div>
-          <div style={{ fontSize: 30, fontWeight: 600, color: '#F5A623' }}>
-            <i className="ti ti-coin" style={{ marginRight: 4 }} />{saved.coins.toLocaleString('ru-RU')} EXC
-          </div>
-          {ratio != null && (
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
-              Курс {ratio}% → ≈ {estimateRub(saved.coins, ratio)} ₽
+        <>
+          <div className="wl-pockets-head"><span>Твой баланс{failed ? ' (сохранённый)' : ' · обновляем…'}</span></div>
+          <div className="wl-pocket wl-pocket-exc">
+            <div className="wl-pocket-top">
+              <span className="wl-coin">E</span>
+              <div className="wl-grow">
+                <div className="wl-pocket-label">EXC</div>
+                <div className="wl-pocket-sum">{saved.coins.toLocaleString('ru-RU')}<small>EXC</small></div>
+              </div>
+              {ratio != null && (
+                <div className="wl-pocket-side"><span>при выводе</span><b>≈ {estimateRub(saved.coins, ratio)} ₽</b></div>
+              )}
             </div>
-          )}
-        </BorderBeamCard>
+          </div>
+        </>
       )}
       {!failed && <div className="w-sk"><Skeleton count={3} /></div>}
     </>
