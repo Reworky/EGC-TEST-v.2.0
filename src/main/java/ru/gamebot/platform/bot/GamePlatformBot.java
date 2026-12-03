@@ -361,6 +361,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 handleChannelReactionCount(reactionCount);
                 return;
             }
+            // Служебные сообщения о разделах в личке («Тема создана» и т.п.) - не действие игрока, обрабатывать нечего
+            if (update.hasMessage() && (update.getMessage().getForumTopicCreated() != null || update.getMessage().getForumTopicEdited() != null
+                    || update.getMessage().getForumTopicClosed() != null || update.getMessage().getForumTopicReopened() != null)) {
+                return;
+            }
             Long fromId = update.hasCallbackQuery() ? update.getCallbackQuery().getFrom().getId()
                     : update.hasMessage() && update.getMessage().getFrom() != null ? update.getMessage().getFrom().getId() : null;
             if (fromId != null) {
