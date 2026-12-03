@@ -10656,6 +10656,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (quest.getChannelCheckUrl() != null && quest.getChannelCheckChatId() != null && hasActiveSubmission && !questClosed) {
             buttons.add(keyboardFactory.url("📢 Открыть канал", quest.getChannelCheckUrl()));
         }
+        // 03.12.2026 (владелец): отмена взятого квеста прямо в карточке, раньше - только через «Мои квесты».
+        // Партнёрский квест после отмены не теряет награду: подтверждение партнёра одобряет и отменённую заявку (approveExternalConversion).
+        if (hasActiveSubmission && latest != null && (latest.getStatus() == SubmissionStatus.DRAFT
+                || latest.getStatus() == SubmissionStatus.PENDING || latest.getStatus() == SubmissionStatus.NEEDS_INFO)) {
+            buttons.add(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + latest.getId()));
+        }
         // UGC (19.11.2026, владелец): видео-баннер EGC, который нужно вставить в ролик, игрок получает файлом по кнопке (пока файла в ресурсах нет, кнопки нет)
         if ("UGC".equalsIgnoreCase(quest.getGameName()) && (ugcBannerAvailable() || ugcBannerVerticalAvailable())) {
             if (ugcBannerVerticalAvailable()) buttons.add(keyboardFactory.callback("📱 Скачать баннер: вертикальный", "ugc:banner:v:" + quest.getId()));
