@@ -89,6 +89,7 @@ public class UserService {
     private final AppProperties appProperties;
     private final SquadRepository squadRepository;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
+    private final StreamerPartnerService streamerPartnerService;
 
     /** Варианты текста для кнопки «Поделиться» (Telegram share-ссылка) — случайный выбор при каждом
      *  построении, чтобы сообщения разных отправителей не выглядели как рассылка одного шаблона. */
@@ -1478,7 +1479,9 @@ public class UserService {
             Long referrerTelegramId,
             String referrerNickname,
             long referrerBonus,
-            String invitedNickname
+            String invitedNickname,
+            /** Ник стримера-партнёра, если игрок пришёл по его ссылке (подарок вместо обычных 500 EXC); иначе null. */
+            String streamerName
     ) {}
 
     // Called on channel subscription — gives instant EXC to both parties
@@ -1501,9 +1504,14 @@ public class UserService {
         int boostMultiplier = referralBoostService.currentMultiplier();
         String boostSuffix = boostMultiplier > 1 ? " (буст ×" + boostMultiplier + ")" : "";
 
-        // Instant bonus: 500 EXC to invited user
-        long invitedBonus = 500L * boostMultiplier;
-        excTx.creditExc(invitedUser, invitedBonus, ExcTransactionService.REFERRAL_WELCOME, "Реферальный бонус (приглашён)" + boostSuffix);
+        // Instant bonus: 500 EXC to invited user. Зритель стримера-партнёра (стрим-пакет, 03.12.2026) получает подарок из настройки, буст на него не действует
+        ru.gamebot.platform.domain.model.StreamerPartner streamer = streamerPartnerService.activePartnerOf(invitedUser);
+        long invitedBonus = streamer != null ? streamerPartnerService.viewerGift() : 500L * boostMultiplier;
+        if (invitedBonus > 0) {
+            excTx.creditExc(invitedUser, invitedBonus, ExcTransactionService.REFERRAL_WELCOME, streamer != null
+                    ? "Подарок от стримера " + streamer.getDisplayName()
+                    : "Реферальный бонус (приглашён)" + boostSuffix);
+        }
 
         // Instant bonus: 300 EXC to referrer
         long referrerBonus = 300L * boostMultiplier;
@@ -1520,7 +1528,8 @@ public class UserService {
                 referrer.getTelegramId(),
                 referrer.getNickname(),
                 referrerBonus,
-                invitedUser.getNickname()
+                invitedUser.getNickname(),
+                streamer != null ? streamer.getDisplayName() : null
         );
     }
 

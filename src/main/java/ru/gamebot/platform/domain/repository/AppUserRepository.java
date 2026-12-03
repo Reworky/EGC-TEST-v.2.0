@@ -392,6 +392,10 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     long countByReferredByTelegramIdAndCreatedAtGreaterThanEqualAndCompletedQuestsGreaterThan(Long referrerTelegramId, LocalDateTime since, int completedQuests);
 
+    /** Стрим-пакет: «активные» приглашённые - активировались, выполнили не меньше N квестов и зарегистрированы не позже createdBefore (N дней в клубе). */
+    long countByReferredByTelegramIdAndRegistrationCompletedTrueAndBlockedFalseAndCompletedQuestsGreaterThanEqualAndCreatedAtLessThanEqual(
+            Long referrerTelegramId, int minQuests, LocalDateTime createdBefore);
+
     long countByReferredByTelegramIdIsNotNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(LocalDateTime from, LocalDateTime to);
 
     long countByTrafficSourceCodeIsNotNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(LocalDateTime from, LocalDateTime to);

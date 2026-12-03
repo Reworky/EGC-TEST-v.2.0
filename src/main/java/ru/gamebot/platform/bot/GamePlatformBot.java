@@ -149,6 +149,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final KeyboardFactory keyboardFactory;
     private final ru.gamebot.platform.service.HealthRatioService healthRatioService;
     private final ru.gamebot.platform.service.StreamerDealService streamerDealService;
+    private final ru.gamebot.platform.service.StreamerPartnerService streamerPartnerService;
     private final ru.gamebot.platform.service.ExchangeRateService exchangeRateService;
     private final ru.gamebot.platform.service.SinkShopService sinkShopService;
     private final ru.gamebot.platform.service.CouncilService councilService;
@@ -1088,7 +1089,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void handleStart(Message message) {
         String srcCode = parseStartTrafficSource(message.getText());
-        Long referredBy = parseStartReferral(message.getText());
+        // Ссылка стримера-партнёра s_<ник> (стрим-пакет, 03.12.2026): зритель становится рефералом стримера
+        ru.gamebot.platform.domain.model.StreamerPartner streamerPartner = null;
+        try {
+            streamerPartner = streamerPartnerService.activeByStartPayload(startPayloadOf(message.getText()));
+            if (streamerPartner != null) streamerPartnerService.recordClick(streamerPartner);
+        } catch (Exception e) {
+            log.warn("Streamer partner link failed for '{}'", message.getText(), e);
+        }
+        Long referredBy = streamerPartner != null ? streamerPartner.getTelegramId() : parseStartReferral(message.getText());
         String squadInviteCode = parseStartSquadCode(message.getText());
         AppUser user = userService.getOrCreate(message.getFrom(), referredBy);
         UserSession session = sessionService.get(user.getTelegramId());
@@ -1169,6 +1178,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!user.isProfileCompleted()) {
             session.reset();
             AppUser saved = userService.autoCompleteRegistration(user);
+            if (streamerPartner != null && streamerPartner.getTelegramId().equals(saved.getReferredByTelegramId())) {
+                sendStreamerGiftGreeting(saved, streamerPartner);
+            }
             if (isSponsoredStartLink(message.getText())) {
                 finishRegistrationToSponsored(saved);
             } else {
@@ -3298,6 +3310,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "rating" -> sendRatingMenu(user);
             case "payouts" -> sendPayoutFeed(user);
             case "referrals" -> sendReferrals(user);
+            case "partner" -> { answerSilently(callbackQuery.getId()); sendStreamerPartnerScreen(user); return; }
+            case "partnerqr" -> { answerSilently(callbackQuery.getId()); sendStreamerPartnerQr(user); return; }
             case "referral-rating" -> sendReferralRanking(user);
             case "referral-friends" -> sendReferralFriendsList(user);
             case "shop" -> sendShop(user);
@@ -3694,6 +3708,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             case STREAMER_CALC_INPUT -> handleStreamerCalcInput(user, session, text);
             case STREAMER_SETTING_INPUT -> handleStreamerSettingInput(user, session, text);
+            case STREAMER_PARTNER_INPUT -> handleStreamerPartnerInput(user, session, text);
+            case STREAMER_GIFT_INPUT -> handleStreamerGiftInput(user, session, text);
             case STEAM_LOGIN_INPUT -> handleSteamLoginInput(user, session, text);
             case INC_INPUT -> {
                 String title = text.trim();
@@ -5692,6 +5708,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Сообщение о реферальном бонусе новому игроку — приходит отдельно от общего приветствия
      * (см. {@link #startOnboarding}), т.к. известно только в момент подтверждённой подписки/активации. */
     private void sendReferralBonusMessage(AppUser user, ru.gamebot.platform.service.UserService.ReferralActivationResult referral) {
+        if (referral.streamerName() != null) {
+            sendText(user.getTelegramId(),
+                    (referral.invitedBonus() > 0
+                            ? "🎁 <b>Подарок от " + escape(referral.streamerName()) + ": +" + fmtExc(referral.invitedBonus()) + " EXC</b> уже на балансе!\n\n"
+                            : "🎙 <b>Ты пришёл от " + escape(referral.streamerName()) + "</b>\n\n")
+                            + "Ещё <b>3 000 EXC</b> придут, когда выполнишь 3 квеста и пройдёт 3 дня в клубе.",
+                    null);
+            return;
+        }
         sendText(user.getTelegramId(),
                 "🪙 <b>Реферальный бонус: +" + referral.invitedBonus() + " EXC</b> уже на балансе!\n\n"
                         + "Ещё <b>3 000 EXC</b> придут, когда выполнишь 3 квеста и пройдёт 3 дня в клубе.",
@@ -19853,6 +19878,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 } else if (action.startsWith("an:")) {
                     handleAnalyticsAction(callbackQuery, user, session, action.substring("an:".length()));
                     return;
+                } else if (action.equals("spartner") || action.startsWith("spartner:")) {
+                    handleStreamerPartnerAdmin(user, session, action);
+                    answerSilently(callbackQuery.getId());
+                    return;
                 } else if (action.equals("streamer") || action.startsWith("streamer:")) {
                     handleStreamerAction(user, session, action);
                     answerSilently(callbackQuery.getId());
@@ -25366,6 +25395,248 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    // ─── Стрим-пакет: стримеры-партнёры (StreamerPartnerService, 03.12.2026) ─────────────────
+
+    /** Новому зрителю по ссылке стримера: подарок придёт после подписки на канал (см. UserService.grantReferralReward). */
+    private void sendStreamerGiftGreeting(AppUser user, ru.gamebot.platform.domain.model.StreamerPartner partner) {
+        try {
+            long gift = streamerPartnerService.viewerGift();
+            if (gift <= 0) return;
+            sendText(user.getTelegramId(),
+                    "🎁 <b>Подарок от " + escape(partner.getDisplayName()) + "</b>\n\n"
+                            + "<b>" + fmtExc(gift) + " EXC</b> придут сразу после подписки на канал клуба.\n\n"
+                            + "Ещё <b>3 000 EXC</b> — после 3 квестов и 3 дней в клубе.",
+                    null);
+        } catch (Exception e) {
+            log.warn("Streamer gift greeting failed for {}", user.getTelegramId(), e);
+        }
+    }
+
+    /** Экран «🎙 Партнёр» у стримера: ссылка, статистика, условия. */
+    private void sendStreamerPartnerScreen(AppUser user) {
+        ru.gamebot.platform.domain.model.StreamerPartner p = streamerPartnerService.findByTelegramId(user.getTelegramId())
+                .filter(ru.gamebot.platform.domain.model.StreamerPartner::isActive).orElse(null);
+        if (p == null) {
+            sendMainMenu(user, mainMenuText(user));
+            return;
+        }
+        ru.gamebot.platform.service.StreamerPartnerService.Stats st = streamerPartnerService.stats(p);
+        long gift = streamerPartnerService.viewerGift();
+        String text = "🎙 <b>Партнёр EGC · " + escape(p.getDisplayName()) + "</b>\n\n"
+                + "Твоя ссылка для стрима:\n<code>" + escape(streamerPartnerService.link(p)) + "</code>\n\n"
+                + "<b>Сегодня:</b> пришли " + st.joinedToday() + "\n"
+                + "<b>Всего:</b> " + st.clicks() + " переходов · " + st.joined() + " пришли · " + st.active() + " активных\n\n"
+                + "💰 Заработано на приглашениях: <b>" + fmtExc(st.earnedExc()) + " EXC</b>\n\n"
+                + "<blockquote expandable>"
+                + (gift > 0 ? "Зритель по ссылке получает подарок от тебя: " + fmtExc(gift) + " EXC после подписки на канал клуба и ещё 3 000 EXC после 3 квестов и 3 дней в клубе.\n"
+                            : "Зритель по ссылке получает 3 000 EXC после 3 квестов и 3 дней в клубе.\n")
+                + "Тебе: +300 EXC за каждого, +2 500 EXC, когда он выполнит 3 квеста, и 10% от его EXC, пока он играет.\n"
+                + "Активный — выполнил 3 квеста и провёл в клубе 3 дня.</blockquote>";
+        sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("🖼 QR для стрима", "menu:partnerqr")),
+                List.of(keyboardFactory.callback("🏠 Главное меню", "menu:main")))));
+    }
+
+    /** QR-код ссылки стримера - поставить на экран эфира. */
+    private void sendStreamerPartnerQr(AppUser user) {
+        ru.gamebot.platform.domain.model.StreamerPartner p = streamerPartnerService.findByTelegramId(user.getTelegramId())
+                .filter(ru.gamebot.platform.domain.model.StreamerPartner::isActive).orElse(null);
+        if (p == null) {
+            sendMainMenu(user, mainMenuText(user));
+            return;
+        }
+        try {
+            com.google.zxing.common.BitMatrix matrix = new com.google.zxing.qrcode.QRCodeWriter()
+                    .encode(streamerPartnerService.link(p), com.google.zxing.BarcodeFormat.QR_CODE, 600, 600);
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(matrix.getWidth(), matrix.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int x = 0; x < matrix.getWidth(); x++) {
+                for (int y = 0; y < matrix.getHeight(); y++) {
+                    image.setRGB(x, y, matrix.get(x, y) ? 0x000000 : 0xFFFFFF);
+                }
+            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(image, "png", out);
+            SendPhoto photo = new SendPhoto();
+            photo.setChatId(user.getTelegramId().toString());
+            photo.setPhoto(new InputFile(new java.io.ByteArrayInputStream(out.toByteArray()), "egc-stream-qr.png"));
+            photo.setCaption("🖼 QR твоей ссылки. Поставь его на экран стрима: зритель наводит камеру и сразу попадает в бот с твоим подарком.");
+            execute(photo);
+        } catch (Exception e) {
+            log.warn("Streamer QR generation failed for {}", user.getTelegramId(), e);
+            sendText(user.getTelegramId(), "⚠️ Не получилось сделать QR-код. Скопируй ссылку на экране «🎙 Партнёр».", backMenuKeyboard("menu:partner"));
+        }
+    }
+
+    private void handleStreamerPartnerAdmin(AppUser user, UserSession session, String action) {
+        if (!isEffectiveAdmin(user)) {
+            sendText(user.getTelegramId(), "⛔ Доступ запрещён.", mainMenuKeyboard(user));
+            return;
+        }
+        String[] p = action.split(":");
+        String sub = p.length > 1 ? p[1] : "";
+        Long tid = p.length > 2 ? parseLong(p[2]) : null;
+        try {
+            switch (sub) {
+                case "gift" -> {
+                    session.setState(SessionState.STREAMER_GIFT_INPUT);
+                    sendText(user.getTelegramId(),
+                            "🎁 <b>Подарок зрителю стримера</b>\n\nСейчас: <b>" + fmtExc(streamerPartnerService.viewerGift()) + " EXC</b> (обычный друг по реферальной ссылке получает 500 EXC).\n\n"
+                                    + "Введите новую сумму в EXC, от 0 до " + fmtExc(ru.gamebot.platform.service.StreamerPartnerService.MAX_GIFT) + ".",
+                            backMenuKeyboard("admin:spartner"));
+                }
+                case "add" -> {
+                    session.getData().remove("spartner_tid");
+                    session.setState(SessionState.STREAMER_PARTNER_INPUT);
+                    sendText(user.getTelegramId(),
+                            "➕ <b>Новый стример-партнёр</b>\n\nПришлите Telegram ID и ник для ссылки через пробел:\n<code>123456789 NickName</code>\n\n"
+                                    + "Ник: латиница, цифры и _, 3-24 символа. Стример должен хотя бы раз нажать /start в боте.",
+                            backMenuKeyboard("admin:spartner"));
+                }
+                case "rename" -> {
+                    if (tid == null) { sendStreamerPartnerList(user); return; }
+                    askStreamerPartnerNick(user, session, tid);
+                }
+                case "on", "off" -> {
+                    if (tid == null) { sendStreamerPartnerList(user); return; }
+                    streamerPartnerService.setActive(tid, "on".equals(sub));
+                    sendStreamerPartnerAdminCard(user, session, tid);
+                }
+                case "user" -> {
+                    if (tid == null) { sendStreamerPartnerList(user); return; }
+                    sendStreamerPartnerAdminCard(user, session, tid);
+                }
+                default -> {
+                    session.setState(SessionState.NONE);
+                    sendStreamerPartnerList(user);
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            sendText(user.getTelegramId(), "❌ " + escape(e.getMessage()), backMenuKeyboard("admin:spartner"));
+        }
+    }
+
+    private void sendStreamerPartnerList(AppUser user) {
+        List<ru.gamebot.platform.domain.model.StreamerPartner> all = streamerPartnerService.findAll();
+        StringBuilder sb = new StringBuilder("🎙 <b>Стримеры-партнёры</b>\n\n")
+                .append("Подарок зрителю: <b>").append(fmtExc(streamerPartnerService.viewerGift())).append(" EXC</b> (обычный друг получает 500 EXC).\n")
+                .append("Стример получает обычные реферальные EXC. Активный = 3 квеста и 3 дня в клубе.\n\n");
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (all.isEmpty()) {
+            sb.append("Пока никого. Добавить: «🎙 Стример-партнёр» на карточке игрока или «➕ Добавить» ниже.");
+        }
+        int shown = 0;
+        for (ru.gamebot.platform.domain.model.StreamerPartner sp : all) {
+            if (shown++ >= 30) break;
+            ru.gamebot.platform.service.StreamerPartnerService.Stats st = streamerPartnerService.stats(sp);
+            sb.append(sp.isActive() ? "• " : "⏸ ").append("<b>").append(escape(sp.getDisplayName())).append("</b>: ")
+                    .append(st.clicks()).append(" переходов · ").append(st.joined()).append(" пришли · ")
+                    .append(st.active()).append(" активных\n");
+            rows.add(List.of(keyboardFactory.callback((sp.isActive() ? "🎙 " : "⏸ ") + trim(sp.getDisplayName(), 30), "admin:spartner:user:" + sp.getTelegramId())));
+        }
+        rows.add(List.of(keyboardFactory.callback("➕ Добавить по TG ID", "admin:spartner:add")));
+        rows.add(List.of(keyboardFactory.callback("🎁 Подарок зрителю", "admin:spartner:gift")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:traffic")));
+        String text = sb.toString();
+        if (text.length() > 3900) text = text.substring(0, 3890) + "…";
+        sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
+    }
+
+    private void askStreamerPartnerNick(AppUser user, UserSession session, Long tid) {
+        session.getData().put("spartner_tid", String.valueOf(tid));
+        session.setState(SessionState.STREAMER_PARTNER_INPUT);
+        sendText(user.getTelegramId(),
+                "🎙 <b>Ник стримера для ссылки</b>\n\nЛатиница, цифры и _, 3-24 символа. Ссылка будет <code>t.me/"
+                        + escape(appProperties.getBotUsername()) + "?start=s_ник</code>, зрители увидят «Подарок от Ника».",
+                backMenuKeyboard("admin:spartner"));
+    }
+
+    /** Карточка партнёра для админа; если игрок ещё не партнёр - сразу спрашиваем ник. */
+    private void sendStreamerPartnerAdminCard(AppUser admin, UserSession session, Long tid) {
+        ru.gamebot.platform.domain.model.StreamerPartner sp = streamerPartnerService.findByTelegramId(tid).orElse(null);
+        if (sp == null) {
+            askStreamerPartnerNick(admin, session, tid);
+            return;
+        }
+        ru.gamebot.platform.service.StreamerPartnerService.Stats st = streamerPartnerService.stats(sp);
+        String text = "🎙 <b>" + escape(sp.getDisplayName()) + "</b> " + (sp.isActive() ? "(действует)" : "(⏸ выключен)") + "\n"
+                + "TG ID: <code>" + sp.getTelegramId() + "</code>\n"
+                + "Ссылка: <code>" + escape(streamerPartnerService.link(sp)) + "</code>\n\n"
+                + "Переходов: <b>" + st.clicks() + "</b>\n"
+                + "Пришли: <b>" + st.joined() + "</b> (сегодня " + st.joinedToday() + ")\n"
+                + "Подписались на канал: <b>" + st.activated() + "</b>\n"
+                + "Активных: <b>" + st.active() + "</b>\n"
+                + "Стример заработал на приглашениях: <b>" + fmtExc(st.earnedExc()) + " EXC</b>\n\n"
+                + "<i>Пришли/активные считаются по всем приглашённым стримера, в том числе по обычной реферальной ссылке. Выключенная ссылка работает как обычный /start без подарка.</i>";
+        sendText(admin.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("✏️ Сменить ник", "admin:spartner:rename:" + tid)),
+                List.of(sp.isActive()
+                        ? keyboardFactory.callback("⏸ Выключить", "admin:spartner:off:" + tid)
+                        : keyboardFactory.callback("▶️ Включить", "admin:spartner:on:" + tid)),
+                List.of(keyboardFactory.callback("⬅️ К списку", "admin:spartner")))));
+    }
+
+    private void handleStreamerPartnerInput(AppUser user, UserSession session, String text) {
+        if (!isEffectiveAdmin(user)) {
+            session.setState(SessionState.NONE);
+            sendText(user.getTelegramId(), "⛔ Доступ запрещён.", mainMenuKeyboard(user));
+            return;
+        }
+        String raw = text == null ? "" : text.trim();
+        String tidStr = session.getData().get("spartner_tid");
+        Long tid;
+        String nick;
+        if (tidStr != null) {
+            tid = parseLong(tidStr);
+            nick = raw;
+        } else {
+            String[] parts = raw.split("\\s+");
+            tid = parts.length == 2 ? parseLong(parts[0]) : null;
+            nick = parts.length == 2 ? parts[1] : "";
+            if (tid == null) {
+                sendText(user.getTelegramId(), "❌ Формат: <code>123456789 NickName</code>", backMenuKeyboard("admin:spartner"));
+                return;
+            }
+        }
+        try {
+            boolean wasActive = streamerPartnerService.isActivePartner(tid);
+            ru.gamebot.platform.domain.model.StreamerPartner sp = streamerPartnerService.grant(tid, nick);
+            session.setState(SessionState.NONE);
+            session.getData().remove("spartner_tid");
+            try {
+                long gift = streamerPartnerService.viewerGift();
+                sendText(sp.getTelegramId(),
+                        (wasActive ? "🎙 <b>Твоя ссылка партнёра обновлена</b>\n\n" : "🎙 <b>Ты партнёр EGC!</b>\n\n")
+                                + "Ссылка для стрима:\n<code>" + escape(streamerPartnerService.link(sp)) + "</code>\n\n"
+                                + (gift > 0 ? "Кто придёт по ней, получит подарок от тебя: <b>" + fmtExc(gift) + " EXC</b>. " : "")
+                                + "Тебе — бонусы за каждого приглашённого.\n\n"
+                                + "Ссылка, QR и статистика — в главном меню, кнопка «🎙 Партнёр».",
+                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Открыть", "menu:partner")))));
+            } catch (Exception e) {
+                log.warn("Failed to notify streamer partner {}", sp.getTelegramId(), e);
+            }
+            sendStreamerPartnerAdminCard(user, session, sp.getTelegramId());
+        } catch (IllegalArgumentException e) {
+            sendText(user.getTelegramId(), "❌ " + escape(e.getMessage()) + "\n\nПришлите ещё раз.", backMenuKeyboard("admin:spartner"));
+        }
+    }
+
+    private void handleStreamerGiftInput(AppUser user, UserSession session, String text) {
+        if (!isEffectiveAdmin(user)) {
+            session.setState(SessionState.NONE);
+            sendText(user.getTelegramId(), "⛔ Доступ запрещён.", mainMenuKeyboard(user));
+            return;
+        }
+        Long value = parseLong(text == null ? "" : text.replaceAll("[\\s ]", ""));
+        try {
+            if (value == null) throw new IllegalArgumentException("Нужно целое число EXC, например 2000.");
+            streamerPartnerService.setViewerGift(value);
+            session.setState(SessionState.NONE);
+            sendStreamerPartnerList(user);
+        } catch (IllegalArgumentException e) {
+            sendText(user.getTelegramId(), "❌ " + escape(e.getMessage()), backMenuKeyboard("admin:spartner"));
+        }
+    }
+
     // ─── Калькулятор сделки со стримером (StreamerDealService) ───────────────────────────────
 
     private InlineKeyboardMarkup streamerKeyboard() {
@@ -26371,6 +26642,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("📊 Сравнение закупов", "admin:traffic:compare")));
         rows.add(List.of(keyboardFactory.callback("🎙 Калькулятор стримера", "admin:streamer")));
+        rows.add(List.of(keyboardFactory.callback("🎙 Стримеры-партнёры", "admin:spartner")));
         rows.add(List.of(keyboardFactory.callback("➕ Создать источник", "admin:traffic:create")));
         rows.add(List.of(keyboardFactory.callback("📦 Пачка ссылок", "admin:traffic:batch")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:admin")));
@@ -28470,6 +28742,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.callback("➖ Списание", "admin:user:debit:" + telegramId + ":" + page)
                 ),
                 List.of(keyboardFactory.callback("🌟 Выдать Stars-товар вручную", "admin:user:starsgrant:" + telegramId + ":" + page)),
+                List.of(keyboardFactory.callback("🎙 Стример-партнёр", "admin:spartner:user:" + telegramId)),
                 List.of(keyboardFactory.callback("⚔️ Бои Brawl Stars", "admin:user:brawlbattles:" + telegramId + ":" + page)),
                 List.of(
                         keyboardFactory.callback("⬅️ К списку", "admin:users:" + page),
@@ -34555,6 +34828,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.callback("🤝 Друзья", "menu:referrals"),
                 keyboardFactory.callback("⚔️ Отряд", "menu:squads")
         ));
+        // Стрим-пакет (03.12.2026): кнопка только у действующих стримеров-партнёров
+        try {
+            if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
+                rows.add(List.of(keyboardFactory.callback("🎙 Партнёр", "menu:partner")));
+            }
+        } catch (Exception e) {
+            log.warn("Streamer partner check failed for {}", user.getTelegramId(), e);
+        }
         boolean moreBadge = tournamentService.findCurrentForUser().isPresent()
                 || user.getTickets() > 0 || userService.isChestAvailable(user)
                 || !pollService.findActive().isEmpty();
@@ -37188,6 +37469,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private boolean isSponsoredStartLink(String text) {
         return text != null && text.contains(" ") && SPONSORED_LINK_PAYLOAD.equals(text.substring(text.indexOf(' ') + 1).trim());
+    }
+
+    /** Всё после «/start »; null - без параметра. */
+    private static String startPayloadOf(String text) {
+        if (text == null || !text.contains(" ")) return null;
+        return text.substring(text.indexOf(' ') + 1).trim();
     }
 
     private String parseStartTrafficSource(String text) {
