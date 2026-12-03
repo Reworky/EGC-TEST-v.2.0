@@ -100,7 +100,8 @@ public class SponsoredQuestsService {
         return bankRub(user, notDone(user, activeQuests()));
     }
 
-    public record CategoryView(String key, String label, String title, int count, long prizeRub, boolean premium) { }
+    /** done - сколько квестов раздела игрок уже выполнил (03.12.2026): мини-апп показывает «осталось N». */
+    public record CategoryView(String key, String label, String title, int count, long prizeRub, boolean premium, int done) { }
 
     /** «🤝 Экси рекомендует»: партнёрские рекомендации без наград EXC. */
     public record PickView(String key, String title, String description, String buttonLabel, String url, String adLabel) { }
@@ -113,7 +114,7 @@ public class SponsoredQuestsService {
         for (Category c : CATEGORIES) {
             List<Quest> inside = active.stream().filter(q -> c.key().equals(categoryOf(q))).toList();
             List<Quest> left = notDone(user, inside);
-            cats.add(new CategoryView(c.key(), c.label(), c.title(), inside.size(), bankRub(user, left), hasPremium(left)));
+            cats.add(new CategoryView(c.key(), c.label(), c.title(), inside.size(), bankRub(user, left), hasPremium(left), inside.size() - left.size()));
         }
         List<PickView> picks = new ArrayList<>();
         if (user != null) {

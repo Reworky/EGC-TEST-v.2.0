@@ -989,7 +989,13 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                 {sponsorOverview.categories.filter(c => c.count > 0).map(c => (
                   <button key={c.key} type="button" className="q3-cat" onClick={() => setSponsorCategory(c.key)}>
                     <img src={`/sponsored/${c.key}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                    <span>{c.title} · {c.count}</span>
+                    <span className="q3-cat-title">{c.title}</span>
+                    {/* done приходит с 03.12.2026: у старого сервера показываем общее число квестов */}
+                    <small className={`q3-cat-left${c.done != null && c.done >= c.count ? ' all' : ''}`}>
+                      {c.done == null ? `${c.count} ${pluralQuests(c.count)}`
+                        : c.done >= c.count ? '✓ Всё выполнено'
+                        : `Осталось ${c.count - c.done} из ${c.count}`}
+                    </small>
                   </button>
                 ))}
               </div>
