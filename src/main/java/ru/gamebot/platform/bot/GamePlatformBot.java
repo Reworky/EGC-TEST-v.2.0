@@ -515,6 +515,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("1".equals(session.getData().get("ccdraftWait")) && isEffectiveAdmin(user) && handleDraftChannelConnect(user, session, message)) {
             return;
         }
+        if ("1".equals(session.getData().get("pbfeedWait")) && isEffectiveAdmin(user) && message.getForwardFromChat() != null
+                && "channel".equals(message.getForwardFromChat().getType())) {
+            session.getData().remove("pbfeedWait");
+            connectPostbackFeed(user, message.getForwardFromChat().getId());
+            return;
+        }
 
         if (text != null && handleClearMeCommand(user, session, text.trim())) {
             return;
@@ -658,6 +664,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/wowpay") || text.startsWith("/wowpay ")) && isEffectiveAdmin(user)) {
             handleGameOfferPayCommand(user, text.trim());
+            return;
+        }
+        if (text != null && (text.equals("/postbacks") || text.startsWith("/postbacks ")) && isEffectiveAdmin(user)) {
+            handlePostbackFeedCommand(user, session, text.trim());
             return;
         }
         if (text != null && (text.equals("/topics") || text.startsWith("/topics ")) && isEffectiveAdmin(user)) {
@@ -9297,7 +9307,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("alfabonus", "ID [скин|вручную|повтор|отказ]", "Квест Альфа-Банк (скин M4A1-S | Black Lotus): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("forabonus", "ID [скин|вручную|повтор|отказ]", "Квест Фора-Банк (скин FAMAS | Rapid Eye Movement): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("excash", "ID [±сумма] [уведомить] [причина]", "Спонсорский баланс EXCASH: без суммы - показать игровой и спонсорский баланс игрока; +сумма - начислить EXCASH, -сумма - списать (ниже нуля нельзя); слово «уведомить» отправляет игроку сообщение о начислении"),
-            new AdminCommand("topics", "on|off|reset", "Разделы в личке с ботом (только где BOT_TOPICS_ALLOWED=true, пилот): включить, выключить, пересоздать свои разделы"),
+            new AdminCommand("postbacks", "[-100ID|test|off]", "Канал постбеков всех партнёрских сетей: подключить (переслать пост из канала или прислать ID), проверить, отключить. В личке остаются только постбеки, где нужно действие"),
+            new AdminCommand("topics","on|off|reset", "Разделы в личке с ботом (только где BOT_TOPICS_ALLOWED=true, пилот): включить, выключить, пересоздать свои разделы"),
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
@@ -28970,14 +28981,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("📥 Карточка заявки", "mod:view:" + sub.getId())));
             }
             InlineKeyboardMarkup markup = rows.isEmpty() ? null : keyboardFactory.rowsLayout(rows);
-            // Только админам (владелец, 21.11.2026): модераторам сообщения о конверсиях LeadGid не уходят
-            for (Long adminId : adminService.allAdminIds()) {
-                try {
-                    sendText(adminId, sb.toString(), markup);
-                } catch (Exception e) {
-                    log.warn("LeadGid conversion notice failed for {}", adminId, e);
-                }
-            }
+            // Только админам (владелец, 21.11.2026): модераторам сообщения о конверсиях LeadGid не уходят. С 03.12.2026 - в канал постбеков, в личку только где нужно действие
+            postbackFeed(sb.toString(), markup, manualPayoutOffered || sub == null || "UNKNOWN".equals(norm));
         } catch (Exception e) {
             log.error("[LeadGid] Failed to notify about conversion {}", event.getConversionId(), e);
         }
@@ -29009,16 +29014,102 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (event.get("payout") != null) sb.append("💵 Выплата нам: ").append(escape(event.get("payout"))).append(" ₽\n");
             if (event.get("id") != null) sb.append("🆔 ").append(escape(event.get("id"))).append("\n");
             if (event.get("reward") != null) sb.append("\n").append(escape(event.get("reward")));
-            for (Long adminId : adminService.allAdminIds()) {
-                try {
-                    sendText(adminId, sb.toString().trim(), null);
-                } catch (Exception e) {
-                    log.warn("Landing postback notice failed for {}", adminId, e);
-                }
-            }
+            String reward = event.get("reward") == null ? "" : event.get("reward").toLowerCase();
+            boolean urgent = p == null || reward.contains("ошиб") || reward.contains("не начисл") || reward.contains("⚠");
+            postbackFeed(sb.toString().trim(), null, urgent);
         } catch (Exception e) {
             log.error("[LandingNotify] Failed to notify admins", e);
         }
+    }
+
+    // ─── Канал постбеков (03.12.2026, владелец): все сети в одну ленту, в личку админам - только то, где нужно действие ───
+
+    private static final String PBFEED_CHANNEL_KEY = "pbfeed.channel";
+
+    private Long postbackFeedChannelId() {
+        return appSettingRepository.findById(PBFEED_CHANNEL_KEY).map(AppSetting::getValue).filter(v -> v != null && !v.isBlank()).map(v -> {
+            try {
+                return Long.valueOf(v.trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }).orElse(null);
+    }
+
+    /** Уведомление о постбеке: в канал постбеков (без кнопок - кнопки модерации работают только в личке). urgent или канал не подключён/недоступен - ещё и админам в личку. */
+    private void postbackFeed(String html, InlineKeyboardMarkup adminMarkup, boolean urgent) {
+        Long channelId = postbackFeedChannelId();
+        boolean delivered = false;
+        if (channelId != null) {
+            try {
+                SendMessage msg = new SendMessage();
+                msg.setChatId(channelId.toString());
+                msg.setText(html.length() > 4000 ? html.substring(0, 4000) + "…" : html);
+                msg.setParseMode("HTML");
+                msg.setDisableWebPagePreview(true);
+                execute(msg);
+                delivered = true;
+            } catch (Exception e) {
+                log.warn("[PostbackFeed] Channel {} unavailable, falling back to admins", channelId, e);
+            }
+        }
+        if (delivered && !urgent) return;
+        String dm = delivered ? "❗ <b>Нужно действие</b>\n\n" + html : html;
+        for (Long adminId : adminService.allAdminIds()) {
+            try {
+                sendText(adminId, dm, adminMarkup);
+            } catch (Exception e) {
+                log.warn("Postback notice failed for {}", adminId, e);
+            }
+        }
+    }
+
+    private void handlePostbackFeedCommand(AppUser user, UserSession session, String text) {
+        String arg = text.length() > "/postbacks".length() ? text.substring("/postbacks".length()).trim() : "";
+        Long current = postbackFeedChannelId();
+        if (arg.equalsIgnoreCase("off")) {
+            appSettingRepository.deleteById(PBFEED_CHANNEL_KEY);
+            session.getData().remove("pbfeedWait");
+            sendText(user.getTelegramId(), "🔕 Канал постбеков отключён. Все уведомления о постбеках снова приходят админам в личку.", null);
+            return;
+        }
+        if (arg.equalsIgnoreCase("test")) {
+            if (current == null) {
+                sendText(user.getTelegramId(), "Канал не подключён. Отправьте /postbacks и перешлите пост из канала.", null);
+                return;
+            }
+            postbackFeed("🧪 <b>Проверка канала постбеков</b>\nЕсли вы видите это сообщение в канале, всё работает.", null, false);
+            sendText(user.getTelegramId(), "Проверочное сообщение отправлено в канал <code>" + current + "</code>. Если его там нет, оно пришло вам в личку: бот не может писать в канал.", null);
+            return;
+        }
+        if (arg.matches("-100\\d{6,}")) {
+            session.getData().remove("pbfeedWait");
+            connectPostbackFeed(user, Long.valueOf(arg));
+            return;
+        }
+        session.getData().put("pbfeedWait", "1");
+        sendText(user.getTelegramId(), "📬 <b>Канал постбеков</b>\n\n"
+                + (current == null ? "Сейчас не подключён: все уведомления о постбеках приходят админам в личку." : "Подключён: <code>" + current + "</code>.")
+                + "\n\nВ канал идут все постбеки партнёрских сетей (LeadGid, Admitad и другие через афишу игр, засчитанные партнёрские квесты). "
+                + "В личку админам приходят только те, где нужно действие: игрок не найден, статус не распознан, награду нужно начислить кнопкой, ошибка начисления.\n\n"
+                + "Чтобы подключить канал: добавьте бота в канал администратором с правом публиковать сообщения и перешлите сюда любой пост из канала "
+                + "(или пришлите <code>/postbacks -100…</code>).\n"
+                + "/postbacks test - проверить, /postbacks off - отключить.", null);
+    }
+
+    private void connectPostbackFeed(AppUser user, Long chatId) {
+        try {
+            SendMessage test = new SendMessage();
+            test.setChatId(chatId.toString());
+            test.setText("✅ Канал постбеков подключён. Сюда бот будет присылать постбеки всех партнёрских сетей.");
+            execute(test);
+        } catch (TelegramApiException e) {
+            sendText(user.getTelegramId(), "❌ Бот не смог написать в этот канал: " + escape(String.valueOf(e.getMessage()))
+                    + "\n\nПроверьте, что бот добавлен в канал администратором с правом публиковать сообщения, и повторите /postbacks.", null);
+            return;
+        }
+        saveAppSetting(PBFEED_CHANNEL_KEY, chatId.toString());
+        sendText(user.getTelegramId(), "✅ Канал постбеков подключён: <code>" + chatId + "</code>.", null);
     }
 
     // ─── Предложения после наград (27.11.2026, тексты владельца): кому и когда слать, решает RewardOfferService ───
@@ -29147,6 +29238,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim())
                     + chatBridgeAfterQuestLine(approved.getUser()), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
+            // в личку админам это раньше не приходило - только в канал постбеков, если он подключён; афиша игр («landing») уже присылает своё уведомление
+            if (postbackFeedChannelId() != null && !"landing".equals(approved.getQuest().getExternalNetwork())) {
+                AppUser p = approved.getUser();
+                postbackFeed("✅ <b>Квест засчитан по постбеку</b>"
+                        + (approved.getQuest().getExternalNetwork() != null ? " (" + escape(approved.getQuest().getExternalNetwork()) + ")" : "") + "\n"
+                        + "👤 <a href=\"tg://user?id=" + p.getTelegramId() + "\">" + escape(String.valueOf(p.getNickname())) + "</a>, ID " + p.getTelegramId() + "\n"
+                        + "📋 " + escape(approved.getQuest().getTitle()) + "\n"
+                        + "💎 Игроку: " + (sponsorBalanceService.applies(approved.getQuest())
+                            ? ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) : awardedCoinsOf(approved) + " EXC"), null, false);
+            }
         } catch (Exception e) {
             log.error("[ActionPay] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
         }
