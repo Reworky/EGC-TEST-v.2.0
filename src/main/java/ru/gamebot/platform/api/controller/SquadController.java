@@ -106,7 +106,7 @@ public class SquadController {
                 .sorted(java.util.Comparator.comparingLong(AppUser::getWeeklyXp).reversed())
                 .limit(5)
                 .map(m -> new TopMemberDto(m.getNickname() + partnerStatusService.mark(m), userService.getLevelName(m.getXp()), m.getWeeklyXp(),
-                        m.getTelegramId().equals(squad.getCaptainTelegramId())))
+                        m.getTelegramId().equals(squad.getCaptainTelegramId()), m.getId()))
                 .toList();
         SquadService.GoalProgress goal = squadService.goalProgress(squad);
         boolean mine = squadId.equals(user.getSquadId());
@@ -245,7 +245,8 @@ public class SquadController {
                         m.getNickname() + partnerStatusService.mark(m),
                         userService.getLevelName(m.getXp()),
                         m.getWeeklyXp(),
-                        m.getTelegramId().equals(squad.getCaptainTelegramId())))
+                        m.getTelegramId().equals(squad.getCaptainTelegramId()),
+                        m.getId()))
                 .toList();
         // Готовая ссылка для "Поделиться" — единая точка построения (buildReferralLink), та же,
         // что использует бот, чтобы мини-апп не собирал свой формат ссылки заново (см. UserService).
@@ -266,13 +267,13 @@ public class SquadController {
                     boolean hasFlag) {}
     record CatalogEntry(Long id, String name, long memberCount, long weeklyXp, boolean open, boolean requested) {}
     record RequestDto(Long id, String nickname, String levelName, long xp) {}
-    record TopMemberDto(String nickname, String levelName, long weeklyXp, boolean isCaptain) {}
+    record TopMemberDto(String nickname, String levelName, long weeklyXp, boolean isCaptain, Long playerId) {}
     record PublicSquadDto(Long id, String name, int memberCount, long weeklyXp, boolean open, boolean requested,
                           boolean mine, boolean viewerHasSquad, int streakDays, boolean goalEligible, long goalDone,
                           long goalTarget, List<TopMemberDto> topMembers, boolean hasFlag) {}
     record JoinOpenRequest(Long squadId) {}
     record RecruitmentRequest(boolean open) {}
-    record MemberDto(Long telegramId, String nickname, String levelName, long weeklyXp, boolean isCaptain) {}
+    record MemberDto(Long telegramId, String nickname, String levelName, long weeklyXp, boolean isCaptain, Long playerId) {}
     /** xp — недельный или общий XP в зависимости от эндпоинта (/leaderboard vs /leaderboard/overall). */
     record LeaderboardEntry(int rank, String name, long xp, long memberCount, Long squadId) {}
     record CreateRequest(String name) {}

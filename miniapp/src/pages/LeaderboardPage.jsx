@@ -2,21 +2,25 @@ import { useEffect, useState } from 'react';
 import { getLeaderboard } from '../api/client';
 import VantaBackground from '../components/VantaBackground';
 import BackButton from '../components/BackButton';
+import PlayerSheet from '../components/PlayerSheet';
 import './QuestsPage.css';
 import './LeaderboardPage.css';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
-function EntryRow({ entry, isMe }) {
+function EntryRow({ entry, isMe, onOpen }) {
+  // нажатие открывает профиль игрока (старая версия сервера не отдаёт playerId - тогда строка как раньше)
+  const Row = entry.playerId ? 'button' : 'div';
   return (
-    <div className={`lb-row ${isMe ? 'lb-row-me' : ''}`}>
+    <Row type={entry.playerId ? 'button' : undefined} className={`lb-row ${isMe ? 'lb-row-me' : ''}`}
+      onClick={entry.playerId ? () => onOpen(entry) : undefined}>
       <div className="lb-rank">{entry.rank <= 3 ? MEDALS[entry.rank - 1] : entry.rank}</div>
       <div className="lb-info">
         <div className="lb-nickname">{entry.nickname}{entry.egcPass ? ' ⭐' : ''}</div>
         <div className="lb-sub">{entry.levelName}{entry.profileTitle ? ` · ${entry.profileTitle}` : ''}</div>
       </div>
       <div className="lb-xp">{entry.xp.toLocaleString()} XP</div>
-    </div>
+    </Row>
   );
 }
 
@@ -24,6 +28,7 @@ export default function LeaderboardPage() {
   const [type, setType] = useState('overall');
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [opened, setOpened] = useState(null);
 
   useEffect(() => {
     setData(null);
@@ -71,7 +76,8 @@ export default function LeaderboardPage() {
         <>
           <div className="lb-list">
             {data.entries.map(entry => (
-              <EntryRow key={entry.telegramId} entry={entry} isMe={data.me && entry.telegramId === data.me.telegramId} />
+              <EntryRow key={entry.playerId ?? entry.telegramId ?? entry.rank} entry={entry} onOpen={setOpened}
+                isMe={!!data.me && (entry.playerId != null ? entry.playerId === data.me.playerId : entry.telegramId === data.me.telegramId)} />
             ))}
             {data.entries.length === 0 && (
               <div className="page-center">Рейтинг пока пуст.</div>
@@ -96,6 +102,7 @@ export default function LeaderboardPage() {
         </>
       )}
       </div>
+      {opened && <PlayerSheet playerId={opened.playerId} preview={opened} onClose={() => setOpened(null)} />}
     </div>
   );
 }

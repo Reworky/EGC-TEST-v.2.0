@@ -122,3 +122,6 @@
   font-size: 12px;
   color: rgba(255,255,255,0.4);
 }
+
+/* строка — кнопка: открывает профиль игрока */
+button.lb-row { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }

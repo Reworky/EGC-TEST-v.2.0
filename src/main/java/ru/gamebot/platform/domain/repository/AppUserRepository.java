@@ -205,6 +205,10 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Query("SELECT COUNT(u) FROM AppUser u WHERE u.registrationCompleted = true AND u.weeklyXp > :weeklyXp")
     long countWithMoreWeeklyXp(@Param("weeklyXp") long weeklyXp);
 
+    /** Место в общем топе одним запросом (тот же порядок, что findAllByRegistrationCompletedTrueOrderByXpDescTelegramIdAsc). */
+    @Query("SELECT COUNT(u) FROM AppUser u WHERE u.registrationCompleted = true AND (u.xp > :xp OR (u.xp = :xp AND u.telegramId < :telegramId))")
+    long countAheadOverall(@Param("xp") long xp, @Param("telegramId") Long telegramId);
+
     @Query("SELECT COUNT(u) FROM AppUser u WHERE u.registrationCompleted = true AND u.weeklyXp > 0")
     long countActiveThisWeek();
 

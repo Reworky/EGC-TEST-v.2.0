@@ -30,7 +30,7 @@ public class LeaderboardController {
 
         List<LeaderboardEntryDto> entries = new ArrayList<>();
         for (int i = 0; i < users.size(); i++) {
-            entries.add(toDto(users.get(i), i + 1, weekly, false));
+            entries.add(toDto(users.get(i), i + 1, weekly, false, false));
         }
 
         LeaderboardEntryDto me = null;
@@ -38,17 +38,18 @@ public class LeaderboardController {
             AppUser myUser = userService.findByTelegramId(telegramId).orElse(null);
             if (myUser != null && myUser.isRegistrationCompleted()) {
                 long rank = weekly ? userService.getWeeklyRank(myUser) : userService.getOverallRank(myUser);
-                me = toDto(myUser, (int) rank, weekly, true);
+                me = toDto(myUser, (int) rank, weekly, true, true);
             }
         }
 
         return LeaderboardResponseDto.builder().entries(entries).me(me).build();
     }
 
-    private LeaderboardEntryDto toDto(AppUser u, int rank, boolean weekly, boolean includeLeague) {
+    private LeaderboardEntryDto toDto(AppUser u, int rank, boolean weekly, boolean includeLeague, boolean self) {
         LeaderboardEntryDto.LeaderboardEntryDtoBuilder builder = LeaderboardEntryDto.builder()
                 .rank(rank)
-                .telegramId(u.getTelegramId())
+                .telegramId(self ? u.getTelegramId() : null)
+                .playerId(u.getId())
                 .nickname(u.getNickname() + partnerStatusService.mark(u))
                 .levelName(userService.getLevelName(u.getXp()))
                 .profileTitle(u.getProfileTitle())

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getMySquad, createSquad, joinSquad, leaveSquad, disbandSquad, kickSquadMember, getSquadLeaderboard, getSquadOverallLeaderboard, getSquadCatalog, joinOpenSquad, setSquadRecruitment, getSquadFlagUrl, getSquadView, requestJoinSquad, getSquadRequests, decideSquadRequest } from '../api/client';
 import BackButton from '../components/BackButton';
 import PurchaseSheet from '../components/PurchaseSheet';
+import PlayerSheet from '../components/PlayerSheet';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
@@ -254,7 +255,8 @@ function SquadCard({ squad, onChanged, onGone }) {
       </div>
       <div className="sq-list">
         {shown.map((m, i) => {
-          const canOpen = squad.isCaptain && !m.isCaptain;
+          // профиль открывается у всех участников; у капитана в окне ещё «Исключить» (старый сервер без playerId - только капитану)
+          const canOpen = m.playerId != null || (squad.isCaptain && !m.isCaptain);
           const Row = canOpen ? 'button' : 'div';
           return (
             <Row key={m.telegramId} className="sq-item" {...(canOpen ? { type: 'button', onClick: () => openSheet({ type: 'member', id: m.telegramId }) } : {})}>
@@ -297,7 +299,17 @@ function SquadCard({ squad, onChanged, onGone }) {
         </SquadSheet>
       )}
 
-      {selected && (
+      {selected && selected.playerId != null && (
+        <PlayerSheet playerId={selected.playerId} preview={selected} busy={busy} onClose={() => setSheet(null)}>
+          {squad.isCaptain && !selected.isCaptain && (
+            <button type="button" className="sq-btn sq-btn-ghost sq-btn-danger" disabled={busy} onClick={() => handleKick(selected.telegramId)}>
+              {busy ? 'Секунду...' : 'Исключить из отряда'}
+            </button>
+          )}
+          {error && <div className="sq-error" role="alert">{error}</div>}
+        </PlayerSheet>
+      )}
+      {selected && selected.playerId == null && (
         <SquadSheet label={selected.nickname} busy={busy} onClose={() => setSheet(null)}>
           <div className="sq-row">
             <Avatar name={selected.nickname} />
@@ -467,10 +479,13 @@ function NoSquadView({ onChanged }) {
 }
 
 function MemberList({ members }) {
+  const [opened, setOpened] = useState(null);
   return (
     <div className="sq-list">
-      {members.map((m, i) => (
-        <div key={i} className="sq-item">
+      {members.map((m, i) => {
+        const Row = m.playerId != null ? 'button' : 'div';
+        return (
+        <Row key={i} className="sq-item" {...(m.playerId != null ? { type: 'button', onClick: () => setOpened(m) } : {})}>
           <span className="sq-place">{i + 1}</span>
           <Avatar name={m.nickname} />
           <div className="sq-grow">
@@ -478,8 +493,10 @@ function MemberList({ members }) {
             <div className="sq-muted">{m.levelName}</div>
           </div>
           <span className="sq-xp">{fmt(m.weeklyXp)}<small>XP за неделю</small></span>
-        </div>
-      ))}
+        </Row>
+        );
+      })}
+      {opened && <PlayerSheet playerId={opened.playerId} preview={opened} onClose={() => setOpened(null)} />}
     </div>
   );
 }

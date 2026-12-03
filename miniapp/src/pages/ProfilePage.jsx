@@ -3,11 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, invalidateCache } from '../api/client';
 import { RANKS_DATA } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
-import fireFrame from '../assets/frames/fire.png';
-import iceFrame from '../assets/frames/ice.png';
-import purpleFrame from '../assets/frames/purple.png';
-import goldFrame from '../assets/frames/gold.png';
-import egcFrame from '../assets/frames/egc.png';
+import { RANK_STYLES, DEFAULT_RANK, FRAME_IMAGES, FRAME_SIZES } from '../data/playerLook';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import DailyTasksCard from '../components/DailyTasksCard';
 import { useTelegramBack } from '../hooks/useTelegramBack';
@@ -19,23 +15,7 @@ import { useSaved } from '../hooks/useSaved';
 import './ShopPage.css';
 import './ProfilePage.css';
 
-const RANK_STYLES = {
-  'Новичок':              { primary: '#9CA3AF', icon: '🥚' },
-  'Игрок':               { primary: '#60A5FA', icon: '🎮' },
-  'Ветеран':             { primary: '#34D399', icon: '⚔️' },
-  'Элита':               { primary: '#A78BFA', icon: '💎' },
-  'Легенда':             { primary: '#FB923C', icon: '⭐' },
-  'Герой EXPERIENCE':    { primary: '#FBBF24', icon: '🌟' },
-  'Чемпион EXPERIENCE':  { primary: '#818CF8', icon: '🏆' },
-  'Амбассадор EXPERIENCE':{ primary: '#E2E8F0', icon: '🚀' },
-};
-const DEFAULT_RANK = { primary: '#9CA3AF', icon: '🥚' };
-
 const TIER_THRESHOLDS = [0, 1000, 5000, 15000, 35000, 75000, 150000, 300000];
-const FRAME_IMAGES = { fire: fireFrame, ice: iceFrame, purple: purpleFrame, gold: goldFrame, egc: egcFrame };
-// Все рамки нормализованы к одному холсту (642×642, кольцо ~585×572 по центру) по образцу
-// fire.png — единый размер теперь корректен для всех, без индивидуальных компенсаций (2026-09-14).
-const FRAME_SIZES = { fire: 130, ice: 130, purple: 130, gold: 130, egc: 130 };
 
 // В память телефона пишем только то, что видно на экране профиля (без Telegram ID, телефона и остального из кошелька)
 const SAVED_PROFILE_FIELDS = ['nickname', 'level', 'levelName', 'xp', 'coins', 'completedQuests', 'streakDays',

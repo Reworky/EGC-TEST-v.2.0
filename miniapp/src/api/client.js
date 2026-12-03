@@ -202,6 +202,17 @@ export async function getMyRewards() {
   return data;
 }
 
+/** Профиль другого игрока (без денег и привязок): из «Топа» и состава отряда. */
+export async function getPlayer(id) {
+  const { data } = await api.get(`/api/players/${id}`);
+  return data;
+}
+
+export async function getPlayerAvatarUrl(id) {
+  const { data } = await api.get(`/api/players/${id}/avatar`, { responseType: 'blob' });
+  return URL.createObjectURL(data);
+}
+
 export async function getLeaderboard(type) {
   return cached(`leaderboard_${type}`, async () => { const { data } = await api.get('/api/leaderboard', { params: { type } }); return data; });
 }

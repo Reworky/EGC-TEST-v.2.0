@@ -7,7 +7,10 @@ import lombok.Data;
 @Builder
 public class LeaderboardEntryDto {
     private int rank;
+    /** Telegram ID только у записи «я» (03.12.2026): чужие Telegram ID в ответе не отдаём. */
     private Long telegramId;
+    /** Внутренний номер игрока: по нему открывается его профиль (/api/players/{id}). */
+    private Long playerId;
     private String nickname;
     private String levelName;
     private String profileTitle;
