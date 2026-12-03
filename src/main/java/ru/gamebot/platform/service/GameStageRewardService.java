@@ -37,7 +37,8 @@ public class GameStageRewardService {
             "demonseal", new RussiaExtra("Печать демонов", 720L),          // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
             "demonslayer", new RussiaExtra("Охотник на Демонов", 960L),    // 96 ₽ против 64 ₽: 28,80 ₽ и 19,20 ₽
             "jade", new RussiaExtra("Нефритовое Царство", 720L),           // 80 ₽ против 56 ₽: 24 ₽ и 16,80 ₽
-            "dragonegg", new RussiaExtra("Яйцо Дракона", 720L));           // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
+            "dragonegg", new RussiaExtra("Яйцо Дракона", 720L),            // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
+            "gta5rp", new RussiaExtra("GTA5 RP", 700L));                   // 70 ₽ против 46,67 ₽: 21 ₽ и 14 ₽           // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
 
     /** EXCASH в рубли с копейками: 1920 -> «19,20», 1800 -> «18». */
     public static String rubWithKopecks(long exc) {

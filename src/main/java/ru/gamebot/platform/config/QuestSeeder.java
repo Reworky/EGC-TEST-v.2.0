@@ -2692,6 +2692,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Малиновка (landing), reward {} EXC", MALINOVKA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: GTA5 RP (Admitad, CPP), 03.12.2026 ──
+        // Одна цель «Регистрация»: Россия 70 ₽, остальные страны 46,67 ₽. Игроку 30%: 14 ₽ - награда квеста, за Россию доплата до 21 ₽ (GameStageRewardService).
+        gameCatalogService.setDifficultyMode("GTA5 RP", "FLAT", GTA5RP_REWARD_EXC, 0);
+        if (appSettingRepository.findById(GTA5RP_CARD_KEY).isEmpty()) {
+            Quest gt = questRepository.findFirstByTitleAndGameName(GTA5RP_TITLE, "GTA5 RP").orElse(null);
+            if (gt == null) {
+                gt = new Quest();
+                gt.setGameName("GTA5 RP");
+                gt.setTitle(GTA5RP_TITLE);
+                gt.setParticipantLimit(1000);
+                gt.setActive(false);
+                gt.setCreatedAt(LocalDateTime.now());
+            }
+            gt.setPlatform("ПК");
+            gt.setDurationDays(0);
+            gt.setDurationText("Бессрочно");
+            gt.setRewardXp(0);
+            gt.setRewardCoins(GTA5RP_REWARD_EXC);
+            gt.setDescription("Крупнейшая платформа ролевых игр по GTA 5. Зарегистрируйся в игре: награду начислим, когда партнёр подтвердит регистрацию.");
+            gt.setInstruction("Открой страницу игры с компьютера и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#gta5rp\n\n"
+                    + "Награда: 21 ₽ из России, 14 ₽ из других стран.");
+            gt.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с компьютера.\n"
+                    + "2. Скачай лаунчер и зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Если игра попросит, подтверди регистрацию.\n\n"
+                    + "Для игры нужна своя лицензионная GTA 5 на компьютере.\n"
+                    + "🔞 16+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            gt.setExternalAutoApprove(true);
+            gt.setExternalOfferId("gta5rp");
+            gt.setExternalNetwork("landing");
+            gt.setExternalTargetType("REGISTRATION");
+            gt.setExternalMinPaymentRub(null);
+            questRepository.save(gt);
+            saveSetting(GTA5RP_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: GTA5 RP (landing), reward {} EXC", GTA5RP_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2700,6 +2739,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.enable.pathofdoompc.v1");
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
+        enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
         enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
@@ -4040,6 +4080,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ELDENQUEST_TITLE = "Вызов Древних: зарегистрируйся";
     private static final long ELDENQUEST_REWARD_EXC = 1_680L;
     private static final String ELDENQUEST_CARD_KEY = "eldenquest.card.v1.done";
+
+    private static final String GTA5RP_TITLE = "GTA5 RP: зарегистрируйся";
+    private static final long GTA5RP_REWARD_EXC = 1_400L;
+    private static final String GTA5RP_CARD_KEY = "gta5rp.card.v1.done";
 
     private static final String MALINOVKA_TITLE = "Малиновка: дойди до 2 уровня";
     private static final long MALINOVKA_REWARD_EXC = 30_000L;
