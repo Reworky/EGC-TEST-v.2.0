@@ -1093,23 +1093,27 @@ public class ChannelContentService {
     }
 
     private Optional<ChannelPostDraft> createSquadResultsDraft(Squad winner, long winnerXp, int winnersCount, long prizePerMember, long poolExc) {
+        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, тройка списком, абзац «что такое отряд» для новых читателей
         String winnerName = safeName(winner.getName());
-        long members = squadService.memberCount(winner);
-        StringBuilder sb = new StringBuilder("🏆 <b>Итоги недели у отрядов!</b>\n\n");
-        sb.append("Победил отряд <b>").append(winnerName != null ? "«" + esc(winnerName) + "»" : "без публичного названия").append("</b>, поздравляем 🔥 <b>")
-          .append(num(winnerXp)).append(" XP</b>, в отряде ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(".\n");
-        sb.append("Приз <b>").append(num(poolExc)).append(" EXC</b> поделили ").append(winnersCount).append(" ")
-          .append(plural(winnersCount, "лучший участник", "лучших участника", "лучших участников")).append(", каждому по <b>").append(num(prizePerMember)).append(" EXC</b>.\nНеделя закрыта, приз уже у победителей.\n\n");
+        StringBuilder sb = new StringBuilder("⚔️ <b>");
+        sb.append(winnerName != null ? "Отряд «" + esc(winnerName) + "» выиграл неделю" : "Отряд-победитель недели")
+          .append(": ").append(num(winnerXp)).append(" XP и ").append(num(poolExc)).append(" EXC приза!</b>\n\n");
+        sb.append("👑 ").append(winnerName != null ? "«" + esc(winnerName) + "»" : "Отряд без публичного названия").append(" - ").append(num(winnerXp)).append(" XP\n");
         List<SquadService.SquadRankEntry> rest = squadService.getLeaderboard().stream()
                 .filter(x -> !x.squad().getId().equals(winner.getId()) && safeName(x.squad().getName()) != null).limit(2).toList();
         String[] marks = {"🥈", "🥉"};
         for (int i = 0; i < rest.size(); i++) {
             sb.append(marks[i]).append(" «").append(esc(safeName(rest.get(i).squad().getName()))).append("» - ").append(num(rest.get(i).weeklyXp())).append(" XP\n");
         }
-        if (!rest.isEmpty()) sb.append("\n");
-        String link = squadLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(winnerXp, "Кто начнёт гонку заново первым?", "Ставь ⚔️, если готов отбить первое место", "Новая неделя уже началась, погнали"));
+        sb.append("\nПриз поделили ").append(winnersCount).append(" ")
+          .append(plural(winnersCount, "лучший участник", "лучших участника", "лучших участников")).append(" отряда, каждому по <b>")
+          .append(num(prizePerMember)).append(" EXC</b>. Он уже у победителей.\n\n");
+        sb.append("Отряд — это команда до 50 игроков: вместе выполняете квесты в CS2, PUBG PC, Brawl Stars, Clash Royale и других играх, "
+                + "XP всех участников складывается, а лучший отряд недели делит приз.\n\n");
+        sb.append("Новая неделя уже началась, таблица пустая.");
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n⚔️ Собери свой отряд в боте: <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a>");
+        }
         return Optional.of(saveDraft(SQUAD_RESULTS, sb.toString(), null));
     }
 
