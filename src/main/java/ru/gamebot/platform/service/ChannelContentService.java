@@ -964,12 +964,13 @@ public class ChannelContentService {
             Quest q = questRepository.findById(questId).orElse(null);
             if (q == null || !plainGameQuest(q)) continue;
             long cnt = ((Number) r[4]).longValue();
-            lines.add(marks[lines.size()] + " " + esc(q.getTitle()) + "\n     " + esc(q.getGameName()) + " · <b>" + cnt + "</b> " + plural((int) cnt, "выполнение", "выполнения", "выполнений"));
+            lines.add(marks[lines.size()] + " " + esc(q.getTitle()) + " (" + esc(q.getGameName()) + ") - " + cnt + " " + plural((int) cnt, "выполнение", "выполнения", "выполнений"));
         }
         if (lines.isEmpty()) return Optional.empty();
-        StringBuilder sb = new StringBuilder("🏆 <b>Топы недели!</b>\n\n");
-        sb.append("За неделю вы закрыли <b>").append(num(total)).append("</b> ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "квест", "квеста", "квестов")).append(", красавчики 🤩\n\nВот что залетало чаще всего:\n\n");
-        sb.append(String.join("\n\n", lines)).append("\n\n");
+        // Вид поста задан владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, квесты и рефереры по строке на место
+        StringBuilder sb = new StringBuilder("🏆 <b>").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "квест", "квеста", "квестов"))
+                .append(" за неделю: вот что игроки брали чаще всего!</b>\n\n");
+        sb.append("Квесты:\n").append(String.join("\n", lines)).append("\n\n");
         sb.append(referralWeekBlock());
         // Формулировка согласована владельцем 07.11.2026 (по его правке поста): без вопроса в конце, ссылка одной строкой
         if (botUsername != null && !botUsername.isBlank()) {
@@ -995,11 +996,11 @@ public class ChannelContentService {
                 if (earned <= 0) continue;
                 AppUser u = appUserRepository.findById((Long) row[0]).orElse(null);
                 if (u == null) continue;
-                sb.append(marks[shown]).append(" <b>").append(esc(publicNick(u.getNickname()))).append("</b>: +").append(num(earned)).append(" EXC от рефералов\n");
+                sb.append(marks[shown]).append(" ").append(esc(publicNick(u.getNickname()))).append(" - +").append(num(earned)).append(" EXC от рефералов\n");
                 shown++;
             }
             if (shown == 0) return "";
-            return "🤝 <b>Топ рефереров недели</b>\n\n" + sb + "Призы недели выплатят в понедельник.\n\n";
+            return "Рефереры:\n" + sb + "\nПризы недели выплатят в понедельник.\n\n";
         } catch (Exception e) {
             log.warn("[ChannelContent] Referral block for weekly tops failed", e);
             return "";
