@@ -424,13 +424,13 @@ public class PostbackController {
         if (subaccount == null || subaccount.isBlank()) {
             return ResponseEntity.badRequest().body("missing subaccount");
         }
-        long telegramId;
-        try {
-            telegramId = Long.parseLong(subaccount.trim());
-        } catch (NumberFormatException e) {
+        // код игрока (RefCode, с 03.12.2026) или Telegram ID из старых ссылок
+        Long parsedId = ru.gamebot.platform.service.RefCode.telegramIdOf(subaccount);
+        if (parsedId == null) {
             log.warn("[{}] Postback rejected: subaccount is not a telegram id: {}", network, subaccount);
             return ResponseEntity.badRequest().body("bad subaccount");
         }
+        long telegramId = parsedId;
 
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {

@@ -1042,7 +1042,16 @@ public class QuestService {
 
     /** Подставляет реальный telegramId вместо макроса {TG_ID} в тексте инструкции внешнего квеста. */
     public String personalizeInstruction(String instruction, Long telegramId) {
-        return instruction == null ? null : ugcPilotInstruction(instruction).replace("{TG_ID}", String.valueOf(telegramId));
+        if (instruction == null) return null;
+        String text = ugcPilotInstruction(instruction);
+        // 03.12.2026 (владелец): в ссылках, которые уходят в Admitad (афиша игр и прямая ссылка Puzzle Movies), вместо Telegram ID - код игрока
+        // (RefCode), чтобы по SubID нельзя было понять, что трафик из Telegram. Остальные сети - по-прежнему с ID.
+        String code = telegramId == null ? null : RefCode.encode(telegramId);
+        if (code != null) {
+            text = text.replace("igro-afisha.pages.dev/?tg={TG_ID}", "igro-afisha.pages.dev/?r=" + code)
+                    .replace("&subid={TG_ID}", "&subid=" + code);
+        }
+        return text.replace("{TG_ID}", String.valueOf(telegramId));
     }
 
     private static final String UGC_LADDER_EXC = "до 500 просмотров - 3 000 EXC, от 500 - 5 000, от 2 000 - 8 000, от 10 000 - 15 000, от 50 000 - 25 000.";
