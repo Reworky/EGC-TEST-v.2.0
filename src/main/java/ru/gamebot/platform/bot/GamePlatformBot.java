@@ -3833,6 +3833,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 } else if (target.equals("reviewsummary")) {
                     pendingReviewSummaryText = text.trim();
                     sendReviewSummaryFeedCard();
+                } else if (target.equals("qannounce")) {
+                    if (qaSetting(QA_PENDING_IDS) == null) {
+                        sendText(user.getTelegramId(), "ℹ️ Черновик уже отправлен или отменён.", null);
+                    } else {
+                        saveSetting(QA_PENDING_TEXT, text.trim());
+                        sendQuestAnnounceCard();
+                    }
                 } else if (target.startsWith("withdrawal:")) {
                     long reqId = parseLong(target.substring("withdrawal:".length()));
                     pendingWithdrawalTexts.put(reqId, text.trim());
@@ -22224,6 +22231,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      * добавлены/переделаны 2026-09-14). Введено 2026-09-02 по явному запросу: ничего из этого не должно
      * публиковаться без одобрения. Дополнено возможностью правки текста прямо перед одобрением/отклонением. */
     private void handleAdminFeedAction(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
+        if (action.startsWith("qannounce:")) {
+            handleQuestAnnounceAction(callbackQuery, user, session, action.substring("qannounce:".length()));
+            return;
+        }
         if (action.startsWith("cp:")) {
             handleChannelPostAction(callbackQuery, user, session, action.substring("cp:".length()));
             return;
@@ -30939,6 +30950,197 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return busy;
     }
 
+    // ─── Рассылка о новых спонсорских квестах (03.12.2026, владелец: «сразу после добавления, всем, через согласование») ───
+    /** Объявляем только квесты, добавленные с этого момента: о квестах 02.12 рассылка уже была вручную. */
+    private static final java.time.LocalDateTime QUEST_ANNOUNCE_SINCE = java.time.LocalDateTime.of(2026, 12, 3, 0, 0);
+    private static final String QA_MARK = "qannounce.q.";            // + id квеста: proposed / sent / skipped
+    private static final String QA_PENDING_IDS = "qannounce.pending.ids";
+    private static final String QA_PENDING_TEXT = "qannounce.pending.text";
+    private static final String QA_PENDING_AT = "qannounce.pending.at";
+
+    private String qaSetting(String key) {
+        return appSettingRepository.findById(key).map(AppSetting::getValue).filter(v -> !v.isBlank()).orElse(null);
+    }
+
+    private List<Quest> qaPendingQuests() {
+        String ids = qaSetting(QA_PENDING_IDS);
+        List<Quest> out = new ArrayList<>();
+        if (ids == null) return out;
+        for (String part : ids.split(",")) {
+            Long id = parseLong(part.trim());
+            if (id == null) continue;
+            try {
+                Quest q = questService.getQuest(id);
+                if (q != null && q.isActive()) out.add(q);
+            } catch (Exception e) {
+                log.debug("[QuestAnnounce] quest {} not found", id);
+            }
+        }
+        return out;
+    }
+
+    /** Строка квеста для рассылки: «Малиновка — 300 ₽». */
+    private String qaLine(Quest q) {
+        if (isGameOfferQuest(q)) {
+            String reward = gameOfferRewardLabel(q, null);
+            return escape(q.getGameName()) + (reward == null ? "" : " — " + reward);
+        }
+        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+        if (pm != null) {
+            long sum = ru.gamebot.platform.service.PartnerMissions.rubReward(pm);
+            boolean skin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm);
+            long total = sum + (skin ? ru.gamebot.platform.service.QuestSkinService.skinRub(pm) : 0);
+            return escape(pm.listLabel()) + (total > 0 ? " — " + fmtExc(total) + " ₽" + (skin ? " или скин" : "") : "");
+        }
+        return escape(trim(q.getTitle(), 60)) + (sponsorBalanceService.applies(q) ? " — " + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(q.getRewardCoins()) + " ₽" : "");
+    }
+
+    /** Что сделать - второе предложение описания до двоеточия («Зарегистрируйся и дойди до 2 уровня»); null - не нашли. */
+    private String qaAction(Quest q) {
+        String d = q.getDescription();
+        if (d == null) return null;
+        int dot = d.indexOf(". ");
+        if (dot < 0) return null;
+        String rest = d.substring(dot + 2).trim();
+        int end = rest.length();
+        for (char c : new char[] {':', '.', '!'}) {
+            int i = rest.indexOf(c);
+            if (i > 0 && i < end) end = i;
+        }
+        String act = rest.substring(0, end).trim();
+        return act.isEmpty() || act.length() > 160 ? null : act;
+    }
+
+    private String qaBuildText(List<Quest> quests) {
+        String tail = "Рубли приходят на баланс, их можно вывести без лимитов.";
+        if (quests.size() == 1) {
+            Quest q = quests.get(0);
+            String line = qaLine(q);
+            int sep = line.indexOf(" — ");
+            String name = sep < 0 ? line : line.substring(0, sep);
+            String reward = sep < 0 ? null : line.substring(sep + 3);
+            String act = qaAction(q);
+            return "⚡️ <b>Новый квест: " + name + "</b>\n\n"
+                    + (reward != null ? "Награда — " + reward + ".\n\n" : "")
+                    + (act != null ? escape(act) + ".\n\n" : "")
+                    + tail;
+        }
+        StringBuilder sb = new StringBuilder("⚡️ <b>Новые квесты</b>\n\nВ «Спонсорских квестах» появились новые задания:\n\n");
+        for (Quest q : quests) sb.append("• ").append(qaLine(q)).append("\n");
+        return sb.append("\n").append(tail).toString();
+    }
+
+    /** Кнопка игрока: один квест - его карточка; несколько в одном разделе - раздел; иначе экран спонсорских квестов. */
+    private InlineKeyboardMarkup qaPlayerKeyboard(List<Quest> quests) {
+        String data;
+        if (quests.size() == 1) {
+            data = "quest:view:sponsored:all:" + quests.get(0).getId();
+        } else {
+            java.util.Set<String> cats = quests.stream().map(this::sponsoredCategory).collect(java.util.stream.Collectors.toSet());
+            data = cats.size() == 1 ? "quests:sponsored:cat:" + cats.iterator().next() : "quests:section:sponsored";
+        }
+        return keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback(quests.size() == 1 ? "⚡️ Открыть квест" : "⚡️ Открыть новые квесты", data))));
+    }
+
+    /** Раз в несколько минут (QuestAnnounceScheduler): новые активные спонсорские квесты -> черновик рассылки админам на согласование. */
+    public void checkNewQuestAnnouncements() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        // черновик без ответа больше суток - снимаем (квесты остаются отмеченными, повторно не предлагаем)
+        String at = qaSetting(QA_PENDING_AT);
+        if (at != null) {
+            try {
+                if (java.time.LocalDateTime.parse(at).isBefore(now.minusHours(24))) {
+                    saveSetting(QA_PENDING_IDS, "");
+                    saveSetting(QA_PENDING_TEXT, "");
+                    saveSetting(QA_PENDING_AT, "");
+                }
+            } catch (Exception e) {
+                saveSetting(QA_PENDING_AT, "");
+            }
+        }
+        List<Quest> fresh = activeSponsoredQuests().stream()
+                .filter(q -> q.getCreatedAt() != null && !q.getCreatedAt().isBefore(QUEST_ANNOUNCE_SINCE))
+                .filter(ru.gamebot.platform.service.SponsoredQuestsService::isFresh)
+                .filter(q -> qaSetting(QA_MARK + q.getId()) == null)
+                .toList();
+        if (fresh.isEmpty()) return;
+        // новые квесты добавляются к черновику, который ещё ждёт ответа
+        List<Quest> batch = qaPendingQuests();
+        for (Quest q : fresh) {
+            if (batch.stream().noneMatch(b -> b.getId().equals(q.getId()))) batch.add(q);
+            saveSetting(QA_MARK + q.getId(), "proposed");
+        }
+        saveSetting(QA_PENDING_IDS, batch.stream().map(q -> String.valueOf(q.getId())).collect(java.util.stream.Collectors.joining(",")));
+        saveSetting(QA_PENDING_TEXT, qaBuildText(batch));
+        saveSetting(QA_PENDING_AT, now.toString());
+        sendQuestAnnounceCard();
+    }
+
+    private void sendQuestAnnounceCard() {
+        String text = qaSetting(QA_PENDING_TEXT);
+        if (text == null) return;
+        int recipients = userService.allRegisteredUsers().size();
+        String card = "📣 <b>Рассылка о новых квестах</b>\n\nПолучателей: <b>" + recipients + "</b>. Без вашего «Отправить» ничего не уйдёт.\n\n"
+                + "Так увидят игроки:\n\n" + text;
+        InlineKeyboardMarkup markup = keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("✅ Отправить всем", "adminfeed:qannounce:send")),
+                List.of(keyboardFactory.callback("✏️ Изменить текст", "adminfeed:qannounce:edit"),
+                        keyboardFactory.callback("❌ Не отправлять", "adminfeed:qannounce:skip"))));
+        for (Long adminId : adminService.resolvedAdminIds()) {
+            try {
+                sendText(adminId, card, markup);
+            } catch (Exception e) {
+                log.warn("[QuestAnnounce] card not sent to admin {}", adminId, e);
+            }
+        }
+    }
+
+    /** Кнопки черновика у админа. */
+    private void handleQuestAnnounceAction(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
+        switch (action) {
+            case "send" -> {
+                String text;
+                List<Quest> quests;
+                // снимаем черновик сразу, чтобы второй админ не отправил его ещё раз
+                synchronized (this) {
+                    text = qaSetting(QA_PENDING_TEXT);
+                    quests = qaPendingQuests();
+                    saveSetting(QA_PENDING_IDS, "");
+                    saveSetting(QA_PENDING_TEXT, "");
+                    saveSetting(QA_PENDING_AT, "");
+                }
+                clearInlineKeyboard(callbackQuery);
+                if (text == null || quests.isEmpty()) {
+                    answer(callbackQuery.getId(), "Уже отправлено или отменено");
+                    return;
+                }
+                for (Quest q : quests) saveSetting(QA_MARK + q.getId(), "sent");
+                InlineKeyboardMarkup kb = qaPlayerKeyboard(quests);
+                Long adminChat = user.getTelegramId();
+                boolean queued = runBroadcastInBackground("new quests", () -> broadcastToAll(text, kb),
+                        delivered -> sendText(adminChat, "✅ Рассылка о новых квестах завершена. Получателей: <b>" + delivered + "</b>.", null));
+                answer(callbackQuery.getId(), queued ? "⏳ Встала в очередь за другой рассылкой" : "🚀 Рассылка запущена");
+            }
+            case "edit" -> {
+                session.reset();
+                session.setState(SessionState.ADMINFEED_EDIT);
+                session.getData().put("editTarget", "qannounce");
+                answerSilently(callbackQuery.getId());
+                sendText(user.getTelegramId(), "✏️ Текущий текст:\n\n" + java.util.Objects.requireNonNullElse(qaSetting(QA_PENDING_TEXT), "—")
+                        + "\n\nПришлите новый текст рассылки. Кнопка «⚡️ Открыть» останется.", cancelKeyboard());
+            }
+            case "skip" -> {
+                for (Quest q : qaPendingQuests()) saveSetting(QA_MARK + q.getId(), "skipped");
+                saveSetting(QA_PENDING_IDS, "");
+                saveSetting(QA_PENDING_TEXT, "");
+                saveSetting(QA_PENDING_AT, "");
+                clearInlineKeyboard(callbackQuery);
+                answer(callbackQuery.getId(), "❌ Рассылка отменена");
+            }
+            default -> answerSilently(callbackQuery.getId());
+        }
+    }
+
     /** Пауза между сообщениями рассылки: Telegram ограничивает бота примерно 30 сообщениями в секунду. */
     private static void broadcastPause() {
         try {
@@ -30949,10 +31151,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private int broadcastToAll(String html) {
+        return broadcastToAll(html, null);
+    }
+
+    /** keyboard == null - обычная кнопка «Меню». */
+    private int broadcastToAll(String html, InlineKeyboardMarkup keyboard) {
         int delivered = 0;
         for (AppUser player : userService.allRegisteredUsers()) {
             try {
-                sendText(player.getTelegramId(), html, singleMenuKeyboard());
+                sendText(player.getTelegramId(), html, keyboard != null ? keyboard : singleMenuKeyboard());
                 delivered++;
             } catch (Exception exception) {
                 // заблокировавшие бота - обычное дело, стектрейс не нужен
