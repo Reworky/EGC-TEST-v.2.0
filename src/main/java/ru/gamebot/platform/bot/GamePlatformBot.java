@@ -232,6 +232,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.domain.repository.ShopRubleOrderRepository shopRubleOrderRepository;
     private final ru.gamebot.platform.domain.repository.TournamentEntryRepository tournamentEntryRepository;
     private final ru.gamebot.platform.domain.repository.BotReviewRepository botReviewRepository;
+    private final ru.gamebot.platform.domain.repository.BotTopicRepository botTopicRepository;
     private final ru.gamebot.platform.domain.repository.RewardRequestRepository rewardRequestRepository;
     private final ru.gamebot.platform.domain.repository.RegistrationNoticeRepository registrationNoticeRepository;
     private final ru.gamebot.platform.domain.repository.AutoApprovalNoticeRepository autoApprovalNoticeRepository;
@@ -365,6 +366,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (fromId != null) {
                 userService.touchBotActivity(fromId);
             }
+            enterTopicContext(update);
             if (update.hasCallbackQuery()) {
                 handleCallback(update.getCallbackQuery());
             } else if (update.hasPreCheckoutQuery()) {
@@ -388,6 +390,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(chatId, "⚠️ Что-то пошло не так. Попробуйте ещё раз или вернитесь в меню командой /menu.", null);
             }
         } finally {
+            topicCtx.remove();
             // После обработки: у нового игрока к этому моменту уже есть запись и метка источника
             journalPlayerAction(update, receivedAt);
         }
@@ -650,6 +653,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/wowpay") || text.startsWith("/wowpay ")) && isEffectiveAdmin(user)) {
             handleGameOfferPayCommand(user, text.trim());
+            return;
+        }
+        if (text != null && (text.equals("/topics") || text.startsWith("/topics ")) && isEffectiveAdmin(user)) {
+            handleTopicsCommand(user, text.trim());
             return;
         }
         if (text != null && text.equals("/reviewbuttons") && isEffectiveAdmin(user)) {
@@ -969,7 +976,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
-        if (session.getState() == SessionState.SUPPORT_INPUT) {
+        if (session.getState() == SessionState.SUPPORT_INPUT
+                || (session.getState() == SessionState.NONE && inSupportTopic() && !(message.hasText() && message.getText().startsWith("/")))) {
             handleSupportMessage(user, session, message);
             return;
         }
@@ -1367,6 +1375,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         NavCtx ctx = new NavCtx(chatId);
         ctx.sourceMessageId = sourceMessageId;
         ctx.sourcePhoto = callbackQuery.getMessage() instanceof Message sourceMsg && sourceMsg.hasPhoto();
+        if (topicMoved()) ctx.firstSendDone = true; // экран уходит в другой раздел: старое сообщение на месте не переписываем
         navCtx.set(ctx);
         try {
             handleCallbackInner(callbackQuery);
@@ -5143,7 +5152,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendPhoto.setCaption("🎯 <b>Квесты и рейтинг</b>");
                 sendPhoto.setParseMode("HTML");
                 sendPhoto.setReplyMarkup(keyboard);
-                org.telegram.telegrambots.meta.api.objects.Message sent = execute(sendPhoto);
+                org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(sendPhoto));
                 if (sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                     questBannerFileId = sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId();
                 }
@@ -5315,7 +5324,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendPhoto.setCaption("👥 <b>Клуб</b>");
                 sendPhoto.setParseMode("HTML");
                 sendPhoto.setReplyMarkup(keyboard);
-                org.telegram.telegrambots.meta.api.objects.Message sent = execute(sendPhoto);
+                org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(sendPhoto));
                 if (sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                     clubBannerFileId = sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId();
                 }
@@ -5449,7 +5458,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             doc.setDocument(new InputFile(new java.io.ByteArrayInputStream(in.readAllBytes()), "FAQ_EGC.docx"));
             doc.setCaption("📄 FAQ клуба EGC");
             doc.setReplyMarkup(backMenuKeyboard("menu:faq"));
-            execute(doc);
+            execute(inTopic(doc));
         } catch (Exception e) {
             log.warn("Failed to send FAQ file to {}", user.getTelegramId(), e);
             sendText(user.getTelegramId(), "⚠️ Не получилось отправить файл. Ответы доступны в разделах FAQ.", backMenuKeyboard("menu:faq"));
@@ -7530,7 +7539,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendPhoto.setParseMode("HTML");
                 sendPhoto.setProtectContent(true);
                 sendPhoto.setReplyMarkup(keyboard);
-                execute(sendPhoto);
+                execute(inTopic(sendPhoto));
             } else {
                 SendMessage msg = new SendMessage();
                 msg.setChatId(user.getTelegramId().toString());
@@ -9283,6 +9292,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("alfabonus", "ID [скин|вручную|повтор|отказ]", "Квест Альфа-Банк (скин M4A1-S | Black Lotus): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("forabonus", "ID [скин|вручную|повтор|отказ]", "Квест Фора-Банк (скин FAMAS | Rapid Eye Movement): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("excash", "ID [±сумма] [уведомить] [причина]", "Спонсорский баланс EXCASH: без суммы - показать игровой и спонсорский баланс игрока; +сумма - начислить EXCASH, -сумма - списать (ниже нуля нельзя); слово «уведомить» отправляет игроку сообщение о начислении"),
+            new AdminCommand("topics", "on|off|reset", "Разделы в личке с ботом (только где BOT_TOPICS_ALLOWED=true, пилот): включить, выключить, пересоздать свои разделы"),
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
@@ -15234,7 +15244,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (questId != null) {
                 doc.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "ugc:back:" + questId)))));
             }
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(doc);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(doc));
             if (ugcBannerCaseFileId == null && sent.getDocument() != null) ugcBannerCaseFileId = sent.getDocument().getFileId();
         } catch (Exception e) {
             log.warn("Failed to send UGC case banner", e);
@@ -15409,7 +15419,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (questId != null) {
                 video.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "ugc:back:" + questId)))));
             }
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(video);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(video));
             if (cached == null && sent.getVideo() != null) {
                 if (horizontal) ugcBannerFileId = sent.getVideo().getFileId();
                 else ugcBannerVerticalFileId = sent.getVideo().getFileId();
@@ -15446,7 +15456,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendPhoto.setParseMode("HTML");
                 sendPhoto.setReplyMarkup(keyboard);
             }
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(sendPhoto);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(sendPhoto));
             if (cached == null && sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                 resourceBannerFileIds.put(resource, sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId());
             }
@@ -15793,6 +15803,253 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         deleteMessageQuietly(user.getTelegramId(), sourceMessageId);
         sendResourceBanner(user.getTelegramId(), "cs2_banner.jpg", text, keyboard);
+    }
+
+
+    // ===== Разделы (темы) в личке с ботом, пилот 03.12.2026 =====
+    // Включаются командой /topics on только при BOT_TOPICS_ALLOWED=true (тестовый бот). На основном боте флаг не задан - ничего не меняется.
+    // Ответы на действия игрока уходят в раздел, где он нажал; кнопки квестов, магазина и поддержки открывают экран в своём разделе.
+    // Уведомления без действия игрока (из фоновых задач) идут в общий раздел.
+
+    private static final String TOPICS_ON_KEY = "bot.topics.enabled";
+
+    private enum TopicSection {
+        QUESTS("🎯 Квесты", 7322096, "Здесь квесты: взятые, отчёты и начисления за них."),
+        SHOP("🛍 Магазин и выводы", 16766590, "Здесь магазин наград, заявки на вывод и сообщения о выплатах."),
+        SUPPORT("💬 Поддержка", 9367192, "Напиши сюда вопрос, и он сразу уйдёт в поддержку.");
+
+        final String title;
+        final int color;
+        final String intro;
+
+        TopicSection(String title, int color, String intro) {
+            this.title = title;
+            this.color = color;
+            this.intro = intro;
+        }
+    }
+
+    /** chatId игрока, раздел, куда отправлять ответы, раздел, откуда пришло действие, и ушёл ли экран в другой раздел. */
+    private record TopicCtx(Long chatId, Integer threadId, TopicSection incoming, boolean moved) {}
+
+    private final ThreadLocal<TopicCtx> topicCtx = new ThreadLocal<>();
+    private final java.util.Set<Long> topicCreateFailed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile boolean topicsOnCached;
+    private volatile long topicsCheckedAt;
+
+    private boolean topicsOn() {
+        if (!appProperties.isBotTopicsAllowed()) return false;
+        long now = System.currentTimeMillis();
+        if (now - topicsCheckedAt > 30_000) {
+            topicsOnCached = "true".equalsIgnoreCase(String.valueOf(appSettingValue(TOPICS_ON_KEY)));
+            topicsCheckedAt = now;
+        }
+        return topicsOnCached;
+    }
+
+    private void enterTopicContext(Update update) {
+        try {
+            if (!topicsOn()) return;
+            Message m;
+            String data = null;
+            if (update.hasCallbackQuery()) {
+                if (!(update.getCallbackQuery().getMessage() instanceof Message cbMessage)) return;
+                m = cbMessage;
+                data = update.getCallbackQuery().getData();
+            } else if (update.hasMessage()) {
+                m = update.getMessage();
+            } else {
+                return;
+            }
+            if (m.getChat() == null || !m.getChat().isUserChat()) return;
+            Long chatId = m.getChatId();
+            Integer incomingThread = Boolean.TRUE.equals(m.getIsTopicMessage()) ? m.getMessageThreadId() : null;
+            Map<TopicSection, Integer> topics = ensureTopics(chatId);
+            TopicSection incoming = null;
+            for (Map.Entry<TopicSection, Integer> e : topics.entrySet()) {
+                if (e.getValue().equals(incomingThread)) incoming = e.getKey();
+            }
+            TopicSection target = data != null ? topicSectionFor(data) : null;
+            Integer thread = target != null && topics.containsKey(target) ? topics.get(target) : incomingThread;
+            topicCtx.set(new TopicCtx(chatId, thread, incoming, !java.util.Objects.equals(thread, incomingThread)));
+        } catch (Exception e) {
+            log.warn("Topic context failed", e);
+        }
+    }
+
+    /** Раздел, в котором кнопка открывает экран; null - экран остаётся там, где нажали. */
+    private static TopicSection topicSectionFor(String data) {
+        if (data.equals("menu:quests") || data.equals("menu:myquests") || data.equals("menu:dtasks")
+                || data.startsWith("quest:") || data.startsWith("quests:") || data.startsWith("myquest:") || data.startsWith("myquests:")
+                || data.startsWith("qchan:") || data.startsWith("qskin:") || data.startsWith("mission:") || data.startsWith("ugc:")
+                || data.startsWith("report:") || data.startsWith("partner:") || data.startsWith("dtasks:")) {
+            return TopicSection.QUESTS;
+        }
+        if (data.equals("menu:shop") || data.equals("menu:sink") || data.equals("menu:payouts")
+                || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("gem") || data.startsWith("case:")
+                || data.startsWith("skin:") || data.startsWith("wdquick:") || data.startsWith("rwquick:") || data.startsWith("spwd:")
+                || data.startsWith("wdc:") || data.startsWith("myexc:")) {
+            return TopicSection.SHOP;
+        }
+        if (data.equals("menu:support") || data.startsWith("support:")) {
+            return TopicSection.SUPPORT;
+        }
+        return null;
+    }
+
+    /** Разделы игрока; при первом обращении создаёт их (одна попытка на запуск бота, если Telegram отказал). */
+    private Map<TopicSection, Integer> ensureTopics(Long chatId) {
+        Map<TopicSection, Integer> result = new java.util.EnumMap<>(TopicSection.class);
+        for (ru.gamebot.platform.domain.model.BotTopic t : botTopicRepository.findByTelegramId(chatId)) {
+            try {
+                result.put(TopicSection.valueOf(t.getSection()), t.getThreadId());
+            } catch (IllegalArgumentException ignored) {
+                // раздел, которого больше нет в коде
+            }
+        }
+        if (result.size() == TopicSection.values().length || topicCreateFailed.contains(chatId)) return result;
+        for (TopicSection section : TopicSection.values()) {
+            if (result.containsKey(section)) continue;
+            try {
+                org.telegram.telegrambots.meta.api.methods.forum.CreateForumTopic create =
+                        new org.telegram.telegrambots.meta.api.methods.forum.CreateForumTopic();
+                create.setChatId(chatId.toString());
+                create.setName(section.title);
+                create.setIconColor(section.color);
+                org.telegram.telegrambots.meta.api.objects.forum.ForumTopic topic = execute(create);
+                ru.gamebot.platform.domain.model.BotTopic row = new ru.gamebot.platform.domain.model.BotTopic();
+                row.setTelegramId(chatId);
+                row.setSection(section.name());
+                row.setThreadId(topic.getMessageThreadId());
+                row.setCreatedAt(LocalDateTime.now());
+                botTopicRepository.save(row);
+                result.put(section, topic.getMessageThreadId());
+                SendMessage intro = new SendMessage();
+                intro.setChatId(chatId.toString());
+                intro.setMessageThreadId(topic.getMessageThreadId());
+                intro.setText(section.intro);
+                execute(intro);
+            } catch (Exception e) {
+                log.warn("Failed to create topic {} for {}", section, chatId, e);
+                topicCreateFailed.add(chatId);
+                break;
+            }
+        }
+        return result;
+    }
+
+    private boolean topicMoved() {
+        TopicCtx ctx = topicCtx.get();
+        return ctx != null && ctx.moved();
+    }
+
+    private boolean inSupportTopic() {
+        TopicCtx ctx = topicCtx.get();
+        return ctx != null && ctx.incoming() == TopicSection.SUPPORT;
+    }
+
+    /** Номер раздела для сообщения в этот чат: только в личку игрока, чьё действие сейчас обрабатывается, и только если раздел не задан явно. */
+    private Integer topicThreadFor(String chatId, Integer current) {
+        TopicCtx ctx = topicCtx.get();
+        if (current != null || ctx == null || ctx.threadId() == null || chatId == null) return null;
+        return chatId.equals(ctx.chatId().toString()) ? ctx.threadId() : null;
+    }
+
+    @Override
+    public <T extends java.io.Serializable, Method extends org.telegram.telegrambots.meta.api.methods.BotApiMethod<T>> T execute(Method method)
+            throws TelegramApiException {
+        if (method instanceof SendMessage sm) {
+            Integer thread = topicThreadFor(sm.getChatId(), sm.getMessageThreadId());
+            if (thread != null) sm.setMessageThreadId(thread);
+        }
+        return super.execute(method);
+    }
+
+    private SendPhoto inTopic(SendPhoto m) {
+        Integer thread = topicThreadFor(m.getChatId(), m.getMessageThreadId());
+        if (thread != null) m.setMessageThreadId(thread);
+        return m;
+    }
+
+    private org.telegram.telegrambots.meta.api.methods.send.SendDocument inTopic(org.telegram.telegrambots.meta.api.methods.send.SendDocument m) {
+        Integer thread = topicThreadFor(m.getChatId(), m.getMessageThreadId());
+        if (thread != null) m.setMessageThreadId(thread);
+        return m;
+    }
+
+    private org.telegram.telegrambots.meta.api.methods.send.SendVideo inTopic(org.telegram.telegrambots.meta.api.methods.send.SendVideo m) {
+        Integer thread = topicThreadFor(m.getChatId(), m.getMessageThreadId());
+        if (thread != null) m.setMessageThreadId(thread);
+        return m;
+    }
+
+    private org.telegram.telegrambots.meta.api.methods.send.SendAnimation inTopic(org.telegram.telegrambots.meta.api.methods.send.SendAnimation m) {
+        Integer thread = topicThreadFor(m.getChatId(), m.getMessageThreadId());
+        if (thread != null) m.setMessageThreadId(thread);
+        return m;
+    }
+
+    private org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup inTopic(org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup m) {
+        Integer thread = topicThreadFor(m.getChatId(), m.getMessageThreadId());
+        if (thread != null) m.setMessageThreadId(thread);
+        return m;
+    }
+
+    /** setMySettings (Bot API 10.5): в нашей библиотеке Telegram этого метода нет, вызываем напрямую. Возвращает ответ Telegram. */
+    private String callSetMySettings(Map<String, Object> settings) {
+        try {
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("https://api.telegram.org/bot" + appProperties.getBotToken() + "/setMySettings"))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(settings)))
+                    .build();
+            java.net.http.HttpResponse<String> response = starsHttpClient.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() == 200 ? "ок" : "HTTP " + response.statusCode() + ": " + response.body();
+        } catch (Exception e) {
+            log.warn("setMySettings failed", e);
+            return "ошибка: " + e.getMessage();
+        }
+    }
+
+    /** /topics on|off|reset - пилот разделов в личке с ботом. */
+    private void handleTopicsCommand(AppUser user, String text) {
+        if (!appProperties.isBotTopicsAllowed()) {
+            sendText(user.getTelegramId(), "Разделы на этом боте выключены: нужна настройка BOT_TOPICS_ALLOWED=true. Она задаётся только у тестового бота.", null);
+            return;
+        }
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
+        String reply;
+        switch (sub) {
+            case "on" -> {
+                Map<String, Object> settings = new LinkedHashMap<>();
+                settings.put("has_topics_enabled", true);
+                settings.put("allows_users_to_create_topics", false);
+                settings.put("has_topic_sidebar", true);
+                String result = callSetMySettings(settings);
+                saveAppSetting(TOPICS_ON_KEY, "true");
+                topicsCheckedAt = 0;
+                topicCreateFailed.clear();
+                reply = "Разделы включены. Ответ Telegram: " + result + "\n\nРазделы у игрока создаются при его следующем нажатии или сообщении.";
+            }
+            case "off" -> {
+                Map<String, Object> settings = new LinkedHashMap<>();
+                settings.put("has_topics_enabled", false);
+                String result = callSetMySettings(settings);
+                saveAppSetting(TOPICS_ON_KEY, "false");
+                topicsCheckedAt = 0;
+                reply = "Разделы выключены. Ответ Telegram: " + result;
+            }
+            case "reset" -> {
+                long removed = botTopicRepository.deleteByTelegramId(user.getTelegramId());
+                topicCreateFailed.remove(user.getTelegramId());
+                reply = "Твои разделы забыты (" + removed + "). Они создадутся заново при следующем нажатии.";
+            }
+            default -> reply = "Разделы: " + (topicsOn() ? "включены" : "выключены")
+                    + "\nТвоих разделов: " + botTopicRepository.findByTelegramId(user.getTelegramId()).size()
+                    + "\n\n/topics on - включить\n/topics off - выключить\n/topics reset - пересоздать свои разделы";
+        }
+        sendText(user.getTelegramId(), escape(reply), null);
     }
 
     private static final class NavCtx {
@@ -16638,12 +16895,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 message.setCaption(text);
                 message.setParseMode("HTML");
                 message.setReplyMarkup(keyboard);
-                execute(message);
+                execute(inTopic(message));
             } else {
                 SendPhoto photo = new SendPhoto();
                 photo.setChatId(chatId.toString());
                 photo.setPhoto(new InputFile(photoFileId));
-                execute(photo);
+                execute(inTopic(photo));
                 sendText(chatId, text, keyboard);
             }
         } catch (TelegramApiException e) {
@@ -20601,7 +20858,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 photo.setCaption(caption);
                 photo.setParseMode("HTML");
                 photo.setReplyMarkup(keyboardFactory.rowsLayout(communityRows(req.getUser())));
-                execute(photo);
+                execute(inTopic(photo));
             } else {
                 sendText(req.getUser().getTelegramId(), caption, keyboardFactory.rowsLayout(communityRows(req.getUser())));
             }
@@ -21009,7 +21266,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             photo.setCaption(caption);
             photo.setParseMode("HTML");
             photo.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.url(buttonText, buttonUrl)))));
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(photo);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(photo));
             if (cached == null && sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                 resourceBannerFileIds.put(READY_BC_VPN_IMAGE, sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId());
             }
@@ -21814,7 +22071,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             photo.setCaption(caption);
             photo.setParseMode("HTML");
             photo.setReplyMarkup(keyboardFactory.rowsLayout(payoutRows));
-            try { execute(photo); } catch (TelegramApiException e) { log.error("Failed to send receipt", e); }
+            try { execute(inTopic(photo)); } catch (TelegramApiException e) { log.error("Failed to send receipt", e); }
         } else {
             // Та же защита, что и в promptWithdrawalReview ниже: недоступный игрок не должен ронять
             // остаток флоу (пост в ленту активности, приглашение оценить вывод) с ошибкой у админа.
@@ -21950,7 +22207,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setCaption(preview);
                     photo.setParseMode("HTML");
                     photo.setReplyMarkup(markup);
-                    execute(photo);
+                    execute(inTopic(photo));
                 } else {
                     sendText(adminId, preview, markup);
                 }
@@ -22126,7 +22383,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendPhoto.setCaption(caption);
                     sendPhoto.setParseMode("HTML");
                     sendPhoto.setReplyMarkup(markup);
-                    execute(sendPhoto);
+                    execute(inTopic(sendPhoto));
                 } else {
                     SendMessage msg = new SendMessage();
                     msg.setChatId(recipient.toString());
@@ -22414,7 +22671,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setCaption(text);
                     photo.setParseMode("HTML");
                     photo.setReplyMarkup(startEarningKeyboard());
-                    execute(photo);
+                    execute(inTopic(photo));
                 } else {
                     SendMessage msg = new SendMessage();
                     msg.setChatId(appProperties.getPayoutChannelUsername());
@@ -22579,7 +22836,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 photo.setCaption(text);
                 photo.setParseMode("HTML");
                 if (reviewKeyboard != null) photo.setReplyMarkup(reviewKeyboard);
-                sent = execute(photo);
+                sent = execute(inTopic(photo));
             } else if (skinStream != null) {
                 try (java.io.InputStream in = skinStream) {
                     SendPhoto photo = new SendPhoto();
@@ -22588,7 +22845,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setCaption(text);
                     photo.setParseMode("HTML");
                     if (reviewKeyboard != null) photo.setReplyMarkup(reviewKeyboard);
-                    sent = execute(photo);
+                    sent = execute(inTopic(photo));
                 }
             } else {
                 SendMessage msg = new SendMessage();
@@ -24561,7 +24818,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             doc.setChatId(chatId.toString());
             doc.setDocument(new InputFile(new java.io.ByteArrayInputStream(content.getBytes(java.nio.charset.StandardCharsets.UTF_8)), filename));
             doc.setCaption(caption);
-            execute(doc);
+            execute(inTopic(doc));
         } catch (Exception e) {
             log.warn("Failed to send CSV {} to {}", filename, chatId, e);
             sendText(chatId, "❌ Не удалось отправить файл выгрузки, подробности в логе.", null);
@@ -28547,7 +28804,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setParseMode("HTML");
                 }
                 photo.setReplyMarkup(singleMenuKeyboard());
-                execute(photo);
+                execute(inTopic(photo));
                 delivered++;
             } catch (Exception e) {
                 log.warn("Failed to broadcast photo to {}: {}", player.getTelegramId(), e.getMessage());
@@ -29665,7 +29922,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     SendPhoto sp = new SendPhoto();
                     sp.setChatId(chatId);
                     sp.setPhoto(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), "hall_of_fame.png"));
-                    org.telegram.telegrambots.meta.api.objects.Message sent = execute(sp);
+                    org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(sp));
                     if (sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                         fileId = sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId();
                         hallOfFameFileId = fileId;
@@ -30395,7 +30652,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             photo.setPhoto(new InputFile(item.photoFileId()));
             photo.setCaption(item.header());
             photo.setParseMode("HTML");
-            Message sentPhoto = execute(photo);
+            Message sentPhoto = execute(inTopic(photo));
             Thread.sleep(CCD_SEND_PAUSE_MS);
             Message sentText = sendDraftMirrorText(channelId, item.body());
             return new long[]{sentPhoto.getMessageId(), sentText.getMessageId()};
@@ -30702,7 +30959,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     photo.setParseMode("HTML");
                     photo.setReplyMarkup(keyboard);
                 }
-                org.telegram.telegrambots.meta.api.objects.Message sentPhoto = execute(photo);
+                org.telegram.telegrambots.meta.api.objects.Message sentPhoto = execute(inTopic(photo));
                 if (fits) return sentPhoto.getMessageId();
             } catch (TelegramApiException | java.io.IOException e) {
                 log.warn("Failed to send tournament banner to {}, falling back to text only", chatId, e);
@@ -32089,7 +32346,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     msg.setCaption(mediaCaption);
                     msg.setParseMode("HTML");
                     msg.setReplyMarkup(mediaMarkup);
-                    execute(msg);
+                    execute(inTopic(msg));
                 }
                 case "video" -> {
                     SendVideo msg = new SendVideo();
@@ -32098,7 +32355,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     msg.setCaption(mediaCaption);
                     msg.setParseMode("HTML");
                     msg.setReplyMarkup(mediaMarkup);
-                    execute(msg);
+                    execute(inTopic(msg));
                 }
                 default -> {
                     SendDocument msg = new SendDocument();
@@ -32107,7 +32364,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     msg.setCaption(mediaCaption);
                     msg.setParseMode("HTML");
                     msg.setReplyMarkup(mediaMarkup);
-                    execute(msg);
+                    execute(inTopic(msg));
                 }
             }
             String extra = submission.getExtraMediaFileIds();
@@ -32119,7 +32376,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         ep.setChatId(chatId.toString());
                         ep.setPhoto(new InputFile(extraIds[ei]));
                         ep.setCaption("📎 Доп. фото " + (ei + 2) + "/" + (extraIds.length + 1));
-                        execute(ep);
+                        execute(inTopic(ep));
                     } catch (TelegramApiException ex) {
                         log.error("Failed to send extra photo {} for submission {}", ei, submission.getId(), ex);
                     }
@@ -33496,7 +33753,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 photo.setCaption(approvedText);
                 photo.setParseMode("HTML");
                 photo.setReplyMarkup(approvedMarkup);
-                execute(photo);
+                execute(inTopic(photo));
             } catch (Exception e) {
                 log.warn("Failed to send gem purchase receipt to user {}", req.getUser().getTelegramId(), e);
                 sendText(req.getUser().getTelegramId(), approvedText, approvedMarkup);
@@ -36378,7 +36635,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendPhoto.setCaption(fallbackText);
                     sendPhoto.setParseMode("HTML");
                     sendPhoto.setReplyMarkup(markup);
-                    execute(sendPhoto);
+                    execute(inTopic(sendPhoto));
                 }
                 case "video" -> {
                     SendVideo sendVideo = new SendVideo();
@@ -36387,7 +36644,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendVideo.setCaption(fallbackText);
                     sendVideo.setParseMode("HTML");
                     sendVideo.setReplyMarkup(markup);
-                    execute(sendVideo);
+                    execute(inTopic(sendVideo));
                 }
                 case "document" -> {
                     SendDocument sendDocument = new SendDocument();
@@ -36396,7 +36653,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendDocument.setCaption(fallbackText);
                     sendDocument.setParseMode("HTML");
                     sendDocument.setReplyMarkup(markup);
-                    execute(sendDocument);
+                    execute(inTopic(sendDocument));
                 }
                 default -> {
                     String text = (fallbackText != null && !fallbackText.isBlank()) ? fallbackText
@@ -36568,7 +36825,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             photo.setCaption(caption);
             photo.setParseMode("HTML");
             photo.setReplyMarkup(keyboard);
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(photo);
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(photo));
             if (sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
                 brawlTagHintFileId = sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId();
             }
@@ -36612,7 +36869,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             message.setCaption(caption);
             message.setParseMode("HTML");
             message.setReplyMarkup(keyboard);
-            Message sentPhoto = execute(message);
+            Message sentPhoto = execute(inTopic(message));
             NavCtx navContext = navCtx.get();
             if (keyboard == null && navContext != null && navContext.chatId.equals(chatId) && sentPhoto != null) {
                 navContext.pendingPhoto = sentPhoto.getMessageId(); // баннер без кнопок: удалим вместе со следующим текстом экрана

@@ -32,6 +32,8 @@ public class AppProperties {
     private String requiredChannelUrl = "";
     private String requiredChannelTitle = "EXPERIENCE GAMING CLUB";
     private String payoutChannelUsername = "@egc_payouts";
+    /** Разделы (темы) в личке с ботом можно включать командой /topics только при BOT_TOPICS_ALLOWED=true (пилот на тестовом боте, 03.12.2026). */
+    private boolean botTopicsAllowed = false;
 
     // REST API
     private String jwtSecret = "egc-default-secret-change-in-production-min-32-chars";

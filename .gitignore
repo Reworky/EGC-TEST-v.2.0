@@ -6,3 +6,4 @@
 /gamebot.env
 /graphify-out/
 audit/
+/.env.test
