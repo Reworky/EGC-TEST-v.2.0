@@ -90,6 +90,7 @@ public class UserService {
     private final SquadRepository squadRepository;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final StreamerPartnerService streamerPartnerService;
+    private final SponsorBalanceService sponsorBalanceService;
 
     /** Варианты текста для кнопки «Поделиться» (Telegram share-ссылка) — случайный выбор при каждом
      *  построении, чтобы сообщения разных отправителей не выглядели как рассылка одного шаблона. */
@@ -1513,11 +1514,13 @@ public class UserService {
                     : "Реферальный бонус (приглашён)" + boostSuffix);
         }
 
-        // Instant bonus: 300 EXC to referrer
-        long referrerBonus = 300L * boostMultiplier;
-        excTx.creditExc(referrer, referrerBonus, ExcTransactionService.REFERRAL,
-                "Реферальный бонус за приглашение: " + invitedUser.getNickname() + boostSuffix);
-        referrer.setReferralEarnedExc(referrer.getReferralEarnedExc() + referrerBonus);
+        // Instant bonus: 300 EXC to referrer. Стримеру-партнёру не платим: он получает рубли за активного зрителя (payFirstQuestReferralBonus)
+        long referrerBonus = streamerPaidInRubles(streamer) ? 0 : 300L * boostMultiplier;
+        if (referrerBonus > 0) {
+            excTx.creditExc(referrer, referrerBonus, ExcTransactionService.REFERRAL,
+                    "Реферальный бонус за приглашение: " + invitedUser.getNickname() + boostSuffix);
+            referrer.setReferralEarnedExc(referrer.getReferralEarnedExc() + referrerBonus);
+        }
 
         appUserRepository.save(referrer);
         invitedUser.setReferralRewardProcessed(true);
@@ -1635,6 +1638,21 @@ public class UserService {
         // если referrer не найден — бонус приглашённому выше всё равно уже начислен.
         if (!referrerTelegramId.equals(invitedUser.getTelegramId())) {
             appUserRepository.findByTelegramId(referrerTelegramId).ifPresent(referrer -> {
+                // Стрим-пакет (03.12.2026, владелец: 50 ₽ за игрока): стримеру-партнёру рубли на рублёвый баланс вместо +2 500 EXC
+                ru.gamebot.platform.domain.model.StreamerPartner streamer = streamerPartnerService.activePartnerOf(invitedUser);
+                if (streamerPaidInRubles(streamer)) {
+                    long rub = streamerPartnerService.rubPerActive();
+                    excTx.creditSponsor(referrer, rub * 100, ExcTransactionService.STREAMER_ACTIVE_REWARD,
+                            "Стрим-пакет: активный зритель " + invitedUser.getNickname());
+                    streamerPartnerService.recordPaidActive(streamer, rub);
+                    if (referrer.getReferralGoalRewardedAt() == null) {
+                        referrer.setReferralGoalRewardedAt(LocalDateTime.now());
+                    }
+                    appUserRepository.save(referrer);
+                    eventPublisher.publishEvent(new ru.gamebot.platform.event.StreamerActiveRewardEvent(
+                            this, referrer.getTelegramId(), invitedUser.getNickname(), rub));
+                    return;
+                }
                 // addReward применяет %-бонус уровня игрока к сумме (системное поведение) — логируем и
                 // показываем в уведомлении РЕАЛЬНО начисленную сумму (totalExc), а не сырую константу,
                 // иначе у реферера с бонусом уровня баланс разойдётся с тем, что написано в уведомлении.
@@ -1654,6 +1672,12 @@ public class UserService {
             });
         }
         return true;
+    }
+
+    /** Стримеру-партнёру платим рублями (а не реферальными EXC +300/+2 500), только если он действующий, ставка больше нуля
+     *  и рублёвый баланс включён - иначе рубли некуда было бы вывести, и он получает обычные реферальные EXC. */
+    private boolean streamerPaidInRubles(ru.gamebot.platform.domain.model.StreamerPartner streamer) {
+        return streamer != null && streamerPartnerService.rubPerActive() > 0 && sponsorBalanceService.enabled();
     }
 
     /** Единая точка изменения XP+weeklyXp (ТЗ "Единая точка начисления EXC и XP", фаза 2, 2026-10-01) -

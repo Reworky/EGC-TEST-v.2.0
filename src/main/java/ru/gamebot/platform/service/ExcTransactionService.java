@@ -66,6 +66,8 @@ public class ExcTransactionService {
      *  при подписке на канал) - смешивать разные события под одним типом уже приводило к багам
      *  с задвоенными метриками, см. комментарий REFERRAL_FIRST_QUEST_BONUS выше. */
     public static final String REFERRAL_FIRST_QUEST_WELCOME = "REFERRAL_FIRST_QUEST_WELCOME";
+    /** Стрим-пакет (03.12.2026): рубли стримеру-партнёру за активного зрителя (на рублёвый/спонсорский баланс, вместо +2 500 EXC рефереру). */
+    public static final String STREAMER_ACTIVE_REWARD = "STREAMER_ACTIVE_REWARD";
     /** Еженедельный приз топ-отряда (SquadService.rewardTopSquad) - до рефакторинга 2026-10-01
      *  ("Единая точка начисления EXC и XP") эта выплата вообще не логировалась в exc_transactions,
      *  найдено как раз при миграции на единую точку (фаза 1, SinkShopService). */

@@ -19,4 +19,8 @@ public interface StreamerPartnerRepository extends JpaRepository<StreamerPartner
     @Modifying
     @Query("update StreamerPartner p set p.clicks = p.clicks + 1 where p.id = :id")
     int incrementClicks(@Param("id") Long id);
+
+    @Modifying
+    @Query("update StreamerPartner p set p.earnedRub = p.earnedRub + :rub, p.paidActive = p.paidActive + 1 where p.id = :id")
+    int addPaidActive(@Param("id") Long id, @Param("rub") long rub);
 }

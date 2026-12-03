@@ -41,6 +41,14 @@ public class StreamerPartner {
     @Column(name = "clicks", nullable = false, columnDefinition = "bigint default 0")
     private long clicks;
 
+    /** Сколько рублей стример получил за активных зрителей (на рублёвый баланс). */
+    @Column(name = "earned_rub", nullable = false, columnDefinition = "bigint default 0")
+    private long earnedRub;
+
+    /** За скольких активных зрителей уже заплачено рублями. */
+    @Column(name = "paid_active", nullable = false, columnDefinition = "bigint default 0")
+    private long paidActive;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

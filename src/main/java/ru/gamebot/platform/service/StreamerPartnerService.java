@@ -27,6 +27,10 @@ import ru.gamebot.platform.domain.repository.StreamerPartnerRepository;
 public class StreamerPartnerService {
 
     public static final String GIFT_KEY = "streamer.viewerGift";
+    /** Рублей стримеру за каждого активного зрителя (решение владельца 03.12.2026: 50 ₽). */
+    public static final String RUB_KEY = "streamer.rubPerActive";
+    public static final long DEFAULT_RUB = 50;
+    public static final long MAX_RUB = 1_000;
     public static final long DEFAULT_GIFT = 2_000;
     public static final long MAX_GIFT = 20_000;
     public static final String LINK_PREFIX = "s_";
@@ -40,17 +44,7 @@ public class StreamerPartnerService {
 
     /** Сколько EXC получает зритель по ссылке стримера при активации (вместо обычных 500 EXC реферала). */
     public long viewerGift() {
-        return appSettingRepository.findById(GIFT_KEY)
-                .map(AppSetting::getValue)
-                .map(v -> {
-                    try {
-                        return Long.parseLong(v.trim());
-                    } catch (NumberFormatException e) {
-                        return DEFAULT_GIFT;
-                    }
-                })
-                .filter(v -> v >= 0 && v <= MAX_GIFT)
-                .orElse(DEFAULT_GIFT);
+        return readSetting(GIFT_KEY, DEFAULT_GIFT, MAX_GIFT);
     }
 
     @Transactional
@@ -58,13 +52,52 @@ public class StreamerPartnerService {
         if (exc < 0 || exc > MAX_GIFT) {
             throw new IllegalArgumentException("Подарок должен быть от 0 до " + MAX_GIFT + " EXC.");
         }
-        AppSetting s = appSettingRepository.findById(GIFT_KEY).orElseGet(() -> {
+        writeSetting(GIFT_KEY, exc);
+    }
+
+    /** Сколько рублей получает стример за каждого активного зрителя (3 квеста + 3 дня). */
+    public long rubPerActive() {
+        return readSetting(RUB_KEY, DEFAULT_RUB, MAX_RUB);
+    }
+
+    @Transactional
+    public void setRubPerActive(long rub) {
+        if (rub < 0 || rub > MAX_RUB) {
+            throw new IllegalArgumentException("Сумма должна быть от 0 до " + MAX_RUB + " ₽.");
+        }
+        writeSetting(RUB_KEY, rub);
+    }
+
+    private long readSetting(String key, long def, long max) {
+        return appSettingRepository.findById(key)
+                .map(AppSetting::getValue)
+                .map(v -> {
+                    try {
+                        return Long.parseLong(v.trim());
+                    } catch (NumberFormatException e) {
+                        return def;
+                    }
+                })
+                .filter(v -> v >= 0 && v <= max)
+                .orElse(def);
+    }
+
+    private void writeSetting(String key, long value) {
+        AppSetting s = appSettingRepository.findById(key).orElseGet(() -> {
             AppSetting n = new AppSetting();
-            n.setKey(GIFT_KEY);
+            n.setKey(key);
             return n;
         });
-        s.setValue(String.valueOf(exc));
+        s.setValue(String.valueOf(value));
         appSettingRepository.save(s);
+    }
+
+    /** Учёт выплаты стримеру за активного зрителя (сами рубли начисляет UserService). */
+    @Transactional
+    public void recordPaidActive(StreamerPartner partner, long rub) {
+        if (partner != null && partner.getId() != null) {
+            partnerRepository.addPaidActive(partner.getId(), rub);
+        }
     }
 
     public List<StreamerPartner> findAll() {
@@ -139,7 +172,7 @@ public class StreamerPartnerService {
     }
 
     /** Статистика стримера. joined/active считаются по всем, кого он пригласил (и обычной реферальной ссылкой тоже). */
-    public record Stats(long clicks, long joined, long joinedToday, long activated, long active, long earnedExc) {}
+    public record Stats(long clicks, long joined, long joinedToday, long activated, long active, long earnedExc, long earnedRub, long paidActive) {}
 
     public Stats stats(StreamerPartner p) {
         Long tid = p.getTelegramId();
@@ -149,6 +182,6 @@ public class StreamerPartnerService {
         long active = appUserRepository.countByReferredByTelegramIdAndRegistrationCompletedTrueAndBlockedFalseAndCompletedQuestsGreaterThanEqualAndCreatedAtLessThanEqual(
                 tid, UserService.REFERRAL_BONUS_MIN_QUESTS, LocalDateTime.now().minusDays(UserService.REFERRAL_BONUS_MIN_AGE_DAYS));
         long earned = appUserRepository.findByTelegramId(tid).map(AppUser::getReferralEarnedExc).orElse(0L);
-        return new Stats(p.getClicks(), joined, today, activated, active, earned);
+        return new Stats(p.getClicks(), joined, today, activated, active, earned, p.getEarnedRub(), p.getPaidActive());
     }
 }
