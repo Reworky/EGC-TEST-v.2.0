@@ -19581,7 +19581,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         backOrCancelKeyboard("admin:fin:add:" + finOrigin));
             }
             default -> {
-                if (action.startsWith("regs:page:")) {
+                if (action.startsWith("threads:list:")) {
+                    String[] parts = action.substring("threads:list:".length()).split(":");
+                    Integer pg = parts.length > 1 ? parseInteger(parts[1]) : null;
+                    sendThreadsPostList(user, "pub".equals(parts[0]), pg == null ? 0 : pg);
+                    answerSilently(callbackQuery.getId());
+                } else if (action.startsWith("threads:post:")) {
+                    String[] parts = action.substring("threads:post:".length()).split(":", 3);
+                    if (parts.length == 3) {
+                        Integer pg = parseInteger(parts[1]);
+                        sendThreadsPostCard(user, parts[0], pg == null ? 0 : pg, parts[2]);
+                    }
+                    answerSilently(callbackQuery.getId());
+                } else if (action.startsWith("regs:page:")) {
                     Integer regsPage = parseInteger(action.substring("regs:page:".length()));
                     sendAdminRegistrations(user, regsPage == null ? 0 : regsPage);
                     answerSilently(callbackQuery.getId());
@@ -34915,6 +34927,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean enabled = threadsPublishService.isEnabled();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback(enabled ? "⏹ Выключить" : "▶️ Включить", enabled ? "admin:threads:off" : "admin:threads:on")));
+        rows.add(List.of(keyboardFactory.callback("✅ Опубликованные", "admin:threads:list:pub:0"),
+                keyboardFactory.callback("🗓 Все в плане", "admin:threads:list:next:0")));
         rows.add(List.of(keyboardFactory.callback("🚫 Снять ближайший пост", "admin:threads:skip"),
                 keyboardFactory.callback("🔄 Обновить", "admin:threads")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm"), keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -34922,6 +34936,45 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 threadsPublishService.statusText()
                         + "\n\n<b>Ближайшие посты (время UTC+7):</b>\n" + threadsPublishService.upcomingText(4)
                         + (note == null ? "" : "\n\n" + escape(note)),
+                keyboardFactory.rowsLayout(rows));
+    }
+
+    private static final int THREADS_LIST_PAGE = 10;
+
+    /** Список постов Threads кнопками: pub=true опубликованные (свежие сверху), false - ещё не вышедшие. По 10 на страницу. */
+    private void sendThreadsPostList(AppUser user, boolean pub, int page) {
+        List<ru.gamebot.platform.service.ThreadsPublishService.Plan> all = threadsPublishService.listPlans(pub);
+        int pages = Math.max(1, (all.size() + THREADS_LIST_PAGE - 1) / THREADS_LIST_PAGE);
+        int p = Math.max(0, Math.min(page, pages - 1));
+        String kind = pub ? "pub" : "next";
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        for (ru.gamebot.platform.service.ThreadsPublishService.Plan pl
+                : all.subList(p * THREADS_LIST_PAGE, Math.min(all.size(), (p + 1) * THREADS_LIST_PAGE))) {
+            String t = pl.text().replace('\n', ' ');
+            String label = pl.at().plusHours(7).format(f) + " · " + (t.length() > 28 ? t.substring(0, 28) + "…" : t);
+            rows.add(List.of(keyboardFactory.callback(label, "admin:threads:post:" + kind + ":" + p + ":" + pl.key())));
+        }
+        List<InlineKeyboardButton> nav = new ArrayList<>();
+        if (p > 0) nav.add(keyboardFactory.callback("◀️", "admin:threads:list:" + kind + ":" + (p - 1)));
+        if (p < pages - 1) nav.add(keyboardFactory.callback("▶️", "admin:threads:list:" + kind + ":" + (p + 1)));
+        if (!nav.isEmpty()) rows.add(nav);
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        String head = pub ? "✅ <b>Опубликованные в Threads</b>" : "🗓 <b>Посты в плане</b> (ещё не вышли)";
+        String body = all.isEmpty()
+                ? (pub ? "Пока ничего не опубликовано." : "План закончился.")
+                : "Всего: " + all.size() + (pages > 1 ? ", страница " + (p + 1) + " из " + pages : "")
+                        + "\nВремя UTC+7. Нажмите на пост, чтобы увидеть текст целиком.";
+        sendText(user.getTelegramId(), head + "\n\n" + body, keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Карточка одного поста Threads: полный текст, ответ-ссылка, статус. Назад - в тот же список и страницу. */
+    private void sendThreadsPostCard(AppUser user, String kind, int page, String key) {
+        String card = threadsPublishService.postCard(key);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads:list:" + kind + ":" + page),
+                keyboardFactory.callback("🧵 Threads", "admin:threads")));
+        sendText(user.getTelegramId(), card == null ? "Поста " + escape(key) + " нет в текущем плане." : card,
                 keyboardFactory.rowsLayout(rows));
     }
 

@@ -445,6 +445,43 @@ public class ThreadsPublishService {
         return sb.length() == 0 ? "План закончился." : sb.toString().trim();
     }
 
+    /** Посты плана для админ-списка: published=true - уже опубликованные (свежие сверху), false - ещё не вышедшие (ближайшие сверху). */
+    public List<Plan> listPlans(boolean published) {
+        java.util.Map<String, ThreadsPostLog> logs = new java.util.HashMap<>();
+        logRepository.findAll().forEach(l -> logs.put(l.getPostKey(), l));
+        List<Plan> res = new ArrayList<>();
+        for (Plan p : plans()) {
+            ThreadsPostLog l = logs.get(p.key());
+            boolean isPub = l != null && ThreadsPostLog.PUBLISHED.equals(l.getStatus());
+            if (published ? isPub : l == null) res.add(p);
+        }
+        if (published) java.util.Collections.reverse(res);
+        return res;
+    }
+
+    /** Карточка поста для админа (HTML): время, статус, рубрика, полный текст и ответ-ссылка. null, если ключа нет в плане. */
+    public String postCard(String key) {
+        Plan p = plans().stream().filter(x -> x.key().equals(key)).findFirst().orElse(null);
+        if (p == null) return null;
+        ThreadsPostLog l = logRepository.findByPostKey(key).orElse(null);
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
+        String status;
+        if (l == null) status = "🗓 в плане";
+        else if (ThreadsPostLog.PUBLISHED.equals(l.getStatus())) status = "✅ опубликован"
+                + (l.getPublishedAt() != null ? " " + l.getPublishedAt().plusHours(7).format(f) + " (UTC+7)" : "");
+        else if (ThreadsPostLog.FAILED.equals(l.getStatus())) status = "❌ ошибка: " + esc(truncate(l.getError()));
+        else if (ThreadsPostLog.SKIPPED.equals(l.getStatus())) status = "🚫 пропущен" + (l.getError() != null ? ": " + esc(truncate(l.getError())) : "");
+        else status = "⏳ публикуется";
+        StringBuilder sb = new StringBuilder("🧵 <b>Пост ").append(esc(p.key())).append("</b>\n\n");
+        sb.append("По плану: ").append(p.at().plusHours(7).format(f)).append(" (UTC+7)\n");
+        sb.append("Статус: ").append(status).append('\n');
+        sb.append("Рубрика: ").append(esc(p.rubric())).append("\n\n");
+        sb.append("<blockquote>").append(esc(p.text())).append("</blockquote>");
+        if (p.reply() != null) sb.append("\n\n<b>Ответ под постом:</b>\n<blockquote>").append(esc(p.reply())).append("</blockquote>");
+        if (p.image() != null) sb.append("\n\nКартинка: ").append(esc(p.image()));
+        return sb.toString();
+    }
+
     /** Снимает ближайший пост с плана (запись SKIPPED). Возвращает его ключ или null, если постов не осталось. */
     public String skipNext() {
         List<String> done = new ArrayList<>();
