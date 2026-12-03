@@ -858,10 +858,12 @@ public class ChannelContentService {
             }
         }
         String code = clubActivityService.generateCode();
-        StringBuilder sb = new StringBuilder("🔑 <b>Код дня</b>\n\n");
-        sb.append("Нажмите на код, чтобы скопировать, затем кнопку «Ввести код» под постом и вставьте его в боте. Получите билет и XP, а за каждый седьмой код подряд ещё и EXC 🔥\n\n");
+        // Вид поста задан владельцем 04.12.2026 под ленту Telegram: первая строка - что даёт код и сколько он живёт, сам код сразу под ней
+        StringBuilder sb = new StringBuilder("🔑 <b>Код дня: билет и XP за 10 секунд, успей за ").append(ClubActivityService.CODE_TTL_HOURS).append(" часа!</b>\n\n");
         sb.append("<code>").append(code).append("</code>\n\n");
-        sb.append("<b>Поймайте ").append(ClubActivityService.MONTHLY_CODES_TARGET).append(" кодов за месяц, и в начале следующего ваш лимит вывода вырастет.</b>");
+        sb.append("Нажми на код, чтобы скопировать, затем кнопку «Ввести код» под постом и вставь его в боте.\n\n");
+        sb.append("Каждый седьмой код подряд даёт ещё и EXC 🔥\n\n");
+        sb.append("<b>Поймай ").append(ClubActivityService.MONTHLY_CODES_TARGET).append(" кодов за месяц, и в начале следующего твой лимит вывода вырастет.</b>");
         return Optional.of(saveDraft(DAILY_CODE, sb.toString(), code, DAILY_CODE_BANNER));
     }
 
