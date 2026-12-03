@@ -9292,7 +9292,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
             new AdminCommand("push", "status|on NAME|off NAME", "Короткие рассылки игрокам: буст выходных, новые квесты по игре, гонка отрядов, гонка за Зал славы"),
-            new AdminCommand("threads", "status|on|off", "Автопубликация месячного плана в Threads: статус, следующий пост, включить или выключить"),
+            new AdminCommand("threads", "[owner] status|on|off", "Автопубликация в Threads: аккаунт проекта или личный (owner): статус, включить, выключить"),
             new AdminCommand("widget", "status|on|off|test", "HTML-виджеты в сообщениях (Bot API 10.4): калькулятор курса на экране «Как стать партнёром». test - прислать виджет себе"),
             new AdminCommand("excwheel", "status|on|off|slot on|off|age on|off|stats [дней]", "Колесо за EXC (спин 1 000 EXC, призы без EXC): включить/выключить, возрастное условие 18+, сводка"),
             new AdminCommand("goldenhour", "status|on|off|hour N|percent N|max N|push on|off|pushtest", "Золотой час: окно, бонус, лимит квестов, напоминание игрокам"),
@@ -17063,17 +17063,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** /threads [status|on|off]: автопубликация месячного плана в Threads (ThreadsPublishService). */
     private void handleThreadsCommand(AppUser admin, String text) {
         String[] p = text.split("\\s+");
-        String sub = p.length > 1 ? p[1].toLowerCase() : "status";
+        int i = 1;
+        String acc = ru.gamebot.platform.service.ThreadsPublishService.MAIN;
+        if (p.length > 1 && "owner".equalsIgnoreCase(p[1])) {
+            acc = ru.gamebot.platform.service.ThreadsPublishService.OWNER;
+            i = 2;
+        }
+        String sub = p.length > i ? p[i].toLowerCase() : "status";
         String head = "";
         if ("on".equals(sub)) {
-            threadsPublishService.setEnabled(true);
-            head = "✅ Автопубликация в Threads включена. Посты выходят по плану, не чаще раза в 3 часа.\n\n";
+            threadsPublishService.setEnabled(acc, true);
+            head = "✅ Автопубликация включена. Посты выходят по плану, не чаще раза в 3 часа.\n\n";
         } else if ("off".equals(sub)) {
-            threadsPublishService.setEnabled(false);
-            head = "⏸ Автопубликация в Threads выключена.\n\n";
+            threadsPublishService.setEnabled(acc, false);
+            head = "⏸ Автопубликация выключена.\n\n";
         }
-        sendText(admin.getTelegramId(), head + threadsPublishService.statusText()
-                + "\n\n<code>/threads on</code> | <code>/threads off</code>\nТо же самое кнопками: Коммуникации → «🧵 Threads».", null);
+        sendText(admin.getTelegramId(), head + threadsPublishService.statusText(acc)
+                + "\n\n<code>/threads on|off</code> - аккаунт проекта\n<code>/threads owner on|off</code> - личный аккаунт\nТо же самое кнопками: Коммуникации → «🧵 Threads».", null);
     }
 
     /** Сообщение от автопубликации в Threads: сбой, токен, первые публикации. */
@@ -19296,25 +19302,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "traffic:compare" -> { sendAdminTrafficCompare(user); answerSilently(callbackQuery.getId()); return; }
             case "polls" -> { sendAdminPollList(user); answerSilently(callbackQuery.getId()); return; }
             case "sponsors" -> { sendAdminSponsorList(user); answerSilently(callbackQuery.getId()); return; }
-            case "threads" -> { sendThreadsAdmin(user, null); answerSilently(callbackQuery.getId()); return; }
-            case "threads:on" -> {
-                threadsPublishService.setEnabled(true);
-                sendThreadsAdmin(user, "Включено. Посты выходят по плану, не чаще раза в 3 часа.");
-                answerSilently(callbackQuery.getId());
-                return;
-            }
-            case "threads:off" -> {
-                threadsPublishService.setEnabled(false);
-                sendThreadsAdmin(user, "Выключено. Уже опубликованные посты остаются, новые не выходят.");
-                answerSilently(callbackQuery.getId());
-                return;
-            }
-            case "threads:skip" -> {
-                String skipped = threadsPublishService.skipNext();
-                sendThreadsAdmin(user, skipped == null ? "Постов в плане не осталось." : "Пост " + skipped + " снят с плана.");
-                answerSilently(callbackQuery.getId());
-                return;
-            }
+            case "threads" -> { sendThreadsAccounts(user); answerSilently(callbackQuery.getId()); return; }
             case "payoutboard" -> { sendPayoutBoardAdmin(user, null); answerSilently(callbackQuery.getId()); return; }
             case "payoutboard:on" -> {
                 saveAppSetting(ru.gamebot.platform.service.PayoutBoardScheduler.ENABLED_KEY, "true");
@@ -19581,17 +19569,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         backOrCancelKeyboard("admin:fin:add:" + finOrigin));
             }
             default -> {
-                if (action.startsWith("threads:list:")) {
-                    String[] parts = action.substring("threads:list:".length()).split(":");
-                    Integer pg = parts.length > 1 ? parseInteger(parts[1]) : null;
-                    sendThreadsPostList(user, "pub".equals(parts[0]), pg == null ? 0 : pg);
-                    answerSilently(callbackQuery.getId());
-                } else if (action.startsWith("threads:post:")) {
-                    String[] parts = action.substring("threads:post:".length()).split(":", 3);
-                    if (parts.length == 3) {
-                        Integer pg = parseInteger(parts[1]);
-                        sendThreadsPostCard(user, parts[0], pg == null ? 0 : pg, parts[2]);
-                    }
+                if (action.startsWith("threads:")) {
+                    handleThreadsAdminAction(user, action.substring("threads:".length()));
                     answerSilently(callbackQuery.getId());
                 } else if (action.startsWith("regs:page:")) {
                     Integer regsPage = parseInteger(action.substring("regs:page:".length()));
@@ -34922,19 +34901,68 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Админка → «Коммуникации» → «🧵 Threads»: статус автопубликации, ближайшие посты, включить / выключить / снять ближайший. */
-    private void sendThreadsAdmin(AppUser user, String note) {
-        boolean enabled = threadsPublishService.isEnabled();
+    /** Админка → «Коммуникации» → «🧵 Threads»: выбор аккаунта (проекта или личный владельца). */
+    private void sendThreadsAccounts(AppUser user) {
+        StringBuilder sb = new StringBuilder("🧵 <b>Threads: автопубликация</b>\n\nВыберите аккаунт:\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(keyboardFactory.callback(enabled ? "⏹ Выключить" : "▶️ Включить", enabled ? "admin:threads:off" : "admin:threads:on")));
-        rows.add(List.of(keyboardFactory.callback("✅ Опубликованные", "admin:threads:list:pub:0"),
-                keyboardFactory.callback("🗓 Все в плане", "admin:threads:list:next:0")));
-        rows.add(List.of(keyboardFactory.callback("🚫 Снять ближайший пост", "admin:threads:skip"),
-                keyboardFactory.callback("🔄 Обновить", "admin:threads")));
+        for (String acc : ru.gamebot.platform.service.ThreadsPublishService.ACCOUNTS) {
+            String t = threadsPublishService.title(acc);
+            String st = !threadsPublishService.isConfigured(acc) ? "нет токена"
+                    : threadsPublishService.isEnabled(acc) ? "включена" : "выключена";
+            sb.append("\n• ").append(escape(t)).append(": ").append(st);
+            rows.add(List.of(keyboardFactory.callback((acc.equals(ru.gamebot.platform.service.ThreadsPublishService.OWNER) ? "👤 " : "🏢 ") + t,
+                    "admin:threads:a:" + acc)));
+        }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Колбэки admin:threads:* (без префикса): a:ACC, on:ACC, off:ACC, skip:ACC, list:ACC:pub|next:PAGE, post:ACC:pub|next:PAGE:KEY. */
+    private void handleThreadsAdminAction(AppUser user, String rest) {
+        String[] parts = rest.split(":", 5);
+        String cmd = parts[0];
+        String acc = parts.length > 1 ? parts[1] : ru.gamebot.platform.service.ThreadsPublishService.MAIN;
+        switch (cmd) {
+            case "a" -> sendThreadsAdmin(user, acc, null);
+            case "on" -> {
+                threadsPublishService.setEnabled(acc, true);
+                sendThreadsAdmin(user, acc, "Включено. Посты выходят по плану, не чаще раза в 3 часа.");
+            }
+            case "off" -> {
+                threadsPublishService.setEnabled(acc, false);
+                sendThreadsAdmin(user, acc, "Выключено. Уже опубликованные посты остаются, новые не выходят.");
+            }
+            case "skip" -> {
+                String skipped = threadsPublishService.skipNext(acc);
+                sendThreadsAdmin(user, acc, skipped == null ? "Постов в плане не осталось." : "Пост " + skipped + " снят с плана.");
+            }
+            case "list" -> {
+                Integer pg = parts.length > 3 ? parseInteger(parts[3]) : null;
+                sendThreadsPostList(user, acc, parts.length > 2 && "pub".equals(parts[2]), pg == null ? 0 : pg);
+            }
+            case "post" -> {
+                if (parts.length == 5) {
+                    Integer pg = parseInteger(parts[3]);
+                    sendThreadsPostCard(user, acc, parts[2], pg == null ? 0 : pg, parts[4]);
+                }
+            }
+            default -> sendThreadsAccounts(user);
+        }
+    }
+
+    /** Экран одного аккаунта Threads: статус, ближайшие посты, включить / выключить / снять ближайший, списки постов. */
+    private void sendThreadsAdmin(AppUser user, String acc, String note) {
+        boolean enabled = threadsPublishService.isEnabled(acc);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback(enabled ? "⏹ Выключить" : "▶️ Включить", (enabled ? "admin:threads:off:" : "admin:threads:on:") + acc)));
+        rows.add(List.of(keyboardFactory.callback("✅ Опубликованные", "admin:threads:list:" + acc + ":pub:0"),
+                keyboardFactory.callback("🗓 Все в плане", "admin:threads:list:" + acc + ":next:0")));
+        rows.add(List.of(keyboardFactory.callback("🚫 Снять ближайший пост", "admin:threads:skip:" + acc),
+                keyboardFactory.callback("🔄 Обновить", "admin:threads:a:" + acc)));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(),
-                threadsPublishService.statusText()
-                        + "\n\n<b>Ближайшие посты (время UTC+7):</b>\n" + threadsPublishService.upcomingText(4)
+                threadsPublishService.statusText(acc)
+                        + "\n\n<b>Ближайшие посты (время UTC+7):</b>\n" + threadsPublishService.upcomingText(acc, 4)
                         + (note == null ? "" : "\n\n" + escape(note)),
                 keyboardFactory.rowsLayout(rows));
     }
@@ -34942,8 +34970,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final int THREADS_LIST_PAGE = 10;
 
     /** Список постов Threads кнопками: pub=true опубликованные (свежие сверху), false - ещё не вышедшие. По 10 на страницу. */
-    private void sendThreadsPostList(AppUser user, boolean pub, int page) {
-        List<ru.gamebot.platform.service.ThreadsPublishService.Plan> all = threadsPublishService.listPlans(pub);
+    private void sendThreadsPostList(AppUser user, String acc, boolean pub, int page) {
+        List<ru.gamebot.platform.service.ThreadsPublishService.Plan> all = threadsPublishService.listPlans(acc, pub);
         int pages = Math.max(1, (all.size() + THREADS_LIST_PAGE - 1) / THREADS_LIST_PAGE);
         int p = Math.max(0, Math.min(page, pages - 1));
         String kind = pub ? "pub" : "next";
@@ -34953,14 +34981,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : all.subList(p * THREADS_LIST_PAGE, Math.min(all.size(), (p + 1) * THREADS_LIST_PAGE))) {
             String t = pl.text().replace('\n', ' ');
             String label = pl.at().plusHours(7).format(f) + " · " + (t.length() > 28 ? t.substring(0, 28) + "…" : t);
-            rows.add(List.of(keyboardFactory.callback(label, "admin:threads:post:" + kind + ":" + p + ":" + pl.key())));
+            rows.add(List.of(keyboardFactory.callback(label, "admin:threads:post:" + acc + ":" + kind + ":" + p + ":" + pl.key())));
         }
         List<InlineKeyboardButton> nav = new ArrayList<>();
-        if (p > 0) nav.add(keyboardFactory.callback("◀️", "admin:threads:list:" + kind + ":" + (p - 1)));
-        if (p < pages - 1) nav.add(keyboardFactory.callback("▶️", "admin:threads:list:" + kind + ":" + (p + 1)));
+        if (p > 0) nav.add(keyboardFactory.callback("◀️", "admin:threads:list:" + acc + ":" + kind + ":" + (p - 1)));
+        if (p < pages - 1) nav.add(keyboardFactory.callback("▶️", "admin:threads:list:" + acc + ":" + kind + ":" + (p + 1)));
         if (!nav.isEmpty()) rows.add(nav);
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads"), keyboardFactory.callback("🏠 Меню", "menu:main")));
-        String head = pub ? "✅ <b>Опубликованные в Threads</b>" : "🗓 <b>Посты в плане</b> (ещё не вышли)";
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads:a:" + acc), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        String head = (pub ? "✅ <b>Опубликованные</b>" : "🗓 <b>Посты в плане</b> (ещё не вышли)") + "\n" + escape(threadsPublishService.title(acc));
         String body = all.isEmpty()
                 ? (pub ? "Пока ничего не опубликовано." : "План закончился.")
                 : "Всего: " + all.size() + (pages > 1 ? ", страница " + (p + 1) + " из " + pages : "")
@@ -34969,11 +34997,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Карточка одного поста Threads: полный текст, ответ-ссылка, статус. Назад - в тот же список и страницу. */
-    private void sendThreadsPostCard(AppUser user, String kind, int page, String key) {
-        String card = threadsPublishService.postCard(key);
+    private void sendThreadsPostCard(AppUser user, String acc, String kind, int page, String key) {
+        String card = threadsPublishService.postCard(acc, key);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads:list:" + kind + ":" + page),
-                keyboardFactory.callback("🧵 Threads", "admin:threads")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:threads:list:" + acc + ":" + kind + ":" + page),
+                keyboardFactory.callback("🧵 Threads", "admin:threads:a:" + acc)));
         sendText(user.getTelegramId(), card == null ? "Поста " + escape(key) + " нет в текущем плане." : card,
                 keyboardFactory.rowsLayout(rows));
     }
