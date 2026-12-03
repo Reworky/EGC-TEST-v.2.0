@@ -122,16 +122,8 @@ public class SponsoredQuestsService {
             List<Quest> left = notDone(latest, inside);
             cats.add(new CategoryView(c.key(), c.label(), c.title(), inside.size(), bankRub(user, left), hasPremium(left), inside.size() - left.size()));
         }
-        List<PickView> picks = new ArrayList<>();
-        if (user != null) {
-            try {
-                for (EksiPicksService.Pick p : eksiPicksService.forUser(user)) {
-                    picks.add(new PickView(p.key(), p.title(), p.description(), p.buttonLabel(), p.url(), p.adLabel()));
-                }
-            } catch (Exception e) {
-                // рекомендации не критичны для экрана разделов
-            }
-        }
+        // «Экси рекомендует» убран 03.12.2026 (владелец): поле оставлено пустым для старых версий мини-аппа
+        List<PickView> picks = List.of();
         return new Overview(bankRub(user, notDone(latest, active)), cats, picks);
     }
 }

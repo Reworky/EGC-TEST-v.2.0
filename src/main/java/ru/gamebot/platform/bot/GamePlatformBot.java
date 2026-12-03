@@ -1358,7 +1358,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "squads" -> sendSquadMenu(user);
                 case "referrals" -> sendReferrals(user);
                 case "goal" -> sendClubGoalScreen(user);
-                case "picks" -> sendEksiPicks(user, null);
+                case "picks" -> sendSponsoredCategories(user);   // «Экси рекомендует» убран 03.12.2026 (владелец): старые ссылки ведут в спонсорские квесты
                 case "fortune" -> sendFortuneCategory(user);
                 case "pass" -> sendEgcPassScreen(user);
                 case "rating" -> sendRatingMenu(user);
@@ -1761,9 +1761,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
-        if ("quests:section:picks".equals(data)) fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_PICKS);
+        // «Экси рекомендует» убран 03.12.2026 (владелец): кнопки в старых сообщениях открывают спонсорские квесты
         if ("quests:section:picks".equals(data) || data.startsWith("quests:picks:")) {
-            sendEksiPicks(user, data.startsWith("quests:picks:") ? data.substring("quests:picks:".length()) : null);
+            sendSponsoredCategories(user);
             answerSilently(callbackQuery.getId());
             return;
         }
@@ -9899,10 +9899,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? " · ⚡️ " + fresh : ""), "quests:sponsored:cat:" + c[0]));
         }
         rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
-        // «Экси рекомендует»: партнёрские рекомендации без EXC; кнопка только если есть что показать этому игроку
-        if (!eksiPicksService.forUser(user).isEmpty()) {
-            rows.add(keyboardFactory.callback("🤝 Экси рекомендует", "quests:section:picks"));
-        }
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
         // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
         String prize = sum > 0

@@ -52,15 +52,6 @@ function weeklyLimitText(q, d) {
   return `⚠️ EXC ×½: за 7 дней выполнено ${already}, полная награда — за первые ${limit}.`;
 }
 
-function openUrl(url) {
-  const tg = window.Telegram?.WebApp;
-  if (tg) {
-    url.includes('t.me/') ? tg.openTelegramLink(url) : tg.openLink(url);
-  } else {
-    window.open(url, '_blank', 'noopener');
-  }
-}
-
 // Блоки текста через пустую строку (как splitQuestBlocks в боте): если текст начинается с номера шага (1️⃣), блок начинается только с номера.
 function splitQuestBlocks(text) {
   if (!text || !text.trim()) return [];
@@ -1020,29 +1011,9 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                   </>
                 );
               })()}
-              {sponsorOverview.picks?.length > 0 && (
-                <div className="category-section" style={{ marginTop: 10 }}>
-                  <button className="sponsor-cat-btn" onClick={() => setSponsorCategory('picks')}>🤝 Экси рекомендует</button>
-                </div>
-              )}
             </>
           )}
-          {sponsorCategory === 'picks' && sponsorOverview && (
-            <div className="category-section">
-              <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
-              <div className="sponsor-title">🤝 Экси рекомендует</div>
-              <div className="sponsor-prize-note" style={{ marginBottom: 10 }}>Не квесты: EXC не начисляются.</div>
-              {sponsorOverview.picks.map(p => (
-                <div key={p.key} className="quest-card" style={{ cursor: 'default' }}>
-                  <div className="quest-title">🎮 {p.title}</div>
-                  <p className="quest-desc" style={{ whiteSpace: 'pre-line' }}>{p.description}</p>
-                  {p.adLabel && <ExpandableQuote title="Реклама"><i>{p.adLabel}</i></ExpandableQuote>}
-                  <button className="quest-btn" onClick={() => openUrl(p.url)}>{p.buttonLabel}</button>
-                </div>
-              ))}
-            </div>
-          )}
-          {sponsorCategory && sponsorCategory !== 'picks' && sponsorOverview && (() => {
+          {sponsorCategory && sponsorOverview && (() => {
             const cat = sponsorOverview.categories.find(c => c.key === sponsorCategory);
             const list = sponsoredQuests.filter(q => q.sponsorCategory === sponsorCategory);
             return (
