@@ -23983,6 +23983,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         List<InlineKeyboardButton> pair = new ArrayList<>();
         for (ru.gamebot.platform.service.AnalyticsService.Tab t : ru.gamebot.platform.service.AnalyticsService.Tab.values()) {
+            // 03.12.2026 (владелец): «Партнёрский квест» и «Воронка новичка» показываются внутри «Спонсорских квестов», отдельных кнопок нет
+            if (t == ru.gamebot.platform.service.AnalyticsService.Tab.PARTNER || t == ru.gamebot.platform.service.AnalyticsService.Tab.NEWBIE) continue;
             pair.add(keyboardFactory.callback(t.label(), "admin:an:tab:" + t.name()));
             if (pair.size() == 2) {
                 rows.add(new ArrayList<>(pair));
@@ -24027,8 +24029,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean compare = "1".equals(session.getData().get("an_cmp"));
         String retSeg = session.getData().getOrDefault("an_seg", "src");
         // 22.11.2026: длинная вкладка уходит несколькими сообщениями, клавиатура - под последним (раньше текст резался по 3890 знакам прямо внутри тега, Telegram отвергал сообщение)
-        List<String> textParts = analyticsService.formatParts(tab == ru.gamebot.platform.service.AnalyticsService.Tab.RETENTION
-                ? analyticsService.computeRetention(retSeg) : analyticsService.compute(tab, period), compare);
+        List<String> textParts = new ArrayList<>(analyticsService.formatParts(tab == ru.gamebot.platform.service.AnalyticsService.Tab.RETENTION
+                ? analyticsService.computeRetention(retSeg) : analyticsService.compute(tab, period), compare));
+        if (tab == ru.gamebot.platform.service.AnalyticsService.Tab.SPONSOR_QUESTS) {
+            // одна кнопка на всё про спонсорские квесты: следом партнёрский квест банка и воронка новичка за тот же период
+            textParts.addAll(analyticsService.formatParts(analyticsService.compute(ru.gamebot.platform.service.AnalyticsService.Tab.PARTNER, period), compare));
+            textParts.addAll(analyticsService.formatParts(analyticsService.compute(ru.gamebot.platform.service.AnalyticsService.Tab.NEWBIE, period), compare));
+        }
         String text = textParts.get(textParts.size() - 1);
         for (int i = 0; i < textParts.size() - 1; i++) {
             sendText(user.getTelegramId(), textParts.get(i), null);
