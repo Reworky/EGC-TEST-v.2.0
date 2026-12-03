@@ -318,9 +318,11 @@ public class QuestController {
         quests.sort(java.util.Comparator.comparing(ru.gamebot.platform.service.SponsoredQuestsService::isFresh, java.util.Comparator.reverseOrder()));   // новые сверху, как в боте (02.12.2026)
         Map<Long, String> statusByQuestId = new java.util.HashMap<>();
         if (currentUser != null) {
+            // последние заявки по всем квестам одним запросом (03.12.2026)
+            Map<Long, QuestSubmission> latest = questService.getLatestSubmissions(currentUser, quests);
             for (var q : quests) {
                 // Отменённая и просроченная заявка = «не брал» (как sponsoredQuestTag в боте)
-                java.util.Optional.ofNullable(questService.getLatestSubmission(currentUser, q))
+                java.util.Optional.ofNullable(latest.get(q.getId()))
                         .filter(s -> s.getStatus() != ru.gamebot.platform.domain.enums.SubmissionStatus.CANCELLED)
                         .filter(s -> !(s.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.DRAFT && questService.isExpired(s)))
                         .ifPresent(s -> statusByQuestId.put(q.getId(), s.getStatus().name()));

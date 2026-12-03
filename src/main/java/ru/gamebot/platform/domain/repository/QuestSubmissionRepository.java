@@ -31,6 +31,9 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @EntityGraph(attributePaths = {"user", "quest"})
     Optional<QuestSubmission> findTopByUserAndQuestOrderByCreatedAtDesc(AppUser user, Quest quest);
 
+    /** Все заявки игрока по списку квестов, новые первыми: последняя заявка по каждому квесту одним запросом (спонсорские квесты, 03.12.2026). */
+    java.util.List<QuestSubmission> findByUserAndQuestInOrderByCreatedAtDesc(AppUser user, java.util.Collection<Quest> quests);
+
     @EntityGraph(attributePaths = {"user", "quest"})
     List<QuestSubmission> findAllByQuestAndStatusOrderByUpdatedAtAsc(Quest quest, SubmissionStatus status);
 

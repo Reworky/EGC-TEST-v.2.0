@@ -426,6 +426,16 @@ public class QuestService {
         return questSubmissionRepository.findTopByUserAndQuestOrderByCreatedAtDesc(user, quest).orElse(null);
     }
 
+    /** Последняя заявка игрока по каждому квесту из списка - одним запросом вместо запроса на каждый квест. Ключ - id квеста; квестов без заявок в карте нет. */
+    public java.util.Map<Long, QuestSubmission> getLatestSubmissions(AppUser user, java.util.Collection<Quest> quests) {
+        java.util.Map<Long, QuestSubmission> latest = new java.util.HashMap<>();
+        if (user == null || quests == null || quests.isEmpty()) return latest;
+        for (QuestSubmission s : questSubmissionRepository.findByUserAndQuestInOrderByCreatedAtDesc(user, quests)) {
+            latest.putIfAbsent(s.getQuest().getId(), s);
+        }
+        return latest;
+    }
+
     public boolean isSameQuestCooldownActive(AppUser user, Quest quest) {
         Optional<LocalDateTime> lastApproved = questSubmissionRepository
                 .findLastApprovedDateByUserAndQuest(user, quest);

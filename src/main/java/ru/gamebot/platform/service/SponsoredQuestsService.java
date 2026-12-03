@@ -58,10 +58,15 @@ public class SponsoredQuestsService {
 
     /** Квесты, которые игрок ещё не выполнил (последняя заявка не одобрена). */
     public List<Quest> notDone(AppUser user, List<Quest> quests) {
+        return notDone(questService.getLatestSubmissions(user, quests), quests);
+    }
+
+    /** То же по уже загруженным последним заявкам (getLatestSubmissions): экран разделов считает их один раз на все разделы. */
+    private static List<Quest> notDone(java.util.Map<Long, QuestSubmission> latest, List<Quest> quests) {
         List<Quest> out = new ArrayList<>();
         for (Quest q : quests) {
-            QuestSubmission latest = user == null ? null : questService.getLatestSubmission(user, q);
-            if (latest != null && latest.getStatus() == SubmissionStatus.APPROVED) continue;
+            QuestSubmission s = latest.get(q.getId());
+            if (s != null && s.getStatus() == SubmissionStatus.APPROVED) continue;
             out.add(q);
         }
         return out;
@@ -110,10 +115,11 @@ public class SponsoredQuestsService {
 
     public Overview overview(AppUser user) {
         List<Quest> active = activeQuests();
+        java.util.Map<Long, QuestSubmission> latest = questService.getLatestSubmissions(user, active);
         List<CategoryView> cats = new ArrayList<>();
         for (Category c : CATEGORIES) {
             List<Quest> inside = active.stream().filter(q -> c.key().equals(categoryOf(q))).toList();
-            List<Quest> left = notDone(user, inside);
+            List<Quest> left = notDone(latest, inside);
             cats.add(new CategoryView(c.key(), c.label(), c.title(), inside.size(), bankRub(user, left), hasPremium(left), inside.size() - left.size()));
         }
         List<PickView> picks = new ArrayList<>();
@@ -126,6 +132,6 @@ public class SponsoredQuestsService {
                 // рекомендации не критичны для экрана разделов
             }
         }
-        return new Overview(bankRub(user, notDone(user, active)), cats, picks);
+        return new Overview(bankRub(user, notDone(latest, active)), cats, picks);
     }
 }

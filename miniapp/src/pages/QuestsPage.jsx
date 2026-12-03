@@ -127,7 +127,7 @@ function SponsorDescription({ text, mission, instruction, requirements }) {
 
 // Баннеры UGC-квестов по площадке (quest.platform): youtube есть, tiktok и instagram появятся с одобрением картинок (onError прячет отсутствующий файл)
 const UGC_BANNERS = { youtube: '/ugc/youtube.jpg', tiktok: '/ugc/tiktok.jpg', instagram: '/ugc/instagram.jpg' };
-const PARTNER_BANNERS = { otp: '/sponsored/otp.jpg', vtb: '/sponsored/vtb.jpg', alfa: '/sponsored/alfa.jpg', fora: '/sponsored/fora.jpg', psb: '/sponsored/psb.jpg', ubrr: '/sponsored/ubrr.jpg', sovcom: '/sponsored/sovcom.jpg', otpcredit: '/sponsored/otpcredit.jpg', tbankcredit: '/sponsored/tbankcredit.jpg', vtbcredit: '/sponsored/vtbcredit.jpg', tblack: '/sponsored/tblack.jpg', tmobile: '/sponsored/tmobile.jpg' };
+const PARTNER_BANNERS = { otp: '/sponsored/otp.webp', vtb: '/sponsored/vtb.webp', alfa: '/sponsored/alfa.webp', fora: '/sponsored/fora.webp', psb: '/sponsored/psb.webp', ubrr: '/sponsored/ubrr.webp', sovcom: '/sponsored/sovcom.webp', otpcredit: '/sponsored/otpcredit.webp', tbankcredit: '/sponsored/tbankcredit.webp', vtbcredit: '/sponsored/vtbcredit.webp', tblack: '/sponsored/tblack.webp', tmobile: '/sponsored/tmobile.webp' };
 
 // Квесты банков, где награда клуба - скин: у них своя шапка карточки с картинкой самого скина.
 // price - сумма «выбери любой другой скин до N ₽» (QuestSkinService.SKINS), условия - из PartnerMissions: менять вместе с ними.
@@ -977,7 +977,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           {!sponsorCategory && sponsorOverview && (
             <>
               <div className="q3-sum">
-                <img src="/sponsored/quests.jpg" alt="" />
+                <img src="/sponsored/quests.webp" alt="" />
                 {sponsorOverview.prizeRub > 0 && (
                   <div className="q3-sum-text">
                     🎁 Выполни все квесты и забери награды на сумму до {sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽: деньги в рублях и скины CS2 в Steam.
@@ -988,7 +988,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="q3-cats">
                 {sponsorOverview.categories.filter(c => c.count > 0).map(c => (
                   <button key={c.key} type="button" className="q3-cat" onClick={() => setSponsorCategory(c.key)}>
-                    <img src={`/sponsored/${c.key}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                    <img src={`/sponsored/${c.key}.webp`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                     <span className="q3-cat-title">{c.title}</span>
                     {/* done приходит с 03.12.2026: у старого сервера показываем общее число квестов */}
                     <small className={`q3-cat-left${c.done != null && c.done >= c.count ? ' all' : ''}`}>
