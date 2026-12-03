@@ -195,6 +195,28 @@ public class PostbackController {
      * или нажал на оффер (e=click). Витрина пересылает это сюда через свою функцию (токен лежит у неё в настройках, у посетителя его нет). В воронку новичка пишется один шаг на игрока;
      * ничего не начисляется и игроку не отправляется. Неизвестные заявки и значения игнорируются.
      */
+    /** Уведомление админам о постбеке игрового партнёра (03.12.2026): афиша игр пересылает сюда каждый постбек с верным ключом сети
+     *  (ожидает / подтверждено / отклонено). Ничего не начисляет: награду по-прежнему выдаёт /landing-offer. */
+    @GetMapping("/landing-notify")
+    public ResponseEntity<String> landingNotify(@RequestParam Map<String, String> params) {
+        if (!isValidToken(params.get("token"), landingToken)) {
+            log.warn("[LandingNotify] rejected: bad token");
+            return ResponseEntity.status(403).body("forbidden");
+        }
+        try {
+            Map<String, String> fields = new java.util.HashMap<>();
+            for (String k : new String[]{"status", "tg", "program", "action", "payout", "id", "reward"}) {
+                String v = params.get(k);
+                if (v != null) fields.put(k, cutTo(v, 200));
+            }
+            eventPublisher.publishEvent(new ru.gamebot.platform.event.LandingPostbackEvent(this, fields));
+            return ResponseEntity.ok("ok");
+        } catch (Exception e) {
+            log.warn("[LandingNotify] failed: {}", e.getMessage());
+            return ResponseEntity.ok("error");
+        }
+    }
+
     @GetMapping("/landing-offer")
     public ResponseEntity<String> landingOffer(@RequestParam Map<String, String> params) {
         if (!isValidToken(params.get("token"), landingToken)) {

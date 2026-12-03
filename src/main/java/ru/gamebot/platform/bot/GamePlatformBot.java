@@ -28716,6 +28716,44 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Постбек игрового партнёра с афиши игр (03.12.2026, просьба владельца): только админам - кто из игроков, какая игра, статус и выплата.
+     *  Ничего не начисляет: подтверждённые награды выдаёт /landing-offer, а итог приходит в поле reward. */
+    @org.springframework.context.event.EventListener
+    public void onLandingPostback(ru.gamebot.platform.event.LandingPostbackEvent event) {
+        try {
+            String status = String.valueOf(event.get("status")).toLowerCase();
+            String statusText = status.contains("approv") || status.contains("confirm") || status.contains("accept") ? "✅ подтверждено"
+                    : status.contains("declin") || status.contains("reject") || status.contains("cancel") ? "❌ отклонено"
+                    : status.contains("pend") || status.contains("creat") || status.contains("wait") || status.contains("hold") ? "⏳ ожидает проверки"
+                    : "статус «" + escape(String.valueOf(event.get("status"))) + "»";
+            StringBuilder sb = new StringBuilder("🔔 <b>Постбек игрового партнёра</b>: ").append(statusText).append("\n");
+            String tg = event.get("tg");
+            AppUser p = null;
+            if (tg != null && tg.matches("\\d{5,15}")) p = userService.findByTelegramId(Long.parseLong(tg)).orElse(null);
+            if (p != null) {
+                sb.append("👤 <a href=\"tg://user?id=").append(p.getTelegramId()).append("\">").append(escape(String.valueOf(p.getNickname()))).append("</a>")
+                        .append(p.getTelegramUsername() != null && !p.getTelegramUsername().isBlank() ? " (@" + escape(p.getTelegramUsername()) + ")" : "")
+                        .append(", ID ").append(p.getTelegramId()).append("\n");
+            } else {
+                sb.append("⚠️ Игрок не найден").append(tg == null ? " (метки нет)" : " (метка " + escape(tg) + ")").append("\n");
+            }
+            if (event.get("program") != null) sb.append("🎮 ").append(escape(event.get("program"))).append("\n");
+            if (event.get("action") != null) sb.append("🎯 Действие: ").append(escape(event.get("action"))).append("\n");
+            if (event.get("payout") != null) sb.append("💵 Выплата нам: ").append(escape(event.get("payout"))).append(" ₽\n");
+            if (event.get("id") != null) sb.append("🆔 ").append(escape(event.get("id"))).append("\n");
+            if (event.get("reward") != null) sb.append("\n").append(escape(event.get("reward")));
+            for (Long adminId : adminService.allAdminIds()) {
+                try {
+                    sendText(adminId, sb.toString().trim(), null);
+                } catch (Exception e) {
+                    log.warn("Landing postback notice failed for {}", adminId, e);
+                }
+            }
+        } catch (Exception e) {
+            log.error("[LandingNotify] Failed to notify admins", e);
+        }
+    }
+
     // ─── Предложения после наград (27.11.2026, тексты владельца): кому и когда слать, решает RewardOfferService ───
 
     /** Спонсорские квесты после первой игровой награды. false - слать нечего (нет доступных наград) или сообщение не ушло. */
