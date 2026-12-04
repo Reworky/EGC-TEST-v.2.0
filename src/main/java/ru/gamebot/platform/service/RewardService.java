@@ -494,6 +494,7 @@ public class RewardService {
             request.setStatus(RewardRequestStatus.PENDING);
         }
         RewardRequest savedRequest = rewardRequestRepository.save(request);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, savedRequest.getId()));
         if (Cs2CaseAutoIssueService.isAutoGroup(rewardItem.getPurchaseGroup())) {
             eventPublisher.publishEvent(new Cs2CaseAutoIssueService.Created(savedRequest.getId())); // автовыдача стартует после коммита
         }
@@ -842,6 +843,7 @@ public class RewardService {
             throw new IllegalArgumentException(alreadyHandledMessage(req.getStatus()));
         }
         req.setStatus(RewardRequestStatus.IN_PROGRESS);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         return rewardRequestRepository.save(req);
     }
 
@@ -852,6 +854,7 @@ public class RewardService {
             throw new IllegalArgumentException(alreadyHandledMessage(req.getStatus()));
         }
         req.setStatus(RewardRequestStatus.APPROVED);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         req.setPaidAt(java.time.LocalDateTime.now());
         if (WITHDRAWAL_CATEGORY.equals(req.getRewardItem().getCategory())) {
             long rubles = parseRubFromTitle(req.getRewardItem().getTitle(), req.getRewardItem().getPriceCoins());
@@ -902,6 +905,7 @@ public class RewardService {
             throw new IllegalArgumentException("Заявку можно отменить только в статусе «Ожидает».");
         }
         req.setStatus(RewardRequestStatus.CANCELLED);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         long price = actualPaidPrice(req);
         if (req.isFromSponsor()) {
             // Заявка со спонсорского баланса: токены возвращаются туда же, месячные счётчики вывода и трат не затрагиваются (их при создании не трогали)
@@ -953,6 +957,7 @@ public class RewardService {
             throw new IllegalArgumentException(alreadyHandledMessage(req.getStatus()));
         }
         req.setStatus(RewardRequestStatus.REJECTED);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         req.setAdminComment(comment);
         AppUser user = req.getUser();
         boolean isWithdrawal = "Вывод".equals(req.getRewardItem().getCategory());
@@ -1094,7 +1099,9 @@ public class RewardService {
         request.setFixedRubValue(rubles);
         request.setPaidPriceCoins(excAmount);
         applyBonusFields(request, bonus);
-        return rewardRequestRepository.save(request);
+        RewardRequest savedWithdrawal = rewardRequestRepository.save(request);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, savedWithdrawal.getId()));
+        return savedWithdrawal;
     }
 
     @Transactional
@@ -1194,7 +1201,9 @@ public class RewardService {
         request.setFixedRubValue(rubles);
         request.setPaidPriceCoins(excAmount);
         applyBonusFields(request, bonus);
-        return rewardRequestRepository.save(request);
+        RewardRequest savedWithdrawal = rewardRequestRepository.save(request);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, savedWithdrawal.getId()));
+        return savedWithdrawal;
     }
 
     private static void applyBonusFields(RewardRequest request, BonusCourseService.Applied bonus) {

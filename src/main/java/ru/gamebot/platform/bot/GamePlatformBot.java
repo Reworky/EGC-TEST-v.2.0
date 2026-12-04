@@ -234,6 +234,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.domain.repository.TournamentEntryRepository tournamentEntryRepository;
     private final ru.gamebot.platform.domain.repository.BotReviewRepository botReviewRepository;
     private final ru.gamebot.platform.domain.repository.BotTopicRepository botTopicRepository;
+    private final ru.gamebot.platform.domain.repository.WithdrawalWidgetRepository withdrawalWidgetRepository;
     private final ru.gamebot.platform.domain.repository.RewardRequestRepository rewardRequestRepository;
     private final ru.gamebot.platform.domain.repository.RegistrationNoticeRepository registrationNoticeRepository;
     private final ru.gamebot.platform.domain.repository.AutoApprovalNoticeRepository autoApprovalNoticeRepository;
@@ -669,6 +670,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (text != null && (text.equals("/postbacks") || text.startsWith("/postbacks ")) && isEffectiveAdmin(user)) {
             handlePostbackFeedCommand(user, session, text.trim());
+            return;
+        }
+        if (text != null && (text.equals("/wdwidget") || text.startsWith("/wdwidget ")) && isEffectiveAdmin(user)) {
+            handleWithdrawalWidgetCommand(user, text.trim());
             return;
         }
         if (text != null && (text.equals("/topics") || text.startsWith("/topics ")) && isEffectiveAdmin(user)) {
@@ -9359,6 +9364,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("forabonus", "ID [скин|вручную|повтор|отказ]", "Квест Фора-Банк (скин FAMAS | Rapid Eye Movement): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("excash", "ID [±сумма] [уведомить] [причина]", "Спонсорский баланс EXCASH: без суммы - показать игровой и спонсорский баланс игрока; +сумма - начислить EXCASH, -сумма - списать (ниже нуля нельзя); слово «уведомить» отправляет игроку сообщение о начислении"),
             new AdminCommand("postbacks", "[-100ID|test|off]", "Канал постбеков всех партнёрских сетей: подключить (переслать пост из канала или прислать ID), проверить, отключить. В личке остаются только постбеки, где нужно действие"),
+            new AdminCommand("wdwidget", "demo|on|off", "Живая карточка статуса вывода у игрока: demo - показать себе, on/off - включить/выключить для игроков"),
             new AdminCommand("topics","on|off|reset", "Разделы в личке с ботом (только где BOT_TOPICS_ALLOWED=true, пилот): включить, выключить, пересоздать свои разделы"),
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
@@ -15873,6 +15879,220 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendResourceBanner(user.getTelegramId(), "cs2_banner.jpg", text, keyboard);
     }
 
+
+
+    // ===== Живая карточка статуса вывода (HTML-виджет Telegram, Bot API 10.4), 04.12.2026 =====
+    // Включается /wdwidget on (app_settings wd.widget.enabled). Пока заявка открыта - карточка закреплена и обновляется на месте;
+    // на финальном статусе закреп снимается, старая карточка удаляется и финальная приходит вниз ленты (если удалить нельзя - обновляется на месте).
+
+    private static final String WD_WIDGET_KEY = "wd.widget.enabled";
+    private String withdrawalWidgetHtml;
+
+    private String withdrawalWidgetHtml() throws java.io.IOException {
+        if (withdrawalWidgetHtml == null) {
+            try (java.io.InputStream in = getClass().getResourceAsStream("/widgets/withdrawal_status.html")) {
+                if (in == null) throw new java.io.IOException("widgets/withdrawal_status.html not found");
+                withdrawalWidgetHtml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        }
+        return withdrawalWidgetHtml;
+    }
+
+    /** Вызов метода Bot API, которого нет в нашей библиотеке Telegram. Возвращает поле result или бросает исключение с ответом Telegram. */
+    private com.fasterxml.jackson.databind.JsonNode tgRaw(String method, Map<String, Object> body) throws Exception {
+        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create("https://api.telegram.org/bot" + appProperties.getBotToken() + "/" + method))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                .build();
+        java.net.http.HttpResponse<String> response = starsHttpClient.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+        com.fasterxml.jackson.databind.JsonNode json = objectMapper.readTree(response.body());
+        if (!json.path("ok").asBoolean(false)) {
+            throw new IllegalStateException(method + ": " + json.path("description").asText(response.body()));
+        }
+        return json.path("result");
+    }
+
+    private record WidgetState(int step, String title, String hint, String finalLabel, String word) {}
+
+    private WidgetState withdrawalWidgetState(RewardRequest r) {
+        String back = r.isFromSponsor() ? "рубли вернулись на баланс" : "EXC вернулись на баланс";
+        return switch (r.getStatus()) {
+            case PENDING -> new WidgetState(0, "Принята", "менеджер уже видит заявку", null, "Принята");
+            case IN_PROGRESS -> new WidgetState(1, "Проверяем", "менеджер проверяет заявку", null, "Проверка");
+            case APPROVED -> new WidgetState(2, "Выплачено", isStarsWithdrawal(r) ? "звёзды отправлены на твой аккаунт"
+                    : isCryptoWithdrawal(r) ? "отправлено на твой кошелёк" : "деньги отправлены", null, "Выплачено");
+            case REJECTED -> new WidgetState(3, "Заявка отклонена", back, "Отклонена", "Отклонена");
+            case CANCELLED -> new WidgetState(3, "Заявка отменена", back, "Отменена", "Отменена");
+        };
+    }
+
+    private String withdrawalWidgetData(String number, String amountLine, WidgetState st) throws Exception {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("n", number);
+        d.put("a", amountLine);
+        d.put("s", st.step());
+        d.put("t", st.title());
+        d.put("h", st.hint());
+        if (st.finalLabel() != null) d.put("f", st.finalLabel());
+        return objectMapper.writeValueAsString(d);
+    }
+
+    private static Map<String, Object> withdrawalWidgetKeyboard() {
+        return Map.of("inline_keyboard", List.of(List.of(
+                Map.of("text", "📋 Мои заявки на вывод", "callback_data", "menu:my-withdrawals"))));
+    }
+
+    /** Отправляет карточку; возвращает id сообщения. */
+    private Integer sendWithdrawalWidget(Long chatId, String chatData, String caption, boolean silent) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("chat_id", chatId);
+        body.put("html", withdrawalWidgetHtml());
+        body.put("chat_data", chatData);
+        body.put("caption", caption);
+        body.put("disable_notification", silent);
+        body.put("reply_markup", withdrawalWidgetKeyboard());
+        return tgRaw("sendWidget", body).path("message_id").asInt();
+    }
+
+    private void editWithdrawalWidget(Long chatId, Integer messageId, String chatData, String caption) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("chat_id", chatId);
+        body.put("message_id", messageId);
+        body.put("chat_data", chatData);
+        try {
+            tgRaw("editMessageWidgetData", body);
+        } catch (IllegalStateException e) {
+            if (!String.valueOf(e.getMessage()).contains("not modified")) throw e;
+        }
+        Map<String, Object> cap = new LinkedHashMap<>();
+        cap.put("chat_id", chatId);
+        cap.put("message_id", messageId);
+        cap.put("caption", caption);
+        cap.put("reply_markup", withdrawalWidgetKeyboard());
+        try {
+            tgRaw("editMessageCaption", cap);
+        } catch (IllegalStateException e) {
+            if (!String.valueOf(e.getMessage()).contains("not modified")) throw e;
+        }
+    }
+
+    private void pinQuietly(Long chatId, Integer messageId, boolean pin) {
+        try {
+            if (pin) {
+                org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage p =
+                        new org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage();
+                p.setChatId(chatId.toString());
+                p.setMessageId(messageId);
+                p.setDisableNotification(true);
+                execute(p);
+            } else {
+                org.telegram.telegrambots.meta.api.methods.pinnedmessages.UnpinChatMessage u =
+                        new org.telegram.telegrambots.meta.api.methods.pinnedmessages.UnpinChatMessage();
+                u.setChatId(chatId.toString());
+                u.setMessageId(messageId);
+                execute(u);
+            }
+        } catch (Exception e) {
+            log.warn("Widget {} failed for message {} in {}: {}", pin ? "pin" : "unpin", messageId, chatId, e.getMessage());
+        }
+    }
+
+    @org.springframework.transaction.event.TransactionalEventListener(fallbackExecution = true)
+    public void onRewardRequestStatus(ru.gamebot.platform.event.RewardRequestStatusEvent event) {
+        try {
+            if (!"true".equalsIgnoreCase(String.valueOf(appSettingValue(WD_WIDGET_KEY)))) return;
+            RewardRequest r = rewardService.getRequest(event.getRequestId());
+            if (!"Вывод".equals(r.getRewardItem().getCategory()) && !isStarsWithdrawal(r)) return;
+            Long chatId = r.getUser().getTelegramId();
+            String number = "Заявка В-" + reqDisplayId(r);
+            String amountLine = "Вывод " + payoutAmountText(r) + " · " + (isStarsWithdrawal(r) ? "Stars" : isCryptoWithdrawal(r) ? "GRAM" : "СБП");
+            WidgetState st = withdrawalWidgetState(r);
+            String data = withdrawalWidgetData(number, amountLine, st);
+            String caption = number + " · " + st.word();
+            boolean open = r.getStatus() == RewardRequestStatus.PENDING || r.getStatus() == RewardRequestStatus.IN_PROGRESS;
+            ru.gamebot.platform.domain.model.WithdrawalWidget w = withdrawalWidgetRepository.findByRequestId(r.getId()).orElse(null);
+            if (w == null) {
+                if (!open) return; // заявка закрыта до включения карточек - новую не шлём
+                w = new ru.gamebot.platform.domain.model.WithdrawalWidget();
+                w.setRequestId(r.getId());
+                w.setChatId(chatId);
+                w.setMessageId(sendWithdrawalWidget(chatId, data, caption, true));
+                w.setCreatedAt(LocalDateTime.now());
+                pinQuietly(chatId, w.getMessageId(), true);
+            } else if (r.getStatus().name().equals(w.getShownStatus())) {
+                return;
+            } else if (open) {
+                editWithdrawalWidget(chatId, w.getMessageId(), data, caption);
+            } else {
+                pinQuietly(chatId, w.getMessageId(), false);
+                boolean deleted;
+                try {
+                    org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage del =
+                            new org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage(chatId.toString(), w.getMessageId());
+                    deleted = Boolean.TRUE.equals(execute(del));
+                } catch (Exception e) {
+                    deleted = false; // старше 48 часов: Telegram не даёт удалить - обновляем на месте
+                }
+                if (deleted) {
+                    w.setMessageId(sendWithdrawalWidget(chatId, data, caption, true));
+                } else {
+                    editWithdrawalWidget(chatId, w.getMessageId(), data, caption);
+                }
+            }
+            w.setShownStatus(r.getStatus().name());
+            w.setUpdatedAt(LocalDateTime.now());
+            withdrawalWidgetRepository.save(w);
+        } catch (Exception e) {
+            log.warn("Withdrawal widget update failed for request {}: {}", event.getRequestId(), e.getMessage());
+        }
+    }
+
+    /** /wdwidget demo|on|off. demo - карточка себе, сама проходит статусы «Принята → Проверка → Выплачено», затем вторая карточка «Отклонена». */
+    private void handleWithdrawalWidgetCommand(AppUser user, String text) {
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
+        Long chatId = user.getTelegramId();
+        switch (sub) {
+            case "on" -> {
+                saveAppSetting(WD_WIDGET_KEY, "true");
+                sendText(chatId, "Карточка статуса вывода включена для игроков: появится у новых заявок.", null);
+            }
+            case "off" -> {
+                saveAppSetting(WD_WIDGET_KEY, "false");
+                sendText(chatId, "Карточка статуса вывода выключена. Уже отправленные карточки останутся как есть.", null);
+            }
+            case "demo" -> {
+                Thread demo = new Thread(() -> {
+                    try {
+                        String n = "Заявка В-000";
+                        String a = "Вывод 500 ₽ · СБП";
+                        WidgetState[] steps = {
+                                new WidgetState(0, "Принята", "менеджер уже видит заявку", null, "Принята"),
+                                new WidgetState(1, "Проверяем", "менеджер проверяет заявку", null, "Проверка"),
+                                new WidgetState(2, "Выплачено", "деньги отправлены", null, "Выплачено")};
+                        Integer msg = sendWithdrawalWidget(chatId, withdrawalWidgetData(n, a, steps[0]), n + " · " + steps[0].word(), false);
+                        pinQuietly(chatId, msg, true);
+                        for (int i = 1; i < steps.length; i++) {
+                            Thread.sleep(6000);
+                            if (i == steps.length - 1) pinQuietly(chatId, msg, false);
+                            editWithdrawalWidget(chatId, msg, withdrawalWidgetData(n, a, steps[i]), n + " · " + steps[i].word());
+                        }
+                        Thread.sleep(3000);
+                        WidgetState rej = new WidgetState(3, "Заявка отклонена", "EXC вернулись на баланс", "Отклонена", "Отклонена");
+                        sendWithdrawalWidget(chatId, withdrawalWidgetData("Заявка В-001", a, rej), "Заявка В-001 · Отклонена", true);
+                    } catch (Exception e) {
+                        log.warn("Widget demo failed", e);
+                        sendText(chatId, "Демо карточки не получилось: " + escape(String.valueOf(e.getMessage())), null);
+                    }
+                }, "wd-widget-demo");
+                demo.setDaemon(true);
+                demo.start();
+            }
+            default -> sendText(chatId, "Карточка статуса вывода: <b>" + ("true".equalsIgnoreCase(String.valueOf(appSettingValue(WD_WIDGET_KEY))) ? "включена" : "выключена")
+                    + "</b>\n\n/wdwidget demo - показать себе (статусы меняются каждые 6 секунд)\n/wdwidget on - включить для игроков\n/wdwidget off - выключить", null);
+        }
+    }
 
     // ===== Разделы (темы) в личке с ботом, пилот 03.12.2026 =====
     // Включаются командой /topics on только при BOT_TOPICS_ALLOWED=true (тестовый бот). На основном боте флаг не задан - ничего не меняется.

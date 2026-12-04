@@ -1,0 +1,29 @@
+<style>
+h3{margin:0;font-size:16px}
+.s{color:var(--tg-theme-hint-color);font-size:13px;margin:2px 0 10px}
+.b{display:flex;gap:4px}
+.b i{flex:1;height:4px;border-radius:2px;background:var(--tg-theme-secondary-bg-color)}
+.b i.on{background:var(--tg-theme-button-color)}
+.b.x i.on{background:var(--tg-theme-destructive-text-color)}
+.l{display:flex;font-size:11px;color:var(--tg-theme-hint-color);margin:4px 0 10px}
+.l span{flex:1}
+.l .on{color:var(--tg-theme-text-color);font-weight:600}
+.c{background:var(--tg-theme-secondary-bg-color);border-radius:10px;padding:8px 10px}
+.c b{display:block}
+.c small{color:var(--tg-theme-hint-color)}
+</style>
+<h3 id="n"></h3><div class="s" id="a"></div>
+<div class="b" id="b"><i></i><i></i><i></i></div>
+<div class="l" id="l"><span>Принята</span><span>Проверка</span><span id="f">Выплачено</span></div>
+<div class="c"><b id="t"></b><small id="h"></small></div>
+<script>
+var W=window.TelegramWidget;
+function $(i){return document.getElementById(i)}
+function r(){var d={};try{d=JSON.parse(W.chatData)||{}}catch(e){}
+var s=d.s||0,x=s==3,k=x?3:s+1;
+$('n').textContent=d.n||'';$('a').textContent=d.a||'';$('t').textContent=d.t||'';$('h').textContent=d.h||'';
+$('f').textContent=x?(d.f||'Отклонена'):'Выплачено';
+var b=$('b');b.className='b'+(x?' x':'');
+for(var i=0;i<3;i++){b.children[i].className=i<k?'on':'';$('l').children[i].className=i==(x?2:s)?'on':''}}
+if(W){W.onEvent('chatDataChanged',r);r();W.ready()}
+</script>
