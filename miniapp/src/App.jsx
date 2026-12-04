@@ -5,6 +5,7 @@ import InterstitialAd from './components/InterstitialAd';
 import { useTelegram } from './hooks/useTelegram';
 import BottomNav from './components/BottomNav';
 import EventBanner from './components/EventBanner';
+import UpdatesPopup from './components/UpdatesPopup';
 import RegistrationRequiredScreen from './components/RegistrationRequiredScreen';
 import { LottieProvider } from './components/LottieContext';
 import { ParticlesProvider } from './components/ParticlesContext';
@@ -167,6 +168,8 @@ export default function App() {
     <BrowserRouter>
       <ScrollToTop />
       <InterstitialAd />
+      {/* «Что нового»: показывается только при UPDATES_ENABLED = true в data/updates.js, один раз на обновление */}
+      <UpdatesPopup />
       <LottieProvider>
       <ParticlesProvider>
       <div className="app">
