@@ -58,6 +58,7 @@ public class QuestSeeder implements CommandLineRunner {
 
         // ДО блоков создания банковских квестов: переименование под награду-скин, иначе под новым названием создался бы дубль
         renameDebitSkinQuests();
+        mtsWindow60();
 
         // Удаляем конкретные устаревшие квесты
         for (String[] titleAndGame : new String[][]{
@@ -3582,7 +3583,7 @@ public class QuestSeeder implements CommandLineRunner {
             mtsQuest.setRewardCoins((int) mtsMoney.rewardExc());
             mtsQuest.setDescription("Что ты получаешь:\n" + skinLines("AWP | Atheris (Field-Tested)", 400)
                     + "✅ Кэшбэк банка до 30% в любимых категориях, до 10 000 ₽ в месяц\n✅ Бесплатный выпуск и обслуживание карты\n" + SKIN_PRIVACY);
-            mtsQuest.setInstruction(skinSteps("1️⃣ Оформи заявку на бесплатную карту онлайн", "За 90 дней с заявки купи пластиковой картой на сумму от 500 ₽", "Выбери награду: деньги или скин"));
+            mtsQuest.setInstruction(skinSteps("1️⃣ Оформи заявку на бесплатную карту онлайн", "За 60 дней с заявки купи пластиковой картой на сумму от 500 ₽", "Выбери награду: деньги или скин"));
             mtsQuest.setRequirements("ℹ️ Кому подходит\n18+, живёшь или зарегистрирован в РФ. Не участвуют Кабардино-Балкария, Крым, Северная Осетия, Дагестан, Карачаево-Черкесия, "
                     + "Ингушетия, Чечня и Байконур. Пополнение счёта и переводы покупкой не считаются. Уведомления банка бесплатны первый месяц, дальше 99 ₽ в месяц. "
                     + "Заявку подавай без VPN. Награду на выбор даёт клуб: деньги придут в EXCASH, они выводятся без лимитов. Steam и ссылка обмена нужны только для скина.");
@@ -3956,6 +3957,25 @@ public class QuestSeeder implements CommandLineRunner {
         applyOtpUnifiedCard();
         markSkinSwitch("otp");
         markSkinSwitch("psb");
+    }
+
+    /** 04.12.2026 (новость LeadGid: с 01.12.2026 у МТС Деньги на покупку 60 дней с заявки вместо 90): один раз правим уже созданную карточку квеста. */
+    private void mtsWindow60() {
+        String key = "quest.mts.window60.v1";
+        try {
+            if (appSettingRepository.findById(key).isPresent()) return;
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
+            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            if (q != null) {
+                if (q.getDescription() != null) q.setDescription(q.getDescription().replace("90 дней", "60 дней"));
+                if (q.getInstruction() != null) q.setInstruction(q.getInstruction().replace("90 дней", "60 дней"));
+                if (q.getRequirements() != null) q.setRequirements(q.getRequirements().replace("90 дней", "60 дней"));
+                questRepository.save(q);
+            }
+            saveSetting(key);
+        } catch (Exception e) {
+            log.warn("[QuestSeeder] MTS 60-day window update failed", e);
+        }
     }
 
     private void applyDebitSkinCard(String missionKey, String description, String instruction, String requirements) {
