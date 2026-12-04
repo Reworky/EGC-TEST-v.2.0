@@ -1720,13 +1720,15 @@ public class ChannelContentService {
             return Optional.empty();
         }
         long withQuest = appUserRepository.countReferredUsersWithAtLeastOneQuest();
-        StringBuilder sb = new StringBuilder("📈 <b>Рефералы в цифрах!</b>\n\n");
-        sb.append("За две недели по приглашениям пришло <b>").append(fresh).append("</b> ").append(plural((int) fresh, "игрок", "игрока", "игроков")).append(" 🔥\n");
-        sb.append("Всего в клубе по приглашениям <b>").append(num(total)).append("</b> ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "игрок", "игрока", "игроков"))
-          .append(", из них <b>").append(num(withQuest)).append("</b> уже выполнили хотя бы один квест.\n\n");
-        String link = botLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(fresh, "Сколько друзей позовёшь ты?", "Ставь 🤝, если ты среди приглашённых", "Ссылка для друзей в разделе «Рефералы», залетай"));
+        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, вместо вопроса - что получаешь за друга
+        StringBuilder sb = new StringBuilder("📈 <b>За две недели по приглашениям ").append(plural((int) fresh, "пришёл", "пришли", "пришли")).append(" ")
+                .append(fresh).append(" ").append(plural((int) fresh, "игрок", "игрока", "игроков")).append("!</b>\n\n");
+        sb.append("Всего в клубе по приглашениям ").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "игрок", "игрока", "игроков"))
+          .append(", из них ").append(num(withQuest)).append(" уже выполнили хотя бы один квест.\n\n");
+        sb.append("За каждого друга ты получаешь +300 EXC сразу, +2 500 EXC после его 3 квестов и 10% от его EXC, пока он играет.");
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n🤝 Ссылка для друзей в боте, раздел «🤝 Друзья» ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
+        }
         return Optional.of(saveDraft(REFERRAL_STATS, sb.toString(), null));
     }
 
