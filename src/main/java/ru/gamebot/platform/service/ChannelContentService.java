@@ -1313,13 +1313,16 @@ public class ChannelContentService {
         RewardService.WithdrawalPeriodStats st = rewardService.withdrawalStatsSince(now.minusDays(days));
         long players = rewardRequestRepository.countDistinctWithdrawalUsersSince(now.minusDays(days));
         String period = days == 14 ? "две недели" : "месяц";
-        StringBuilder sb = new StringBuilder("💸 <b>Пруф от Экси: выплаты за " + period + "!</b>\n\n");
-        sb.append("На текущий момент выплатили <b>").append(st.count()).append("</b> ").append(plural((int) st.count(), "заявку", "заявки", "заявок")).append(" на вывод, ")
-          .append("деньги получили <b>").append(players).append("</b> ").append(plural((int) players, "игрок", "игрока", "игроков")).append(" 🤩\n");
-        sb.append("Всего выведено <b>").append(num(st.totalExc())).append(" EXC</b>.\n");
-        if (st.totalRub() > 0) sb.append("Рублями <b>").append(num(st.totalRub())).append(" ₽</b>\n");
-        if (st.totalTonRub() > 0) sb.append("В GRAM (TON) на сумму около <b>").append(num(st.totalTonRub())).append(" ₽</b>\n");
-        if (st.totalStars() > 0) sb.append("Звёздами Telegram <b>").append(num(st.totalStars())).append(" ⭐</b>\n");
+        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: в первой строке сумма в рублях (рубли + GRAM в пересчёте), без общей суммы в EXC
+        long rubTotal = st.totalRub() + st.totalTonRub();
+        StringBuilder sb = new StringBuilder("💸 <b>За " + period + " игроки вывели ");
+        sb.append(rubTotal > 0 ? num(rubTotal) + " ₽" : num(st.totalExc()) + " EXC").append(": ")
+          .append(st.count()).append(" ").append(plural((int) st.count(), "выплата", "выплаты", "выплат")).append(", ")
+          .append(players).append(" ").append(plural((int) players, "человек", "человека", "человек")).append("!</b>\n\n");
+        if (st.totalRub() > 0) sb.append("Рублями: ").append(num(st.totalRub())).append(" ₽\n");
+        if (st.totalTonRub() > 0) sb.append("В GRAM (TON): около ").append(num(st.totalTonRub())).append(" ₽\n");
+        if (st.totalStars() > 0) sb.append("Звёздами Telegram: ").append(num(st.totalStars())).append(" ⭐\n");
+        sb.append("\n");
         List<Long> minutes = reqs.stream().filter(r -> r.getPaidAt() != null && r.getCreatedAt() != null)
                 .map(r -> Duration.between(r.getCreatedAt(), r.getPaidAt()).toMinutes()).sorted().toList();
         String receipts = "чеки публикуем в канале выплат";
@@ -1327,11 +1330,11 @@ public class ChannelContentService {
         if (minutes.size() >= 5) {
             long median = minutes.get(minutes.size() / 2);
             if (median <= 24 * 60) {
-                sb.append("От заявки до выплаты в среднем <b>").append(median < 60 ? "меньше часа" : "около " + Math.round(median / 60.0) + " ч").append("</b>, ").append(receipts).append("\n");
+                sb.append("От заявки до выплаты в среднем ").append(median < 60 ? "меньше часа" : "около " + Math.round(median / 60.0) + " ч").append(", ").append(receipts).append(".\n");
                 speedShown = true;
             }
         }
-        if (!speedShown) sb.append("Чеки публикуем в канале выплат\n");
+        if (!speedShown) sb.append("Чеки публикуем в канале выплат.\n");
         sb.append("\n💬 Вступить в чат к игрокам: <a href=\"").append(PLAYERS_CHAT_URL).append("\">наш чат</a>\n");
         String link = payoutsLink("Вывод можно оформить в нашем боте:").stripLeading();
         if (!link.isEmpty()) sb.append(link).append("\n");
