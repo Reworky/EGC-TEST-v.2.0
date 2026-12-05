@@ -1103,8 +1103,46 @@ public class AnalyticsService {
         funnelRow(t, "Подписались на канал", c.get("activated"), started, started);
         funnelRow(t, "Ввели код дня", c.get("code"), started, c.get("activated"));
         funnelRow(t, "Вернулись на др. день", c.get("d1"), c.get("d1_base"), null);
+        t.append("\n🫂 Жизнь в проекте\n");
+        funnelRow(t, "Были 2+ дня", c.get("days2"), started, null);
+        funnelRow(t, "Были 4+ дня", c.get("days4"), started, null);
+        funnelRow(t, "Открыли мини-апп", c.get("miniapp"), started, null);
+        funnelRow(t, "Заявка в магазине", c.get("shop_req"), started, null);
+        funnelRow(t, "Заказали донат", c.get("donate"), started, null);
+        funnelRow(t, "Заблокировали бота", c.get("blocked"), started, null);
         t.append("</pre>");
         extras.add(t.toString());
+
+        // Где остановились: последний записанный шаг каждого игрока когорты - самое точное место, где люди перестают двигаться
+        StringBuilder ls = new StringBuilder("<b>Где остановились</b>\n<i>Последний шаг каждого игрока когорты. «блок» - потом заблокировали бота, «2+дн» - всё же заходили 2 дня и больше.</i>\n<pre>");
+        ls.append(String.format(RU, "%-24s %5s %4s %5s %5s%n", "последний шаг", "игр.", "%", "блок", "2+дн"));
+        for (Object[] row : newbieFunnel.lastSteps(r.from(), r.to())) {
+            long n = ((Number) row[1]).longValue();
+            ls.append(String.format(RU, "%-24s %5d %3.0f%% %5d %5d%n",
+                    cut(row[0] == null ? "нет событий" : NewbieFunnelService.stepLabel(String.valueOf(row[0])), 24), n, pct(n, started),
+                    row[2] == null ? 0 : ((Number) row[2]).longValue(), row[3] == null ? 0 : ((Number) row[3]).longValue()));
+        }
+        ls.append("</pre>");
+        extras.add(ls.toString());
+
+        // Чем пользуются: первое открытие разделов главного меню (новички когорты и все игроки за период)
+        StringBuilder mu = new StringBuilder("<b>Что открывают в меню</b>\n<i>Сколько человек хоть раз открыли раздел: новички когорты и все игроки (впервые за период).</i>\n<pre>");
+        mu.append(String.format(RU, "%-20s %8s %6s%n", "раздел", "новички", "все"));
+        for (java.util.Map.Entry<String, long[]> e : newbieFunnel.menuUsage(r.from(), r.to()).entrySet()) {
+            mu.append(String.format(RU, "%-20s %8d %6d%n", cut(NewbieFunnelService.stepLabel(e.getKey()).replace("Меню: ", ""), 20), e.getValue()[0], e.getValue()[1]));
+        }
+        mu.append("</pre>");
+        java.time.LocalDateTime lifeSince = newbieFunnel.lifeStepsSince();
+        mu.append("<i>").append(lifeSince == null ? "Нажатия меню и блокировки бота ещё не записывались (пишутся после выкладки 06.12)."
+                : "Нажатия меню и блокировки бота пишутся с " + DateTimeFormatter.ofPattern("dd.MM HH:mm").format(lifeSince) + ": у пришедших раньше они пустые.").append("</i>");
+        extras.add(mu.toString());
+
+        // Живы ли сигналы снаружи: если нулей много дней при взятых банковских квестах - сломана цепочка, а не люди
+        Object[] hs = newbieFunnel.signalsHealth();
+        DateTimeFormatter hf = DateTimeFormatter.ofPattern("dd.MM HH:mm");
+        extras.add("<b>Проверка сигналов</b>\n"
+                + "Витрина (открыл / карточка / оффер): " + hs[0] + " за всё время" + (hs[1] == null ? ", ни одного" : ", последний " + hf.format((java.time.LocalDateTime) hs[1])) + "\n"
+                + "Постбек LeadGid: " + hs[2] + " за всё время" + (hs[3] == null ? ", ни одного" : ", последний " + hf.format((java.time.LocalDateTime) hs[3])));
 
         // Предложения и разделы проходят и старые игроки, поэтому считаются по времени события за выбранный период, а не по когорте
         StringBuilder o = new StringBuilder("<b>VPN, UGC и предложения после наград</b>\n<i>Игроки, впервые дошедшие до шага за период.</i>\n<pre>");
@@ -1130,6 +1168,8 @@ public class AnalyticsService {
                 new String[]{"partner_taken", "partner_ok", "vpn_open", "vpn_trial", "vpn_paid"}));
         extras.add(sourceTable("По источникам: UGC", r, new String[]{"разд", "взяли", "одобр"},
                 new String[]{"ugc_open", "ugc_taken", "ugc_ok"}));
+        extras.add(sourceTable("По источникам: жизнь в проекте", r, new String[]{"приш", "2+дн", "4+дн", "мини", "магаз", "блок"},
+                new String[]{"", "days2", "days4", "miniapp", "shop_req", "blocked"}));
         extras.add(sourceTable("По источникам: путь игр", r, new String[]{"игры", "выбор", "спис", "карт", "взяли", "вып"},
                 new String[]{"games", "picker", "game_list", "game_card", "game_taken", "game_ok"}));
         extras.add("<i>Как читать: «от пред.» - доля от шага, из которого человек должен был прийти; именно там, где она резко падает, и теряются люди. "

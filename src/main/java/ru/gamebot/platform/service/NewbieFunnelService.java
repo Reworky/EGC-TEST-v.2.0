@@ -40,7 +40,12 @@ public class NewbieFunnelService {
             BANK_TAKE_TAP = "bank_take_tap", LP_VIEW = "lp_view", LP_CARD = "lp_card", LP_CLICK = "lp_click",
             // 27.11.2026: предложения после наград (увидел / нажал) и открытие разделов VPN и UGC; считаются за период по времени события, не по когорте
             OFFER_SP_SHOWN = "offer_sp_shown", OFFER_SP_TAP = "offer_sp_tap", OFFER_VPN_SHOWN = "offer_vpn_shown", OFFER_VPN_TAP = "offer_vpn_tap",
-            OFFER_UGC_SHOWN = "offer_ugc_shown", OFFER_UGC_TAP = "offer_ugc_tap", VPN_OPEN = "vpn_open", UGC_SECTION = "ugc_section";
+            OFFER_UGC_SHOWN = "offer_ugc_shown", OFFER_UGC_TAP = "offer_ugc_tap", VPN_OPEN = "vpn_open", UGC_SECTION = "ugc_section",
+            // 06.12.2026 (владелец: «видеть полную картину»): игрок заблокировал бота (my_chat_member, статус kicked) и первое открытие раздела главного меню (шаг m_<раздел>)
+            BOT_BLOCKED = "bot_blocked";
+
+    /** Префикс шагов «открыл раздел главного меню» (m_wallet, m_shop ...). */
+    public static final String MENU_PREFIX = "m_";
 
     private static final int CACHE_LIMIT = 300_000;
 
@@ -212,6 +217,13 @@ public class NewbieFunnelService {
         m.put("ugc_sent", ugcSub(" AND s.status IN ('PENDING','APPROVED','REJECTED','NEEDS_INFO')"));
         m.put("ugc_ok", ugcSub(" AND s.status = 'APPROVED'"));
         m.put("activated", "u.registration_completed = TRUE");
+        // Жизнь в проекте (06.12.2026): мини-апп, дни активности, заявки в магазине и на донат, блокировка бота
+        m.put("blocked", ev(BOT_BLOCKED));
+        m.put("miniapp", "u.last_mini_app_open_at IS NOT NULL");
+        m.put("days2", "(SELECT COUNT(*) FROM user_activity_days a2 WHERE a2.user_id = u.id) >= 2");
+        m.put("days4", "(SELECT COUNT(*) FROM user_activity_days a4 WHERE a4.user_id = u.id) >= 4");
+        m.put("shop_req", "EXISTS(SELECT 1 FROM reward_requests rr WHERE rr.user_id = u.id)");
+        m.put("donate", "EXISTS(SELECT 1 FROM gem_purchase_requests gp WHERE gp.user_id = u.id)");
         m.put("code", "EXISTS(SELECT 1 FROM daily_code_claims c WHERE c.user_id = u.id)");
         // Возврат на следующий день: только для «созревших» (зарегистрированы не позже ?3); суточные границы - по времени сервера
         m.put("d1_base", "u.created_at <= ?3");
@@ -223,7 +235,8 @@ public class NewbieFunnelService {
     public static final List<String> SOURCE_KEYS = List.of("wdone", "choice", "cards", "games", "menu",
             "sp_section", "sp_debit", "bank_card", "take_tap", "take18", "bank_taken", "apply", "lp_view", "lp_card", "lp_click", "lg_lead", "lg_ok", "lg_rej", "bank_ok", "bank_paid",
             "picker", "game_list", "game_card", "game_taken", "game_ok",
-            "partner_taken", "partner_ok", "vpn_open", "vpn_trial", "vpn_paid", "ugc_open", "ugc_taken", "ugc_ok");
+            "partner_taken", "partner_ok", "vpn_open", "vpn_trial", "vpn_paid", "ugc_open", "ugc_taken", "ugc_ok",
+            "days2", "days4", "miniapp", "shop_req", "blocked");
 
     /** bySource: строки [источник, пришли, по одному числу на каждый ключ из sourceKeys]. */
     public record Report(LocalDateTime from, LocalDateTime to, boolean clamped, boolean hasEvents, LocalDateTime newStepsSince, LocalDateTime tapSince, LocalDateTime lpSince, Map<String, Long> counts, List<String> sourceKeys, List<Object[]> bySource) { }
@@ -292,6 +305,12 @@ public class NewbieFunnelService {
         }
     }
 
+    /** Разделы главного меню: [ключ шага без префикса, подпись]. Порядок - как в меню. */
+    public static final String[][] MENU_LABELS = {
+            {"sponsored", "Спонсорские квесты"}, {"vpn", "VPN"}, {"games", "Игровые квесты"}, {"ugc", "UGC"}, {"dtasks", "Задания дня"},
+            {"wallet", "Кошелёк"}, {"shop", "Магазин"}, {"friends", "Друзья"}, {"squad", "Отряд"}, {"profile", "Профиль"},
+            {"more", "Ещё"}, {"payouts", "Лента выплат"}, {"myquests", "Мои квесты"}, {"main", "Главное меню"}};
+
     private static final Map<String, String> STEP_LABELS = new LinkedHashMap<>();
     static {
         STEP_LABELS.put(W1, "Слайд 1");
@@ -330,6 +349,83 @@ public class NewbieFunnelService {
         STEP_LABELS.put(OFFER_UGC_TAP, "Нажал на предложение UGC");
         STEP_LABELS.put(VPN_OPEN, "Открыл VPN-бот из EGC");
         STEP_LABELS.put(UGC_SECTION, "Открыл раздел UGC");
+        STEP_LABELS.put(BOT_BLOCKED, "Заблокировал бота");
+        for (String[] mk : MENU_LABELS) STEP_LABELS.put(MENU_PREFIX + mk[0], "Меню: " + mk[1]);
+    }
+
+
+    /** Подпись шага для отчётов («Где остановились»). */
+    public static String stepLabel(String step) {
+        return step == null ? "-" : STEP_LABELS.getOrDefault(step, step);
+    }
+
+    /** Где остановились: последний шаг каждого игрока когорты (без нажатий меню и блокировки) -> [шаг (null - событий нет), игроков, из них заблокировали бота, из них были 2+ дня]. */
+    @SuppressWarnings("unchecked")
+    public List<Object[]> lastSteps(LocalDateTime from, LocalDateTime to) {
+        try {
+            return entityManager.createNativeQuery(
+                    "SELECT t.st, COUNT(*), "
+                            + "SUM(CASE WHEN EXISTS(SELECT 1 FROM funnel_events b WHERE b.telegram_id = t.tid AND b.step = '" + BOT_BLOCKED + "') THEN 1 ELSE 0 END), "
+                            + "SUM(CASE WHEN (SELECT COUNT(*) FROM user_activity_days a WHERE a.user_id = t.uid) >= 2 THEN 1 ELSE 0 END) "
+                            + "FROM (SELECT u.id AS uid, u.telegram_id AS tid, (SELECT e.step FROM funnel_events e WHERE e.telegram_id = u.telegram_id AND e.step <> '" + BOT_BLOCKED + "' "
+                            + "AND LEFT(e.step, 2) <> '" + MENU_PREFIX + "' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS st "
+                            + "FROM app_users u WHERE u.created_at >= ?1 AND u.created_at < ?2) t GROUP BY t.st ORDER BY COUNT(*) DESC LIMIT 15")
+                    .setParameter(1, from).setParameter(2, to).getResultList();
+        } catch (Exception e) {
+            log.warn("[NewbieFunnel] last steps query failed", e);
+            return List.of();
+        }
+    }
+
+    /** Разделы главного меню: шаг -> [новичков когорты, открывших раздел; всех игроков, впервые открывших его за период]. */
+    @SuppressWarnings("unchecked")
+    public Map<String, long[]> menuUsage(LocalDateTime from, LocalDateTime to) {
+        Map<String, long[]> out = new LinkedHashMap<>();
+        for (String[] mk : MENU_LABELS) out.put(MENU_PREFIX + mk[0], new long[2]);
+        try {
+            for (Object[] r : (List<Object[]>) entityManager.createNativeQuery(
+                    "SELECT e.step, COUNT(DISTINCT e.telegram_id) FROM funnel_events e JOIN app_users u ON u.telegram_id = e.telegram_id "
+                            + "WHERE u.created_at >= ?1 AND u.created_at < ?2 AND LEFT(e.step, 2) = '" + MENU_PREFIX + "' GROUP BY e.step")
+                    .setParameter(1, from).setParameter(2, to).getResultList()) {
+                long[] v = out.get(String.valueOf(r[0]));
+                if (v != null) v[0] = ((Number) r[1]).longValue();
+            }
+            for (Object[] r : (List<Object[]>) entityManager.createNativeQuery(
+                    "SELECT step, COUNT(DISTINCT telegram_id) FROM funnel_events WHERE created_at >= ?1 AND created_at < ?2 AND LEFT(step, 2) = '" + MENU_PREFIX + "' GROUP BY step")
+                    .setParameter(1, from).setParameter(2, to).getResultList()) {
+                long[] v = out.get(String.valueOf(r[0]));
+                if (v != null) v[1] = ((Number) r[1]).longValue();
+            }
+        } catch (Exception e) {
+            log.warn("[NewbieFunnel] menu usage query failed", e);
+        }
+        return out;
+    }
+
+    /** С какого момента пишутся шаги 06.12.2026 (меню, блокировка); null - ещё не писались. */
+    public LocalDateTime lifeStepsSince() {
+        try {
+            Object r = entityManager.createNativeQuery("SELECT MIN(created_at) FROM funnel_events WHERE step = '" + BOT_BLOCKED + "' OR LEFT(step, 2) = '" + MENU_PREFIX + "'").getSingleResult();
+            return r == null ? null : (r instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) r);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Живы ли внешние сигналы: [сигналов витрины всего, последний; постбеков LeadGid всего, последний]. Время - LocalDateTime или null. */
+    public Object[] signalsHealth() {
+        Object[] out = {0L, null, 0L, null};
+        try {
+            Object[] a = (Object[]) entityManager.createNativeQuery("SELECT COUNT(*), MAX(created_at) FROM funnel_events WHERE step IN ('" + LP_VIEW + "','" + LP_CARD + "','" + LP_CLICK + "')").getSingleResult();
+            out[0] = ((Number) a[0]).longValue();
+            out[1] = toTime(a[1]);
+            Object[] b = (Object[]) entityManager.createNativeQuery("SELECT COUNT(*), MAX(created_at) FROM leadgid_conversions").getSingleResult();
+            out[2] = ((Number) b[0]).longValue();
+            out[3] = toTime(b[1]);
+        } catch (Exception e) {
+            log.warn("[NewbieFunnel] signals health query failed", e);
+        }
+        return out;
     }
 
     /** Путь одного игрока (команда /journey): шаги воронки со временем, квесты и статусы заявок. Строки уже без HTML-экранирования - экранирует вызывающий. */

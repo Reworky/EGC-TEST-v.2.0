@@ -373,6 +373,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : update.hasMessage() && update.getMessage().getFrom() != null ? update.getMessage().getFrom().getId() : null;
             if (fromId != null) {
                 userService.touchBotActivity(fromId);
+                if (update.hasCallbackQuery()) trackMenuUse(fromId, update.getCallbackQuery().getData());
             }
             enterTopicContext(update);
             if (update.hasCallbackQuery()) {
@@ -38531,7 +38532,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Бота сделали админом канала/группы: сразу присылаем админам ID и заготовку команды — для закрытого канала ID иначе не узнать. */
+    /** Кнопки разделов главного меню -> ключ шага воронки «открыл раздел» (06.12.2026): видно, чем игроки пользуются. Пишется первое открытие на игрока. */
+    private static final Map<String, String> MENU_USE_KEYS = Map.ofEntries(
+            Map.entry("quests:section:sponsored", "sponsored"), Map.entry("menu:vpn", "vpn"), Map.entry("quests:section:gaming", "games"),
+            Map.entry("quests:section:ugc", "ugc"), Map.entry("menu:dtasks", "dtasks"), Map.entry("menu:balance", "wallet"),
+            Map.entry("menu:cat:shop", "shop"), Map.entry("menu:referrals", "friends"), Map.entry("menu:squads", "squad"),
+            Map.entry("menu:profile", "profile"), Map.entry("menu:cat:more", "more"), Map.entry("menu:payouts", "payouts"),
+            Map.entry("menu:myquests", "myquests"), Map.entry("menu:main", "main"));
+
+    private void trackMenuUse(Long telegramId, String data) {
+        if (telegramId == null || data == null) return;
+        String key = MENU_USE_KEYS.get(data);
+        if (key != null) newbieFunnel.log(telegramId, ru.gamebot.platform.service.NewbieFunnelService.MENU_PREFIX + key);
+    }
+
     private void handleBotChatMemberUpdate(org.telegram.telegrambots.meta.api.objects.ChatMemberUpdated update) {
+        // Личка с ботом (06.12.2026): игрок заблокировал бота - шаг воронки «Заблокировал бота», чтобы видеть, после чего уходят
+        if (update.getChat() != null && "private".equals(update.getChat().getType())) {
+            if (update.getNewChatMember() != null && "kicked".equalsIgnoreCase(update.getNewChatMember().getStatus()) && update.getFrom() != null) {
+                newbieFunnel.log(update.getFrom().getId(), ru.gamebot.platform.service.NewbieFunnelService.BOT_BLOCKED);
+            }
+            return;
+        }
         if (update.getChat() == null || update.getNewChatMember() == null || update.getOldChatMember() == null) return;
         String type = update.getChat().getType();
         if (!"channel".equals(type) && !"supergroup".equals(type) && !"group".equals(type)) return;
