@@ -7940,10 +7940,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Ежедневная сводка менеджерам по партнёрскому квесту (11:00 по Москве). */
+    /** Ежедневная сводка менеджерам по партнёрскому квесту (11:00 по Москве). 05.12.2026 (владелец): админам не отправляется, только модераторам-менеджерам. */
     @org.springframework.context.event.EventListener
     public void onPartnerQuestDigest(ru.gamebot.platform.event.PartnerQuestDigestEvent event) {
-        for (Long modId : adminService.allModeratorIds()) {
+        for (Long modId : adminService.strictModeratorIds()) {
             try {
                 sendPartnerDigest(modId, event.getDigest());
             } catch (Exception e) {
