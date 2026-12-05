@@ -1191,6 +1191,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (isSponsoredStartLink(message.getText())) {
                 finishRegistrationToSponsored(saved);
             } else {
+                if (isGamesStartLink(message.getText())) session.getData().put(GAMES_LINK_KEY, "1");
                 finishRegistration(saved);
             }
             return;
@@ -1729,7 +1730,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (data.startsWith("offer:")) {
             answerSilently(callbackQuery.getId());
-            if ("offer:sp".equals(data)) {
+            if (data.startsWith("offer:spq:")) {
+                // Одна карта после первой игровой награды: короткая карточка, «Назад» - в игры (раздел спонсорских игроку из игр не показываем)
+                fn(user, ru.gamebot.platform.service.NewbieFunnelService.OFFER_SP_TAP);
+                Long offerQid = parseLong(data.substring("offer:spq:".length()));
+                if (offerQid != null) sendQuestCard(user, offerQid, "quests:section:gaming", "⬅️ Назад", null);
+            } else if ("offer:sp".equals(data)) {
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.OFFER_SP_TAP);
                 sendSponsoredCategories(user);
             } else if ("offer:ugc".equals(data)) {
@@ -1844,6 +1850,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             if (cardQuestId != null) {
                 sendQuestCard(user, cardQuestId, currentQuestBackData(user), "⬅️ Назад", null);
+            }
+            return;
+        }
+        if (data.startsWith("quest:full:")) {
+            // «Подробные условия» на короткой карточке банка: прежняя полная карточка того же квеста, «Назад» - туда же, куда вела короткая
+            answerSilently(callbackQuery.getId());
+            Long fullId = parseLong(data.substring("quest:full:".length()));
+            if (fullId != null) {
+                session.getData().put(FULL_CARD_KEY, String.valueOf(fullId));
+                String fullBack = session.getData().get("quest_back_data");
+                sendQuestCard(user, fullId, fullBack == null ? "quests:section:sponsored" : fullBack, "⬅️ Назад", null);
             }
             return;
         }
@@ -5932,6 +5949,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Первый экран после приветственных слайдов (или сразу после регистрации, если слайды выключены): выбор игры или прежнее приветствие. */
     private void continueOnboarding(AppUser user) {
+        if (sessionService.get(user.getTelegramId()).getData().remove(GAMES_LINK_KEY) != null) {
+            sendStarterPicker(user, true);   // пришёл по игровой ссылке __g: сразу выбор игры
+            return;
+        }
         if (settingEnabled(ONBOARDING_V2_SETTING)) {
             sendOnboardingChoice(user, true);
             return;
@@ -9941,7 +9962,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Первый экран «Спонсорских квестов»: выбор раздела (15.11.2026). Пустые разделы тоже показываем: внутри сообщение «скоро». */
     /** Строка баланса EXCASH на экране «Спонсорские квесты» (20.11.2026, владелец): «💎 Твой баланс: N EXCASH (≈ R ₽)» и, если есть, «⏳ Ждёт подтверждения банка». Пусто при выключенном EXCASH. */
     private String sponsorBalanceMiniLine(AppUser user) {
-        if (!sponsorBalanceService.enabled()) return "";
+        // 06.12.2026 (владелец): строка баланса в разделе видна всегда, даже при 0 ₽
         long sp = Math.max(0, user.getSponsorCoins());
         long pending = 0;
         try {
@@ -10749,6 +10770,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "⏳ Кулдаун (" + cooldownExact + ")"
                 : statusText;
 
+        // Короткая карточка дебетовой карты (06.12.2026, текст одобрен владельцем): суть, три шага и кому подходит; полный текст - по «Подробные условия»
+        boolean fullCardRequested = String.valueOf(questId).equals(sessionService.get(user.getTelegramId()).getData().remove(FULL_CARD_KEY));
+        boolean shortBankCard = !fullCardRequested && shortBankCardText(quest) != null
+                && (latest == null || latestCancelled || latestExpired || latest.getStatus() == SubmissionStatus.REJECTED);
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         // Expired drafts are treated as "not active" — user should be able to retake
         boolean hasActiveSubmission = latest != null
@@ -10788,6 +10813,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (isMissionQuest(quest)) {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
                 buttons.add(keyboardFactory.callback("🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
+                if (shortBankCard) buttons.add(keyboardFactory.callback("📄 Подробные условия", "quest:full:" + questId));
             } else {
                 buttons.add(keyboardFactory.callback(cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
             }
@@ -10901,6 +10927,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!ugcRewardBlock.isEmpty()) body += "\n\n" + ugcRewardBlock;
         String cardText = isGameOfferQuest(quest)
                 ? gameOfferCardText(user, quest, notice, activeDeadline, statusLine)
+                : shortBankCard
+                ? (notice == null || notice.isBlank() ? "" : notice + "\n\n") + shortBankCardText(quest)
                 : isManualPartnerSponsored(quest)
                 ? partnerQuestCardText(quest, personalizedInstruction, notice, activeDeadline, statusLine)
                 : (notice == null ? "" : notice + "\n\n")
@@ -10957,6 +10985,62 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Карточка партнёрского спонсорского квеста (под баннером, подпись фото до 1024 символов): заголовок про выгоду, места, короткое описание, заголовки шагов
      *  (кратко и с акцентом на выгоду) и «Условия» в свёрнутой цитате. Шаги по одному - «миссия» после «Взять» (sendMissionStep). */
+    private static final String FULL_CARD_KEY = "quest_full_card";
+
+    /** Короткая карточка дебетовой карты партнёра (06.12.2026, текст одобрен владельцем). null - квест не подходит (не дебетовая миссия, нет ссылки на заявку или награды клуба):
+     *  тогда показывается прежняя полная карточка. Суммы, условие и «кому подходит» берутся из миссии (managerConditions: «Нужна новая … (кому). Условие.»). */
+    private String shortBankCardText(Quest quest) {
+        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+        if (pm == null || pm.applyLink() == null || pm.bonusItem() == null || pm.managerConditions() == null
+                || !"debit".equals(ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(quest))) return null;
+        String[] parts = bankCardParts(pm);
+        String who = parts[0], action = parts[1];
+        if (action.isEmpty()) return null;
+        String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
+        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append(": ");
+        if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
+        sb.append(escape(clubShort)).append(" от клуба</b>\n\n");
+        sb.append(placesLeftLine(quest));
+        sb.append("<b>Что сделать</b>\n");
+        sb.append("1. Оформи бесплатную карту по ссылке после «Взять».")
+                .append(who.toLowerCase(java.util.Locale.ROOT).contains("курьер") ? " Курьер привезёт её бесплатно." : "").append("\n");
+        sb.append("2. ").append(escape(action)).append("\n");
+        sb.append("3. ");
+        if (pm.bankRewardRub() > 0) {
+            sb.append("Банк сам переведёт ").append(fmtExc(pm.bankRewardRub())).append(" ₽")
+                    .append(pm.bankPayDays() > 0 ? " в течение " + pm.bankPayDays() + " дней" : " после 25-го числа следующего месяца").append(". ");
+        }
+        sb.append("После одобрения банком бот предложит забрать ").append(escape(pm.bonusItem())).append(".\n");
+        String whoClean = who.replaceAll(",?\\s*доставка курьером", "").trim();
+        if (!whoClean.isEmpty()) sb.append("\nПодходит: ").append(escape(whoClean)).append(".\n");
+        sb.append("\n🔒 Паспорт и коды из СМС нам не нужны: заявку принимает сам банк.");
+        return sb.toString();
+    }
+
+    /** Из managerConditions «Нужна новая … (кому подходит). Условие банка.» - {кому подходит, условие}; пустые строки, если формат другой. */
+    private static String[] bankCardParts(ru.gamebot.platform.service.PartnerMission pm) {
+        String cond = pm.managerConditions() == null ? "" : pm.managerConditions().trim();
+        int open = cond.indexOf('('), close = open < 0 ? -1 : cond.indexOf(')', open);
+        String who = open >= 0 && close > open ? cond.substring(open + 1, close).trim() : "";
+        int dot = cond.indexOf(". ", Math.max(close, 0));
+        return new String[]{who, dot > 0 ? cond.substring(dot + 2).trim() : ""};
+    }
+
+    /** Одна дебетовая карта для предложения после первой игровой награды: из коротких карточек, ещё не взятых игроком, с наибольшей суммой (банк + клуб). */
+    private Quest bestOfferBankQuest(AppUser user) {
+        Quest best = null;
+        long bestSum = 0;
+        for (Quest q : sponsoredQuestsInDisplayOrder()) {
+            if (shortBankCardText(q) == null) continue;
+            QuestSubmission latest = questService.getLatestSubmission(user, q);
+            if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
+                    && !questService.isExpired(latest)) continue;
+            long sum = ru.gamebot.platform.service.PartnerMissions.rubReward(ru.gamebot.platform.service.PartnerMissions.forQuest(q));
+            if (best == null || sum > bestSum) { best = q; bestSum = sum; }
+        }
+        return best;
+    }
+
     private String partnerQuestCardText(Quest quest, String instruction, String notice, String activeDeadline, String statusLine) {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
@@ -29738,6 +29822,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Спонсорские квесты после первой игровой награды. false - слать нечего (нет доступных наград) или сообщение не ушло. */
     public boolean sendSponsorOffer(AppUser user) {
+        // 06.12.2026 (владелец): вместо раздела спонсорских - одна карта, сразу её короткая карточка; «Назад» с неё ведёт в игры
+        try {
+            Quest bank = bestOfferBankQuest(user);
+            ru.gamebot.platform.service.PartnerMission pm = bank == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(bank);
+            if (pm != null) {
+                String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
+                String[] parts = bankCardParts(pm);
+                String who = parts[0].replaceAll(",?\\s*доставка курьером", "").trim();
+                String text = "💎 <b>Первая награда есть</b>\n\n"
+                        + "Партнёр клуба даёт ещё " + (pm.bankRewardRub() > 0 ? fmtExc(pm.bankRewardRub()) + " ₽ от банка и " : "") + escape(clubShort) + " от клуба: "
+                        + "нужно оформить бесплатную карту «" + escape(pm.shortTitle()) + "». " + escape(parts[1])
+                        + (who.isEmpty() ? "" : "\n\nПодходит: " + escape(who) + ".");
+                notifyUser(user.getTelegramId(), text,
+                        keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()),
+                        keyboardFactory.callback("Не предлагать", "promo:off"));
+                fn(user, ru.gamebot.platform.service.NewbieFunnelService.OFFER_SP_SHOWN);
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("Bank offer failed for {}: {}", user.getTelegramId(), e.getMessage());
+            return false;
+        }
         long sum = sponsoredPrizeRub(user);
         if (sum <= 0) return false;
         return sendOffer(user, "💎 <b>Первая награда есть!</b>\n\n"
@@ -37838,8 +37944,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (text == null || !text.contains(" ")) return null;
         String payload = text.substring(text.indexOf(' ') + 1).trim();
         if (payload.equals(SPONSORED_LINK_PAYLOAD)) return SPONSORED_LINK_SOURCE;
+        if (payload.startsWith("src_") && payload.endsWith(GAMES_LINK_SUFFIX) && payload.length() > 4 + GAMES_LINK_SUFFIX.length()) {
+            return payload.substring(4, payload.length() - GAMES_LINK_SUFFIX.length());
+        }
         if (payload.startsWith("src_")) return payload.substring(4);
         return null;
+    }
+
+    /** Игровая реклама (06.12.2026): t.me/<бот>?start=src_<метка>__g - после приветственных слайдов сразу выбор игры, без «С чего начнём?». Источник - <метка>. */
+    private static final String GAMES_LINK_SUFFIX = "__g";
+    private static final String GAMES_LINK_KEY = "onb_games_link";
+
+    private static boolean isGamesStartLink(String text) {
+        String payload = startPayloadOf(text);
+        return payload != null && payload.startsWith("src_") && payload.endsWith(GAMES_LINK_SUFFIX) && payload.length() > 4 + GAMES_LINK_SUFFIX.length();
     }
 
     private Long parseStartReferral(String text) {
