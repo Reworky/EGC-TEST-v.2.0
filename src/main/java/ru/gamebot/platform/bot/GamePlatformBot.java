@@ -10999,7 +10999,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
         sb.append(escape(clubShort)).append(" от клуба\n\n");
         sb.append(placesLeftLine(quest));
-        sb.append("<b>Что сделать</b>\n");
+        // 06.12.2026 (владелец): «Что сделать» и «Кому подходит» - в сворачиваемых цитатах
+        sb.append("<blockquote expandable><b>Что сделать</b>\n");
         sb.append("1. ").append(escape(info[0])).append(" по ссылке после «Взять». Без VPN, иначе банк может не засчитать.\n");
         sb.append("2. ").append(escape(info[1])).append("\n");
         sb.append("3. ");
@@ -11010,8 +11011,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Когда банк подтвердит, выбери награду клуба: ");
         }
-        sb.append(escape(pm.bonusItem())).append(".\n");
-        if (!info[2].isEmpty()) sb.append("\n<b>Кому подходит</b>\n").append(escape(info[2])).append("\n");
+        sb.append(escape(pm.bonusItem())).append(".</blockquote>\n");
+        if (!info[2].isEmpty()) sb.append("<blockquote expandable><b>Кому подходит</b>\n").append(escape(info[2])).append("</blockquote>\n");
         sb.append("\n🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.");
         return sb.toString();
     }
@@ -11646,15 +11647,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line));
                 else quoted.add(gameOfferStepLine(line));
             }
-            if (header != null) sb.append("\n<b>").append(escape(header)).append("</b>\n");
-            else sb.append("\n");
-            // 06.12.2026 (владелец): шаги - открытым текстом, в свёрнутой цитате только возраст, страны и выплата. Сумма в конце шага («...: 5,40 ₽») - жирным
-            if (!quoted.isEmpty()) sb.append(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
-                    .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>")).append("\n");
+            // 06.12.2026 (владелец): «📎 Как получить» с шагами, возрастом, странами и выплатой - одной сворачиваемой цитатой, заголовок жирным внутри.
+            // Сумма в конце шага («...: 5,40 ₽») - жирным
             List<String> footer = new ArrayList<>(limits);
             footer.addAll(money);
             if (money.stream().noneMatch(moneyLine -> moneyLine.contains("подтвержд"))) footer.add("⏳ Награду начислим после подтверждения партнёра");
-            sb.append("<blockquote expandable>").append(escape(String.join("\n", footer))).append("</blockquote>");
+            List<String> blocks = new ArrayList<>();
+            if (!quoted.isEmpty()) blocks.add(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
+                    .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"));
+            blocks.add(escape(String.join("\n", footer)));
+            sb.append("\n<blockquote expandable>").append(header != null ? "<b>" + escape(header) + "</b>\n" : "")
+                    .append(String.join("\n\n", blocks)).append("</blockquote>");
         }
         return sb.toString().trim();
     }
@@ -29851,7 +29854,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String text = "💎 <b>Первая награда есть</b>\n\n"
                         + "Партнёр клуба даёт ещё " + (pm.bankRewardRub() > 0 ? fmtExc(pm.bankRewardRub()) + " ₽ от банка и " : "") + escape(clubShort) + " от клуба"
                         + " за карту «" + escape(pm.shortTitle()) + "». Что нужно: " + escape(step2)
-                        + (info[2].isEmpty() ? "" : "\n\n<b>Кому подходит</b>\n" + escape(info[2]));
+                        + (info[2].isEmpty() ? "" : "\n\n<blockquote expandable><b>Кому подходит</b>\n" + escape(info[2]) + "</blockquote>");
                 notifyUser(user.getTelegramId(), text,
                         keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()),
                         keyboardFactory.callback("Не предлагать", "promo:off"));
