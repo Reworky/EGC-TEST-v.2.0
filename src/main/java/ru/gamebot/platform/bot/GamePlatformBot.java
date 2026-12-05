@@ -10987,43 +10987,59 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  (кратко и с акцентом на выгоду) и «Условия» в свёрнутой цитате. Шаги по одному - «миссия» после «Взять» (sendMissionStep). */
     private static final String FULL_CARD_KEY = "quest_full_card";
 
-    /** Короткая карточка дебетовой карты партнёра (06.12.2026, текст одобрен владельцем). null - квест не подходит (не дебетовая миссия, нет ссылки на заявку или награды клуба):
-     *  тогда показывается прежняя полная карточка. Суммы, условие и «кому подходит» берутся из миссии (managerConditions: «Нужна новая … (кому). Условие.»). */
+    /** Короткая карточка банковского квеста (дебетовые и кредитные карты; 06.12.2026, текст одобрен владельцем). null - квест не подходит (не банковская миссия,
+     *  нет ссылки на заявку или награды клуба, шаги не в формате «1️⃣ …»): тогда показывается прежняя полная карточка.
+     *  Шаги и «Кому подходит» - из текстов самой карточки (instruction/requirements, их одобрял владелец), суммы - из миссии. */
     private String shortBankCardText(Quest quest) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
-        if (pm == null || pm.applyLink() == null || pm.bonusItem() == null || pm.managerConditions() == null
-                || !"debit".equals(ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(quest))) return null;
-        String[] parts = bankCardParts(pm);
-        String who = parts[0], action = parts[1];
-        if (action.isEmpty()) return null;
+        String[] info = bankCardInfo(quest, pm);
+        if (info == null) return null;
         String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
-        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append(": ");
+        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n💰 ");
         if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
-        sb.append(escape(clubShort)).append(" от клуба</b>\n\n");
+        sb.append(escape(clubShort)).append(" от клуба\n\n");
         sb.append(placesLeftLine(quest));
         sb.append("<b>Что сделать</b>\n");
-        sb.append("1. Оформи бесплатную карту по ссылке после «Взять».")
-                .append(who.toLowerCase(java.util.Locale.ROOT).contains("курьер") ? " Курьер привезёт её бесплатно." : "").append("\n");
-        sb.append("2. ").append(escape(action)).append("\n");
+        sb.append("1. ").append(escape(info[0])).append(" по ссылке после «Взять». Без VPN, иначе банк может не засчитать.\n");
+        sb.append("2. ").append(escape(info[1])).append("\n");
         sb.append("3. ");
         if (pm.bankRewardRub() > 0) {
-            sb.append("Банк сам переведёт ").append(fmtExc(pm.bankRewardRub())).append(" ₽")
-                    .append(pm.bankPayDays() > 0 ? " в течение " + pm.bankPayDays() + " дней" : " после 25-го числа следующего месяца").append(". ");
+            sb.append("Банк переведёт тебе ").append(fmtExc(pm.bankRewardRub())).append(" ₽")
+                    .append(pm.bankPayDays() > 0 ? " (до " + pm.bankPayDays() + " дней)" : " (после 25-го числа следующего месяца)")
+                    .append(", затем выбери награду клуба: ");
+        } else {
+            sb.append("Когда банк подтвердит, выбери награду клуба: ");
         }
-        sb.append("После одобрения банком бот предложит забрать ").append(escape(pm.bonusItem())).append(".\n");
-        String whoClean = who.replaceAll(",?\\s*доставка курьером", "").trim();
-        if (!whoClean.isEmpty()) sb.append("\nПодходит: ").append(escape(whoClean)).append(".\n");
-        sb.append("\n🔒 Паспорт и коды из СМС нам не нужны: заявку принимает сам банк.");
+        sb.append(escape(pm.bonusItem())).append(".\n");
+        if (!info[2].isEmpty()) sb.append("\n<b>Кому подходит</b>\n").append(escape(info[2])).append("\n");
+        sb.append("\n🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.");
         return sb.toString();
     }
 
-    /** Из managerConditions «Нужна новая … (кому подходит). Условие банка.» - {кому подходит, условие}; пустые строки, если формат другой. */
-    private static String[] bankCardParts(ru.gamebot.platform.service.PartnerMission pm) {
-        String cond = pm.managerConditions() == null ? "" : pm.managerConditions().trim();
-        int open = cond.indexOf('('), close = open < 0 ? -1 : cond.indexOf(')', open);
-        String who = open >= 0 && close > open ? cond.substring(open + 1, close).trim() : "";
-        int dot = cond.indexOf(". ", Math.max(close, 0));
-        return new String[]{who, dot > 0 ? cond.substring(dot + 2).trim() : ""};
+    /** {шаг 1 без «онлайн», шаг 2 с точкой, кому подходит (до двух предложений без служебных про VPN, EXCASH, Steam, условия банка)} или null. */
+    private String[] bankCardInfo(Quest quest, ru.gamebot.platform.service.PartnerMission pm) {
+        if (quest == null || pm == null || pm.applyLink() == null || pm.bonusItem() == null) return null;
+        String cat = ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(quest);
+        if (!"debit".equals(cat) && !"credit".equals(cat)) return null;
+        List<String[]> steps = splitQuestBlocks(quest.getInstruction());
+        if (steps.size() < 2) return null;
+        String s1 = steps.get(0)[0].replaceFirst("^\\d\\uFE0F?\\u20E3\\s*", "").replace(" онлайн", "").trim();
+        String s2 = steps.get(1)[0].replaceFirst("^\\d\\uFE0F?\\u20E3\\s*", "").trim();
+        if (s1.isEmpty() || s2.isEmpty() || !s1.startsWith("Оформи")) return null;
+        if (!s2.matches("(?s).*[.!?)]$") || s2.endsWith(")")) s2 = s2 + ".";
+        String who = "";
+        List<String[]> req = splitQuestBlocks(quest.getRequirements());
+        if (!req.isEmpty() && req.get(0).length > 1) {
+            List<String> keep = new ArrayList<>();
+            for (String sentence : req.get(0)[1].trim().split("(?<=\\.)\\s+(?=[А-ЯЁA-Z0-9])")) {
+                String low = sentence.toLowerCase(java.util.Locale.ROOT);
+                if (low.contains("vpn") || low.contains("награду на выбор") || low.contains("steam") || low.startsWith("условия")) continue;
+                keep.add(sentence.trim());
+                if (keep.size() == 2) break;
+            }
+            who = String.join(" ", keep);
+        }
+        return new String[]{s1, s2, who};
     }
 
     /** Одна дебетовая карта для предложения после первой игровой награды: из коротких карточек, ещё не взятых игроком, с наибольшей суммой (банк + клуб). */
@@ -11031,7 +11047,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         Quest best = null;
         long bestSum = 0;
         for (Quest q : sponsoredQuestsInDisplayOrder()) {
-            if (shortBankCardText(q) == null) continue;
+            if (!"debit".equals(sponsoredCategory(q)) || shortBankCardText(q) == null) continue;
             QuestSubmission latest = questService.getLatestSubmission(user, q);
             if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
                     && !questService.isExpired(latest)) continue;
@@ -11624,6 +11640,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 else if (line.startsWith("💰")) money.add(ru.gamebot.platform.service.RubleText.normalize(line)
                         .replace("Рубли начислим на баланс, они выводятся без лимитов.", "Рубли начислим на баланс: выводятся без лимитов"));
                 else if (line.startsWith("📎")) header = line;
+                else if (line.startsWith("🔞") || line.startsWith("🌍")) limits.add(line);   // уже в виде «🔞 16+ · 🌍 …» (Амазинг, Evolve, Малиновка, GTA5 RP): раньше попадало в шаги
                 else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line));
                 else quoted.add(gameOfferStepLine(line));
             }
@@ -29828,12 +29845,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             ru.gamebot.platform.service.PartnerMission pm = bank == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(bank);
             if (pm != null) {
                 String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
-                String[] parts = bankCardParts(pm);
-                String who = parts[0].replaceAll(",?\\s*доставка курьером", "").trim();
+                String[] info = bankCardInfo(bank, pm);
+                String step2 = info[1].isEmpty() ? "" : Character.toLowerCase(info[1].charAt(0)) + info[1].substring(1);
                 String text = "💎 <b>Первая награда есть</b>\n\n"
-                        + "Партнёр клуба даёт ещё " + (pm.bankRewardRub() > 0 ? fmtExc(pm.bankRewardRub()) + " ₽ от банка и " : "") + escape(clubShort) + " от клуба: "
-                        + "нужно оформить бесплатную карту «" + escape(pm.shortTitle()) + "». " + escape(parts[1])
-                        + (who.isEmpty() ? "" : "\n\nПодходит: " + escape(who) + ".");
+                        + "Партнёр клуба даёт ещё " + (pm.bankRewardRub() > 0 ? fmtExc(pm.bankRewardRub()) + " ₽ от банка и " : "") + escape(clubShort) + " от клуба"
+                        + " за карту «" + escape(pm.shortTitle()) + "». Что нужно: " + escape(step2)
+                        + (info[2].isEmpty() ? "" : "\n\n<b>Кому подходит</b>\n" + escape(info[2]));
                 notifyUser(user.getTelegramId(), text,
                         keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()),
                         keyboardFactory.callback("Не предлагать", "promo:off"));
