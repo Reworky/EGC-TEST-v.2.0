@@ -9970,7 +9970,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sendText(user.getTelegramId(),
                 "🎯 <b>Задания партнёров</b>\n\n"
-                        + "Подписки на каналы и запуск ботов. За каждое выполненное задание <b>+" + ru.gamebot.platform.service.FlyerService.REWARD_EXC + " EXC</b>.\n\n"
+                        + "Подписки на каналы и запуск ботов: за каждое выполненное задание награда в EXC.\n\n"
                         + "Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.",
                 flyerKeyboard());
     }
@@ -10025,7 +10025,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 05.12.2026: задания партнёров Flyer (FlyWebTasks) - кнопка видна, только когда на сервере задан ключ APP_FLYER_KEY
         if (flyerService.enabled()) {
-            rows.add(keyboardFactory.callback("🎯 Задания партнёров · +" + ru.gamebot.platform.service.FlyerService.REWARD_EXC + " EXC", "flyer:open"));
+            rows.add(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open"));
         }
         rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
