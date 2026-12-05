@@ -1,0 +1,129 @@
+package ru.gamebot.platform.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.gamebot.platform.domain.model.AppUser;
+import ru.gamebot.platform.domain.model.FlyerTaskReward;
+import ru.gamebot.platform.domain.model.FlyerVisit;
+import ru.gamebot.platform.domain.repository.AppUserRepository;
+import ru.gamebot.platform.domain.repository.FlyerTaskRewardRepository;
+import ru.gamebot.platform.domain.repository.FlyerVisitRepository;
+
+/**
+ * «Задания партнёров» через Flyer FlyWebTasks (решение владельца 05.12.2026): без токена нашего бота. Игрок выполняет задания в мини-аппе
+ * Flyer по умной ссылке, мы забираем выполненные по API (POST /get_completed_tasks) и за каждое задание со статусом complete начисляем
+ * {@link #REWARD_EXC} EXC - один раз на signature. Ключ бота Flyer - переменная окружения APP_FLYER_KEY; пока она пустая, раздел скрыт.
+ * Сетевой запрос (fetchCompleted) идёт вне транзакции, начисление (creditNew) - отдельной транзакцией: вызывать оба метода снаружи бина.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class FlyerService {
+
+    public static final long REWARD_EXC = 100;
+    private static final String API = "https://api.flyerhubs.com/get_completed_tasks";
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    private final FlyerTaskRewardRepository rewardRepository;
+    private final FlyerVisitRepository visitRepository;
+    private final AppUserRepository appUserRepository;
+    private final UserService userService;
+    private final ObjectMapper objectMapper;
+
+    @Value("${app.flyer-key:}")
+    private String key;
+
+    @Value("${app.flyer-tasks-url:https://telegram.me/FlyWebTasksBot/app?startapp=fgPB5aw}")
+    private String tasksUrl;
+
+    public boolean enabled() {
+        return key != null && !key.isBlank();
+    }
+
+    public String tasksUrl() {
+        return tasksUrl;
+    }
+
+    /** Выполненное задание из ответа Flyer. */
+    public record CompletedTask(String signature, String task, double price, String status) {}
+
+    @Transactional
+    public void recordOpen(Long telegramId) {
+        FlyerVisit v = visitRepository.findById(telegramId).orElseGet(FlyerVisit::new);
+        v.setTelegramId(telegramId);
+        v.setOpenedAt(LocalDateTime.now());
+        visitRepository.save(v);
+    }
+
+    /** Кого проверять в фоне: открывали задания за последние 3 суток (подписка на канал засчитывается Flyer через 24 ч). */
+    public List<Long> recentVisitors() {
+        return visitRepository.findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime.now().minusDays(3))
+                .stream().map(FlyerVisit::getTelegramId).toList();
+    }
+
+    /** Выполненные задания игрока у Flyer. Пустой список при ошибке сети/API (ошибка в логе). */
+    public List<CompletedTask> fetchCompleted(Long telegramId) {
+        List<CompletedTask> out = new ArrayList<>();
+        if (!enabled() || telegramId == null) return out;
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("key", key, "user_id", telegramId));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(API))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            JsonNode root = objectMapper.readTree(resp.body());
+            JsonNode error = root.path("error");
+            if (!error.isMissingNode() && !error.isNull() && !error.asText().isBlank()) {
+                log.warn("[Flyer] get_completed_tasks error for {}: {}", telegramId, error.asText());
+                return out;
+            }
+            for (JsonNode t : root.path("result").path("completed_tasks")) {
+                String sig = t.path("signature").asText(null);
+                if (sig == null || sig.isBlank()) continue;
+                out.add(new CompletedTask(sig, t.path("task").asText(null), t.path("price").asDouble(0), t.path("status").asText("")));
+            }
+        } catch (Exception e) {
+            log.warn("[Flyer] get_completed_tasks failed for {}: {}", telegramId, e.getMessage());
+        }
+        return out;
+    }
+
+    /** Начисляет награду за новые задания со статусом complete. Возвращает число оплаченных сейчас заданий. */
+    @Transactional
+    public int creditNew(Long telegramId, List<CompletedTask> tasks) {
+        if (tasks == null || tasks.isEmpty()) return 0;
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null || user.isBlocked()) return 0;
+        int credited = 0;
+        for (CompletedTask t : tasks) {
+            if (!"complete".equalsIgnoreCase(t.status()) || rewardRepository.existsBySignature(t.signature())) continue;
+            FlyerTaskReward r = new FlyerTaskReward();
+            r.setSignature(t.signature());
+            r.setTelegramId(telegramId);
+            r.setTask(t.task() == null ? null : t.task().length() > 64 ? t.task().substring(0, 64) : t.task());
+            r.setPriceRub(t.price());
+            r.setRewardExc(REWARD_EXC);
+            r.setCreatedAt(LocalDateTime.now());
+            rewardRepository.save(r);
+            userService.addReward(user, 0, REWARD_EXC, ExcTransactionService.FLYER_TASK, "Задание партнёра" + (t.task() == null ? "" : ": " + t.task()));
+            credited++;
+        }
+        return credited;
+    }
+}

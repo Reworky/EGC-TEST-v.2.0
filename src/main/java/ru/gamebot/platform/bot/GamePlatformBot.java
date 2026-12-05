@@ -150,6 +150,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.HealthRatioService healthRatioService;
     private final ru.gamebot.platform.service.StreamerDealService streamerDealService;
     private final ru.gamebot.platform.service.StreamerPartnerService streamerPartnerService;
+    private final ru.gamebot.platform.service.FlyerService flyerService;
     private final ru.gamebot.platform.service.ExchangeRateService exchangeRateService;
     private final ru.gamebot.platform.service.SinkShopService sinkShopService;
     private final ru.gamebot.platform.service.CouncilService councilService;
@@ -2132,6 +2133,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);
                 sendWithdrawalTonAmountScreen(user);
+            }
+            return;
+        }
+        if (data.equals("flyer:open") || data.equals("flyer:check")) {
+            answerSilently(callbackQuery.getId());
+            if (!flyerService.enabled()) {
+                sendSponsoredCategories(user);
+                return;
+            }
+            if (data.equals("flyer:open")) {
+                sendFlyerTasksScreen(user);
+            } else {
+                handleFlyerCheck(user);
             }
             return;
         }
@@ -9939,6 +9953,65 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "\n";
     }
 
+    // ─── Задания партнёров Flyer (FlyWebTasks, 05.12.2026) ───────────────────────────────
+
+    private InlineKeyboardMarkup flyerKeyboard() {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.url("🎯 Открыть задания", flyerService.tasksUrl())),
+                List.of(keyboardFactory.callback("✅ Проверить награды", "flyer:check")),
+                List.of(keyboardFactory.callback("⬅️ Назад", "quests:section:sponsored"))));
+    }
+
+    private void sendFlyerTasksScreen(AppUser user) {
+        try {
+            flyerService.recordOpen(user.getTelegramId());
+        } catch (Exception e) {
+            log.warn("[Flyer] recordOpen failed for {}", user.getTelegramId(), e);
+        }
+        sendText(user.getTelegramId(),
+                "🎯 <b>Задания партнёров</b>\n\n"
+                        + "Подписки на каналы и запуск ботов. За каждое выполненное задание <b>+" + ru.gamebot.platform.service.FlyerService.REWARD_EXC + " EXC</b>.\n\n"
+                        + "Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.",
+                flyerKeyboard());
+    }
+
+    private void handleFlyerCheck(AppUser user) {
+        int credited = 0;
+        try {
+            credited = flyerService.creditNew(user.getTelegramId(), flyerService.fetchCompleted(user.getTelegramId()));
+        } catch (Exception e) {
+            log.error("[Flyer] check failed for {}", user.getTelegramId(), e);
+        }
+        sendText(user.getTelegramId(), credited > 0
+                        ? "✅ <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
+                                + credited + " " + flyerTasksWord(credited) + " партнёров."
+                        : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама.",
+                flyerKeyboard());
+    }
+
+    private static String flyerTasksWord(int n) {
+        int m100 = n % 100, m10 = n % 10;
+        if (m100 >= 11 && m100 <= 19) return "заданий";
+        return m10 == 1 ? "задание" : (m10 >= 2 && m10 <= 4 ? "задания" : "заданий");
+    }
+
+    /** Фоновая проверка заданий Flyer: раз в 30 минут по игрокам, открывавшим задания за 3 суток (каналы Flyer засчитывает через 24 ч). */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1_800_000, initialDelay = 300_000)
+    public void flyerRewardsTick() {
+        if (!flyerService.enabled()) return;
+        for (Long tid : flyerService.recentVisitors()) {
+            try {
+                int credited = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                if (credited > 0) {
+                    notifyUser(tid, "🎯 <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
+                            + credited + " " + flyerTasksWord(credited) + " партнёров\n\nНаграда уже на балансе.");
+                }
+            } catch (Exception e) {
+                log.warn("[Flyer] background check failed for {}", tid, e);
+            }
+        }
+    }
+
     private void sendSponsoredCategories(AppUser user) {
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_SECTION);
         List<InlineKeyboardButton> rows = new ArrayList<>();
@@ -9949,6 +10022,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
             rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? " · ⚡️ " + fresh : ""), "quests:sponsored:cat:" + c[0]));
+        }
+        // 05.12.2026: задания партнёров Flyer (FlyWebTasks) - кнопка видна, только когда на сервере задан ключ APP_FLYER_KEY
+        if (flyerService.enabled()) {
+            rows.add(keyboardFactory.callback("🎯 Задания партнёров · +" + ru.gamebot.platform.service.FlyerService.REWARD_EXC + " EXC", "flyer:open"));
         }
         rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
