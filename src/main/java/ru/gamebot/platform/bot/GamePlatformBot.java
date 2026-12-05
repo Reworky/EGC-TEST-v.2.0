@@ -1854,7 +1854,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (data.startsWith("quest:full:")) {
-            // «Подробные условия» на короткой карточке банка: прежняя полная карточка того же квеста, «Назад» - туда же, куда вела короткая
+            // «Подробные условия» (кнопка убрана 06.12.2026, обработчик оставлен для старых сообщений): прежняя полная карточка того же квеста
             answerSilently(callbackQuery.getId());
             Long fullId = parseLong(data.substring("quest:full:".length()));
             if (fullId != null) {
@@ -10770,7 +10770,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "⏳ Кулдаун (" + cooldownExact + ")"
                 : statusText;
 
-        // Короткая карточка дебетовой карты (06.12.2026, текст одобрен владельцем): суть, три шага и кому подходит; полный текст - по «Подробные условия»
+        // Короткая карточка дебетовой карты (06.12.2026, текст одобрен владельцем): суть, три шага и кому подходит (свёрнуто)
         boolean fullCardRequested = String.valueOf(questId).equals(sessionService.get(user.getTelegramId()).getData().remove(FULL_CARD_KEY));
         boolean shortBankCard = !fullCardRequested && shortBankCardText(quest) != null
                 && (latest == null || latestCancelled || latestExpired || latest.getStatus() == SubmissionStatus.REJECTED);
@@ -10813,7 +10813,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (isMissionQuest(quest)) {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
                 buttons.add(keyboardFactory.callback("🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
-                if (shortBankCard) buttons.add(keyboardFactory.callback("📄 Подробные условия", "quest:full:" + questId));
             } else {
                 buttons.add(keyboardFactory.callback(cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
             }
@@ -11017,7 +11016,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sb.toString();
     }
 
-    /** {шаг 1 без «онлайн», шаг 2 с точкой, кому подходит (до двух предложений без служебных про VPN, EXCASH, Steam, условия банка)} или null. */
+    /** {шаг 1 без «онлайн», шаг 2 с точкой, кому подходит (все предложения, кроме служебных про VPN, EXCASH, Steam, условия банка)} или null. */
     private String[] bankCardInfo(Quest quest, ru.gamebot.platform.service.PartnerMission pm) {
         if (quest == null || pm == null || pm.applyLink() == null || pm.bonusItem() == null) return null;
         String cat = ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(quest);
@@ -11035,8 +11034,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             for (String sentence : req.get(0)[1].trim().split("(?<=\\.)\\s+(?=[А-ЯЁA-Z0-9])")) {
                 String low = sentence.toLowerCase(java.util.Locale.ROOT);
                 if (low.contains("vpn") || low.contains("награду на выбор") || low.contains("steam") || low.startsWith("условия")) continue;
-                keep.add(sentence.trim());
-                if (keep.size() == 2) break;
+                keep.add(sentence.trim());   // 06.12.2026 (владелец): блок свёрнут, поэтому целиком; кнопку «Подробные условия» убрали
             }
             who = String.join(" ", keep);
         }
