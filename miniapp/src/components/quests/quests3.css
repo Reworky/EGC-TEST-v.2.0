@@ -96,4 +96,5 @@
 .sp-flyer-btn:disabled { opacity: 0.6; }
 .sp-flyer-result { padding: 10px 12px 12px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.85); background: rgba(8,6,20,0.55); }
 .sp-flyer-result b { color: #6ee7a0; }
-.sp-flyer img { height: auto; aspect-ratio: 3 / 2; }
+/* картинка той же высоты, что у остальных разделов; фокус на лице Экси */
+.sp-flyer img { object-position: 50% 22%; }
