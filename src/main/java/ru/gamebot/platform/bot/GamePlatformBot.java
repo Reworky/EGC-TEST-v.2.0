@@ -1378,6 +1378,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "squads" -> sendSquadMenu(user);
                 case "referrals" -> sendReferrals(user);
                 case "goal" -> sendClubGoalScreen(user);
+                case "partners" -> { if (flyerService.enabled()) sendFlyerTasksScreen(user); else sendSponsoredCategories(user); }   // 06.12.2026: «Задания партнёров» (Flyer); пока раздел выключен - спонсорские квесты
                 case "sponsored" -> sendSponsoredCategories(user);   // 06.12.2026: понятная ссылка на «Спонсорские квесты» (go_picks остаётся для старых ссылок)
                 case "picks" -> sendSponsoredCategories(user);   // «Экси рекомендует» убран 03.12.2026 (владелец): старые ссылки ведут в спонсорские квесты
                 case "fortune" -> sendFortuneCategory(user);
