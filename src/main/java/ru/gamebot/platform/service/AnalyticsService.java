@@ -1289,6 +1289,16 @@ public class AnalyticsService {
         out.add(L("v2_conv", "Пробный → платный (за всё время)", "%", b.trialUsersAll() == 0 ? null : b.trialUsersPaid() * 100.0 / b.trialUsersAll(), null,
                 b.trialUsersPaid() + " из " + b.trialUsersAll() + " взявших пробный заплатили", false));
 
+        // Раздел «Партнёры» (SubGram, 06.12.2026): блок появляется, когда раздел хоть раз открывали. Сколько тянуть: подписок на открывшего, число спонсоров в списке - в MAX_SPONSORS
+        VpnStatsService.PartnersStats ps = vpnStats.partnersStats(p.from(), p.to(), pv.from(), pv.to());
+        if (ps.totalOpens() > 0 || ps.totalDone() > 0) {
+            out.add(header("hdr_v2p", "🤝 Партнёры (SubGram) в VPN-боте"));
+            out.add(L("v2p_users", "Открыли раздел", "", (double) ps.users(), (double) ps.usersPrev(), "уникальных игроков, открытий " + ps.opens(), false));
+            out.add(L("v2p_done", "Подписок засчитано", "", (double) ps.done(), (double) ps.donePrev(), "игроков с подпиской " + ps.doneUsers(), false));
+            out.add(L("v2p_per", "Подписок на открывшего", "", ps.users() == 0 ? null : Math.round(ps.done() * 10.0 / ps.users()) / 10.0, null,
+                    "по этому числу сравнивать 5, 7 и 10 спонсоров в списке", false));
+        }
+
         StringBuilder funnel = new StringBuilder("<b>📣 Рассылка про VPN: воронка по волнам</b>\n<pre>волна       отпр дошло зашли проб опл\n");
         for (Object[] r : vpnStats.broadcastFunnel()) {
             String wave = "vpnw1".equals(String.valueOf(r[0])) ? "Волна 1" : "vpnw2".equals(String.valueOf(r[0])) ? "Волна 2" : String.valueOf(r[0]);

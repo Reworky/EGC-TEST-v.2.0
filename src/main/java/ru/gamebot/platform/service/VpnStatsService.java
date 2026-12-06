@@ -90,6 +90,20 @@ public class VpnStatsService {
                         + "GROUP BY l.campaign, l.variant ORDER BY l.campaign, l.variant").getResultList();
     }
 
+    /** Раздел «Партнёры» VPN-бота (SubGram): открыли (игроков и открытий), подписок засчитано и игроков с подпиской; total* - за всё время (блок скрывается, пока раздел не использовали). */
+    public record PartnersStats(long users, long usersPrev, long opens, long opensPrev, long done, long donePrev, long doneUsers, long totalOpens, long totalDone) { }
+
+    public PartnersStats partnersStats(LocalDateTime from, LocalDateTime to, LocalDateTime prevFrom, LocalDateTime prevTo) {
+        String op = "FROM subgram_opens WHERE opened_at >= ?1 AND opened_at < ?2";
+        String dn = "FROM subgram_completions WHERE completed_at >= ?1 AND completed_at < ?2";
+        return new PartnersStats(
+                num("SELECT COUNT(DISTINCT telegram_id) " + op, from, to), num("SELECT COUNT(DISTINCT telegram_id) " + op, prevFrom, prevTo),
+                num("SELECT COUNT(*) " + op, from, to), num("SELECT COUNT(*) " + op, prevFrom, prevTo),
+                num("SELECT COUNT(*) " + dn, from, to), num("SELECT COUNT(*) " + dn, prevFrom, prevTo),
+                num("SELECT COUNT(DISTINCT telegram_id) " + dn, from, to),
+                num("SELECT COUNT(*) FROM subgram_opens"), num("SELECT COUNT(*) FROM subgram_completions"));
+    }
+
     private long num(String sql, Object... params) {
         jakarta.persistence.Query q = entityManager.createNativeQuery(sql);
         for (int i = 0; i < params.length; i++) q.setParameter(i + 1, params[i]);

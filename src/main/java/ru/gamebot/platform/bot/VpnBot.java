@@ -431,6 +431,7 @@ public class VpnBot extends TelegramLongPollingBot {
         int recorded = subgram.recordDone(uid, offer.sponsors());
         List<ru.gamebot.platform.service.SubgramService.Sponsor> pending = offer.sponsors().stream()
                 .filter(ru.gamebot.platform.service.SubgramService.Sponsor::pending).limit(ru.gamebot.platform.service.SubgramService.MAX_SPONSORS).toList();
+        subgram.recordOpen(uid, pending.size());
         if (pending.isEmpty()) {
             rows.add(List.of(keyboardFactory.callback("⬅️ Меню", "m:main")));
             show(uid, oldMsgId, "<b>" + title + "</b>\n\n" + (recorded > 0 ? "✅ Готово, спасибо!" : "Новых предложений пока нет. Загляни позже."), rows);

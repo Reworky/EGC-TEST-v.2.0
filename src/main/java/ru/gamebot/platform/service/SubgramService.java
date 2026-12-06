@@ -38,6 +38,7 @@ public class SubgramService {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private final SubgramCompletionRepository completionRepository;
+    private final ru.gamebot.platform.domain.repository.SubgramOpenRepository openRepository;
     private final ObjectMapper objectMapper;
 
     @Value("${app.subgram-api-key:}")
@@ -100,6 +101,19 @@ public class SubgramService {
         } catch (Exception e) {
             log.warn("[SubGram] get-sponsors failed for {}: {}", telegramId, e.getMessage());
             return Offer.error();
+        }
+    }
+
+    /** Открытие раздела игроком (для сводки в аналитике). Сбой записи раздел не ломает. */
+    public void recordOpen(Long telegramId, int shown) {
+        try {
+            ru.gamebot.platform.domain.model.SubgramOpen o = new ru.gamebot.platform.domain.model.SubgramOpen();
+            o.setTelegramId(telegramId);
+            o.setShownCount(shown);
+            o.setOpenedAt(LocalDateTime.now());
+            openRepository.save(o);
+        } catch (Exception e) {
+            log.warn("[SubGram] recordOpen failed for {}: {}", telegramId, e.getMessage());
         }
     }
 
