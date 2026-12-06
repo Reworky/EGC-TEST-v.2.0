@@ -27,19 +27,21 @@ FROM (
 ) t
 GROUP BY grp ORDER BY grp;
 
--- 2) Только регулярные (3+ месяцев): сколько спонсорских квестов выполнено, по разделам-ключам игры/банк/прочее.
-SELECT CASE WHEN n = 0 THEN '0' WHEN n = 1 THEN '1' WHEN n <= 3 THEN '2-3' WHEN n <= 10 THEN '4-10' ELSE '11+' END AS done_sponsored_quests,
-       COUNT(*) AS withdrawers
+-- 2) Только регулярные (3+ месяцев): сколько спонсорских квестов выполнено.
+SELECT band, COUNT(*) AS withdrawers
 FROM (
-  SELECT w.user_id,
-         (SELECT COUNT(DISTINCT s.quest_id) FROM quest_submissions s JOIN quests q ON q.id = s.quest_id
-          WHERE s.user_id = w.user_id AND (q.sponsored = TRUE OR q.external_auto_approve = TRUE) AND s.status = 'APPROVED') AS n
-  FROM (SELECT r.user_id
-        FROM reward_requests r JOIN reward_items i ON i.id = r.reward_id
-        WHERE i.category = 'Вывод' AND r.status = 'APPROVED' AND r.created_at >= DATEADD('MONTH', -6, CURRENT_TIMESTAMP)
-        GROUP BY r.user_id HAVING COUNT(DISTINCT FORMATDATETIME(r.created_at, 'yyyy-MM')) >= 3) w
-) t
-GROUP BY 1 ORDER BY 1;
+  SELECT CASE WHEN n = 0 THEN '0' WHEN n = 1 THEN '1' WHEN n <= 3 THEN '2-3' WHEN n <= 10 THEN '4-10' ELSE '11+' END AS band
+  FROM (
+    SELECT w.user_id,
+           (SELECT COUNT(DISTINCT s.quest_id) FROM quest_submissions s JOIN quests q ON q.id = s.quest_id
+            WHERE s.user_id = w.user_id AND (q.sponsored = TRUE OR q.external_auto_approve = TRUE) AND s.status = 'APPROVED') AS n
+    FROM (SELECT r.user_id
+          FROM reward_requests r JOIN reward_items i ON i.id = r.reward_id
+          WHERE i.category = 'Вывод' AND r.status = 'APPROVED' AND r.created_at >= DATEADD('MONTH', -6, CURRENT_TIMESTAMP)
+          GROUP BY r.user_id HAVING COUNT(DISTINCT FORMATDATETIME(r.created_at, 'yyyy-MM')) >= 3) w
+  ) t1
+) t2
+GROUP BY band ORDER BY band;
 
 -- 3) Для сравнения: все игроки, кто выполнял игровые квесты за 6 месяцев, и доля из них со спонсорскими.
 SELECT COUNT(DISTINCT s.user_id) AS players_with_game_quests,
