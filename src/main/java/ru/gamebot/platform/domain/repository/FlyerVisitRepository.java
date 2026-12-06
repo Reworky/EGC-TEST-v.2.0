@@ -8,4 +8,6 @@ import ru.gamebot.platform.domain.model.FlyerVisit;
 public interface FlyerVisitRepository extends JpaRepository<FlyerVisit, Long> {
 
     List<FlyerVisit> findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime since);
+
+    List<FlyerVisit> findByOpenedAtGreaterThanEqual(LocalDateTime since);
 }

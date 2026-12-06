@@ -10008,6 +10008,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // Время проверки (МСК) - каждое нажатие даёт новый текст, видно, что экран обновился
         String checkedAt = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        if (credited > 0) {
+            try {
+                flyerService.recordOpen(user.getTelegramId()); // игрок активен - напоминания продолжаются
+            } catch (Exception e) {
+                log.warn("[Flyer] recordOpen after reward failed for {}", user.getTelegramId(), e);
+            }
+        }
         sendText(user.getTelegramId(), "🔄 <i>Проверено в " + checkedAt + " (МСК)</i>\n\n" + (credited > 0
                         ? "✅ <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
                                 + credited + " " + flyerTasksWord(credited) + " партнёров."
@@ -10019,6 +10026,34 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int m100 = n % 100, m10 = n % 10;
         if (m100 >= 11 && m100 <= 19) return "заданий";
         return m10 == 1 ? "задание" : (m10 >= 2 && m10 <= 4 ? "задания" : "заданий");
+    }
+
+    /** Напоминание «Новые задания партнёров» (текст владельца 06.12.2026): раз в 3 дня тем, кто открывал задания за последние 14 дней;
+     *  отсчёт от последнего открытия, поэтому сразу после открытия оно не приходит. Только днём по Москве (11-20), не больше 100 за проход. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000, initialDelay = 600_000)
+    public void flyerRemindersTick() {
+        if (!flyerService.enabled()) return;
+        int hour = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).getHour();
+        if (hour < 11 || hour >= 20) return;
+        int sent = 0;
+        for (Long tid : flyerService.remindCandidates()) {
+            if (sent >= 100) break;
+            try {
+                AppUser u = userService.findByTelegramId(tid).orElse(null);
+                if (u == null || u.isBlocked()) {
+                    flyerService.markReminded(tid);
+                    continue;
+                }
+                flyerService.markReminded(tid); // сначала отметка: сбой отправки не должен приводить к повтору каждый час
+                sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\nВыполни и забери EXC",
+                        keyboardFactory.rowsLayout(List.of(
+                                List.of(keyboardFactory.url("🎯 Открыть задания", flyerService.tasksUrl())),
+                                List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                sent++;
+            } catch (Exception e) {
+                log.warn("[Flyer] reminder failed for {}", tid, e);
+            }
+        }
     }
 
     /** Фоновая проверка заданий Flyer: раз в 30 минут по игрокам, открывавшим задания за 3 суток (каналы Flyer засчитывает через 24 ч). */

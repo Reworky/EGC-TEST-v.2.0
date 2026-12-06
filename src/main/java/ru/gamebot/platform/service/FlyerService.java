@@ -58,6 +58,29 @@ public class FlyerService {
         return tasksUrl;
     }
 
+    public static final int REMIND_EVERY_DAYS = 3;
+    public static final int REMIND_WINDOW_DAYS = 14;
+
+    /** Кому пора напомнить про задания: открывали за последние 14 дней и после последнего открытия/напоминания прошло 3 дня.
+     *  Сразу после открытия напоминание не приходит (отсчёт идёт от открытия), поэтому бэклога при запуске нет. */
+    public List<Long> remindCandidates() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Long> out = new ArrayList<>();
+        for (FlyerVisit v : visitRepository.findByOpenedAtGreaterThanEqual(now.minusDays(REMIND_WINDOW_DAYS))) {
+            LocalDateTime last = v.getLastRemindedAt() != null && v.getLastRemindedAt().isAfter(v.getOpenedAt()) ? v.getLastRemindedAt() : v.getOpenedAt();
+            if (!last.plusDays(REMIND_EVERY_DAYS).isAfter(now)) out.add(v.getTelegramId());
+        }
+        return out;
+    }
+
+    @Transactional
+    public void markReminded(Long telegramId) {
+        visitRepository.findById(telegramId).ifPresent(v -> {
+            v.setLastRemindedAt(LocalDateTime.now());
+            visitRepository.save(v);
+        });
+    }
+
     /** Выполненное задание из ответа Flyer. */
     public record CompletedTask(String signature, String task, double price, String status) {}
 
