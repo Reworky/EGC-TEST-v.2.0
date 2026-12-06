@@ -2155,7 +2155,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (data.equals("flyer:open") || data.equals("flyer:check")) {
-            answerSilently(callbackQuery.getId());
+            // «Проверить награды»: всплывашка сразу, чтобы было видно, что нажатие принято (результат приходит новым сообщением с временем проверки)
+            if (data.equals("flyer:check")) answer(callbackQuery.getId(), "🔄 Проверяю награды…");
+            else answerSilently(callbackQuery.getId());
             if (!flyerService.enabled()) {
                 sendSponsoredCategories(user);
                 return;
@@ -10004,10 +10006,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.error("[Flyer] check failed for {}", user.getTelegramId(), e);
         }
-        sendText(user.getTelegramId(), credited > 0
+        // Время проверки (МСК) - каждое нажатие даёт новый текст, видно, что экран обновился
+        String checkedAt = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        sendText(user.getTelegramId(), "🔄 <i>Проверено в " + checkedAt + " (МСК)</i>\n\n" + (credited > 0
                         ? "✅ <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
                                 + credited + " " + flyerTasksWord(credited) + " партнёров."
-                        : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама.",
+                        : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама."),
                 flyerKeyboard());
     }
 
