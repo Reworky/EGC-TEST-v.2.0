@@ -87,3 +87,12 @@
 .sp-cat-done { color: #6ee7a0; font-weight: 700; }
 .sp-cat-sum { font-size: 19px; font-weight: 900; color: #ffd76a; white-space: nowrap; }
 .sp-cat:active { transform: scale(0.99); }
+
+/* «Задания партнёров» (Flyer) на экране спонсоров */
+.sp-flyer { cursor: default; }
+.sp-flyer-actions { display: flex; gap: 8px; padding: 0 12px 12px; background: linear-gradient(90deg, rgba(124,58,237,0.16), rgba(245,166,35,0.10)); }
+.sp-flyer-btn { flex: 1; padding: 11px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sp-flyer-btn.main { border-color: transparent; background: linear-gradient(135deg, #7c3aed, #a855f7); }
+.sp-flyer-btn:disabled { opacity: 0.6; }
+.sp-flyer-result { padding: 10px 12px 12px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.85); background: rgba(8,6,20,0.55); }
+.sp-flyer-result b { color: #6ee7a0; }

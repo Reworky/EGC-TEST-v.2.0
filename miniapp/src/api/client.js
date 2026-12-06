@@ -63,6 +63,22 @@ export async function getSponsoredQuests() {
   return data;
 }
 
+// «Задания партнёров» (Flyer): статус и ссылка, отметка «открыл», проверка наград. units - единицы рублёвого баланса (100 = 1 ₽).
+export async function getFlyerStatus() {
+  const { data } = await api.get('/api/flyer');
+  return data;
+}
+
+export async function flyerOpened() {
+  await api.post('/api/flyer/open');
+}
+
+export async function flyerCheck() {
+  const { data } = await api.post('/api/flyer/check');
+  invalidateCache('profile');
+  return data;
+}
+
 // «🎯 Твой квест сейчас» — тот же подбор, что и кнопка в боте (QuestService.recommendQuest).
 // Бэкенд отдаёт 204, если подобрать нечего (всё взято или на кулдауне) — тогда null.
 export async function getRecommendedQuest() {

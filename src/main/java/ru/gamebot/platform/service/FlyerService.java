@@ -61,6 +61,14 @@ public class FlyerService {
         return tasksUrl;
     }
 
+    /** Та же умная ссылка в форме t.me: её открывает мини-апп EGC через openTelegramLink (tg:// мини-апп открыть не может). */
+    @Value("${app.flyer-tasks-web-url:https://t.me/FlyWebTasksBot/app?startapp=fgPB5aw}")
+    private String tasksWebUrl;
+
+    public String tasksWebUrl() {
+        return tasksWebUrl;
+    }
+
     public static final int REMIND_EVERY_DAYS = 3;
     public static final int REMIND_WINDOW_DAYS = 14;
 

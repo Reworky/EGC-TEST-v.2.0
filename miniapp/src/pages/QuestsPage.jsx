@@ -16,6 +16,7 @@ import './QuestsPage.css';
 import QuestRow, { questIcon, timeLeft } from '../components/quests/QuestRow';
 import QuestSheet from '../components/quests/QuestSheet';
 import GameLinkForm, { GAME_LINK } from '../components/quests/GameLinkForm';
+import FlyerCard from '../components/quests/FlyerCard';
 import '../components/quests/quests3.css';
 
 const loadUgcQuests = () => getQuests('UGC');
@@ -1008,6 +1009,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                         );
                       })}
                     </div>
+                    <FlyerCard />
                   </>
                 );
               })()}
