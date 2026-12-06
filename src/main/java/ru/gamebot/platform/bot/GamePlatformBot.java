@@ -7017,7 +7017,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "1️⃣ <b>Возьми квест</b>: «🎯 Играть» → «🗺️ Все квесты» → выбери игру → «Взять».\n"
                         + "2️⃣ <b>Играй как обычно</b>: прогресс считается автоматически.\n"
                         + "3️⃣ <b>Получи EXC</b>: награда приходит сама.\n"
-                        + "4️⃣ <b>Выведи деньги</b>: «💰 Кошелёк» → «💸 Вывести EXC», минимум <b>5 000 EXC</b>.\n\n"
+                        + "4️⃣ <b>Выведи деньги</b>: «💰 Кошелёк» → «🪙 Вывести EXC», минимум <b>5 000 EXC</b>.\n\n"
                         + "<blockquote expandable>Один раз привяжи игровой тег или ID (бот сам попросит) — дальше ничего отправлять не нужно.\n"
                         + "Если у квеста нужен отчёт (например PUBG Mobile) — отправь скриншот через «📂 Мои квесты», проверит модератор до 24 часов.\n"
                         + "Награда обычно приходит через несколько минут после выполнения условия.\n"
@@ -8248,12 +8248,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> balanceRows = new ArrayList<>();
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
-                    keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw"),
+                    keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
                     keyboardFactory.callback("💵 Вывести рубли", "spwd:start")));
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
-                    keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw"),
+                    keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
                     keyboardFactory.callback("📜 История операций", "myexc:0")));
         }
         if (!userService.dailyTasksEnabled()) {
@@ -9727,12 +9727,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "🔓 <b>Вывод у тебя уже открыт!</b>\n"
                 + "У тебя <b>" + fmtExc(user.getCoins()) + " EXC</b> ≈ " + fmtExc(rub) + " ₽. Минимум для вывода "
                 + fmtExc(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + " EXC.\n"
-                + "Заявка занимает пару минут: <b>Баланс → 💸 Вывести EXC</b>.";
+                + "Заявка занимает пару минут: <b>Баланс → 🪙 Вывести EXC</b>.";
     }
 
     private InlineKeyboardMarkup withdrawalOpenKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw")),
+                List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
     }
 
@@ -23493,7 +23493,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                     + "Из-за технического сбоя мы не смогли её обработать.\n\nEXC уже снова на балансе.\n\n"
                                     + "Создай заявку заново: актуальный курс будет на экране вывода.\n\nИзвини за неудобства.",
                             keyboardFactory.rowsLayout(List.of(
-                                    List.of(keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw")),
+                                    List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw")),
                                     List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
                     Thread.sleep(50);
                 } catch (Exception e) {
@@ -36016,7 +36016,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("🔄 Обновить", "payouts:refresh")),
                 List.of(keyboardFactory.url("⭐ Отзывы игроков", "https://t.me/egc_payouts")),
-                List.of(keyboardFactory.callback("💸 Вывести EXC", "shop:withdraw:feed")),
+                List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw:feed")),
                 backRow("menu:main")));
     }
 
