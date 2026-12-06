@@ -13268,7 +13268,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long bal = user.getSponsorCoins();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💳 На карту по СБП", "spwd:rub")));
-        rows.add(List.of(keyboardFactory.callback("💎 В TON", "spwd:ton")));
+        rows.add(List.of(keyboardFactory.callback("💎 В TON (Gram)", "spwd:ton")));
         rows.add(List.of(keyboardFactory.callback("🛍️ Потратить в магазине", "menu:shop")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
@@ -13341,7 +13341,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Выберите способ получения:";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💸 В рублях (СБП, любой банк)", "shop:withdraw:rub")));
-        rows.add(List.of(keyboardFactory.callback("💎 В TON (Telegram Wallet)", "shop:withdraw:ton")));
+        rows.add(List.of(keyboardFactory.callback("💎 В TON (Gram, Telegram Wallet)", "shop:withdraw:ton")));
         addPartnerRow(rows, user, "wd");
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки на вывод", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("📊 Лимиты по всем рангам", "shop:ranks")));
@@ -13546,7 +13546,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalTonAmountScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💰 <b>Вывод рублей в TON</b>" : "💎 <b>Вывод в TON</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести? Только целые, копейки останутся на балансе." : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💰 <b>Вывод рублей в TON (Gram)</b>" : "💎 <b>Вывод в TON (Gram)</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести? Только целые, копейки останутся на балансе." : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
     }
 
