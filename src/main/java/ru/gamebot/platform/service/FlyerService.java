@@ -34,7 +34,8 @@ import ru.gamebot.platform.domain.repository.FlyerVisitRepository;
 @RequiredArgsConstructor
 public class FlyerService {
 
-    public static final long REWARD_EXC = 100;
+    /** Доля от цены задания (то, что платит нам Flyer), которую получает игрок на рублёвый баланс (решение владельца 06.12.2026). */
+    public static final int PLAYER_SHARE_PERCENT = 30;
     private static final String API = "https://api.flyerhubs.com/get_completed_tasks";
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
@@ -42,6 +43,8 @@ public class FlyerService {
     private final FlyerVisitRepository visitRepository;
     private final AppUserRepository appUserRepository;
     private final UserService userService;
+    private final ExcTransactionService excTx;
+    private final SponsorBalanceService sponsorBalanceService;
     private final ObjectMapper objectMapper;
 
     @Value("${app.flyer-key:}")
@@ -127,26 +130,35 @@ public class FlyerService {
         return out;
     }
 
-    /** Начисляет награду за новые задания со статусом complete. Возвращает число оплаченных сейчас заданий. */
+    /** Сколько заданий оплачено и на какую сумму (единицы рублёвого баланса, 100 = 1 ₽). */
+    public record Credit(int count, long units) {}
+
+    /** Начисляет игроку 30% от цены каждого нового задания со статусом complete на рублёвый баланс. Рублёвый баланс выключен - ничего не начисляем
+     *  (задания не помечаются оплаченными и будут оплачены позже). */
     @Transactional
-    public int creditNew(Long telegramId, List<CompletedTask> tasks) {
-        if (tasks == null || tasks.isEmpty()) return 0;
+    public Credit creditNew(Long telegramId, List<CompletedTask> tasks) {
+        if (tasks == null || tasks.isEmpty() || !sponsorBalanceService.enabled()) return new Credit(0, 0);
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
-        if (user == null || user.isBlocked()) return 0;
+        if (user == null || user.isBlocked()) return new Credit(0, 0);
         int credited = 0;
+        long totalUnits = 0;
         for (CompletedTask t : tasks) {
             if (!"complete".equalsIgnoreCase(t.status()) || rewardRepository.existsBySignature(t.signature())) continue;
+            long units = Math.round(t.price() * PLAYER_SHARE_PERCENT);
             FlyerTaskReward r = new FlyerTaskReward();
             r.setSignature(t.signature());
             r.setTelegramId(telegramId);
             r.setTask(t.task() == null ? null : t.task().length() > 64 ? t.task().substring(0, 64) : t.task());
             r.setPriceRub(t.price());
-            r.setRewardExc(REWARD_EXC);
+            r.setRewardUnits(units);
             r.setCreatedAt(LocalDateTime.now());
             rewardRepository.save(r);
-            userService.addReward(user, 0, REWARD_EXC, ExcTransactionService.FLYER_TASK, "Задание партнёра" + (t.task() == null ? "" : ": " + t.task()));
+            if (units > 0) {
+                excTx.creditSponsor(user, units, ExcTransactionService.FLYER_TASK, "Задание партнёра" + (t.task() == null ? "" : ": " + t.task()));
+            }
             credited++;
+            totalUnits += units;
         }
-        return credited;
+        return new Credit(credited, totalUnits);
     }
 }

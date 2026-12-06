@@ -9995,20 +9995,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 06.12.2026: баннер раздела (тот же Экси и комната, что у «Спонсорских квестов», одобрен владельцем)
         sendResourceBanner(user.getTelegramId(), "partner_tasks_banner.jpg",
                 "🎯 <b>Задания партнёров</b>\n\n"
-                        + "Подписки на каналы и запуск ботов: за каждое выполненное задание награда в EXC.\n\n"
+                        + "Подписки на каналы и запуск ботов: за каждое выполненное задание деньги на рублёвый баланс.\n\n"
                         + "Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.",
                 flyerKeyboard());
     }
 
     private void handleFlyerCheck(AppUser user) {
-        int credited = 0;
+        ru.gamebot.platform.service.FlyerService.Credit credit = new ru.gamebot.platform.service.FlyerService.Credit(0, 0);
         try {
-            credited = flyerService.creditNew(user.getTelegramId(), flyerService.fetchCompleted(user.getTelegramId()));
+            credit = flyerService.creditNew(user.getTelegramId(), flyerService.fetchCompleted(user.getTelegramId()));
         } catch (Exception e) {
             log.error("[Flyer] check failed for {}", user.getTelegramId(), e);
         }
         // Время проверки (МСК) - каждое нажатие даёт новый текст, видно, что экран обновился
         String checkedAt = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        int credited = credit.count();
         if (credited > 0) {
             try {
                 flyerService.recordOpen(user.getTelegramId()); // игрок активен - напоминания продолжаются
@@ -10017,8 +10018,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         sendText(user.getTelegramId(), "🔄 <i>Проверено в " + checkedAt + " (МСК)</i>\n\n" + (credited > 0
-                        ? "✅ <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
-                                + credited + " " + flyerTasksWord(credited) + " партнёров."
+                        ? "✅ <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
+                                + credited + " " + flyerTasksWord(credited) + " партнёров на рублёвый баланс."
                         : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама."),
                 flyerKeyboard());
     }
@@ -10046,7 +10047,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     continue;
                 }
                 flyerService.markReminded(tid); // сначала отметка: сбой отправки не должен приводить к повтору каждый час
-                sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\nВыполни и забери EXC",
+                sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\nВыполни и забери рубли",
                         keyboardFactory.rowsLayout(List.of(
                                 List.of(keyboardFactory.url("🎯 Открыть задания", flyerService.tasksUrl())),
                                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
@@ -10063,10 +10064,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!flyerService.enabled()) return;
         for (Long tid : flyerService.recentVisitors()) {
             try {
-                int credited = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                int credited = credit.count();
                 if (credited > 0) {
-                    notifyUser(tid, "🎯 <b>+" + fmtExc(credited * ru.gamebot.platform.service.FlyerService.REWARD_EXC) + " EXC</b> за "
-                            + credited + " " + flyerTasksWord(credited) + " партнёров\n\nНаграда уже на балансе.");
+                    notifyUser(tid, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
+                            + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
                 }
             } catch (Exception e) {
                 log.warn("[Flyer] background check failed for {}", tid, e);
