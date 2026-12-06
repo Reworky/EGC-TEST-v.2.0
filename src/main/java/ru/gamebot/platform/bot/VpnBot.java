@@ -88,6 +88,7 @@ public class VpnBot extends TelegramLongPollingBot {
     private final ExcTransactionService excTransactionService;
     private final KeyboardFactory keyboardFactory;
     private final GamePlatformBot egcBot;
+    private final ru.gamebot.platform.service.SubgramService subgram;
     private final TrafficSourceService trafficSourceService;
     private final Vpn2AccountRepository accountRepository;
     private final ru.gamebot.platform.domain.repository.Vpn2UserRepository userRepository;
@@ -255,6 +256,7 @@ public class VpnBot extends TelegramLongPollingBot {
         }
         Long referrer = null;
         String source = null;
+        boolean openPartners = false;
         if (text.startsWith("/start")) {
             String[] parts = text.split("\\s+");
             if (parts.length > 1 && parts[1].startsWith("ref_")) {
@@ -267,6 +269,8 @@ public class VpnBot extends TelegramLongPollingBot {
                 source = "egc"; // пришёл из игрового бота EGC
                 newbieFunnel.log(uid, ru.gamebot.platform.service.NewbieFunnelService.VPN_OPEN);
                 if ("from_egc_offer".equals(parts[1])) newbieFunnel.log(uid, ru.gamebot.platform.service.NewbieFunnelService.OFFER_VPN_TAP);
+            } else if (parts.length > 1 && "partners".equals(parts[1])) {
+                openPartners = true; // ссылка из основного бота на раздел «Партнёры»
             } else if (parts.length > 1 && parts[1].startsWith("from_bc_")) {
                 source = parts[1].substring(5); // рассылка про VPN: bc_a / bc_b (волна 1, варианты текста), bc_w2 (волна 2)
             } else if (parts.length > 1 && parts[1].startsWith("pay_") && isAdmin(uid)) {
@@ -281,6 +285,10 @@ public class VpnBot extends TelegramLongPollingBot {
             return;
         }
         ensureHomeKeyboard(uid, text.startsWith("/start"));
+        if (openPartners && subgram.enabled()) {
+            showPartners(uid, null, from);
+            return;
+        }
         showMain(uid, null);
     }
 
@@ -364,6 +372,7 @@ public class VpnBot extends TelegramLongPollingBot {
             case "m:terms" -> showTerms(uid, oldMsgId);
             case "m:about" -> showAbout(uid, oldMsgId);
             case "m:trial" -> startTrial(uid, oldMsgId);
+            case "m:partners" -> showPartners(uid, oldMsgId, cq.getFrom());
             case "h:diag" -> showDiagnosis(uid, oldMsgId);
             case "h:qr" -> sendQr(uid);
             case "h:ok" -> showHelpOk(uid, oldMsgId);
@@ -383,6 +392,9 @@ public class VpnBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("👤 Личный кабинет", "m:my"), keyboardFactory.callback("💳 Тарифы", "m:tariffs")));
         rows.add(vpn.isIsolated() ? List.of(keyboardFactory.callback("📲 Как подключить", "m:howto"))
                 : List.of(keyboardFactory.callback("📲 Как подключить", "m:howto"), keyboardFactory.callback("🎁 Пригласить друга", "m:ref")));
+        if (subgram.enabled()) {
+            rows.add(List.of(keyboardFactory.callback(ru.gamebot.platform.service.SubgramService.SECTION_LABEL, "m:partners")));
+        }
         String reviewsUrl = reviewsChannelUrl();
         rows.add(reviewsUrl == null ? List.of(keyboardFactory.callback("📌 О сервисе", "m:about"))
                 : List.of(keyboardFactory.callback("📌 О сервисе", "m:about"), keyboardFactory.url("📣 Отзывы", reviewsUrl)));
@@ -397,6 +409,42 @@ public class VpnBot extends TelegramLongPollingBot {
                 + "• Личный ключ: он только твой\n"
                 + "• Работает в России и за границей\n\n"
                 + "<b>От 50 ₽ в неделю</b>, а первые " + daysText(vpn.getTrialDays()) + " бесплатно.", rows);
+    }
+
+    /** Раздел «Партнёры» (SubGram): список невыполненных каналов и ботов спонсоров, «Готово» перепроверяет подписки. Ничего не выдаёт в этом боте. */
+    private void showPartners(Long uid, Integer oldMsgId, org.telegram.telegrambots.meta.api.objects.User from) {
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (!subgram.enabled() || !allowed(uid)) {
+            showMain(uid, oldMsgId);
+            return;
+        }
+        ru.gamebot.platform.service.SubgramService.Offer offer = subgram.fetch(uid, from == null ? null : from.getFirstName(),
+                from == null ? null : from.getUserName(), from == null ? null : from.getLanguageCode(),
+                from != null && Boolean.TRUE.equals(from.getIsPremium()));
+        String title = ru.gamebot.platform.service.SubgramService.SECTION_LABEL;
+        if ("error".equals(offer.status())) {
+            rows.add(List.of(keyboardFactory.callback("🔄 Повторить", "m:partners")));
+            rows.add(List.of(keyboardFactory.callback("⬅️ Меню", "m:main")));
+            show(uid, oldMsgId, "<b>" + title + "</b>\n\nНе получилось загрузить список. Попробуй чуть позже.", rows);
+            return;
+        }
+        int recorded = subgram.recordDone(uid, offer.sponsors());
+        List<ru.gamebot.platform.service.SubgramService.Sponsor> pending = offer.sponsors().stream()
+                .filter(ru.gamebot.platform.service.SubgramService.Sponsor::pending).limit(ru.gamebot.platform.service.SubgramService.MAX_SPONSORS).toList();
+        if (pending.isEmpty()) {
+            rows.add(List.of(keyboardFactory.callback("⬅️ Меню", "m:main")));
+            show(uid, oldMsgId, "<b>" + title + "</b>\n\n" + (recorded > 0 ? "✅ Готово, спасибо!" : "Новых предложений пока нет. Загляни позже."), rows);
+            return;
+        }
+        for (ru.gamebot.platform.service.SubgramService.Sponsor sp : pending) {
+            String icon = "bot".equalsIgnoreCase(sp.type()) ? "🤖 " : "📢 ";
+            String label = sp.name() != null && !sp.name().isBlank() ? sp.name() : (sp.buttonText() == null || sp.buttonText().isBlank() ? "Открыть" : sp.buttonText());
+            if (label.length() > 40) label = label.substring(0, 40) + "…";
+            rows.add(List.of(keyboardFactory.url(icon + label, sp.link())));
+        }
+        rows.add(List.of(keyboardFactory.callback("✅ Готово", "m:partners")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Меню", "m:main")));
+        show(uid, oldMsgId, "<b>" + title + "</b>\n\nКаналы и боты наших партнёров. Подпишись на тех, кто интересен, и нажми «Готово».", rows);
     }
 
     private void showMy(Long uid, Integer oldMsgId) {
