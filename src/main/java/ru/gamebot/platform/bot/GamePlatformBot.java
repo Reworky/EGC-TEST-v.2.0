@@ -8269,12 +8269,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
                 "👛 <b>Твой баланс</b>\n\n"
-                        + sponsorBalanceBlock(user)
-                        + "\n🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n"
+                        // 06.12.2026 (владелец): сверху EXC (с курсом и фондом), рубли ниже
+                        + "🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n"
                         + equivalent
                         + "\n\n<blockquote expandable><b>Курс и фонд</b>\n"
                         + balanceRatesLines(ratioPercent, effectiveQuestReward) + "\n"
                         + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
+                        + (sponsorBalanceService.enabled() ? "\n" + sponsorBalanceBlock(user) + "\n" : "")
                         + "<blockquote expandable>" + balanceStatusPrefix(user)
                         + " к EXC <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
                         + "🎟️ Билеты сезона: <b>" + user.getTickets() + "</b>\n"
