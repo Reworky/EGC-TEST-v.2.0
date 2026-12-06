@@ -20806,6 +20806,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         sendAdminPollList(user);
                     });
                     return;
+                } else if (action.equals("flyerbc") || action.startsWith("flyerbc:")) {
+                    handleFlyerBroadcast(callbackQuery, user, action);
+                    return;
                 } else if (action.equals("readybc") || action.startsWith("readybc:")) {
                     handleReadyBroadcastAction(callbackQuery, user, action);
                     return;
@@ -21677,11 +21680,81 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    // ─── Рассылка про «Задания партнёров» (Flyer, 06.12.2026, текст владельца) ───────────────────
+
+    private static final String FLYER_BC_LAST_KEY = "flyerbc.last";
+    private static final String FLYER_BC_TEXT = "🎯 <b>Новый раздел: задания партнёров</b>\n\n"
+            + "Подписки на каналы и запуск ботов: за каждое задание рубли на баланс.\n\n"
+            + "Спонсорские квесты → Задания партнёров";
+
+    private InlineKeyboardMarkup flyerBroadcastKeyboard() {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("🎯 Открыть задания", "flyer:open")),
+                List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
+    }
+
+    private void handleFlyerBroadcast(CallbackQuery callbackQuery, AppUser admin, String action) {
+        answerSilently(callbackQuery.getId());
+        String last = appSettingRepository.findById(FLYER_BC_LAST_KEY).map(AppSetting::getValue).orElse(null);
+        String lastLine = null;
+        if (last != null && !last.isBlank()) {
+            try {
+                String[] parts = last.split("\\|");
+                lastLine = "Последняя отправка: <b>" + java.time.LocalDateTime.parse(parts[0]).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                        + " (UTC)</b>, доставлено " + (parts.length > 1 ? parts[1] : "?");
+            } catch (Exception ignored) {
+                lastLine = null;
+            }
+        }
+        int recipients = userService.allRegisteredUsers().size();
+        if (action.equals("flyerbc:ask")) {
+            sendText(admin.getTelegramId(),
+                    "⚠️ <b>Подтвердите рассылку</b>\n\n«Задания партнёров» уйдёт <b>" + recipients + "</b> игрокам. После запуска остановить её нельзя.\n"
+                            + (lastLine == null ? "" : "\n" + lastLine + "\n<i>Рассылка уже отправлялась: повторно уйдёт всем ещё раз.</i>"),
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("✅ Да, разослать", "admin:flyerbc:go")),
+                            List.of(keyboardFactory.callback("❌ Отмена", "admin:flyerbc")))));
+            return;
+        }
+        if (action.equals("flyerbc:go")) {
+            if (!flyerService.enabled()) {
+                sendText(admin.getTelegramId(), "⚠️ Раздел «Задания партнёров» выключен (на сервере нет APP_FLYER_KEY): игроки нажали бы кнопку и ничего не нашли. Рассылка не отправлена.",
+                        backMenuKeyboard("admin:readybc"));
+                return;
+            }
+            Long adminChat = admin.getTelegramId();
+            boolean queued = runBroadcastInBackground("flyer-partners", () -> broadcastToAll(FLYER_BC_TEXT, flyerBroadcastKeyboard()), delivered -> {
+                try {
+                    AppSetting st = appSettingRepository.findById(FLYER_BC_LAST_KEY).orElseGet(AppSetting::new);
+                    st.setKey(FLYER_BC_LAST_KEY);
+                    st.setValue(java.time.LocalDateTime.now() + "|" + delivered);
+                    appSettingRepository.save(st);
+                } catch (Exception e) {
+                    log.warn("Failed to save flyer broadcast marker", e);
+                }
+                sendText(adminChat, "✅ Рассылка «Задания партнёров» завершена. Получателей: <b>" + delivered + "</b>.", null);
+            });
+            sendText(adminChat, (queued ? "⏳ Рассылка встала в очередь: сейчас идёт другая, эта начнётся сразу после неё." : "🚀 Рассылка запущена.")
+                    + "\n\nОтчёт придёт, когда рассылка закончится.", backMenuKeyboard("admin:readybc"));
+            return;
+        }
+        // Просмотр: игрок увидит этот же текст с кнопкой
+        sendText(admin.getTelegramId(), FLYER_BC_TEXT, flyerBroadcastKeyboard());
+        sendText(admin.getTelegramId(),
+                "👆 <b>Задания партнёров</b>: так это увидит игрок.\n📊 Получателей: <b>" + recipients + "</b>\n"
+                        + (lastLine == null ? "" : lastLine + "\n")
+                        + (flyerService.enabled() ? "" : "\n⚠️ Раздел выключен (нет APP_FLYER_KEY), отправить нельзя."),
+                keyboardFactory.rowsLayout(flyerService.enabled()
+                        ? List.of(List.of(keyboardFactory.callback("📤 Разослать", "admin:flyerbc:ask")), List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")))
+                        : List.of(List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")))));
+    }
+
     private void sendReadyBroadcastList(AppUser user) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback(READY_BC_W1_TITLE, "admin:readybc:" + READY_BC_W1)));
         rows.add(List.of(keyboardFactory.callback(READY_BC_W2_TITLE, "admin:readybc:" + READY_BC_W2)));
         rows.add(List.of(keyboardFactory.callback("⏰ Авто-запуск", "admin:readybc:auto")));
+        rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "admin:flyerbc")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm")));
         StringBuilder sb = new StringBuilder("📦 <b>Готовые рассылки</b>\n\nЗаготовленные посты с картинкой: откройте, посмотрите, как увидит игрок, подтвердите и разошлите. "
                 + "Тем, кому рассылка про VPN уже дошла, повторно она не уйдёт.\n");
