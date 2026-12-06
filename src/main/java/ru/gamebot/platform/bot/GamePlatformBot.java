@@ -9992,7 +9992,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("[Flyer] recordOpen failed for {}", user.getTelegramId(), e);
         }
-        sendText(user.getTelegramId(),
+        // 06.12.2026: баннер раздела (тот же Экси и комната, что у «Спонсорских квестов», одобрен владельцем)
+        sendResourceBanner(user.getTelegramId(), "partner_tasks_banner.jpg",
                 "🎯 <b>Задания партнёров</b>\n\n"
                         + "Подписки на каналы и запуск ботов: за каждое выполненное задание награда в EXC.\n\n"
                         + "Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.",
