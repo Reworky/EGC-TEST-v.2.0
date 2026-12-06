@@ -10099,8 +10099,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "";
         // 15.11.2026: баннер раздела (золотой билет с алмазом, пушистый Экси, вариант 1, одобрен владельцем)
         sendResourceBanner(user.getTelegramId(), "sponsored_quests_banner.jpg",
-                "💼 <b>Спонсорские квесты</b>\n\n"
-                        + sponsorBalanceMiniLine(user)
+                sponsorBalanceMiniLine(user) // 06.12.2026 (владелец): заголовок «Спонсорские квесты» убран, экран начинается с баланса
                         + prize
                         + "<blockquote expandable>🤝 Спонсоры — одна из причин, по которой проект работает и платит вам реальные деньги. "
                         + "Чем лояльнее вы относитесь к таким квестам, тем стабильнее проект может выплачивать вам дальше. "
