@@ -47,7 +47,7 @@ public class FlyerService {
     @Value("${app.flyer-key:}")
     private String key;
 
-    @Value("${app.flyer-tasks-url:https://t.me/FlyWebTasksBot/app?startapp=fgPB5aw}")
+    @Value("${app.flyer-tasks-url:tg://resolve?domain=FlyWebTasksBot&appname=app&startapp=fgPB5aw}")
     private String tasksUrl;
 
     public boolean enabled() {
