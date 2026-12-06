@@ -846,8 +846,25 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
     onChanged();
   }
 
-  if (!phoneConfirmed) {
-    return <PhoneGate again={wallet.phoneReconfirm} onConfirmed={() => { setPhoneConfirmed(true); onChanged(); }} />;
+  // 06.12.2026 (владелец): рубли выводятся без телефона, 3 дней, квестов и кодов дня (остаются минимум и подписка на канал) - закрыт только вывод EXC.
+  // Если у игрока есть рубли, выбор «Откуда» показываем и на закрытом экране, чтобы можно было перейти к рублям.
+  const sourcePicker = uiOn && canSponsor && (
+    <div className="wl-form">
+      <div className="wl-label">Откуда</div>
+      <div className="wl-pick">
+        <Option active={source === 'game'} title="EXC" sub={wallet.coins.toLocaleString('ru-RU')} onClick={() => { setSource('game'); setDone(null); }} />
+        <Option active={source === 'sponsor'} title="Рубли" sub={rub(wallet.sponsorCoins)} onClick={() => { setSource('sponsor'); setDone(null); }} />
+      </div>
+    </div>
+  );
+
+  if (!phoneConfirmed && !sponsor) {
+    return (
+      <>
+        {sourcePicker}
+        <PhoneGate again={wallet.phoneReconfirm} onConfirmed={() => { setPhoneConfirmed(true); onChanged(); }} />
+      </>
+    );
   }
 
   const sponsorUpsell = wallet.sponsoredPrizeRub > 0 && (
@@ -857,11 +874,12 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
     </button>
   );
 
-  // Пока вывод закрыт, сервер не примет заявку ни в EXC, ни в рублях: вместо формы показываем, что осталось
-  if (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0 || codesMissing(wallet)) {
+  // Пока вывод EXC закрыт, сервер не примет заявку в EXC: вместо формы показываем, что осталось (рубли это не касается)
+  if (!sponsor && (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0 || codesMissing(wallet))) {
     const hoursOnly = wallet.withdrawalHoursLeft > 0 && wallet.withdrawalHoursLeft < 24;
     return (
       <>
+        {sourcePicker}
         <div className="wl-hero">
           <div className="wl-lock-title">🔒 Вывод пока закрыт</div>
           {wallet.withdrawalQuestsLeft > 0 && (

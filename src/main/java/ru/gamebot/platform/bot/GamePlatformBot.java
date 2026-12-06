@@ -2118,20 +2118,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))));
                 return;
             }
-            String spBlock = rewardService.withdrawalEligibilityBlock(user);
+            // 06.12.2026 (владелец): рубли выводятся без возраста аккаунта, квестов, кодов дня, телефона и лимита «1 в сутки»; остаются минимум и подписка на канал
+            String spBlock = rewardService.sponsorWithdrawalBlock(user);
             if (spBlock != null) {
                 sendWithdrawalLocked(user, spBlock, "menu:balance", true);
                 return;
             }
-            if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
-                sendWithdrawalMethodChoice(user); // попросит страну (номер) и возраст
-                return;
-            }
-            if (rewardService.hasWithdrawalTodayOrPending(user)) {
-                sendText(user.getTelegramId(),
-                    "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
-                        + "Следующую заявку можно создать через 24 часа после предыдущей.",
-                    withdrawalRequestsKeyboard("menu:balance"));
+            if (!isActivelySubscribedFresh(user)) {
+                sendCommunityActivationPrompt(user, "💵 Чтобы вывести рубли, подпишись на канал клуба.");
                 return;
             }
             sendSponsorWithdrawalMethodChoice(user);
@@ -2143,13 +2137,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendBalance(user);
                 return;
             }
+            if (!isActivelySubscribedFresh(user)) {
+                sendCommunityActivationPrompt(user, "💵 Чтобы вывести рубли, подпишись на канал клуба.");
+                return;
+            }
             session.getData().put(SPONSOR_WD_KEY, "1");
             if (data.endsWith(":rub")) {
                 startRubWithdrawal(user, session);
-            } else if (!user.isPhoneTelegramVerified()) {
-                session.setState(SessionState.AWAITING_PHONE_SHARE);
-                session.getData().put("pendingWithdrawal", "ton");
-                sendPhoneShareRequest(user.getTelegramId());
             } else {
                 session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);
                 sendWithdrawalTonAmountScreen(user);
@@ -13292,7 +13286,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void startRubWithdrawal(AppUser user, UserSession session) {
-        if (!user.isPhoneTelegramVerified()) {
+        if (!user.isPhoneTelegramVerified() && !sponsorWd(user)) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", "rub");
             sendPhoneShareRequest(user.getTelegramId());
@@ -13733,7 +13727,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     cancelKeyboard());
             return;
         }
-        if (rewardService.hasWithdrawalTodayOrPending(user)) {
+        if (!sponsorWd(user) && rewardService.hasWithdrawalTodayOrPending(user)) {
             session.reset();
             sendText(user.getTelegramId(),
                 "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
@@ -32820,7 +32814,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Модератору (и в базе) уходит единый вид «+7XXXXXXXXXX» - его удобно копировать одним нажатием
         String phone = "+7" + digits.substring(digits.length() - 10);
         String details = "Банк: " + bank + " | Реквизит: " + phone;
-        if (rewardService.hasWithdrawalTodayOrPending(user)) {
+        if (!sponsorWd(user) && rewardService.hasWithdrawalTodayOrPending(user)) {
             session.reset();
             sendText(user.getTelegramId(),
                 "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"

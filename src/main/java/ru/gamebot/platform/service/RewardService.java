@@ -74,6 +74,18 @@ public class RewardService {
                 + (codeBlock == null ? "" : "\n\n" + codeBlock);
     }
 
+    /** Вывод РУБЛЕЙ (спонсорский баланс, решение владельца 06.12.2026): без «3 дня и 3 квеста», кодов дня, телефона, возраста и лимита 1 заявка в сутки.
+     *  Остаются минимальная сумма, подписка на канал EGC (её проверяет бот/мини-апп: нужен запрос к Telegram) и проверки адреса; заблокированный и замороженный аккаунт не выводит. */
+    public String sponsorWithdrawalBlock(AppUser user) {
+        if (user.isBlocked()) {
+            return "Аккаунт заблокирован администратором. Напишите в поддержку.";
+        }
+        if (user.isWithdrawalFrozen()) {
+            return "Вывод по вашему аккаунту временно приостановлен на проверку. Напишите в поддержку: мы разберёмся и сообщим результат.";
+        }
+        return null;
+    }
+
     /** Сколько осталось до открытия вывода по условиям «3 квеста и 3 дня»; 0/0 - условия выполнены (или вывод заморожен: подсказка про условия тогда не нужна). */
     public record WithdrawalProgress(int questsLeft, int daysLeft, int hoursLeft) {
         public boolean unlocked() { return questsLeft == 0 && daysLeft == 0; }
@@ -1035,11 +1047,16 @@ public class RewardService {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
-        checkWithdrawalAllowed(lockedUser);
+        if (fromSponsor) {
+            String sponsorBlock = sponsorWithdrawalBlock(lockedUser);
+            if (sponsorBlock != null) throw new IllegalArgumentException(sponsorBlock);
+        } else {
+            checkWithdrawalAllowed(lockedUser);
+        }
         if (excAmount < MIN_WITHDRAWAL_EXC) {
             throw new IllegalArgumentException("Минимальная сумма вывода — 5 000 EXC.");
         }
-        if (hasWithdrawalTodayOrPending(lockedUser)) {
+        if (!fromSponsor && hasWithdrawalTodayOrPending(lockedUser)) {
             throw new IllegalArgumentException("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
         checkDestinationNotBlocked(lockedUser, destinationKey("TON:" + tonWallet), tonWallet);
@@ -1138,11 +1155,16 @@ public class RewardService {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
-        checkWithdrawalAllowed(lockedUser);
+        if (fromSponsor) {
+            String sponsorBlock = sponsorWithdrawalBlock(lockedUser);
+            if (sponsorBlock != null) throw new IllegalArgumentException(sponsorBlock);
+        } else {
+            checkWithdrawalAllowed(lockedUser);
+        }
         if (excAmount < MIN_WITHDRAWAL_EXC) {
             throw new IllegalArgumentException("Минимальная сумма вывода — 5 000 EXC.");
         }
-        if (hasWithdrawalTodayOrPending(lockedUser)) {
+        if (!fromSponsor && hasWithdrawalTodayOrPending(lockedUser)) {
             throw new IllegalArgumentException("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
         String[] rubParts = splitRubDetails(payoutDetails);

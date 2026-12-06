@@ -261,7 +261,12 @@ public class WalletController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
+        if (body.isSponsor()) {
+            // 06.12.2026 (владелец): рубли без телефона, возраста и лимита «1 в сутки»; остаются минимум и подписка на канал
+            if (!gamePlatformBot.isActivelySubscribedFresh(user)) {
+                return errorResponse("Чтобы вывести рубли, подпишитесь на канал клуба.");
+            }
+        } else if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
             return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
         }
         String requisites = body.getRequisites() != null ? body.getRequisites().trim() : "";
@@ -273,7 +278,7 @@ public class WalletController {
         if (!body.isSponsor() && gamePlatformBot.rubDestinationBlocked(user, body.getAmount(), requisites)) {
             return errorResponse("Вы уже вывели максимум, доступный без карты (10 000 EXC). Дальше вывод на карту банка-партнёра, оформленную по нашей ссылке (после выплаты банка и разового вывода откроется любая карта): откройте «Вывод EXC» в боте.");
         }
-        if (rewardService.hasWithdrawalTodayOrPending(user)) {
+        if (!body.isSponsor() && rewardService.hasWithdrawalTodayOrPending(user)) {
             return errorResponse("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
         RubResolution resolution = body.isSponsor() ? new RubResolution(Math.round(body.getAmount() / 100.0), 0) : resolveRubValue(user, body.getAmount());
@@ -301,7 +306,12 @@ public class WalletController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
+        if (body.isSponsor()) {
+            // 06.12.2026 (владелец): рубли без телефона, возраста и лимита «1 в сутки»; остаются минимум и подписка на канал
+            if (!gamePlatformBot.isActivelySubscribedFresh(user)) {
+                return errorResponse("Чтобы вывести рубли, подпишитесь на канал клуба.");
+            }
+        } else if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
             return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
         }
         String wallet = body.getWalletAddress() != null ? body.getWalletAddress().trim() : "";
@@ -313,7 +323,7 @@ public class WalletController {
         if (!body.isSponsor() && gamePlatformBot.cryptoPionexRequired(user, body.getAmount())) {
             return errorResponse("Сверх первых 10 000 EXC вывод в крипте идёт только на биржу Pionex для наших рефералов: откройте «Вывод EXC» в боте.");
         }
-        if (rewardService.hasWithdrawalTodayOrPending(user)) {
+        if (!body.isSponsor() && rewardService.hasWithdrawalTodayOrPending(user)) {
             return errorResponse("Лимит: 1 заявка на вывод в сутки. Следующую можно создать через 24 часа после предыдущей.");
         }
         RubResolution resolution = body.isSponsor() ? new RubResolution(Math.round(body.getAmount() / 100.0), 0) : resolveRubValue(user, body.getAmount());
