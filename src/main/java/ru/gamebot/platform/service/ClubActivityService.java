@@ -35,9 +35,9 @@ public class ClubActivityService {
     public static final int STREAK_BONUS_EVERY_DAYS = 7;
     public static final long STREAK_BONUS_EXC = 100;
     public static final int CODE_TTL_HOURS = 24;
-    /** Раз в сколько дней готовится пост с кодом (01.11.2026: было раз в неделю). */
-    public static final int CODE_EVERY_DAYS = 2;
-    /** «Охота за кодами»: сколько кодов за месяц нужно поймать, чтобы получить бонус к лимиту вывода (10 из ~15 постов). */
+    /** Раз в сколько дней готовится пост с кодом (01.11.2026: было раз в неделю; 06.12.2026 - раз в 3 дня по просьбе владельца, до этого раз в 2 дня). */
+    public static final int CODE_EVERY_DAYS = 3;
+    /** «Охота за кодами»: сколько кодов за месяц нужно поймать, чтобы получить бонус к лимиту вывода (10 из ~10 постов; реальный порог см. requiredForMonth). */
     public static final int MONTHLY_CODES_TARGET = 10;
     /** Бонус к лимиту вывода: процент от месячного лимита игрока, но не меньше минимума. Выдаётся как разовый запас вывода (не копится). */
     public static final int MONTHLY_BONUS_PERCENT = 10;

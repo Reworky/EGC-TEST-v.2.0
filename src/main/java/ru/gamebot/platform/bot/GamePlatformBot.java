@@ -8568,7 +8568,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.util.Optional<ru.gamebot.platform.domain.model.DailyCode> active = clubActivityService.activeCode();
         int streak = clubActivityService.currentStreak(user.getId());
         boolean claimed = clubActivityService.claimedToday(user.getId()) || clubActivityService.activeCodeClaimed(user.getId());
-        StringBuilder sb = new StringBuilder("🔑 <b>Код дня</b>\n\nСкопируй код из поста в канале, введи его здесь и получи награду.\nКоды выходят примерно раз в 2 дня.");
+        StringBuilder sb = new StringBuilder("🔑 <b>Код дня</b>\n\nСкопируй код из поста в канале, введи его здесь и получи награду.\nКоды выходят примерно раз в 3 дня.");
         sb.append(codeHuntProgressText(user));
         if (streak > 0) sb.append("\n\n🔥 Серия: <b>").append(streak).append("</b> ").append(codesWordRu(streak)).append(" подряд");
         if (claimed) sb.append("\n\n✅ Сегодня код уже введён.");
@@ -8658,7 +8658,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             case ALREADY_TODAY -> {
                 session.setState(SessionState.NONE);
-                sendText(user.getTelegramId(), "Этот код вы уже вводили. Следующий выйдет в канале примерно через день-два.", after);
+                sendText(user.getTelegramId(), "Этот код вы уже вводили. Следующий выйдет в канале примерно через пару дней.", after);
             }
             case NO_ACTIVE_CODE -> {
                 session.setState(SessionState.NONE);
@@ -9126,7 +9126,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         ? "✅ Черновик поста с кодом дня создан, карточка на согласование придёт сообщением." : "Черновик создать не вышло.", null);
                 case "on" -> {
                     channelContentService.setDailyCodeEnabled(true);
-                    sendText(admin.getTelegramId(), "🔔 Пост с кодом дня включён: готовится раз в 2 дня (час: /dailycode hour).", null);
+                    sendText(admin.getTelegramId(), "🔔 Пост с кодом дня включён: готовится раз в 3 дня (час: /dailycode hour).", null);
                 }
                 case "off" -> {
                     channelContentService.setDailyCodeEnabled(false);
@@ -9138,7 +9138,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         sendText(admin.getTelegramId(), "Формат: <code>/dailycode dow 2</code> - день недели (1 - понедельник ... 7 - воскресенье, по UTC).", null);
                         return;
                     }
-                    sendText(admin.getTelegramId(), "ℹ️ День недели больше не используется: пост с кодом готовится каждые 2 дня, час задаёт /dailycode hour.", null);
+                    sendText(admin.getTelegramId(), "ℹ️ День недели больше не используется: пост с кодом готовится каждые 3 дня, час задаёт /dailycode hour.", null);
                 }
                 case "hour" -> {
                     Long h = p.length > 2 ? parseLong(p[2]) : null;
@@ -9153,7 +9153,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     StringBuilder sb = new StringBuilder("🔑 <b>Код дня: состояние</b>\n\n");
                     int hour = channelContentService.dailyCodeHour();
                     sb.append("Автопост: ").append(channelContentService.isDailyCodeEnabled() ? "🔔 включён" : "🔕 выключен").append(", ")
-                            .append(String.format("%02d:00", hour)).append(" UTC (").append(String.format("%02d:00", (hour + 3) % 24)).append(" по Москве), каждые 2 дня\n");
+                            .append(String.format("%02d:00", hour)).append(" UTC (").append(String.format("%02d:00", (hour + 3) % 24)).append(" по Москве), каждые 3 дня\n");
                     java.util.Optional<ru.gamebot.platform.domain.model.DailyCode> latest = clubActivityService.latestCode();
                     if (latest.isEmpty()) {
                         sb.append("Кодов ещё не было. Создать сейчас: <code>/dailycode now</code>.");
@@ -9304,7 +9304,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("🔑 <b>Код дня</b>\nАвтопост: ").append(channelContentService.isDailyCodeEnabled() ? "🔔 включён" : "🔕 выключен")
                 .append(", ").append(String.format("%02d:00", hour)).append(" UTC (").append(String.format("%02d:00", (hour + 3) % 24)).append(" по Москве).\n")
                 .append(channelContentService.isDailyCodeEnabled()
-                        ? "Раз в 2 дня в это время бот сам готовит пост с кодом и присылает вам карточку на согласование. Код заработает после того, как вы нажмёте «✅ Опубликовать».\n"
+                        ? "Раз в 3 дня в это время бот сам готовит пост с кодом и присылает вам карточку на согласование. Код заработает после того, как вы нажмёте «✅ Опубликовать».\n"
                         : "Автопост выключен: код дня запускается вручную кнопками ниже. Код заработает после того, как вы нажмёте «✅ Опубликовать» в карточке.\n");
         clubActivityService.latestCode().ifPresentOrElse(c -> sb.append("Последний код: <code>").append(c.getCode()).append("</code>, действует до ")
                         .append(c.getValidUntil()).append(", ввели: ").append(clubActivityService.codeClaimsCount(c.getId())).append(".\n"),
