@@ -1378,6 +1378,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "squads" -> sendSquadMenu(user);
                 case "referrals" -> sendReferrals(user);
                 case "goal" -> sendClubGoalScreen(user);
+                case "sponsored" -> sendSponsoredCategories(user);   // 06.12.2026: понятная ссылка на «Спонсорские квесты» (go_picks остаётся для старых ссылок)
                 case "picks" -> sendSponsoredCategories(user);   // «Экси рекомендует» убран 03.12.2026 (владелец): старые ссылки ведут в спонсорские квесты
                 case "fortune" -> sendFortuneCategory(user);
                 case "pass" -> sendEgcPassScreen(user);
