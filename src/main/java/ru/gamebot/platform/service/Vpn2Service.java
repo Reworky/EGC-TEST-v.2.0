@@ -234,7 +234,13 @@ public class Vpn2Service {
     public String getReviewsChannel() { return reviewsChannel; }
 
     /** Оплата тарифа целиком за EXC: показывается всегда, но кнопки работают только при VPN2_EXC_PAY_ENABLED=true («видно, но закрыто» до решения владельца). */
-    public boolean isExcPayEnabled() { return excPayEnabled; }
+    public boolean isExcPayEnabled() { return excPayEnabled && !isolated; }
+
+    /** Режим «без связи с основным ботом» (VPN2_ISOLATED=true, 06.12.2026, перед модерацией SubGram): в VPN-боте нет EGC, EXC, скидки за EXC, рефералки и условия подписки на канал EGC. Выключается переменной - всё возвращается. */
+    @Value("${app.vpn2-isolated:false}")
+    private boolean isolated;
+
+    public boolean isIsolated() { return isolated; }
 
     /** Реквизиты для перевода рублями (карта/СБП), текст как его надо показать игроку; пусто - способ закрыт. */
     public String getCardDetails() { return cardDetails; }

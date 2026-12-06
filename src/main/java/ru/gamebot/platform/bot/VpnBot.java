@@ -360,7 +360,7 @@ public class VpnBot extends TelegramLongPollingBot {
             case "m:my" -> showMy(uid, oldMsgId);
             case "m:tariffs" -> showTariffs(uid, oldMsgId);
             case "m:howto" -> showHowto(uid, oldMsgId);
-            case "m:ref" -> showReferral(uid, oldMsgId);
+            case "m:ref" -> { if (vpn.isIsolated()) showMain(uid, oldMsgId); else showReferral(uid, oldMsgId); }
             case "m:terms" -> showTerms(uid, oldMsgId);
             case "m:about" -> showAbout(uid, oldMsgId);
             case "m:trial" -> startTrial(uid, oldMsgId);
@@ -381,7 +381,8 @@ public class VpnBot extends TelegramLongPollingBot {
     private void showMain(Long uid, Integer oldMsgId) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("👤 Личный кабинет", "m:my"), keyboardFactory.callback("💳 Тарифы", "m:tariffs")));
-        rows.add(List.of(keyboardFactory.callback("📲 Как подключить", "m:howto"), keyboardFactory.callback("🎁 Пригласить друга", "m:ref")));
+        rows.add(vpn.isIsolated() ? List.of(keyboardFactory.callback("📲 Как подключить", "m:howto"))
+                : List.of(keyboardFactory.callback("📲 Как подключить", "m:howto"), keyboardFactory.callback("🎁 Пригласить друга", "m:ref")));
         String reviewsUrl = reviewsChannelUrl();
         rows.add(reviewsUrl == null ? List.of(keyboardFactory.callback("📌 О сервисе", "m:about"))
                 : List.of(keyboardFactory.callback("📌 О сервисе", "m:about"), keyboardFactory.url("📣 Отзывы", reviewsUrl)));
@@ -391,7 +392,7 @@ public class VpnBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.url("🆘 Поддержка", supportLink(uid, "VPN-бот → главное меню", "общий вопрос по VPN"))));
         rows.add(List.of(keyboardFactory.url("🎮 Играть и копить EXC на скидку", egcUrl())));
         show(uid, oldMsgId, "🔐 <b>EGC VPN</b>\n\n"
-                + "Быстрый VPN для телефона и компьютера от клуба EGC.\n"
+                + (vpn.isIsolated() ? "Быстрый VPN для телефона и компьютера.\n" : "Быстрый VPN для телефона и компьютера от клуба EGC.\n")
                 + "• До 2 устройств, подключение за минуту\n"
                 + "• Личный ключ: он только твой\n"
                 + "• Работает в России и за границей\n\n"
@@ -438,8 +439,10 @@ public class VpnBot extends TelegramLongPollingBot {
           .append(trial ? "лимит " + vpn.getTrialGb() + " ГБ · 1 устройство" : "безлимит · до 2 устройств").append("\n\n")
           .append(trial && a.getLimitNotifiedAt() != null ? "⚠️ Пробный лимит трафика <b>исчерпан</b>: оформи тариф, чтобы продолжить.\n\n" : "")
           .append(connectSteps()).append("\n\n")
-          .append("Твоя личная ссылка (никому не показывай):\n<code>").append(escape(vpn.subscriptionUrl(a))).append("</code>\n\n")
-          .append("🎮 <i>Играй в EGC, копи EXC и плати за VPN дешевле: ").append(formatExc(Vpn2Service.EXC_DISCOUNT)).append(" EXC = −50 ₽.</i>");
+          .append("Твоя личная ссылка (никому не показывай):\n<code>").append(escape(vpn.subscriptionUrl(a))).append("</code>");
+        if (!vpn.isIsolated()) {
+            sb.append("\n\n🎮 <i>Играй в EGC, копи EXC и плати за VPN дешевле: ").append(formatExc(Vpn2Service.EXC_DISCOUNT)).append(" EXC = −50 ₽.</i>");
+        }
         List<List<InlineKeyboardButton>> rows = new ArrayList<>(installRows());
         rows.add(List.of(keyboardFactory.callback("🛠 Не подключается?", "h:diag"), keyboardFactory.callback("📷 QR-код", "h:qr")));
         rows.add(List.of(keyboardFactory.callback(trial ? "💳 Оформить тариф" : "💳 Продлить", "m:tariffs"),
@@ -497,7 +500,7 @@ public class VpnBot extends TelegramLongPollingBot {
         }
         sb.append("\nБезлимитный трафик, до 2 устройств. Оплата звёздами Telegram ⭐.");
         long coins = excBalance(uid);
-        sb.append("\n\n").append(excCard(coins));
+        if (!vpn.isIsolated()) sb.append("\n\n").append(excCard(coins));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         boolean linkFailed = false;
         boolean excReady = coins >= Vpn2Service.EXC_DISCOUNT;
@@ -615,8 +618,8 @@ public class VpnBot extends TelegramLongPollingBot {
         show(uid, oldMsgId, "📌 <b>О сервисе EGC VPN</b>\n\n"
                 + "🚀 <b>Быстрые серверы</b>\nПодключение идёт через наши серверы, поэтому видео и сайты открываются без задержек.\n\n"
                 + "🛡 <b>Защита данных</b>\nТрафик шифруется. Адреса посещаемых сайтов мы не сохраняем.\n\n"
-                + "🔑 <b>Твой ключ - твоя безопасность</b>\nКлюч личный: не передавай его другим, иначе подключение может перестать работать.\n\n"
-                + "🎮 <b>Скидка за игру</b>\nИграй в EGC, копи EXC и плати за VPN дешевле.", rows);
+                + "🔑 <b>Твой ключ - твоя безопасность</b>\nКлюч личный: не передавай его другим, иначе подключение может перестать работать."
+                + (vpn.isIsolated() ? "" : "\n\n🎮 <b>Скидка за игру</b>\nИграй в EGC, копи EXC и плати за VPN дешевле."), rows);
     }
 
     private void showTerms(Long uid, Integer oldMsgId) {
@@ -656,7 +659,7 @@ public class VpnBot extends TelegramLongPollingBot {
 
     /** Пробный период: нужна подписка на канал EGC (проверяет основной бот, он админ канала); один раз на аккаунт (проверяет Vpn2Service). */
     private void startTrial(Long uid, Integer oldMsgId) {
-        Boolean member = egcBot.checkRequiredChannelForVpnBot(uid);
+        Boolean member = vpn.isIsolated() ? Boolean.TRUE : egcBot.checkRequiredChannelForVpnBot(uid);
         if (Boolean.FALSE.equals(member)) {
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             String channelUrl = egcBot.requiredChannelJoinUrl();
@@ -775,7 +778,7 @@ public class VpnBot extends TelegramLongPollingBot {
             }
             String bonusNote = "";
             try {
-                Long referrer = vpn.rewardReferral(uid);
+                Long referrer = vpn.isIsolated() ? null : vpn.rewardReferral(uid);
                 if (referrer != null) {
                     bonusNote = "\n🎁 За приглашение тебе начислено +" + Vpn2Service.REFERRAL_BONUS_DAYS + " дней.";
                     sendHtml(referrer, "🎁 <b>Твой друг оформил VPN</b>\n\nТебе начислено +" + Vpn2Service.REFERRAL_BONUS_DAYS + " дней к твоему ключу.", null);
@@ -850,6 +853,7 @@ public class VpnBot extends TelegramLongPollingBot {
 
     /** Баланс EXC в основной базе EGC; -1 - человека нет в основном боте (EXC у него нет вовсе). */
     private long excBalance(Long uid) {
+        if (vpn.isIsolated()) return -1;
         try {
             Optional<AppUser> u = userService.findByTelegramId(uid);
             return u.isPresent() ? u.get().getCoins() : -1;
@@ -1019,10 +1023,14 @@ public class VpnBot extends TelegramLongPollingBot {
      *  Бэклог: у каждого шага узкое окно по времени и своя отметка (ставится до отправки), поэтому старая база залпом ничего не получит. */
     @Scheduled(initialDelay = 8 * 60_000L, fixedDelay = 20 * 60_000L)
     public void sendFollowUps() {
-        if (!registered || !vpn.isEnabled() || !vpn.isExcPayEnabled() || !daytimeInMoscow()) {
+        boolean isolated = vpn.isIsolated();   // без связи с основным ботом: остальные шаги обещают EXC, остаётся только сервисное «последний день»
+        if (!registered || !vpn.isEnabled() || (!isolated && !vpn.isExcPayEnabled()) || !daytimeInMoscow()) {
             return;
         }
         runFollowUpStep("last day", this::followUpLastDay);
+        if (isolated) {
+            return;
+        }
         runFollowUpStep("second connect", this::followUpNotConnected);
         if (!vpnHealthy()) {
             return; // пока проверка VPN красная, продающие сообщения не шлём
@@ -1198,9 +1206,14 @@ public class VpnBot extends TelegramLongPollingBot {
             a.setLastDayNotifiedFor(a.getExpiresAt());
             accountRepository.save(a);
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-            rows.add(List.of(keyboardFactory.callback("💳 Продлить", "m:tariffs"), keyboardFactory.callback("🪙 Оплатить EXC", "m:exc")));
-            sendFollowUp(a.getTelegramId(), "⏳ <b>Сегодня последний день VPN</b>\nПродли, чтобы не было пауз.\n\n"
-                    + "Есть EXC из игр? Оплати ими или получи скидку.", rows);
+            if (vpn.isIsolated()) {
+                rows.add(List.of(keyboardFactory.callback("💳 Продлить", "m:tariffs")));
+                sendFollowUp(a.getTelegramId(), "⏳ <b>Сегодня последний день VPN</b>\nПродли, чтобы не было пауз.", rows);
+            } else {
+                rows.add(List.of(keyboardFactory.callback("💳 Продлить", "m:tariffs"), keyboardFactory.callback("🪙 Оплатить EXC", "m:exc")));
+                sendFollowUp(a.getTelegramId(), "⏳ <b>Сегодня последний день VPN</b>\nПродли, чтобы не было пауз.\n\n"
+                        + "Есть EXC из игр? Оплати ими или получи скидку.", rows);
+            }
         }
     }
 
@@ -1395,7 +1408,7 @@ public class VpnBot extends TelegramLongPollingBot {
         String bonusNote = "";
         Vpn2Account shown = account;
         try {
-            Long referrer = vpn.rewardReferral(uid);
+            Long referrer = vpn.isIsolated() ? null : vpn.rewardReferral(uid);
             if (referrer != null) {
                 bonusNote = "\n🎁 За приглашение тебе начислено +" + Vpn2Service.REFERRAL_BONUS_DAYS + " дней.";
                 sendHtml(referrer, "🎁 <b>Твой друг оформил VPN</b>\n\nТебе начислено +" + Vpn2Service.REFERRAL_BONUS_DAYS + " дней к твоему ключу.", null);
@@ -2451,7 +2464,9 @@ public class VpnBot extends TelegramLongPollingBot {
                         rows.add(List.of(keyboardFactory.url("💬 Написать нам", supportLink(uid, "VPN-бот → почему не продлили", "VPN работал плохо, нужна проверка ключа"))));
                         reply = "😔 <b>Так быть не должно</b>\nРасскажи, что случилось: напиши в поддержку, и мы проверим твой ключ.";
                     } else if ("price".equals(p[2])) {
-                        if (vpn.isExcPayEnabled()) {
+                        if (vpn.isIsolated()) {
+                            rows.add(List.of(keyboardFactory.callback("💳 Тарифы", "m:tariffs")));
+                        } else if (vpn.isExcPayEnabled()) {
                             rows.add(List.of(keyboardFactory.url("🎮 Копить EXC", egcUrl()), keyboardFactory.callback("🪙 Оплатить EXC", "m:exc")));
                             reply = "💡 <b>Тогда пусть VPN оплатят игры</b>\nВыполняй квесты в EGC и копи EXC: "
                                     + formatExc(Tariff.W1.getExcOnlyPrice()) + " — это неделя VPN без денег.";
@@ -2665,8 +2680,9 @@ public class VpnBot extends TelegramLongPollingBot {
         m.setText(html);
         m.setParseMode("HTML");
         m.setDisableWebPagePreview(true);
-        if (rows != null) {
-            m.setReplyMarkup(keyboardFactory.rowsLayout(rows));
+        List<List<InlineKeyboardButton>> shown = withoutEgcLinks(rows);
+        if (shown != null && !shown.isEmpty()) {
+            m.setReplyMarkup(keyboardFactory.rowsLayout(shown));
         }
         try {
             return execute(m).getMessageId();
@@ -2674,6 +2690,22 @@ public class VpnBot extends TelegramLongPollingBot {
             log.warn("VPN bot: failed to send message to {}: {}", chatId, e.getMessage());
             return null;
         }
+    }
+
+    /** В режиме VPN2_ISOLATED убираем кнопки-ссылки в основной бот (egcUrl): остальные кнопки ряда остаются, пустые ряды выбрасываем. */
+    private List<List<InlineKeyboardButton>> withoutEgcLinks(List<List<InlineKeyboardButton>> rows) {
+        if (rows == null || !vpn.isIsolated()) return rows;
+        String egc = egcUrl();
+        List<List<InlineKeyboardButton>> out = new ArrayList<>();
+        for (List<InlineKeyboardButton> row : rows) {
+            List<InlineKeyboardButton> kept = new ArrayList<>();
+            for (InlineKeyboardButton b : row) {
+                if (b.getUrl() != null && b.getUrl().equals(egc)) continue;
+                kept.add(b);
+            }
+            if (!kept.isEmpty()) out.add(kept);
+        }
+        return out;
     }
 
     private void answerSilently(String callbackId) {
