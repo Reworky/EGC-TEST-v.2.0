@@ -36,6 +36,11 @@ export default function FlyerCard() {
     }
   }
 
+  return <FlyerCardView checking={checking} result={result} onOpen={open} onCheck={check} />;
+}
+
+// Чистое представление карточки (без запросов): так её можно показать отдельно от бэкенда
+export function FlyerCardView({ checking, result, onOpen, onCheck }) {
   return (
     <div className="sp-cats" style={{ marginTop: 10 }}>
       <div className="sp-cat sp-flyer">
@@ -47,8 +52,8 @@ export default function FlyerCard() {
           </span>
         </div>
         <div className="sp-flyer-actions">
-          <button type="button" className="sp-flyer-btn main" onClick={open}>Открыть задания</button>
-          <button type="button" className="sp-flyer-btn" onClick={check} disabled={checking}>{checking ? 'Проверяю…' : 'Проверить награды'}</button>
+          <button type="button" className="sp-flyer-btn main" onClick={onOpen}>Открыть задания</button>
+          <button type="button" className="sp-flyer-btn" onClick={onCheck} disabled={checking}>{checking ? 'Проверяю…' : 'Проверить награды'}</button>
         </div>
         {result && (
           <div className="sp-flyer-result">
