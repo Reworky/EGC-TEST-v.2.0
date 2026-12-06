@@ -10089,8 +10089,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (flyerService.enabled()) {
             rows.add(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open"));
         }
-        rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
-        rows.add(keyboardFactory.callback("🔄 Обновить баланс", "quests:section:sponsored")); // 06.12.2026 (владелец): экран пересобирается с актуальным балансом
+        // 06.12.2026 (владелец): «Мои квесты» и «Обновить баланс» - одной строкой; подпись укорочена, чтобы обе кнопки влезли в половину ширины
+        InlineKeyboardButton myQuestsBtn = keyboardFactory.callback(myQuestsLabel(user, "sponsored").replace("Мои спонсорские квесты", "Мои квесты"), "myquests:list:sponsored");
+        InlineKeyboardButton refreshBtn = keyboardFactory.callback("🔄 Обновить баланс", "quests:section:sponsored"); // экран пересобирается с актуальным балансом
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
         // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
         String prize = sum > 0
@@ -10106,7 +10107,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Чем лояльнее вы относитесь к таким квестам, тем стабильнее проект может выплачивать вам дальше. "
                         + "Чаще заглядывайте сюда и выполняйте задания: чем больше спонсоров мы привлечём вместе, тем выгоднее будет курс.</blockquote>\n\n"
                         + "Выберите тип задания:",
-                verticalWithBackMenu(rows, "⬅️ Назад", "onboarding:choice".equals(sessionService.get(user.getTelegramId()).getData().get(ONBOARDING_BROWSE_BACK_KEY)) ? "onboarding:choice" : "menu:main"));
+                sponsoredHomeKeyboard(rows, myQuestsBtn, refreshBtn, "onboarding:choice".equals(sessionService.get(user.getTelegramId()).getData().get(ONBOARDING_BROWSE_BACK_KEY)) ? "onboarding:choice" : "menu:main"));
+    }
+
+    /** Клавиатура экрана «Спонсорские квесты»: разделы по одной в строке, «Мои квесты» и «Обновить баланс» рядом, внизу «Назад» и «Меню». */
+    private InlineKeyboardMarkup sponsoredHomeKeyboard(List<InlineKeyboardButton> buttons, InlineKeyboardButton left, InlineKeyboardButton right, String backData) {
+        List<List<InlineKeyboardButton>> out = new ArrayList<>();
+        for (InlineKeyboardButton b : buttons) {
+            if (b != null) out.add(List.of(b));
+        }
+        out.add(List.of(left, right));
+        out.add(List.of(keyboardFactory.callback("⬅️ Назад", backData), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        return keyboardFactory.rowsLayout(out);
     }
 
     private void sendSponsoredQuestList(AppUser user, String categoryKey) {
