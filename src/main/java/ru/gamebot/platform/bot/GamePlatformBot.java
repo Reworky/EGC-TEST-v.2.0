@@ -8203,10 +8203,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
+        // 06.12.2026 (владелец): без пояснения «Выводятся полностью, без лимита», только баланс и (если есть) ожидание банка
         return "💰 <b>Рубли: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
-                + "<blockquote>Выводятся полностью, без лимита"
-                + (pending > 0 ? "\n⏳ Ждёт подтверждения банка: +" + ru.gamebot.platform.service.RubleText.rub(pending) : "")
-                + "</blockquote>\n";
+                + (pending > 0 ? "<blockquote>⏳ Ждёт подтверждения банка: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "</blockquote>\n" : "");
     }
 
     /** Начало строки статуса на «Балансе»: «🏷 Стандарт · бонус» / «🤝 Партнёр · бонус»; без уровней вывода - только бонус. */
@@ -8272,10 +8271,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         // 06.12.2026 (владелец): сверху EXC (с курсом и фондом), рубли ниже
                         + "🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n"
                         + equivalent
-                        + "\n\n<blockquote expandable><b>Курс и фонд</b>\n"
+                        + (sponsorBalanceService.enabled() ? "\n\n" + sponsorBalanceBlock(user) : "")
+                        + "\n<blockquote expandable><b>Курс и фонд</b>\n"
                         + balanceRatesLines(ratioPercent, effectiveQuestReward) + "\n"
                         + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
-                        + (sponsorBalanceService.enabled() ? "\n" + sponsorBalanceBlock(user) + "\n" : "")
                         + "<blockquote expandable>" + balanceStatusPrefix(user)
                         + " к EXC <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
                         + "🎟️ Билеты сезона: <b>" + user.getTickets() + "</b>\n"
