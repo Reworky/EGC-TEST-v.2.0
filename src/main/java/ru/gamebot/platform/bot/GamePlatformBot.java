@@ -6416,7 +6416,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String sponsoredPrizeLockedBlock(AppUser user) {
         if (healthRatioService.isPartner(user)) return "";
         long sum = sponsoredPrizeRub(user);
-        return sum > 0 ? "💎 <b>А ещё можно получить до " + fmtExc(sum) + " ₽</b>\nЗа спонсорские квесты, включая скины CS2. Рубли выводятся без лимитов." : "";
+        return sum > 0 ? "💎 <b>А ещё можно получить до " + fmtExc(sum) + " ₽</b> за спонсорские квесты." : "";
     }
 
     private static String partnerInfoBack(String code) {
@@ -8177,10 +8177,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         addPartnerRow(lockedRows, user, "bl");
         lockedRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(),
-                "🔒 <b>Вывод пока закрыт</b>\n\n" + escape(block) + "\n\n"
+                "🔒 <b>Вывод пока закрыт</b>\n\n" + lockedBlockHtml(block) + "\n\n"
                         + balanceLine + "\n\n"
                         + sponsoredPrizeLockedBlock(user),
                 keyboardFactory.rowsLayout(lockedRows));
+    }
+
+    /** Пояснение на экране «Вывод пока закрыт»: условие про коды дня (с 🔑) - курсивом по абзацам, остальное как было. */
+    private String lockedBlockHtml(String block) {
+        if (block == null || !block.contains("🔑")) return escape(block);
+        StringBuilder sb = new StringBuilder();
+        for (String part : block.split("\n\n")) {
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append("<i>").append(escape(part.trim())).append("</i>");
+        }
+        return sb.toString();
     }
 
     private void sendBalance(AppUser user) {

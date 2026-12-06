@@ -60,9 +60,9 @@ public class DailyCodeGateService {
         long have = codesInWindow(user.getId());
         if (have >= need) return null;
         // Текст утверждён владельцем 24.11.2026 (экран «Вывод пока закрыт»)
-        return "Чтобы открыть вывод, введи " + need + " " + codesWord(need) + " дня за последние " + WINDOW_DAYS + " дней.\n"
-                + "Сейчас у тебя: " + have + " из " + need + " 🔑\n"
-                + "Код выходит в канале, вводится в боте кнопкой «🔑 Код дня».";
+        return "Чтобы открыть вывод, введи " + need + " " + codesWord(need) + " дня за последние " + WINDOW_DAYS + " дней.\n\n"
+                + "Сейчас у тебя: " + have + " из " + need + " 🔑\n\n"
+                + "Код выходит в канале раз в несколько дней, вводится в боте кнопкой «🔑 Код дня».";
     }
 
     private static String codesWord(int n) {
