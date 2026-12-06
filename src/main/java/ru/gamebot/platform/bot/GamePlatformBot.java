@@ -10090,6 +10090,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open"));
         }
         rows.add(keyboardFactory.callback(myQuestsLabel(user, "sponsored"), "myquests:list:sponsored"));
+        rows.add(keyboardFactory.callback("🔄 Обновить баланс", "quests:section:sponsored")); // 06.12.2026 (владелец): экран пересобирается с актуальным балансом
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
         // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
         String prize = sum > 0
