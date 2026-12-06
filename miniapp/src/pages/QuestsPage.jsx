@@ -1,7 +1,7 @@
 import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, getQuestSlots, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
+import { getFlyerStatus, getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, getQuestSlots, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
 import AdRewardCard from '../components/AdRewardCard';
@@ -876,6 +876,8 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const sponsoredState = useSaved('questsSponsored', getSponsoredQuests, activeSection === 'sponsored');
   const sponsoredQuests = sponsoredState.data || [];
   const overviewState = useSaved('sponsorOverview', getSponsoredOverview, activeSection === 'sponsored');
+  // «Задания партнёров»: статус грузим вместе с разделами и помним на телефоне - карточка появляется сразу со всеми
+  const flyerStatus = useSaved('flyerStatus', getFlyerStatus, activeSection === 'sponsored').data;
   const sponsorOverview = overviewState.data;
 
   const loading = gameState.data === null && !gameState.failed;
@@ -1009,7 +1011,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                         );
                       })}
                     </div>
-                    <FlyerCard />
+                    <FlyerCard status={flyerStatus} />
                   </>
                 );
               })()}

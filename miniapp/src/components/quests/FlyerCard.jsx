@@ -1,19 +1,13 @@
-import { useEffect, useState } from 'react';
-import { getFlyerStatus, flyerOpened, flyerCheck } from '../../api/client';
+import { useState } from 'react';
+import { flyerOpened, flyerCheck } from '../../api/client';
 import { rub } from '../../utils/rub';
 
 // «Задания партнёров» (Flyer) на главном экране спонсоров: открыть задания и проверить награды.
 // Карточки нет, пока на сервере не задан ключ Flyer (бэкенд отдаёт enabled=false).
-export default function FlyerCard() {
-  const [status, setStatus] = useState(null);
+// status приходит от экрана спонсоров (запрашивается вместе с разделами и хранится на телефоне), чтобы карточка появлялась сразу, а не после отдельного запроса.
+export default function FlyerCard({ status }) {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
-
-  useEffect(() => {
-    let alive = true;
-    getFlyerStatus().then(s => { if (alive) setStatus(s); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
 
   if (!status?.enabled) return null;
 
@@ -44,7 +38,7 @@ export function FlyerCardView({ checking, result, onOpen, onCheck }) {
   return (
     <div className="sp-cats" style={{ marginTop: 10 }}>
       <div className="sp-cat sp-flyer">
-        <img src="/sponsored/flyer.jpg" alt="Задания партнёров" loading="lazy" />
+        <img src="/sponsored/flyer.webp" alt="Задания партнёров" />
         <div className="sp-cat-info">
           <span className="sp-cat-text">
             <b className="sp-cat-title">Задания партнёров</b>
