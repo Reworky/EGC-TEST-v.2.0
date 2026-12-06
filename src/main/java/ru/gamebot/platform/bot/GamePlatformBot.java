@@ -9983,7 +9983,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private InlineKeyboardMarkup flyerKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.url("🎯 Открыть задания", flyerService.tasksUrl())),
+                List.of(keyboardFactory.url("🎁 Новые задания", flyerService.tasksUrl())),
                 List.of(keyboardFactory.callback("✅ Проверить награды", "flyer:check")),
                 List.of(keyboardFactory.callback("⬅️ Назад", "quests:section:sponsored"))));
     }
@@ -10051,7 +10051,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 flyerService.markReminded(tid); // сначала отметка: сбой отправки не должен приводить к повтору каждый час
                 sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\nВыполни и забери рубли",
                         keyboardFactory.rowsLayout(List.of(
-                                List.of(keyboardFactory.url("🎯 Открыть задания", flyerService.tasksUrl())),
+                                List.of(keyboardFactory.url("🎁 Новые задания", flyerService.tasksUrl())),
                                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
                 sent++;
             } catch (Exception e) {
