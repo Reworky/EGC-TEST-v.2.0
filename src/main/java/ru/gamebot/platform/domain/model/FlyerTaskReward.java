@@ -39,7 +39,7 @@ public class FlyerTaskReward {
     @Column(name = "reward_exc", nullable = false, columnDefinition = "bigint default 0")
     private long rewardExc;
 
-    /** Выплата игроку на рублёвый баланс в единицах баланса (100 = 1 ₽): 30% от цены задания (с 06.12.2026; раньше платили 100 EXC). */
+    /** Выплата игроку на рублёвый баланс в единицах баланса (100 = 1 ₽): доля от цены задания (с 06.12.2026, сейчас 50%; раньше платили 100 EXC). */
     @Column(name = "reward_units", nullable = false, columnDefinition = "bigint default 0")
     private long rewardUnits;
 

@@ -34,8 +34,8 @@ import ru.gamebot.platform.domain.repository.FlyerVisitRepository;
 @RequiredArgsConstructor
 public class FlyerService {
 
-    /** Доля от цены задания (то, что платит нам Flyer), которую получает игрок на рублёвый баланс (решение владельца 06.12.2026). */
-    public static final int PLAYER_SHARE_PERCENT = 30;
+    /** Доля от цены задания (то, что платит нам Flyer), которую получает игрок на рублёвый баланс (владелец: 30% 06.12.2026, затем 50%). */
+    public static final int PLAYER_SHARE_PERCENT = 50;
     private static final String API = "https://api.flyerhubs.com/get_completed_tasks";
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
