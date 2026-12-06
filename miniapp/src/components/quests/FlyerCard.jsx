@@ -49,13 +49,57 @@ export function FlyerCardView({ checking, result, onOpen, onCheck }) {
           <button type="button" className="sp-flyer-btn main" onClick={onOpen}>Открыть задания</button>
           <button type="button" className="sp-flyer-btn" onClick={onCheck} disabled={checking}>{checking ? 'Проверяю…' : 'Проверить награды'}</button>
         </div>
-        {result && (
-          <div className="sp-flyer-result">
-            {result.error ? 'Не получилось проверить, попробуй ещё раз.'
-              : <>🔄 Проверено в {result.time}<br />{result.count > 0 ? <b>+{rub(result.units)} за {result.count} {result.count === 1 ? 'задание' : 'задания'}</b> : 'Новых выполненных заданий пока нет. Подписки на каналы засчитываются через сутки.'}</>}
-          </div>
-        )}
+        <FlyerResult checking={checking} result={result} />
       </div>
+    </div>
+  );
+}
+
+const plural = (n, one, few, many) => {
+  const m10 = n % 10, m100 = n % 100;
+  if (m100 >= 11 && m100 <= 14) return many;
+  if (m10 === 1) return one;
+  if (m10 >= 2 && m10 <= 4) return few;
+  return many;
+};
+
+/** Результат проверки наград: графика вместо сухого текста (07.12.2026). Состояния: проверка, награда, пусто, ошибка. */
+export function FlyerResult({ checking, result }) {
+  if (checking) {
+    return (
+      <div className="fl-res fl-res-wait" role="status">
+        <span className="fl-ring fl-spin"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></span>
+        <div className="fl-title">Проверяю</div>
+      </div>
+    );
+  }
+  if (!result) return null;
+  if (result.error) {
+    return (
+      <div className="fl-res fl-res-err" role="alert">
+        <span className="fl-ring"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 7v6m0 3.5v.01" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></span>
+        <div className="fl-title">Не получилось проверить</div>
+        <div className="fl-sub">Нажми ещё раз</div>
+      </div>
+    );
+  }
+  if (result.count > 0) {
+    return (
+      <div className="fl-res fl-res-win" role="status">
+        <span className="fl-spark s1" /><span className="fl-spark s2" /><span className="fl-spark s3" />
+        <span className="fl-coin"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M9 6h4.2a3.4 3.4 0 0 1 0 6.8H9m0-6.8V19m0-3.2h5.5M9 12.8h4.2" fill="none" stroke="#5a3200" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+        <div className="fl-amount">+{rub(result.units)}</div>
+        <div className="fl-sub">за {result.count} {plural(result.count, 'задание', 'задания', 'заданий')}</div>
+        {result.time && <div className="fl-time">Проверено в {result.time.slice(0, 5)}</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="fl-res fl-res-none" role="status">
+      <span className="fl-ring"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+      <div className="fl-title">Новых наград пока нет</div>
+      <div className="fl-sub">Подписки на каналы засчитываются через сутки.</div>
+      {result.time && <div className="fl-time">Проверено в {result.time.slice(0, 5)}</div>}
     </div>
   );
 }
