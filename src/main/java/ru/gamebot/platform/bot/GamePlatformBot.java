@@ -35344,9 +35344,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 15.11.2026 (владелец): вместо «🎯 Играть» - сразу «Игровые квесты» и «Спонсорские квесты», затем «Задания дня»; кнопка «Квест от спонсора» стала лишней
         // 27.11.2026 (владелец): порядок под монетизацию - Спонсорские, VPN, Игровые квесты, UGC
         // 01.12.2026 (владелец): без суммы в рублях - на кнопке она читалась как стоимость квестов
+        // 06.12.2026 (владелец): порядок - Игровые квесты, Спонсорские, VPN, UGC
+        rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
         rows.add(List.of(vpnMenuButton(user)));
-        rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
         if (userService.dailyTasksEnabled()) {
             rows.add(List.of(keyboardFactory.callback(dailyTasksMenuLabel(user), "menu:dtasks")));
