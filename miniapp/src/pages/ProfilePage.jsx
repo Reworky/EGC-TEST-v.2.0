@@ -36,6 +36,9 @@ const loadProfileWallet = () => getWallet().then(w => {
   return pick(w, ['coins', 'monthlyWithdrawalLimit', 'remainingWithdrawalLimit']);
 });
 
+// Минимальный вывод в «копейках EXC»: 5 000 = 50 ₽, как в кошельке
+const MIN_WITHDRAWAL_UNITS = 5000;
+
 // Аватар держим в памяти, пока открыт мини-апп: при возвращении в профиль он виден сразу и обновляется в фоне
 let lastAvatarUrl = null;
 
@@ -252,6 +255,8 @@ export default function ProfilePage() {
   const frameSize = FRAME_SIZES[profile.avatarFrameImage] || 128;
   const hasFrames = profile.ownedFrames?.length > 0;
   const rubles = walletState.fresh && lastRubles?.show ? lastRubles : null;
+  // пока кошелёк грузится, место под рубли держим, чтобы карточка EXC не прыгала по ширине
+  const rublesLoading = !walletState.fresh && !walletState.failed;
   const ringColor = profile.avatarFrameColor || rank.primary;
 
   const coins = wallet?.coins ?? profile.coins ?? 0;
@@ -291,23 +296,28 @@ export default function ProfilePage() {
       </div>
       {showRanks && <RanksModal currentLevel={profile.level} onClose={() => setShowRanks(false)} />}
 
-      {/* ── Баланс: EXC и рубли, вывод ── */}
-      <div className="p3-balance" role="button" tabIndex={0} onClick={() => navigate('/wallet')}>
-        <div className="p3-money">
-          <div>
-            <div className="p3-sum"><AnimatedNumber value={coins} flashColor="#F5A623" /><small>EXC</small></div>
+      {/* ── Баланс: два отдельных кошелька (07.12.2026), у каждого своя кнопка; лимит - только про EXC ── */}
+      <div className={`p3-pockets${rubles || rublesLoading ? '' : ' p3-pockets-one'}`}>
+        <div className="p3-pocket p3-pocket-exc">
+          <div className="p3-pocket-top"><span className="p3-coin">E</span>За игры</div>
+          <div className={`p3-sum${coins >= 1000000 ? ' p3-sum-long' : ''}`}><AnimatedNumber value={coins} flashColor="#F5A623" /><small>EXC</small></div>
+          <button type="button" className="p3-btn p3-btn-gold" onClick={() => navigate('/wallet?section=withdraw')}>Вывести</button>
+        </div>
+        {(rubles || rublesLoading) && (
+          <div className="p3-pocket p3-pocket-rub">
+            <div className="p3-pocket-top"><span className="p3-coin p3-coin-rub">₽</span>За спонсоров</div>
+            <div className="p3-sum">{rubles ? rub(rubles.units) : '…'}</div>
+            {rubles && rubles.units < MIN_WITHDRAWAL_UNITS
+              ? <button type="button" className="p3-btn p3-btn-vio" onClick={() => navigate('/quests?section=sponsored')}>Заработать</button>
+              : <button type="button" className="p3-btn p3-btn-vio" disabled={!rubles} onClick={() => navigate('/wallet?section=withdraw&source=rub')}>Вывести</button>}
           </div>
-          {rubles && <div className="p3-sum p3-sum-rub">{rub(rubles.units)}</div>}
-        </div>
-        <div className="p3-limit">
-          <span>{monthly > 0 ? `Лимит вывода ${remaining.toLocaleString('ru-RU')} из ${monthly.toLocaleString('ru-RU')} EXC` : `Лимит вывода ${remaining.toLocaleString('ru-RU')} EXC`}</span>
-          <span className="p3-track"><span style={{ width: `${withdrawPct}%`, background: '#22c55e' }} /></span>
-        </div>
-        <div className="p3-actions">
-          <button type="button" className="p3-btn p3-btn-main" onClick={e => { e.stopPropagation(); navigate('/wallet?section=withdraw'); }}>Вывести</button>
-          <button type="button" className="p3-btn">Кошелёк</button>
-        </div>
+        )}
       </div>
+      <div className="p3-limit">
+        <span>{monthly > 0 ? `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')} из ${monthly.toLocaleString('ru-RU')}` : `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')}`}</span>
+        <span className="p3-track"><span style={{ width: `${withdrawPct}%`, background: '#22c55e' }} /></span>
+      </div>
+      <button type="button" className="p3-wallet-link" onClick={() => navigate('/wallet')}>Открыть кошелёк ›</button>
 
       {/* ── Квесты и серия ── */}
       <div className="p3-stats">

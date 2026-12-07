@@ -1029,7 +1029,8 @@ function WalletPlaceholder({ saved, failed }) {
 export default function WalletPage() {
   // ?section=withdraw - переход сразу на вкладку вывода (кнопка «Вывести» в профиле)
   const [view, setView] = useState(() => new URLSearchParams(window.location.search).get('section') === 'withdraw' ? 'withdraw' : 'balance');
-  const [sponsorFirst, setSponsorFirst] = useState(false);
+  // &source=rub - из профиля нажали «Вывести» у рублей
+  const [sponsorFirst, setSponsorFirst] = useState(() => new URLSearchParams(window.location.search).get('source') === 'rub');
   const [wallet, setWallet] = useState(null);
   const [error, setError] = useState(null);
   // Баланс с прошлого раза (кошелька или профиля) показываем сразу, пока идёт запрос
