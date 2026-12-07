@@ -100,9 +100,10 @@ public class ChannelContentService {
     public static final String DAILY_BUTTON = "DAILY_BUTTON";
     /** Тизер «красной кнопки» (за сутки до первой кнопки недели, без даты); через обычное одобрение админом. meta = id red_button_schedule. */
     public static final String RED_BUTTON_TEASER = "RED_BUTTON_TEASER";
+    // 07.12.2026 (владелец): «Перк EGC Pass» (EGCPASS_PERK) из автопостинга убран, в ALL_TYPES его нет - расписания и кнопки «Сформировать» у него больше нет (код оставлен ради старых черновиков)
     public static final List<String> ALL_TYPES = List.of(NEW_QUESTS, TOP_QUESTS_WEEK, SQUAD_MIDWEEK, SQUAD_RESULTS, SQUAD_STATS,
             TOURNEY_REG_CLOSING, TOURNEY_ACTIVE, TOURNEY_CANCELLED, WITHDRAW_SUMMARY, WITHDRAW_MILESTONE, WITHDRAW_HOWTO, WITHDRAW_PROOF,
-            HALL_OF_FAME, SHOP_NEW, EGCPASS_PERK, SHOP_POPULAR, SHOP_ITEMS,
+            HALL_OF_FAME, SHOP_NEW, SHOP_POPULAR, SHOP_ITEMS,
             REFERRAL_HOWTO, REFERRAL_STATS);
     // 26.10.2026: сетка объединена. «Итоги недели: игроки» = HALL_OF_FAME + блок лиг (бывший LEAGUES_WEEK); «Гонка недели» = SQUAD_MIDWEEK + топ игроков
     // (бывший WEEKLY_RACE); «Топы недели» = TOP_QUESTS_WEEK + блок рефереров (бывший REFERRAL_TOP). Константы WEEKLY_RACE, LEAGUES_WEEK, REFERRAL_TOP
