@@ -772,23 +772,73 @@ public class ChannelContentService {
                     } catch (Exception ignored) { }
                 }
                 put(prefix(type) + "last", today);
-                switch (type) {
-                    case NEW_QUESTS -> createNewQuestsDraft(false);
-                    case TOP_QUESTS_WEEK -> createTopQuestsDraft(false);
-                    case SQUAD_MIDWEEK -> createSquadMidweekDraft(false);
-                    case WITHDRAW_SUMMARY -> createWithdrawSummaryDraft(false);
-                    case WITHDRAW_HOWTO -> createWithdrawHowToDraft();
-                    case SHOP_NEW -> createShopNewDraft(false);
-                    case EGCPASS_PERK -> createEgcPassDraft();
-                    case SHOP_POPULAR -> createShopPopularDraft(false);
-                    case SHOP_ITEMS -> createShopItemsDraft();
-                    case REFERRAL_HOWTO -> createReferralHowToDraft();
-                    case REFERRAL_STATS -> createReferralStatsDraft(false);
-                    default -> createSquadStatsDraft(false);
-                }
+                runScheduledCreate(type);
             } catch (Exception e) {
                 log.error("[ChannelContent] Scheduled run failed for {}", type, e);
             }
+        }
+        try {
+            catchUpMissed(now);
+        } catch (Exception e) {
+            log.error("[ChannelContent] catchUpMissed failed", e);
+        }
+    }
+
+    private void runScheduledCreate(String type) {
+        switch (type) {
+            case NEW_QUESTS -> createNewQuestsDraft(false);
+            case TOP_QUESTS_WEEK -> createTopQuestsDraft(false);
+            case SQUAD_MIDWEEK -> createSquadMidweekDraft(false);
+            case WITHDRAW_SUMMARY -> createWithdrawSummaryDraft(false);
+            case WITHDRAW_HOWTO -> createWithdrawHowToDraft();
+            case SHOP_NEW -> createShopNewDraft(false);
+            case EGCPASS_PERK -> createEgcPassDraft();
+            case SHOP_POPULAR -> createShopPopularDraft(false);
+            case SHOP_ITEMS -> createShopItemsDraft();
+            case REFERRAL_HOWTO -> createReferralHowToDraft();
+            case REFERRAL_STATS -> createReferralStatsDraft(false);
+            default -> createSquadStatsDraft(false);
+        }
+    }
+
+    /** Сколько дней назад пропущенный выход ещё догоняем (07.12.2026, владелец: пропущенный пост должен прийти в следующий раз, а не отмениться). */
+    private static final int CATCH_UP_DAYS = 6;
+
+    /** Догон пропущенных автопостов: если по расписанию (день недели, чередование 2/4 недели) выход был за последние CATCH_UP_DAYS дней, окно 4 часа уже закрылось,
+     *  а маркер last старше этого выхода - формируем пост сейчас. Не больше одного за проход (раз в 10 минут) и только днём (03-17 UTC), чтобы карточки не пришли пачкой
+     *  и ночью. Маркер last ставится на дату пропущенного выхода, а не на сегодня: следующий обычный выход по расписанию не сдвигается. */
+    private void catchUpMissed(LocalDateTime now) {
+        int hourUtc = now.getHour();
+        if (hourUtc < 3 || hourUtc >= 17) return;
+        for (String type : ALL_TYPES) {
+            if (isEventType(type)) continue;
+            if (NEW_QUESTS.equals(type) || SHOP_NEW.equals(type)) continue;
+            TypeSettings s = settings(type);
+            if (!s.enabled()) continue;
+            LocalDate missed = null;
+            for (int back = 0; back <= CATCH_UP_DAYS; back++) {
+                LocalDate d = now.toLocalDate().minusDays(back);
+                if (d.getDayOfWeek().getValue() != s.dayOfWeek() || !phaseOk(type, d)) continue;
+                if (!d.atTime(Math.min(23, s.hour() + 3), 59).isBefore(now)) continue; // окно этого выхода ещё не закрылось: его ведёт обычная проверка
+                missed = d;
+                break;
+            }
+            if (missed == null) continue;
+            // Недельные посты («Гонка недели», «Топы недели») привязаны к неделе: после понедельника 00:00 UTC (сброс) их уже не догоняем, иначе выйдет «середина недели» с нулями
+            if (intervalDays(type) <= 7) {
+                java.time.temporal.TemporalAdjuster monday = java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY);
+                if (!missed.with(monday).equals(now.toLocalDate().with(monday))) continue;
+            }
+            String lastRun = s.lastRun();
+            if (lastRun != null) {
+                try {
+                    if (!LocalDate.parse(lastRun).isBefore(missed)) continue; // этот выход уже был (или позже)
+                } catch (Exception ignored) { }
+            }
+            put(prefix(type) + "last", missed.toString());
+            log.info("[ChannelContent] Catch-up for missed {} (scheduled {})", type, missed);
+            runScheduledCreate(type);
+            return; // не больше одного за проход
         }
     }
 
