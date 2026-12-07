@@ -100,10 +100,11 @@ public class ChannelContentService {
     public static final String DAILY_BUTTON = "DAILY_BUTTON";
     /** Тизер «красной кнопки» (за сутки до первой кнопки недели, без даты); через обычное одобрение админом. meta = id red_button_schedule. */
     public static final String RED_BUTTON_TEASER = "RED_BUTTON_TEASER";
+    // 07.12.2026 (владелец): «Популярное в магазине» (SHOP_POPULAR) тоже убрано из плана (в ALL_TYPES нет, код оставлен).
     // 07.12.2026 (владелец): «Перк EGC Pass» (EGCPASS_PERK) из автопостинга убран, в ALL_TYPES его нет - расписания и кнопки «Сформировать» у него больше нет (код оставлен ради старых черновиков)
     public static final List<String> ALL_TYPES = List.of(NEW_QUESTS, TOP_QUESTS_WEEK, SQUAD_MIDWEEK, SQUAD_RESULTS, SQUAD_STATS,
             TOURNEY_REG_CLOSING, TOURNEY_ACTIVE, TOURNEY_CANCELLED, WITHDRAW_SUMMARY, WITHDRAW_MILESTONE, WITHDRAW_HOWTO, WITHDRAW_PROOF,
-            HALL_OF_FAME, SHOP_NEW, SHOP_POPULAR, SHOP_ITEMS,
+            HALL_OF_FAME, SHOP_NEW, SHOP_ITEMS,
             REFERRAL_HOWTO, REFERRAL_STATS);
     // 26.10.2026: сетка объединена. «Итоги недели: игроки» = HALL_OF_FAME + блок лиг (бывший LEAGUES_WEEK); «Гонка недели» = SQUAD_MIDWEEK + топ игроков
     // (бывший WEEKLY_RACE); «Топы недели» = TOP_QUESTS_WEEK + блок рефереров (бывший REFERRAL_TOP). Константы WEEKLY_RACE, LEAGUES_WEEK, REFERRAL_TOP
@@ -1801,6 +1802,8 @@ public class ChannelContentService {
     /** Пост «новые квесты по игре» после смены пачки: в канал уходит только после ✅ админа в карточке на согласование.
      *  Показывает до 6 квестов с самой высокой наградой; квесты, которые игрок уже взял, можно доделать. */
     public Optional<ChannelPostDraft> createQuestRotationDraft(String gameName, String packName, List<Quest> quests) {
+        // 07.12.2026 (владелец): пост о смене пачки квестов убран из контент-плана - черновик не создаём (код оставлен ради возврата)
+        if (!QUEST_ROTATION_POST_ENABLED) return Optional.empty();
         if (quests == null || quests.isEmpty()) return Optional.empty();
         List<Quest> sorted = new java.util.ArrayList<>(quests);
         sorted.sort((a, b) -> Long.compare(b.getRewardCoins(), a.getRewardCoins()));
@@ -1815,6 +1818,9 @@ public class ChannelContentService {
         sb.append("\n\nКакой возьмёшь первым?");
         return Optional.of(saveDraft(QUEST_ROTATION, sb.toString(), gameName + " / " + packName, questRotationBanner(gameName)));
     }
+
+    /** Пост о смене пачки квестов в канал выключен решением владельца 07.12.2026; true вернёт прежнее поведение. */
+    private static final boolean QUEST_ROTATION_POST_ENABLED = false;
 
     /** Баннер поста «новые квесты по игре» (смена пачки): картинка зашита в ресурсы бота, по одной на игру; для остальных игр поста без картинки. */
     private static String questRotationBanner(String gameName) {

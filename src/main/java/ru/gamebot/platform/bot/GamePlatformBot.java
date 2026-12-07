@@ -23893,7 +23893,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             for (QuestPackScheduleService.ReminderEvent reminder : questPackScheduleService.dueReminders()) {
                 String text = "⏰ <b>Завтра меняется пачка квестов — " + escape(reminder.gameName()) + "</b>\n\n"
                         + "Новая пачка: «" + escape(reminder.nextPackName()) + "», смена "
-                        + reminder.at().format(PACK_SWITCH_FORMAT) + " МСК. Время подготовить пост в канал.";
+                        + reminder.at().format(PACK_SWITCH_FORMAT) + " МСК.";
                 for (Long adminId : adminService.resolvedAdminIds()) {
                     try {
                         sendText(adminId, text, null);
