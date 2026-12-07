@@ -1193,6 +1193,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 if (isGamesStartLink(message.getText())) session.getData().put(GAMES_LINK_KEY, "1");
                 finishRegistration(saved);
+                // Пришёл по ссылке «Заявка стримера» (start=streamer): знакомство проходит как обычно, а после него остаётся кнопка подачи заявки
+                if ("streamer".equals(startPayloadOf(message.getText()))) sendStreamerApplyPrompt(saved);
             }
             return;
         }
@@ -2153,6 +2155,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);
                 sendWithdrawalTonAmountScreen(user);
             }
+            return;
+        }
+        if (data.equals("streamer:apply")) {
+            answerSilently(callbackQuery.getId());
+            startStreamerApplication(user, session);
             return;
         }
         if (data.equals("flyer:open") || data.equals("flyer:check")) {
@@ -26178,6 +26185,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     // ─── Заявка стримера (07.12.2026): три вопроса в боте, админу карточка «Подключить / Отклонить» ───
+
+    /** Новому игроку, пришедшему по ссылке стримера: после знакомства с ботом напоминание и кнопка «Подать заявку». */
+    private void sendStreamerApplyPrompt(AppUser user) {
+        try {
+            sendText(user.getTelegramId(),
+                    "🎙 <b>Заявка стримера</b>\n\nКогда закончишь знакомство с ботом, нажми кнопку ниже: бот задаст три коротких вопроса.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Подать заявку", "streamer:apply")))));
+        } catch (Exception e) {
+            log.warn("Failed to send streamer apply prompt to {}", user.getTelegramId(), e);
+        }
+    }
 
     private void startStreamerApplication(AppUser user, UserSession session) {
         if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
