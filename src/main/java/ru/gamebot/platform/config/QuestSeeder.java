@@ -2811,6 +2811,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Печать демонов на Android (landing), reward {} EXC", DEMONSEALANDROID_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Сигил пламени (Admitad CPP, Android), 07.12.2026 ──
+        // Одна цель «Подтверждённая регистрация»: Россия 120 ₽, остальные страны 60 ₽. Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService).
+        // Возраст 18+ (на баннере рекламодателя). Тестовый лимит рекламодателя - 100.
+        gameCatalogService.setDifficultyMode("Сигил пламени", "FLAT", SIGILFLAME_REWARD_EXC, 0);
+        if (appSettingRepository.findById(SIGILFLAME_CARD_KEY).isEmpty()) {
+            Quest sf = questRepository.findFirstByTitleAndGameName(SIGILFLAME_TITLE, "Сигил пламени").orElse(null);
+            if (sf == null) {
+                sf = new Quest();
+                sf.setGameName("Сигил пламени");
+                sf.setTitle(SIGILFLAME_TITLE);
+                sf.setParticipantLimit(100);
+                sf.setActive(false);
+                sf.setCreatedAt(LocalDateTime.now());
+            }
+            sf.setPlatform("Android");
+            sf.setDurationDays(0);
+            sf.setDurationText("Бессрочно");
+            sf.setRewardXp(0);
+            sf.setRewardCoins(SIGILFLAME_REWARD_EXC);
+            sf.setDescription("MMORPG в азиатском фэнтези: боссы, PvP и гильдии. Установи игру на Android и зарегистрируйся: награду начислим, когда партнёр подтвердит регистрацию.");
+            sf.setInstruction("Открой страницу игры и установи её:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#sigilflame\n\n"
+                    + "После установки зарегистрируйся в игре. Награда: 36 ₽ из России, 18 ₽ из других стран.");
+            sf.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с телефона на Android.\n"
+                    + "2. Установи игру по этой ссылке.\n"
+                    + "3. Открой игру и зарегистрируй новый аккаунт.\n\n"
+                    + "18+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            sf.setExternalAutoApprove(true);
+            sf.setExternalOfferId("sigilflame");
+            sf.setExternalNetwork("landing");
+            sf.setExternalTargetType("REGISTRATION");
+            sf.setExternalMinPaymentRub(null);
+            questRepository.save(sf);
+            saveSetting(SIGILFLAME_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Сигил пламени (landing), reward {} EXC", SIGILFLAME_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2820,6 +2859,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
         enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
+        enableGameOfferOnce(SIGILFLAME_TITLE, "Сигил пламени", "quest.enable.sigilflame.v1");
         enableGameOfferOnce(DEMONSEALANDROID_TITLE, "Печать демонов на Android", "quest.enable.demonsealandroid.v1");
         enableGameOfferOnce(DARKGENESIS2_TITLE, "Тёмный Исток 2", "quest.enable.darkgenesis2.v1");
         enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
@@ -4185,6 +4225,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String DEMONSEALANDROID_TITLE = "Печать демонов на Android: установи и зарегистрируйся";
     private static final long DEMONSEALANDROID_REWARD_EXC = 1_800L;
     private static final String DEMONSEALANDROID_CARD_KEY = "demonsealandroid.card.v1.done";
+
+    private static final String SIGILFLAME_TITLE = "Сигил пламени: установи и зарегистрируйся";
+    private static final long SIGILFLAME_REWARD_EXC = 1_800L;
+    private static final String SIGILFLAME_CARD_KEY = "sigilflame.card.v1.done";
 
     private static final String DARKGENESIS2_TITLE = "Тёмный Исток 2: зарегистрируйся";
     private static final long DARKGENESIS2_REWARD_EXC = 1_400L;
