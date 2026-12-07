@@ -162,6 +162,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     long countByTrafficSourceCode(String trafficSourceCode);
 
+    /** Недельный отчёт по росту: сколько пришло по метке источника с указанной даты. */
+    long countByTrafficSourceCodeAndCreatedAtGreaterThanEqual(String trafficSourceCode, LocalDateTime since);
+
     long countByTrafficSourceCodeAndProfileCompletedTrue(String trafficSourceCode);
 
     long countByTrafficSourceCodeAndRegistrationCompletedTrue(String trafficSourceCode);

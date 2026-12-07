@@ -9,4 +9,12 @@ public interface FlyerTaskRewardRepository extends JpaRepository<FlyerTaskReward
     boolean existsBySignature(String signature);
 
     long countByCreatedAtGreaterThanEqual(LocalDateTime since);
+
+    /** Сколько Flyer заплатил нам за оплаченные игрокам задания с указанной даты, ₽. */
+    @org.springframework.data.jpa.repository.Query("select coalesce(sum(r.priceRub), 0) from FlyerTaskReward r where r.createdAt >= :since")
+    double sumPriceRubSince(@org.springframework.data.repository.query.Param("since") LocalDateTime since);
+
+    /** Сколько выплачено игрокам за те же задания, единицы рублёвого баланса (100 = 1 ₽). */
+    @org.springframework.data.jpa.repository.Query("select coalesce(sum(r.rewardUnits), 0) from FlyerTaskReward r where r.createdAt >= :since")
+    long sumRewardUnitsSince(@org.springframework.data.repository.query.Param("since") LocalDateTime since);
 }

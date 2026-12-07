@@ -150,6 +150,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.HealthRatioService healthRatioService;
     private final ru.gamebot.platform.service.StreamerDealService streamerDealService;
     private final ru.gamebot.platform.service.StreamerPartnerService streamerPartnerService;
+    private final ru.gamebot.platform.service.GrowthReportService growthReportService;
     private final ru.gamebot.platform.service.FlyerService flyerService;
     private final ru.gamebot.platform.service.ExchangeRateService exchangeRateService;
     private final ru.gamebot.platform.service.SinkShopService sinkShopService;
@@ -755,6 +756,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/partnernudge") || text.startsWith("/partnernudge ")) && isEffectiveAdmin(user)) {
             handlePartnerNudgeCommand(user, text.trim());
+            return;
+        }
+
+        // /growth - недельный отчёт по росту прямо сейчас (07.12.2026); по понедельникам он приходит сам (GrowthReportService)
+        if (text != null && (text.equals("/growth") || text.startsWith("/growth ")) && isEffectiveAdmin(user)) {
+            try {
+                sendText(user.getTelegramId(), growthReportService.build(), backMenuKeyboard("menu:main"));
+            } catch (Exception e) {
+                log.error("Growth report failed", e);
+                sendText(user.getTelegramId(), "⚠️ Не удалось собрать отчёт, смотрите логи.", null);
+            }
             return;
         }
 
@@ -9422,6 +9434,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("excwheel", "status|on|off|slot on|off|age on|off|stats [дней]", "Колесо за EXC (спин 1 000 EXC, призы без EXC): включить/выключить, возрастное условие 18+, сводка"),
             new AdminCommand("goldenhour", "status|on|off|hour N|percent N|max N|push on|off|pushtest", "Золотой час: окно, бонус, лимит квестов, напоминание игрокам"),
             new AdminCommand("partnernudge", "status|player on|off|manager on|off|digest", "Партнёрский квест: напоминания игрокам, уведомления и сводка менеджерам"),
+            new AdminCommand("growth", "", "Отчёт по росту за неделю прямо сейчас: новые игроки, активные, удержание, откуда пришли, стримеры, Flyer, выплаты (по понедельникам приходит сам)"),
             new AdminCommand("dailycode", "now|on|off|hour|dow|status", "Пост «Код дня»: создать сейчас, включить, выключить, состояние"),
             new AdminCommand("redbutton", "status|on|off|now [%]|plan|cancel ID|set КЛЮЧ ЗНАЧЕНИЕ|text post|teaser ТЕКСТ", "«Красная кнопка»: редкий крупный бонус к курсу вывода (расписание, предупреждение, закрытие)"),
             new AdminCommand("course", "status|on|off|now [%]|set КЛЮЧ ЗНАЧЕНИЕ", "«Курс дня»: бонус к курсу вывода (пост с кнопкой, проценты, потолок, бюджет)"),
@@ -30691,6 +30704,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(adminId, text, null);
             } catch (Exception e) {
                 log.warn("Failed to notify admin {} about ad wheel jackpot", adminId, e);
+            }
+        }
+    }
+
+    /** Недельный отчёт по росту админам — см. GrowthReportService.weekly (понедельник 06:00 UTC). */
+    @org.springframework.context.event.EventListener
+    public void onGrowthReport(ru.gamebot.platform.event.GrowthReportEvent event) {
+        for (Long adminId : adminService.allAdminIds()) {
+            try {
+                sendText(adminId, event.getReportHtml(), backMenuKeyboard("menu:main"));
+            } catch (Exception e) {
+                log.warn("Failed to send growth report to admin {}", adminId, e);
             }
         }
     }
