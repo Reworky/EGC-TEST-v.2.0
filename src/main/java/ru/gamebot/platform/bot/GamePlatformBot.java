@@ -13123,7 +13123,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
         List<RewardItem> rewards = rewardService.findAvailableRewards();
         int ratioPercent = (int) Math.round(healthRatioService.getCurrentRatio() * 100);
-        long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
+        long remaining = sinkShopService.getRemainingShopLimit(user); // остаток трат в магазине: разовый запас за коды дня (только для вывода) сюда не входит - жалоба 07.12.2026
         long balance = user.getCoins();
 
         List<RewardItem> starsItems = rewardService.findByPurchaseGroup("telegram_stars");
@@ -13185,7 +13185,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n"
                         + goal
                         + "<blockquote expandable>"
-                        + "📤 Лимит трат и вывода: <b>" + fmtExc(sinkShopService.getMonthlyLimitShown(user)) + " EXC/мес</b> (осталось: " + fmtExc(remaining) + ")"
+                        + "📤 Лимит трат: <b>" + fmtExc(sinkShopService.getShopSpendLimit(user)) + " EXC/мес</b> (осталось: " + fmtExc(remaining) + ")"
                         + (limitHint.isEmpty() ? "" : "\n\n" + limitHint)
                         + (partnerCompareApplies(user) ? "\n\n🤝 <b>Партнёрам проекта награды стоят дешевле.</b> Цену для партнёра видно на карточке каждой награды." : "")
                         + "</blockquote>",
