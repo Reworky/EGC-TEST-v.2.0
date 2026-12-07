@@ -1220,6 +1220,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // "Открыть бота и подписаться" у уже зарегистрированных игроков проваливалась мимо этого блока
         // и падала на общий /start → sendMainMenu(), который просто открывает обычное главное меню без
         // прямого экрана подписки/кнопки "Я подписался" — с точки зрения игрока кнопка "не работала".
+        // Заявка стримера на стрим-пакет (07.12.2026): ссылка с сайта /partners/streamers
+        if (startPayload.equals("streamer")) {
+            startStreamerApplication(user, session);
+            return;
+        }
         if (startPayload.equals("subscribe")) {
             sendCommunityActivationPrompt(user, null);
             return;
@@ -3746,6 +3751,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case STREAMER_PARTNER_INPUT -> handleStreamerPartnerInput(user, session, text);
             case STREAMER_GIFT_INPUT -> handleStreamerGiftInput(user, session, text);
             case STREAMER_RUB_INPUT -> handleStreamerRubInput(user, session, text);
+            case STREAMER_APPLY_LINK, STREAMER_APPLY_AUDIENCE, STREAMER_APPLY_NICK -> handleStreamerApplyInput(user, session, text);
             case STEAM_LOGIN_INPUT -> handleSteamLoginInput(user, session, text);
             case INC_INPUT -> {
                 String title = text.trim();
@@ -26047,6 +26053,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                     + "Введите новую сумму в EXC, от 0 до " + fmtExc(ru.gamebot.platform.service.StreamerPartnerService.MAX_GIFT) + ".",
                             backMenuKeyboard("admin:spartner"));
                 }
+                case "apps" -> sendStreamerApplications(user);
+                case "appok", "appno" -> handleStreamerApplicationDecision(user, session, "appok".equals(sub), tid);
                 case "rub" -> {
                     session.setState(SessionState.STREAMER_RUB_INPUT);
                     sendText(user.getTelegramId(),
@@ -26106,6 +26114,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append(st.active()).append(" активных · ").append(st.earnedRub()).append(" ₽\n");
             rows.add(List.of(keyboardFactory.callback((sp.isActive() ? "🎙 " : "⏸ ") + trim(sp.getDisplayName(), 30), "admin:spartner:user:" + sp.getTelegramId())));
         }
+        long pendingApps = streamerPartnerService.pendingApplications().size();
+        if (pendingApps > 0) rows.add(List.of(keyboardFactory.callback("📥 Заявки (" + pendingApps + ")", "admin:spartner:apps")));
         rows.add(List.of(keyboardFactory.callback("➕ Добавить по TG ID", "admin:spartner:add")));
         rows.add(List.of(keyboardFactory.callback("🎁 Подарок зрителю", "admin:spartner:gift")));
         rows.add(List.of(keyboardFactory.callback("💰 Стримеру за активного", "admin:spartner:rub")));
@@ -26150,6 +26160,143 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback("⬅️ К списку", "admin:spartner")))));
     }
 
+    /** Сообщение стримеру после подключения (по заявке или вручную). */
+    private void notifyStreamerGranted(ru.gamebot.platform.domain.model.StreamerPartner sp, boolean wasActive) {
+        try {
+            long gift = streamerPartnerService.viewerGift();
+            sendText(sp.getTelegramId(),
+                    (wasActive ? "🎙 <b>Твоя ссылка партнёра обновлена</b>\n\n" : "🎙 <b>Ты партнёр EGC!</b>\n\n")
+                            + "Ссылка для стрима:\n<code>" + escape(streamerPartnerService.link(sp)) + "</code>\n\n"
+                            + (gift > 0 ? "Кто придёт по ней, получит подарок от тебя: <b>" + fmtExc(gift) + " EXC</b>.\n\n" : "")
+                            + "Ты зарабатываешь <b>" + ru.gamebot.platform.service.RubleText.rub(streamerPartnerService.rubPerActive() * 100)
+                            + "</b> за каждого, кто выполнит 3 квеста и проведёт в клубе 3 дня.\n\n"
+                            + "Ссылка, QR и статистика — в главном меню, кнопка «🎙 Партнёр».",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Открыть", "menu:partner")))));
+        } catch (Exception e) {
+            log.warn("Failed to notify streamer partner {}", sp.getTelegramId(), e);
+        }
+    }
+
+    // ─── Заявка стримера (07.12.2026): три вопроса в боте, админу карточка «Подключить / Отклонить» ───
+
+    private void startStreamerApplication(AppUser user, UserSession session) {
+        if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
+            sendText(user.getTelegramId(), "🎙 <b>Ты уже партнёр EGC</b>\n\nСсылка, QR и статистика: в главном меню, кнопка «🎙 Партнёр».",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Открыть", "menu:partner")))));
+            return;
+        }
+        if (streamerPartnerService.pendingApplicationOf(user.getTelegramId()).isPresent()) {
+            sendText(user.getTelegramId(), "🎙 <b>Заявка уже на рассмотрении</b>\n\nКак только её посмотрят, бот пришлёт ссылку.", backMenuKeyboard("menu:main"));
+            return;
+        }
+        session.reset();
+        session.setState(SessionState.STREAMER_APPLY_LINK);
+        sendText(user.getTelegramId(),
+                "🎙 <b>Заявка стримера</b>\n\nТри коротких вопроса.\n\n1️⃣ Пришли ссылку на свой канал или стрим.",
+                backMenuKeyboard("menu:main"));
+    }
+
+    private void handleStreamerApplyInput(AppUser user, UserSession session, String text) {
+        String value = text == null ? "" : text.trim();
+        switch (session.getState()) {
+            case STREAMER_APPLY_LINK -> {
+                if (value.length() < 4) {
+                    sendText(user.getTelegramId(), "Пришли ссылку на канал или стрим, например <code>twitch.tv/nick</code>.", backMenuKeyboard("menu:main"));
+                    return;
+                }
+                session.getData().put("sapp_link", value);
+                session.setState(SessionState.STREAMER_APPLY_AUDIENCE);
+                sendText(user.getTelegramId(), "2️⃣ Какой у тебя средний онлайн или охват?\n\nНапример: <code>150 зрителей</code> или <code>5 000 подписчиков</code>.", backMenuKeyboard("menu:main"));
+            }
+            case STREAMER_APPLY_AUDIENCE -> {
+                if (value.isEmpty()) {
+                    sendText(user.getTelegramId(), "Напиши средний онлайн или охват одной строкой.", backMenuKeyboard("menu:main"));
+                    return;
+                }
+                session.getData().put("sapp_audience", value);
+                session.setState(SessionState.STREAMER_APPLY_NICK);
+                sendText(user.getTelegramId(), "3️⃣ Выбери ник для ссылки: латиница, цифры и _, от 3 до 24 символов.\n\nЗрители увидят его в приветствии: «Подарок от Ника».", backMenuKeyboard("menu:main"));
+            }
+            default -> {
+                String slug;
+                try {
+                    slug = streamerPartnerService.validateSlug(value);
+                } catch (IllegalArgumentException e) {
+                    sendText(user.getTelegramId(), "⚠️ " + escape(e.getMessage()) + "\n\nПришли другой ник.", backMenuKeyboard("menu:main"));
+                    return;
+                }
+                String link = session.getData().get("sapp_link");
+                String audience = session.getData().get("sapp_audience");
+                session.reset();
+                ru.gamebot.platform.domain.model.StreamerApplication app = streamerPartnerService.apply(user.getTelegramId(), link, audience, slug);
+                sendText(user.getTelegramId(), "✅ <b>Заявка отправлена</b>\n\nКак только её посмотрят, бот пришлёт ссылку и QR для стрима.", backMenuKeyboard("menu:main"));
+                notifyAdminsStreamerApplication(app, user);
+            }
+        }
+    }
+
+    private String streamerApplicationText(ru.gamebot.platform.domain.model.StreamerApplication a, AppUser applicant) {
+        String name = applicant != null ? escape(String.valueOf(applicant.getNickname())) : "—";
+        String username = applicant != null && applicant.getTelegramUsername() != null && !applicant.getTelegramUsername().isBlank()
+                ? " @" + escape(applicant.getTelegramUsername().replace("@", "")) : "";
+        return "🎙 <b>Заявка стримера</b>\n\n"
+                + "Игрок: <b>" + name + "</b>" + username + " (<code>" + a.getTelegramId() + "</code>)\n"
+                + (applicant != null ? "Квестов: " + applicant.getCompletedQuests() + ", в клубе с " + (applicant.getCreatedAt() != null ? applicant.getCreatedAt().toLocalDate() : "—") + "\n" : "")
+                + "Канал или стрим: " + escape(String.valueOf(a.getChannelLink())) + "\n"
+                + "Онлайн или охват: " + escape(String.valueOf(a.getAudience())) + "\n"
+                + "Ник для ссылки: <code>" + escape(a.getSlug()) + "</code>";
+    }
+
+    private InlineKeyboardMarkup streamerApplicationKeyboard(Long applicationId) {
+        return keyboardFactory.rowsLayout(List.of(List.of(
+                keyboardFactory.callback("✅ Подключить", "admin:spartner:appok:" + applicationId),
+                keyboardFactory.callback("❌ Отклонить", "admin:spartner:appno:" + applicationId))));
+    }
+
+    private void notifyAdminsStreamerApplication(ru.gamebot.platform.domain.model.StreamerApplication app, AppUser applicant) {
+        for (Long adminId : adminService.resolvedAdminIds()) {
+            try {
+                sendText(adminId, streamerApplicationText(app, applicant), streamerApplicationKeyboard(app.getId()));
+            } catch (Exception e) {
+                log.warn("Failed to send streamer application to admin {}", adminId, e);
+            }
+        }
+    }
+
+    private void sendStreamerApplications(AppUser admin) {
+        List<ru.gamebot.platform.domain.model.StreamerApplication> apps = streamerPartnerService.pendingApplications();
+        if (apps.isEmpty()) {
+            sendText(admin.getTelegramId(), "📥 Заявок нет.", backMenuKeyboard("admin:spartner"));
+            return;
+        }
+        for (ru.gamebot.platform.domain.model.StreamerApplication a : apps) {
+            AppUser applicant = userService.findByTelegramId(a.getTelegramId()).orElse(null);
+            sendText(admin.getTelegramId(), streamerApplicationText(a, applicant), streamerApplicationKeyboard(a.getId()));
+        }
+    }
+
+    private void handleStreamerApplicationDecision(AppUser admin, UserSession session, boolean approve, Long applicationId) {
+        try {
+            if (approve) {
+                ru.gamebot.platform.domain.model.StreamerApplication app = streamerPartnerService.findApplication(applicationId).orElse(null);
+                boolean was = app != null && streamerPartnerService.isActivePartner(app.getTelegramId());
+                ru.gamebot.platform.domain.model.StreamerPartner sp = streamerPartnerService.approve(applicationId);
+                notifyStreamerGranted(sp, was);
+                sendText(admin.getTelegramId(), "✅ Стример <b>" + escape(sp.getDisplayName()) + "</b> подключён, ему отправлена ссылка.", backMenuKeyboard("admin:spartner"));
+            } else {
+                ru.gamebot.platform.domain.model.StreamerApplication a = streamerPartnerService.reject(applicationId);
+                try {
+                    sendText(a.getTelegramId(), "🎙 <b>Заявка стримера</b>\n\nПока не получилось подключить. Если есть вопросы, напиши менеджеру.", backMenuKeyboard("menu:main"));
+                } catch (Exception e) {
+                    log.warn("Failed to notify rejected streamer {}", a.getTelegramId(), e);
+                }
+                sendText(admin.getTelegramId(), "❌ Заявка отклонена, игроку отправлено сообщение.", backMenuKeyboard("admin:spartner"));
+            }
+        } catch (IllegalArgumentException e) {
+            sendText(admin.getTelegramId(), "⚠️ " + escape(e.getMessage()), backMenuKeyboard("admin:spartner"));
+        }
+    }
+
     private void handleStreamerPartnerInput(AppUser user, UserSession session, String text) {
         if (!isEffectiveAdmin(user)) {
             session.setState(SessionState.NONE);
@@ -26177,19 +26324,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             ru.gamebot.platform.domain.model.StreamerPartner sp = streamerPartnerService.grant(tid, nick);
             session.setState(SessionState.NONE);
             session.getData().remove("spartner_tid");
-            try {
-                long gift = streamerPartnerService.viewerGift();
-                sendText(sp.getTelegramId(),
-                        (wasActive ? "🎙 <b>Твоя ссылка партнёра обновлена</b>\n\n" : "🎙 <b>Ты партнёр EGC!</b>\n\n")
-                                + "Ссылка для стрима:\n<code>" + escape(streamerPartnerService.link(sp)) + "</code>\n\n"
-                                + (gift > 0 ? "Кто придёт по ней, получит подарок от тебя: <b>" + fmtExc(gift) + " EXC</b>.\n\n" : "")
-                                + "Ты зарабатываешь <b>" + ru.gamebot.platform.service.RubleText.rub(streamerPartnerService.rubPerActive() * 100)
-                                + "</b> за каждого, кто выполнит 3 квеста и проведёт в клубе 3 дня.\n\n"
-                                + "Ссылка, QR и статистика — в главном меню, кнопка «🎙 Партнёр».",
-                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Открыть", "menu:partner")))));
-            } catch (Exception e) {
-                log.warn("Failed to notify streamer partner {}", sp.getTelegramId(), e);
-            }
+            notifyStreamerGranted(sp, wasActive);
             sendStreamerPartnerAdminCard(user, session, sp.getTelegramId());
         } catch (IllegalArgumentException e) {
             sendText(user.getTelegramId(), "❌ " + escape(e.getMessage()) + "\n\nПришлите ещё раз.", backMenuKeyboard("admin:spartner"));

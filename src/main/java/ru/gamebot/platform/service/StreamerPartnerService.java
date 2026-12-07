@@ -41,6 +41,7 @@ public class StreamerPartnerService {
     private final AppSettingRepository appSettingRepository;
     private final AppUserRepository appUserRepository;
     private final AppProperties appProperties;
+    private final ru.gamebot.platform.domain.repository.StreamerApplicationRepository applicationRepository;
 
     /** Сколько EXC получает зритель по ссылке стримера при активации (вместо обычных 500 EXC реферала). */
     public long viewerGift() {
@@ -165,6 +166,70 @@ public class StreamerPartnerService {
                 .orElseThrow(() -> new IllegalArgumentException("Партнёр не найден."));
         p.setActive(active);
         return partnerRepository.save(p);
+    }
+
+    // ─── Заявки стримеров (07.12.2026): подача в боте, подключение одной кнопкой админа ───
+
+    /** Ник для ссылки: латиница, цифры, _, 3-24 символа; в нижнем регистре. Бросает IllegalArgumentException с понятным текстом, если ник не подходит или занят. */
+    public String validateSlug(String rawNick) {
+        String nick = rawNick == null ? "" : rawNick.trim().replaceFirst("^@", "");
+        if (!NICK.matcher(nick).matches()) {
+            throw new IllegalArgumentException("Ник: латиница, цифры и _, от 3 до 24 символов.");
+        }
+        String slug = nick.toLowerCase(Locale.ROOT);
+        if (partnerRepository.findBySlug(slug).isPresent() || applicationRepository.existsBySlugAndStatus(slug, ru.gamebot.platform.domain.model.StreamerApplication.PENDING)) {
+            throw new IllegalArgumentException("Ник «" + slug + "» уже занят, выбери другой.");
+        }
+        return slug;
+    }
+
+    public Optional<ru.gamebot.platform.domain.model.StreamerApplication> pendingApplicationOf(Long telegramId) {
+        return applicationRepository.findFirstByTelegramIdAndStatus(telegramId, ru.gamebot.platform.domain.model.StreamerApplication.PENDING);
+    }
+
+    public List<ru.gamebot.platform.domain.model.StreamerApplication> pendingApplications() {
+        return applicationRepository.findAllByStatusOrderByCreatedAtAsc(ru.gamebot.platform.domain.model.StreamerApplication.PENDING);
+    }
+
+    public Optional<ru.gamebot.platform.domain.model.StreamerApplication> findApplication(Long id) {
+        return id == null ? Optional.empty() : applicationRepository.findById(id);
+    }
+
+    @Transactional
+    public ru.gamebot.platform.domain.model.StreamerApplication apply(Long telegramId, String channelLink, String audience, String slug) {
+        ru.gamebot.platform.domain.model.StreamerApplication a = new ru.gamebot.platform.domain.model.StreamerApplication();
+        a.setTelegramId(telegramId);
+        a.setChannelLink(channelLink == null ? null : (channelLink.length() > 300 ? channelLink.substring(0, 300) : channelLink));
+        a.setAudience(audience == null ? null : (audience.length() > 100 ? audience.substring(0, 100) : audience));
+        a.setSlug(slug);
+        a.setStatus(ru.gamebot.platform.domain.model.StreamerApplication.PENDING);
+        a.setCreatedAt(LocalDateTime.now());
+        return applicationRepository.save(a);
+    }
+
+    /** Подключает стримера по заявке (одна кнопка админа). Заявка не в ожидании - IllegalArgumentException. */
+    @Transactional
+    public StreamerPartner approve(Long applicationId) {
+        ru.gamebot.platform.domain.model.StreamerApplication a = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена."));
+        if (!ru.gamebot.platform.domain.model.StreamerApplication.PENDING.equals(a.getStatus())) {
+            throw new IllegalArgumentException("Заявка уже обработана.");
+        }
+        StreamerPartner p = grant(a.getTelegramId(), a.getSlug());
+        a.setStatus(ru.gamebot.platform.domain.model.StreamerApplication.APPROVED);
+        applicationRepository.save(a);
+        return p;
+    }
+
+    @Transactional
+    public ru.gamebot.platform.domain.model.StreamerApplication reject(Long applicationId) {
+        ru.gamebot.platform.domain.model.StreamerApplication a = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена."));
+        if (!ru.gamebot.platform.domain.model.StreamerApplication.PENDING.equals(a.getStatus())) {
+            throw new IllegalArgumentException("Заявка уже обработана.");
+        }
+        a.setStatus(ru.gamebot.platform.domain.model.StreamerApplication.REJECTED);
+        return applicationRepository.save(a);
     }
 
     public String link(StreamerPartner p) {
