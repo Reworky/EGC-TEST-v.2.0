@@ -33,7 +33,7 @@ import ru.gamebot.platform.event.ThreadsAlertEvent;
  * Автопубликация месячного контент-плана в Threads (решение владельца 23.11.2026: всё на автомате, без согласования каждого поста).
  *
  * Два аккаунта: проекта (MAIN, threads_posts.json, THREADS_*) и личный владельца (OWNER, threads_owner_posts.json,
- * THREADS_OWNER_*), у каждого свой выключатель, токен и зазор между постами. Посты в ресурсе: key, at (UTC), rubric, text, необязательные reply (ответ-ссылка под своим постом,
+ * THREADS_OWNER_*), у каждого свой выключатель, токен и зазор между постами. Посты в ресурсе: key, at (UTC), rubric, text, необязательные tag (тематический тег Threads, один на пост, до 50 символов, без точки и &), reply (ответ-ссылка под своим постом,
  * публикуется со следующего тика, то есть через ~5 минут) и image (публичный URL картинки). Токены {{LINK}}, {{CHANNEL}}, {{PAYOUTS}} в text/reply
  * заменяются ссылками. Без картинок бот ничего не генерирует и не стоит кредитов.
  *
@@ -89,7 +89,7 @@ public class ThreadsPublishService {
     private final Map<String, Integer> attempts = new HashMap<>();
     private final Map<String, List<JsonNode>> cachedPosts = new HashMap<>();
 
-    public record Plan(String key, LocalDateTime at, String rubric, String text, String reply, String image) {}
+    public record Plan(String key, LocalDateTime at, String rubric, String text, String reply, String image, String tag) {}
 
     // ---------------------------------------------------------------- аккаунты и настройки
 
@@ -180,8 +180,9 @@ public class ThreadsPublishService {
                 if (key.isBlank() || text.isBlank() || at.isBlank()) continue;
                 String reply = n.path("reply").asText("");
                 String image = n.path("image").asText("");
+                String tag = n.path("tag").asText("");
                 out.add(new Plan(key, LocalDateTime.parse(at), n.path("rubric").asText(""),
-                        subst(text), reply.isBlank() ? null : subst(reply), image.isBlank() ? null : image));
+                        subst(text), reply.isBlank() ? null : subst(reply), image.isBlank() ? null : image, tag.isBlank() ? null : tag));
             }
         } catch (Exception e) {
             log.warn("[Threads] failed to read plan {}: {}", res, e.getMessage());
@@ -274,7 +275,7 @@ public class ThreadsPublishService {
         entry = logRepository.save(entry);
         String who = esc(title(a));
         try {
-            String id = createAndPublish(a, next.text(), next.image(), null);
+            String id = createAndPublish(a, next.text(), next.image(), null, next.tag());
             entry.setStatus(ThreadsPostLog.PUBLISHED);
             entry.setThreadsId(id);
             entry.setPublishedAt(LocalDateTime.now());
@@ -319,7 +320,7 @@ public class ThreadsPublishService {
             logRepository.save(l);
             if (p.reply() == null || l.getThreadsId() == null) continue;
             try {
-                createAndPublish(a, p.reply(), null, l.getThreadsId());
+                createAndPublish(a, p.reply(), null, l.getThreadsId(), null);
             } catch (ThreadsException e) {
                 alert("⚠️ <b>Threads (" + esc(title(a)) + "): ответ со ссылкой под постом " + esc(l.getPostKey()) + " не вышел</b>\n\n" + esc(truncate(e.getMessage()))
                         + "\n\nСам пост опубликован. При желании добавьте ссылку вручную:\n" + esc(p.reply()));
@@ -339,7 +340,7 @@ public class ThreadsPublishService {
     }
 
     /** Создаёт контейнер и публикует его. Ошибка на создании контейнера: пост точно не вышел; ошибка на публикации: исход неизвестен. */
-    private String createAndPublish(String a, String text, String imageUrl, String replyToId) throws ThreadsException {
+    private String createAndPublish(String a, String text, String imageUrl, String replyToId, String topicTag) throws ThreadsException {
         Map<String, String> p = new HashMap<>();
         if (imageUrl != null) {
             p.put("media_type", "IMAGE");
@@ -349,6 +350,7 @@ public class ThreadsPublishService {
         }
         p.put("text", text);
         if (replyToId != null) p.put("reply_to_id", replyToId);
+        if (topicTag != null) p.put("topic_tag", topicTag);
         String containerId = call(a, "POST", API + "/" + uid(a) + "/threads", p, false).path("id").asText("");
         if (containerId.isBlank()) throw new ThreadsException("Threads не вернул id контейнера", false);
 
@@ -524,7 +526,9 @@ public class ThreadsPublishService {
         StringBuilder sb = new StringBuilder("🧵 <b>").append(esc(title(a))).append(", пост ").append(esc(p.key())).append("</b>\n\n");
         sb.append("По плану: ").append(p.at().plusHours(7).format(f)).append(" (UTC+7)\n");
         sb.append("Статус: ").append(status).append('\n');
-        sb.append("Рубрика: ").append(esc(p.rubric())).append("\n\n");
+        sb.append("Рубрика: ").append(esc(p.rubric())).append('\n');
+        if (p.tag() != null) sb.append("Тег: ").append(esc(p.tag())).append('\n');
+        sb.append('\n');
         sb.append("<blockquote>").append(esc(p.text())).append("</blockquote>");
         if (p.reply() != null) sb.append("\n\n<b>Ответ под постом:</b>\n<blockquote>").append(esc(p.reply())).append("</blockquote>");
         if (p.image() != null) sb.append("\n\nКартинка: ").append(esc(p.image()));
