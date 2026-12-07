@@ -1666,21 +1666,20 @@ public class ChannelContentService {
 
     /** «Предметы клуба» (раз в 4 недели): что можно купить за EXC и сколько это стоит; цены берутся из SinkShopService, чтобы не устаревали. */
     public Optional<ChannelPostDraft> createShopItemsDraft() {
-        StringBuilder sb = new StringBuilder("🧰 <b>На что потратить EXC!</b>\n\n");
-        sb.append("Кроме наград в магазине, EXC можно вложить в предметы клуба:\n\n");
-        sb.append("📈 XP-буст +20% на 24 ч - ").append(num(SinkShopService.PRICE_XP_BOOST_24H)).append(" EXC\n");
-        sb.append("✨ EXC-буст +20% на 24 ч - ").append(num(SinkShopService.PRICE_EXC_BOOST_24H)).append(" EXC\n");
-        sb.append("⚡ Двойной буст (XP и EXC) на 24 ч - ").append(num(SinkShopService.PRICE_DOUBLE_BOOST_24H)).append(" EXC\n");
-        sb.append("📂 +1 слот квеста на 48 ч - ").append(num(SinkShopService.PRICE_EXTRA_SLOT)).append(" EXC (третий слот открывает EGC Pass)\n");
-        sb.append("⏱ Снятие кулдауна квеста - ").append(num(SinkShopService.PRICE_COOLDOWN_REMOVAL)).append(" EXC\n");
-        sb.append("🛡 Страховка повторной попытки - ").append(num(SinkShopService.PRICE_INSURANCE)).append(" EXC\n\n");
-        sb.append("Всё это в разделе магазина в боте.\n\n");
+        // Вид поста согласован владельцем 07.12.2026: живая подача через ситуации игрока, а не список функций; цены из SinkShopService
+        StringBuilder sb = new StringBuilder("🧰 <b>Застрял в кулдауне или не хватает слотов? Твои EXC умеют больше, чем кажется</b>\n\n");
+        sb.append("Хочешь прокачаться быстрее? XP-буст +20% на сутки стоит ").append(num(SinkShopService.PRICE_XP_BOOST_24H))
+          .append(" EXC. Чтобы и опыт, и награды росли разом, есть двойной буст за ").append(num(SinkShopService.PRICE_DOUBLE_BOOST_24H))
+          .append(" EXC. А если нужны только монеты, EXC-буст +20% на 24 часа тоже за ").append(num(SinkShopService.PRICE_EXC_BOOST_24H)).append(" EXC.\n\n");
+        sb.append("Квест ждёт, а кулдаун не пускает? Сними его за ").append(num(SinkShopService.PRICE_COOLDOWN_REMOVAL)).append(" EXC и бери следующий сразу.\n\n");
+        sb.append("Не хватает места под ещё один квест? +1 слот на 48 часов за ").append(num(SinkShopService.PRICE_EXTRA_SLOT)).append(" EXC (третий слот открывает EGC Pass).\n\n");
+        sb.append("Боишься, что не получится с первого раза? Страховка повторной попытки за ").append(num(SinkShopService.PRICE_INSURANCE)).append(" EXC даст второй шанс.\n\n");
+        sb.append("Всё это в магазине бота.");
         String vpnLine = vpnLine();
-        if (!vpnLine.isEmpty()) sb.append(vpnLine).append("\n\n");
-        long seed = draftRepository.findAllByType(SHOP_ITEMS).size();
-        String link = botLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(seed, "Что пригодилось бы тебе?", "Ставь ⚡, если пользуешься бустами", "Бусты действуют сутки, слот двое, залетай"));
+        if (!vpnLine.isEmpty()) sb.append("\n\n").append(vpnLine);
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n🧰 Выбрать в боте ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
+        }
         return Optional.of(saveDraft(SHOP_ITEMS, sb.toString(), null));
     }
 
