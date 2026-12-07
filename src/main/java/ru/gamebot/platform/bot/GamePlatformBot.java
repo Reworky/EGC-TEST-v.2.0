@@ -32603,7 +32603,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return act.isEmpty() || act.length() > 160 ? null : act;
     }
 
+    /** Одобренный владельцем текст (07.12.2026) для черновика ровно про эти четыре игры; для любого другого набора квестов текст собирается как обычно. */
+    private static final java.util.Set<String> QA_GAMES_0712 = java.util.Set.of("akmaira", "demonsealandroid", "sigilflame", "darkgenesis2");
+    private static final String QA_GAMES_0712_TEXT = "🎮 <b>Завезли 4 новые игры, и за них платят</b>\n\n"
+            + "Заходишь, пробуешь, забираешь рубли на баланс. Пройдёшь все четыре, и это до 129 ₽.\n\n"
+            + "🌸 Акмайра: 36 ₽, Android, 16+\n"
+            + "😈 Печать демонов: 36 ₽, Android, 16+\n"
+            + "🔥 Сигил пламени: 36 ₽, Android, 18+\n"
+            + "🌑 Тёмный Исток 2: 21 ₽, компьютер, 16+\n\n"
+            + "Мест всего по 100, и только для тех, кто ещё не играл. Рубли начислим после проверки партнёром. Суммы для России, в других странах поменьше.\n\n"
+            + "Забирай: «Спонсорские квесты» → «🎮 Игровые партнёры»";
+
     private String qaBuildText(List<Quest> quests) {
+        if (quests.size() == QA_GAMES_0712.size() && quests.stream().map(Quest::getExternalOfferId)
+                .collect(java.util.stream.Collectors.toSet()).equals(QA_GAMES_0712)) {
+            return QA_GAMES_0712_TEXT;
+        }
         String tail = "Рубли приходят на баланс, их можно вывести без лимитов.";
         if (quests.size() == 1) {
             Quest q = quests.get(0);
