@@ -2732,6 +2732,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: GTA5 RP (landing), reward {} EXC", GTA5RP_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Тёмный Исток 2 (Admitad, SOI), 07.12.2026 ──
+        // Одна цель «Регистрация»: Россия 72 ₽, остальные страны 48 ₽. Игроку 30%: 14 ₽ - награда квеста, за Россию доплата до 21 ₽ (GameStageRewardService).
+        // Мобильный трафик программой запрещён (на афише desktopOnly); тестовый лимит рекламодателя - 100 регистраций.
+        gameCatalogService.setDifficultyMode("Тёмный Исток 2", "FLAT", DARKGENESIS2_REWARD_EXC, 0);
+        if (appSettingRepository.findById(DARKGENESIS2_CARD_KEY).isEmpty()) {
+            Quest dg = questRepository.findFirstByTitleAndGameName(DARKGENESIS2_TITLE, "Тёмный Исток 2").orElse(null);
+            if (dg == null) {
+                dg = new Quest();
+                dg.setGameName("Тёмный Исток 2");
+                dg.setTitle(DARKGENESIS2_TITLE);
+                dg.setParticipantLimit(100);
+                dg.setActive(false);
+                dg.setCreatedAt(LocalDateTime.now());
+            }
+            dg.setPlatform("ПК");
+            dg.setDurationDays(0);
+            dg.setDurationText("Бессрочно");
+            dg.setRewardXp(0);
+            dg.setRewardCoins(DARKGENESIS2_REWARD_EXC);
+            dg.setDescription("Коллекционная RPG с боями в реальном времени и более чем 70 персонажами. Зарегистрируйся в игре: награду начислим, когда партнёр подтвердит регистрацию.");
+            dg.setInstruction("Открой страницу игры с компьютера и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#darkgenesis2\n\n"
+                    + "Награда: 21 ₽ из России, 14 ₽ из других стран.");
+            dg.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с компьютера.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Если игра попросит, подтверди регистрацию.\n\n"
+                    + "Играть только с компьютера: регистрация с телефона не засчитывается.\n"
+                    + "🔞 16+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            dg.setExternalAutoApprove(true);
+            dg.setExternalOfferId("darkgenesis2");
+            dg.setExternalNetwork("landing");
+            dg.setExternalTargetType("REGISTRATION");
+            dg.setExternalMinPaymentRub(null);
+            questRepository.save(dg);
+            saveSetting(DARKGENESIS2_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Тёмный Исток 2 (landing), reward {} EXC", DARKGENESIS2_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2741,6 +2781,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
         enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
+        enableGameOfferOnce(DARKGENESIS2_TITLE, "Тёмный Исток 2", "quest.enable.darkgenesis2.v1");
         enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
@@ -4100,6 +4141,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ELDENQUEST_TITLE = "Вызов Древних: зарегистрируйся";
     private static final long ELDENQUEST_REWARD_EXC = 1_680L;
     private static final String ELDENQUEST_CARD_KEY = "eldenquest.card.v1.done";
+
+    private static final String DARKGENESIS2_TITLE = "Тёмный Исток 2: зарегистрируйся";
+    private static final long DARKGENESIS2_REWARD_EXC = 1_400L;
+    private static final String DARKGENESIS2_CARD_KEY = "darkgenesis2.card.v1.done";
 
     private static final String GTA5RP_TITLE = "GTA5 RP: зарегистрируйся";
     private static final long GTA5RP_REWARD_EXC = 1_400L;
