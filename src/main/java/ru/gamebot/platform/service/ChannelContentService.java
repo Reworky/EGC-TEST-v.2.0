@@ -1191,17 +1191,19 @@ public class ChannelContentService {
         }
         LocalDateTime weekAgo = LocalDateTime.now().minusDays(7);
         long fresh = active.stream().filter(sq -> sq.getCreatedAt() != null && sq.getCreatedAt().isAfter(weekAgo)).count();
-        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: первая строка - главные цифры, вместо вопроса строка про приз недели
-        StringBuilder sb = new StringBuilder("📈 <b>В клубе уже ").append(active.size()).append(" ").append(plural(active.size(), "отряд", "отряда", "отрядов"))
-                .append(" и ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(" в них!</b>\n\n");
-        if (fresh > 0) sb.append("За неделю ").append(plural((int) fresh, "появился", "появилось", "появилось")).append(" ").append(fresh).append(" ")
-                .append(plural((int) fresh, "новый отряд", "новых отряда", "новых отрядов")).append(".\n");
-        if (biggest != null) sb.append("Самый большой отряд: «").append(esc(safeName(biggest.getName()))).append("», ").append(biggestCount).append(" ")
-                .append(plural((int) biggestCount, "человек", "человека", "человек")).append(".\n");
-        if (fresh > 0 || biggest != null) sb.append("\n");
-        sb.append("Лучший отряд недели делит приз <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>.");
+        // Живая подача (владелец 07.12.2026): шапка - сюжет с цифрами, один абзац про новые отряды и самый большой, приз недели и приглашение
+        StringBuilder sb = new StringBuilder("📈 <b>").append(active.size()).append(" ").append(plural(active.size(), "отряд", "отряда", "отрядов"))
+                .append(" и ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(": клуб растёт на глазах</b>\n\n");
+        String freshPart = fresh > 0 ? "За неделю " + plural((int) fresh, "появился", "появилось", "появилось") + " " + fresh + " "
+                + plural((int) fresh, "новый отряд", "новых отряда", "новых отрядов") : null;
+        String bigPart = biggest != null ? "«" + esc(safeName(biggest.getName())) + "» уже собрал " + biggestCount + " "
+                + plural((int) biggestCount, "человека", "человека", "человек") : null;
+        if (freshPart != null && bigPart != null) sb.append(freshPart).append(", а самый большой, ").append(bigPart).append(".\n\n");
+        else if (freshPart != null) sb.append(freshPart).append(".\n\n");
+        else if (bigPart != null) sb.append("Самый большой отряд, ").append(bigPart).append(".\n\n");
+        sb.append("Лучшая команда недели делит приз <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>. Найди место в сильном отряде или собери свой.");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n⚔️ Собери свой отряд в боте ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
+            sb.append("\n\n⚔️ Выбрать отряд ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
         }
         return Optional.of(saveDraft(SQUAD_STATS, sb.toString(), null));
     }
@@ -1368,30 +1370,37 @@ public class ChannelContentService {
         RewardService.WithdrawalPeriodStats st = rewardService.withdrawalStatsSince(now.minusDays(days));
         long players = rewardRequestRepository.countDistinctWithdrawalUsersSince(now.minusDays(days));
         String period = days == 14 ? "две недели" : "месяц";
-        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: в первой строке сумма в рублях (рубли + GRAM в пересчёте), без общей суммы в EXC
+        // Живая подача (владелец 07.12.2026): шапка - сколько забрали деньгами, один абзац с разбивкой, скорость и открытость, чат и вывод
         long rubTotal = st.totalRub() + st.totalTonRub();
-        StringBuilder sb = new StringBuilder("💸 <b>За " + period + " игроки вывели ");
-        sb.append(rubTotal > 0 ? num(rubTotal) + " ₽" : num(st.totalExc()) + " EXC").append(": ")
-          .append(st.count()).append(" ").append(plural((int) st.count(), "выплата", "выплаты", "выплат")).append(", ")
-          .append(players).append(" ").append(plural((int) players, "человек", "человека", "человек")).append("!</b>\n\n");
-        if (st.totalRub() > 0) sb.append("Рублями: ").append(num(st.totalRub())).append(" ₽\n");
-        if (st.totalTonRub() > 0) sb.append("В GRAM (TON): около ").append(num(st.totalTonRub())).append(" ₽\n");
-        if (st.totalStars() > 0) sb.append("Звёздами Telegram: ").append(num(st.totalStars())).append(" ⭐\n");
-        sb.append("\n");
+        StringBuilder sb = new StringBuilder("💸 <b>");
+        if (rubTotal > 0) sb.append(num(rubTotal)).append(" ₽ за ").append(period).append(": столько наши игроки забрали деньгами");
+        else sb.append("За ").append(period).append(" игроки вывели ").append(num(st.totalExc())).append(" EXC");
+        sb.append("</b>\n\n");
+        sb.append(st.count()).append(" ").append(plural((int) st.count(), "выплата", "выплаты", "выплат")).append(", ")
+          .append(players).append(" ").append(plural((int) players, "человек", "человека", "человек")).append(".");
+        List<String> parts = new java.util.ArrayList<>();
+        if (st.totalRub() > 0) parts.add("рублями " + num(st.totalRub()) + " ₽");
+        if (st.totalTonRub() > 0) parts.add("в GRAM около " + num(st.totalTonRub()) + " ₽");
+        if (st.totalStars() > 0) parts.add("звёздами Telegram " + num(st.totalStars()) + " ⭐");
+        if (!parts.isEmpty()) {
+            String joined = String.join(", ", parts);
+            sb.append(" ").append(Character.toUpperCase(joined.charAt(0))).append(joined.substring(1)).append(".");
+        }
+        sb.append("\n\n");
         List<Long> minutes = reqs.stream().filter(r -> r.getPaidAt() != null && r.getCreatedAt() != null)
                 .map(r -> Duration.between(r.getCreatedAt(), r.getPaidAt()).toMinutes()).sorted().toList();
-        String receipts = "чеки публикуем в канале выплат";
         boolean speedShown = false;
         if (minutes.size() >= 5) {
             long median = minutes.get(minutes.size() / 2);
             if (median <= 24 * 60) {
-                sb.append("От заявки до выплаты в среднем ").append(median < 60 ? "меньше часа" : "около " + Math.round(median / 60.0) + " ч").append(", ").append(receipts).append(".\n");
+                sb.append("Заявка обрабатывается в среднем ").append(median < 60 ? "меньше часа" : "около " + Math.round(median / 60.0) + " ч")
+                  .append(", чеки выкладываем в канале выплат, всё открыто.\n");
                 speedShown = true;
             }
         }
-        if (!speedShown) sb.append("Чеки публикуем в канале выплат.\n");
-        sb.append("\n💬 Вступить в чат к игрокам: <a href=\"").append(PLAYERS_CHAT_URL).append("\">наш чат</a>\n");
-        String link = payoutsLink("Вывод можно оформить в нашем боте:").stripLeading();
+        if (!speedShown) sb.append("Чеки выкладываем в канале выплат, всё открыто.\n");
+        sb.append("\n💬 Хочешь поговорить с теми, кто уже выводил? Заходи в <a href=\"").append(PLAYERS_CHAT_URL).append("\">наш чат</a>.\n");
+        String link = payoutsLink("Свой вывод можно оформить в боте:").stripLeading();
         if (!link.isEmpty()) sb.append(link).append("\n");
         sb.append("\nЕсли заработал конечно))");
         return Optional.of(saveDraft(WITHDRAW_SUMMARY, sb.toString(), null));
@@ -1776,14 +1785,14 @@ public class ChannelContentService {
             return Optional.empty();
         }
         long withQuest = appUserRepository.countReferredUsersWithAtLeastOneQuest();
-        // Вид поста согласован владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, вместо вопроса - что получаешь за друга
-        StringBuilder sb = new StringBuilder("📈 <b>За две недели по приглашениям ").append(plural((int) fresh, "пришёл", "пришли", "пришли")).append(" ")
-                .append(fresh).append(" ").append(plural((int) fresh, "игрок", "игрока", "игроков")).append("!</b>\n\n");
-        sb.append("Всего в клубе по приглашениям ").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "игрок", "игрока", "игроков"))
-          .append(", из них ").append(num(withQuest)).append(" уже выполнили хотя бы один квест.\n\n");
-        sb.append("За каждого друга ты получаешь +300 EXC сразу, +2 500 EXC после его 3 квестов и 10% от его EXC, пока он играет.");
+        // Живая подача (владелец 07.12.2026): шапка - сюжет «друзья приводят друзей», один абзац с общим итогом, условия и приглашение
+        StringBuilder sb = new StringBuilder("📈 <b>Друзья приводят друзей: за две недели по приглашениям ").append(plural((int) fresh, "пришёл", "пришли", "пришли")).append(" ")
+                .append(fresh).append(" ").append(plural((int) fresh, "игрок", "игрока", "игроков")).append("</b>\n\n");
+        sb.append("Всего по приглашениям в клуб пришло ").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "человек", "человека", "человек"))
+          .append(", и ").append(num(withQuest)).append(" из них уже выполнили хотя бы один квест.\n\n");
+        sb.append("Позвал друга и получаешь +300 EXC сразу, +2 500 EXC после его 3 квестов и 10% с его наград, пока он играет.");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n🤝 Ссылка для друзей в боте, раздел «🤝 Друзья» ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
+            sb.append("\n\n🤝 Взять ссылку ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_referrals\">@").append(botUsername).append("</a>");
         }
         return Optional.of(saveDraft(REFERRAL_STATS, sb.toString(), null));
     }
