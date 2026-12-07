@@ -1261,30 +1261,32 @@ public class ChannelContentService {
     private void createRegClosingDraft(Tournament t) {
         long count = tournamentService.entryCount(t);
         long hoursLeft = Math.max(1, Duration.between(LocalDateTime.now(), t.getStartDate()).toHours());
-        StringBuilder sb = new StringBuilder("⏰ <b>Регистрация на турнир «" + esc(t.getName()) + "» скоро закроется!</b>\n\n");
-        sb.append("Старт: <b>").append(t.getStartDate().format(TOURNEY_FMT)).append(" UTC</b>, осталось около ").append(hoursLeft).append(" ч.\n");
-        if (t.getGameName() != null && !t.getGameName().isBlank()) sb.append("Игра: <b>").append(esc(t.getGameName())).append("</b>.\n");
-        sb.append("Взнос: <b>").append(num(t.getEntryFeeExc())).append(" EXC</b>. Уже записалось <b>").append(count).append("</b>, призовой фонд сейчас <b>")
-          .append(num(t.getPrizePoolExc())).append(" EXC</b> 🔥\n");
+        // Живая подача (владелец 07.12.2026)
+        StringBuilder sb = new StringBuilder("⏰ <b>Турнир «" + esc(t.getName()) + "»: записаться можно ещё около " + hoursLeft + " ч</b>\n\n");
+        sb.append("Старт <b>").append(t.getStartDate().format(TOURNEY_FMT)).append(" UTC</b>");
+        if (t.getGameName() != null && !t.getGameName().isBlank()) sb.append(", игра: <b>").append(esc(t.getGameName())).append("</b>");
+        sb.append(". Взнос <b>").append(num(t.getEntryFeeExc())).append(" EXC</b>, уже записалось <b>").append(count).append("</b>, призовой фонд <b>")
+          .append(num(t.getPrizePoolExc())).append(" EXC</b> 🔥\n\n");
         if (t.getMinParticipants() != null) {
             long need = t.getMinParticipants() - count;
-            if (need > 0) sb.append("Минимум участников ").append(t.getMinParticipants()).append(", не хватает <b>").append(need)
-                    .append("</b>. Если не наберётся, турнир отменится, а взносы вернутся.\n");
+            if (need > 0) sb.append("До минимума не хватает <b>").append(need).append("</b> ").append(plural((int) need, "участника", "участников", "участников"))
+                    .append(": если не наберётся, турнир отменится, а взносы вернутся каждому.\n");
             else sb.append("Минимум участников уже набран, турнир состоится.\n");
         }
-        sb.append(prizeRule()).append("\n\n");
-        String link = tourneyLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(t.getId(), "Успеешь записаться?", "Ставь ⚔️, если уже в деле", "Записаться можно прямо сейчас, залетай"));
+        sb.append(prizeRule());
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n⚔️ Записаться ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_tournament\">@").append(botUsername).append("</a>");
+        }
         saveDraft(TOURNEY_REG_CLOSING, sb.toString(), "T:" + t.getId(), t.getPhotoFileId());
     }
 
     private void createActiveDraft(Tournament t) {
         List<TournamentEntry> entries = tournamentService.getLeaderboard(t);
         long hoursLeft = Math.max(1, Duration.between(LocalDateTime.now(), t.getEndDate()).toHours());
-        StringBuilder sb = new StringBuilder("📊 <b>Турнир «" + esc(t.getName()) + "»: финишная прямая!</b>\n\n");
-        sb.append("До финиша около ").append(hoursLeft).append(" ч (<b>").append(t.getEndDate().format(TOURNEY_FMT)).append(" UTC</b>). Участников <b>")
-          .append(entries.size()).append("</b>, призовой фонд <b>").append(num(t.getPrizePoolExc())).append(" EXC</b> 🔥\n\n");
+        // Живая подача (владелец 07.12.2026)
+        StringBuilder sb = new StringBuilder("📊 <b>Турнир «" + esc(t.getName()) + "»: финишная прямая, до финиша около " + hoursLeft + " ч</b>\n\n");
+        sb.append("Участников <b>").append(entries.size()).append("</b>, призовой фонд <b>").append(num(t.getPrizePoolExc()))
+          .append(" EXC</b> 🔥 Финиш <b>").append(t.getEndDate().format(TOURNEY_FMT)).append(" UTC</b>.\n\n");
         if (t.getScoringType().isTrophyRace()) {
             sb.append("Побеждает тот, кто нарастил больше трофеев: стартовые значения зафиксированы, итоги подведём сразу после финиша.\n\n");
         } else {
@@ -1308,10 +1310,10 @@ public class ChannelContentService {
                 sb.append("\n");
             }
         }
-        sb.append(prizeRule()).append("\n\n");
-        String link = tourneyLink().stripLeading();
-        if (!link.isEmpty()) sb.append(link).append("\n\n");
-        sb.append(ending(t.getId(), "Кто вырвется вперёд?", "Ставь 🔥, если следишь за таблицей", "До финиша ещё можно успеть, погнали"));
+        sb.append(prizeRule());
+        if (botUsername != null && !botUsername.isBlank()) {
+            sb.append("\n\n⚔️ К турниру ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_tournament\">@").append(botUsername).append("</a>");
+        }
         saveDraft(TOURNEY_ACTIVE, sb.toString(), "T:" + t.getId(), t.getPhotoFileId());
     }
 
@@ -1323,12 +1325,11 @@ public class ChannelContentService {
             Tournament t = e.getTournament();
             if (tourneyDrafted(TOURNEY_CANCELLED, t.getId())) return;
             int refunded = e.getRefundedEntries().size();
-            StringBuilder sb = new StringBuilder("🚫 <b>Турнир «" + esc(t.getName()) + "» отменён</b>\n\n");
-            sb.append("Не набралось минимальное число участников");
-            if (t.getMinParticipants() != null) sb.append(" (нужно ").append(t.getMinParticipants()).append(", записалось ").append(refunded).append(")");
-            sb.append(".\nВзносы по ").append(num(t.getEntryFeeExc())).append(" EXC вернули всем в полном объёме, ничего не потеряли 🤝\n\n");
+            // Живая подача (владелец 07.12.2026)
+            StringBuilder sb = new StringBuilder("🚫 <b>Турнир «" + esc(t.getName()) + "» не состоялся: не хватило участников</b>\n\n");
+            if (t.getMinParticipants() != null) sb.append("Нужно было ").append(t.getMinParticipants()).append(", записалось ").append(refunded).append(". ");
+            sb.append("Взносы по ").append(num(t.getEntryFeeExc())).append(" EXC вернули всем полностью, никто ничего не потерял 🤝\n\n");
             sb.append("Следующий турнир объявим отдельно, следите за каналом.");
-            sb.append(tourneyLink());
             saveDraft(TOURNEY_CANCELLED, sb.toString(), "T:" + t.getId(), t.getPhotoFileId());
         } catch (Exception ex) {
             log.error("[ChannelContent] Failed to create cancelled-tournament draft", ex);
@@ -1447,23 +1448,22 @@ public class ChannelContentService {
             // Один пост на обе вехи (владелец, 04.10): заголовок по числу выплат, если пересечено оно, иначе по сумме; в тексте обе цифры
             String forms = plural((int) Math.min(count, Integer.MAX_VALUE), "заявку", "заявки", "заявок");
             StringBuilder sb = new StringBuilder();
+            // Живая подача (владелец 07.12.2026)
             if (countUp) {
-                sb.append("🏁 <b>").append(crossedCount).append("-я выплата в клубе!</b>\n\n");
-                sb.append("Клуб выплатил уже <b>").append(count).append("</b> ").append(forms).append(" на вывод, всего выведено <b>")
-                  .append(num(all.totalExc())).append(" EXC</b> 🔥\n");
-                if (crossedRub > 0) sb.append("Игроки вывели рублями и в GRAM (TON) более <b>").append(num(crossedRub)).append(" ₽</b>. Чеки публикуем в канале выплат.\n");
-                sb.append("Спасибо всем, кто играет и закрывает квесты, без вас этих цифр бы не было.\n\n");
+                sb.append("🏁 <b>Выплата №").append(crossedCount).append(": клуб перевёл игрокам уже ").append(count).append(" ").append(forms).append("</b>\n\n");
+                sb.append("Всего выведено <b>").append(num(all.totalExc())).append(" EXC</b>");
+                if (crossedRub > 0) sb.append(", из них рублями и в GRAM более <b>").append(num(crossedRub)).append(" ₽</b>");
+                sb.append(". Чеки выкладываем в канале выплат.\n\n");
+                sb.append("Спасибо всем, кто играет и закрывает квесты: без вас этих цифр не было бы.\n\n");
             } else {
-                sb.append("🏁 <b>Выплачено больше ").append(num(crossedRub)).append(" ₽!</b>\n\n");
-                sb.append("Игроки клуба вывели рублями и в GRAM (TON) уже более <b>").append(num(crossedRub)).append(" ₽</b> 💸 Это <b>")
-                  .append(count).append("</b> ").append(forms).append(", всего <b>").append(num(all.totalExc())).append(" EXC</b>.\n");
-                sb.append("Чеки публикуем в канале выплат.\n\n");
+                sb.append("💸 <b>Больше ").append(num(crossedRub)).append(" ₽ выплачено игрокам</b>\n\n");
+                sb.append("Рублями и в GRAM игроки клуба вывели уже более <b>").append(num(crossedRub)).append(" ₽</b>: ")
+                  .append(count).append(" ").append(forms).append(", ").append(num(all.totalExc())).append(" EXC. Чеки выкладываем в канале выплат.\n\n");
+                sb.append("Каждая заявка обрабатывается в течение 24 часов.\n\n");
             }
             String link = payoutsLink().stripLeading();
             if (!link.isEmpty()) sb.append(link).append("\n\n");
-            sb.append(countUp
-                    ? ending(crossedCount, "Кто станет следующим?", "Ставь 🔥, если уже среди них", "Следующая веха уже впереди, погнали")
-                    : ending(crossedRub, "Куда потратишь свою награду?", "Ставь 💸, если тоже выводил", "Каждая заявка обрабатывается в течение 24 часов"));
+            while (sb.length() > 0 && Character.isWhitespace(sb.charAt(sb.length() - 1))) sb.setLength(sb.length() - 1);
             saveDraft(WITHDRAW_MILESTONE, sb.toString(), (countUp ? "M:C" + crossedCount : "") + (rubUp ? (countUp ? "|" : "") + "M:R" + crossedRub : ""));
         } catch (Exception e) {
             log.error("[ChannelContent] milestoneTick failed", e);

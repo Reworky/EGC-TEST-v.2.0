@@ -213,13 +213,12 @@ public class BonusCourseService {
         double boosted = base * (1 + pct / 100.0);
         Locale ru = Locale.forLanguageTag("ru");
         LocalDateTime msk = endsAt.plusHours(3);
-        StringBuilder sb = new StringBuilder("📈 <b>курс дня</b>\n\n");
-        sb.append("Сегодня курс вывода выше: <b>+").append(pct).append("%</b> к сумме заявки 🔥\n");
-        sb.append("1 000 EXC = <b>").append(String.format(ru, "%.2f", boosted)).append(" ₽</b> вместо ").append(String.format(ru, "%.2f", base)).append(" ₽.\n\n");
-        sb.append("Как забрать: жми кнопку ниже, бот включит бонус. Он действует до ").append(String.format("%02d:%02d", msk.getHour(), msk.getMinute()))
-                .append(" по Москве и работает для заявок на вывод в рублях и в TON, которые ты создашь после включения. ");
-        sb.append("Бонус добавляется к заявке на вывод. Общий запас бонусов на сегодня ограничен: кто успел, тот и забрал.\n\n");
-        sb.append("Успеешь вывести сегодня? ⚡");
+        // Живая подача (владелец 07.12.2026)
+        StringBuilder sb = new StringBuilder("📈 <b>Курс вывода сегодня выше на ").append(pct).append("%: 1 000 EXC = ")
+                .append(String.format(ru, "%.2f", boosted)).append(" ₽ вместо ").append(String.format(ru, "%.2f", base)).append(" ₽</b>\n\n");
+        sb.append("Жми кнопку ниже, бот включит бонус до ").append(String.format("%02d:%02d", msk.getHour(), msk.getMinute()))
+                .append(" по Москве. Он добавится к заявкам на вывод в рублях и TON, которые ты создашь после включения.\n\n");
+        sb.append("Запас бонусов на сегодня ограничен: кто успел, тот и забрал ⚡");
         return sb.toString();
     }
 

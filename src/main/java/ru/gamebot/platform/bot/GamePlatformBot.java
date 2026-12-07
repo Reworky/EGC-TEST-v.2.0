@@ -21407,7 +21407,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String username = player.getTelegramUsername();
         String who = username != null && username.matches("[A-Za-z0-9_]{4,32}")
                 ? "<a href=\"https://t.me/" + username + "\">" + nick + "</a>" : nick;
-        String text = "🎁 <b>Награда выдана!</b>\n\nИгрок <b>" + who + "</b> получил <b>" + escape(req.getRewardItem().getTitle()) + "</b> за <b>"
+        String text = "🎁 <b>Ещё одна награда ушла игроку:</b> <b>" + who + "</b> получил <b>" + escape(req.getRewardItem().getTitle()) + "</b> за <b>"
                 + rewardService.actualPaidPrice(req) + " EXC</b> 🔥";
         if (receiptCaption != null && !receiptCaption.isBlank()) {
             text += "\n\n" + escape(receiptCaption.trim());
@@ -22775,7 +22775,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String username = player.getTelegramUsername();
         boolean hasLink = username != null && username.matches("[A-Za-z0-9_]{4,32}");
         String who = hasLink ? "<a href=\"https://t.me/" + username + "\">" + nick + "</a>" : nick;
-        String text = "💸 <b>Ещё одна выплата!</b>\n\nИгрок <b>" + who + "</b> вывел <b>" + payoutAmountText(req) + "</b> " + method + " 🔥";
+        String text = "💸 <b>Ещё одна выплата:</b> игрок <b>" + who + "</b> вывел <b>" + payoutAmountText(req) + "</b> " + method + " 🔥";
         if (receiptCaption != null && !receiptCaption.isBlank()) {
             text += "\n\n" + escape(receiptCaption.trim());
         }
@@ -34778,7 +34778,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "<a href=\"https://t.me/" + username + "\">" + nick + "</a>" : nick;
         String gameName = req.getGameName() != null && !req.getGameName().isBlank() ? req.getGameName() : "Brawl Stars";
         String item = req.getItemLabel() != null ? escape(req.displayLabel()) : escape(req.displayLabel()) + " (" + escape(gameName) + ")";
-        String text = "💎 <b>Донат выдан!</b>\n\nИгрок <b>" + who + "</b> получил <b>" + item + "</b> 🔥";
+        String text = "💎 <b>Ещё один донат выдан:</b> игрок <b>" + who + "</b> получил <b>" + item + "</b> 🔥";
         if (receiptCaption != null && !receiptCaption.isBlank()) {
             text += "\n\n" + escape(receiptCaption.trim());
         }
