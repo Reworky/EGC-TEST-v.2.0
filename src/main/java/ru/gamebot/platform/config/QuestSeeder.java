@@ -2772,6 +2772,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Тёмный Исток 2 (landing), reward {} EXC", DARKGENESIS2_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Печать демонов на Android (Admitad, CPP), 07.12.2026 ──
+        // Отдельная от компьютерной программа. Одна цель «Подтверждённая регистрация»: Россия 120 ₽, остальные страны 60 ₽.
+        // Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100.
+        gameCatalogService.setDifficultyMode("Печать демонов на Android", "FLAT", DEMONSEALANDROID_REWARD_EXC, 0);
+        if (appSettingRepository.findById(DEMONSEALANDROID_CARD_KEY).isEmpty()) {
+            Quest da = questRepository.findFirstByTitleAndGameName(DEMONSEALANDROID_TITLE, "Печать демонов на Android").orElse(null);
+            if (da == null) {
+                da = new Quest();
+                da.setGameName("Печать демонов на Android");
+                da.setTitle(DEMONSEALANDROID_TITLE);
+                da.setParticipantLimit(100);
+                da.setActive(false);
+                da.setCreatedAt(LocalDateTime.now());
+            }
+            da.setPlatform("Android");
+            da.setDurationDays(0);
+            da.setDurationText("Бессрочно");
+            da.setRewardXp(0);
+            da.setRewardCoins(DEMONSEALANDROID_REWARD_EXC);
+            da.setDescription("Коллекционная RPG в восточном фэнтези. Установи игру на Android и зарегистрируйся: награду начислим, когда партнёр подтвердит регистрацию.");
+            da.setInstruction("Открой страницу игры и установи её:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#demonsealandroid\n\n"
+                    + "После установки зарегистрируйся в игре. Награда: 36 ₽ из России, 18 ₽ из других стран.");
+            da.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с телефона на Android.\n"
+                    + "2. Установи игру по этой ссылке (установочный файл APK).\n"
+                    + "3. Открой игру и зарегистрируй новый аккаунт.\n\n"
+                    + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            da.setExternalAutoApprove(true);
+            da.setExternalOfferId("demonsealandroid");
+            da.setExternalNetwork("landing");
+            da.setExternalTargetType("REGISTRATION");
+            da.setExternalMinPaymentRub(null);
+            questRepository.save(da);
+            saveSetting(DEMONSEALANDROID_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Печать демонов на Android (landing), reward {} EXC", DEMONSEALANDROID_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2781,6 +2820,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
         enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
+        enableGameOfferOnce(DEMONSEALANDROID_TITLE, "Печать демонов на Android", "quest.enable.demonsealandroid.v1");
         enableGameOfferOnce(DARKGENESIS2_TITLE, "Тёмный Исток 2", "quest.enable.darkgenesis2.v1");
         enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
@@ -4141,6 +4181,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ELDENQUEST_TITLE = "Вызов Древних: зарегистрируйся";
     private static final long ELDENQUEST_REWARD_EXC = 1_680L;
     private static final String ELDENQUEST_CARD_KEY = "eldenquest.card.v1.done";
+
+    private static final String DEMONSEALANDROID_TITLE = "Печать демонов на Android: установи и зарегистрируйся";
+    private static final long DEMONSEALANDROID_REWARD_EXC = 1_800L;
+    private static final String DEMONSEALANDROID_CARD_KEY = "demonsealandroid.card.v1.done";
 
     private static final String DARKGENESIS2_TITLE = "Тёмный Исток 2: зарегистрируйся";
     private static final long DARKGENESIS2_REWARD_EXC = 1_400L;

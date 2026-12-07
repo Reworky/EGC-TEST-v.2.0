@@ -29,17 +29,18 @@ public class GameStageRewardService {
     /** Доплата за игрока из России: сеть платит за него больше. Награда квеста - 30% выплаты за другие страны, доплата доводит до 30% выплаты за Россию (100 EXCASH = 1 ₽). */
     public record RussiaExtra(String gameName, long exc) {}
 
-    public static final java.util.Map<String, RussiaExtra> RUSSIA_EXTRAS = java.util.Map.of(
-            "sacralium", new RussiaExtra("Sacralium", 9_834L),             // этап 2: 655,70 ₽ против 327,90 ₽: 196,71 ₽ и 98,37 ₽
-            "pathofdoom", new RussiaExtra("Путь Судьбы", 1_800L),          // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
-            "pathofdoompc", new RussiaExtra("Путь Судьбы на ПК", 2_400L),  // 160 ₽ против 80 ₽: 48 ₽ и 24 ₽
-            "eldenquest", new RussiaExtra("Вызов Древних", 720L),         // 80 ₽ против 56 ₽: 24 ₽ и 16,80 ₽
-            "demonseal", new RussiaExtra("Печать демонов", 720L),          // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
-            "demonslayer", new RussiaExtra("Охотник на Демонов", 960L),    // 96 ₽ против 64 ₽: 28,80 ₽ и 19,20 ₽
-            "jade", new RussiaExtra("Нефритовое Царство", 720L),           // 80 ₽ против 56 ₽: 24 ₽ и 16,80 ₽
-            "dragonegg", new RussiaExtra("Яйцо Дракона", 720L),            // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
-            "gta5rp", new RussiaExtra("GTA5 RP", 700L),                   // 70 ₽ против 46,67 ₽: 21 ₽ и 14 ₽
-            "darkgenesis2", new RussiaExtra("Тёмный Исток 2", 700L));      // 72 ₽ против 48 ₽: 21 ₽ и 14 ₽
+    public static final java.util.Map<String, RussiaExtra> RUSSIA_EXTRAS = java.util.Map.ofEntries(
+            java.util.Map.entry("sacralium", new RussiaExtra("Sacralium", 9_834L)),             // этап 2: 655,70 ₽ против 327,90 ₽: 196,71 ₽ и 98,37 ₽
+            java.util.Map.entry("pathofdoom", new RussiaExtra("Путь Судьбы", 1_800L)),          // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
+            java.util.Map.entry("pathofdoompc", new RussiaExtra("Путь Судьбы на ПК", 2_400L)),  // 160 ₽ против 80 ₽: 48 ₽ и 24 ₽
+            java.util.Map.entry("eldenquest", new RussiaExtra("Вызов Древних", 720L)),         // 80 ₽ против 56 ₽: 24 ₽ и 16,80 ₽
+            java.util.Map.entry("demonseal", new RussiaExtra("Печать демонов", 720L)),          // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
+            java.util.Map.entry("demonslayer", new RussiaExtra("Охотник на Демонов", 960L)),    // 96 ₽ против 64 ₽: 28,80 ₽ и 19,20 ₽
+            java.util.Map.entry("jade", new RussiaExtra("Нефритовое Царство", 720L)),           // 80 ₽ против 56 ₽: 24 ₽ и 16,80 ₽
+            java.util.Map.entry("dragonegg", new RussiaExtra("Яйцо Дракона", 720L)),            // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
+            java.util.Map.entry("gta5rp", new RussiaExtra("GTA5 RP", 700L)),                   // 70 ₽ против 46,67 ₽: 21 ₽ и 14 ₽
+            java.util.Map.entry("darkgenesis2", new RussiaExtra("Тёмный Исток 2", 700L)),      // 72 ₽ против 48 ₽: 21 ₽ и 14 ₽
+            java.util.Map.entry("demonsealandroid", new RussiaExtra("Печать демонов на Android", 1_800L)));  // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
 
     /** EXCASH в рубли с копейками: 1920 -> «19,20», 1800 -> «18». */
     public static String rubWithKopecks(long exc) {
