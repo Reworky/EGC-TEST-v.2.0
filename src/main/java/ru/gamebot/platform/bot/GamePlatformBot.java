@@ -1185,6 +1185,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!user.isProfileCompleted()) {
             session.reset();
             AppUser saved = userService.autoCompleteRegistration(user);
+            // Новый стример по ссылке «Заявка стримера» (start=streamer, 07.12.2026): без приветственных слайдов и игрового онбординга - сразу заявка
+            if ("streamer".equals(startPayloadOf(message.getText()))) {
+                finishRegistrationToStreamer(saved);
+                startStreamerApplication(saved, session);
+                return;
+            }
             if (streamerPartner != null && streamerPartner.getTelegramId().equals(saved.getReferredByTelegramId())) {
                 sendStreamerGiftGreeting(saved, streamerPartner);
             }
@@ -1193,8 +1199,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 if (isGamesStartLink(message.getText())) session.getData().put(GAMES_LINK_KEY, "1");
                 finishRegistration(saved);
-                // Пришёл по ссылке «Заявка стримера» (start=streamer): знакомство проходит как обычно, а после него остаётся кнопка подачи заявки
-                if ("streamer".equals(startPayloadOf(message.getText()))) sendStreamerApplyPrompt(saved);
             }
             return;
         }
@@ -1359,6 +1363,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (user.isRegistrationCompleted() && user.isOnboardingCompleted() && openSectionFromDeepLink(user, session, message.getText())) {
             return;
         }
+
+        // Стример (07.12.2026): вместо игрового онбординга и меню - кабинет стримера или экран «Заявка на рассмотрении»
+        if (streamerHome(user)) return;
 
         // Возобновить незавершённый онбординг
         if (!user.isOnboardingCompleted()) {
@@ -2157,9 +2164,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             return;
         }
-        if (data.equals("streamer:apply")) {
+        if (data.equals("streamer:mode:game") || data.equals("streamer:mode:streamer")) {
             answerSilently(callbackQuery.getId());
-            startStreamerApplication(user, session);
+            session.reset();
+            if (data.endsWith(":game")) {
+                openGameAccount(user);
+            } else if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
+                streamerPartnerService.setViewMode(user.getTelegramId(), true);
+                sendStreamerPartnerScreen(user);
+            } else {
+                sendMainMenu(user, mainMenuText(user));
+            }
             return;
         }
         if (data.equals("flyer:open") || data.equals("flyer:check")) {
@@ -5168,6 +5183,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendModerationHub(user);
             return;
         }
+        if (streamerHome(user)) return; // стримеру вместо игрового меню - кабинет стримера (07.12.2026)
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.MENU);
         if (user.isRegistrationCompleted() && !isEffectiveModerator(user) && !isSubscriptionCacheValid(user.getTelegramId())) {
             if (!isRequiredChannelMember(user.getTelegramId())) {
@@ -25991,14 +26007,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ru.gamebot.platform.service.StreamerPartnerService.Stats st = streamerPartnerService.stats(p);
         long gift = streamerPartnerService.viewerGift();
         long rub = streamerPartnerService.rubPerActive();
-        String text = "🎙 <b>Партнёр EGC · " + escape(p.getDisplayName()) + "</b>\n\n"
+        String text = "🎙 <b>Кабинет стримера · " + escape(p.getDisplayName()) + "</b>\n\n"
                 + "Твоя ссылка для стрима:\n<code>" + escape(streamerPartnerService.link(p)) + "</code>\n\n"
                 + "<b>Сегодня:</b> пришли " + st.joinedToday() + "\n"
                 + "<b>Всего:</b> " + st.clicks() + " переходов · " + st.joined() + " пришли · " + st.active() + " активных\n\n"
                 + "💵 Заработано: <b>" + ru.gamebot.platform.service.RubleText.rub(st.earnedRub() * 100) + "</b>"
-                + (st.earnedExc() > 0 ? " и <b>" + fmtExc(st.earnedExc()) + " EXC</b>" : "") + "\n\n"
+                + (st.earnedExc() > 0 ? " и <b>" + fmtExc(st.earnedExc()) + " EXC</b>" : "") + "\n"
+                + (sponsorBalanceService.enabled() ? "💰 На балансе: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n" : "") + "\n"
                 + "<blockquote expandable>"
-                + "Ты зарабатываешь " + ru.gamebot.platform.service.RubleText.rub(rub * 100) + " за каждого активного зрителя: на рублёвый баланс, вывод в «💰 Кошелёк». "
+                + "Ты зарабатываешь " + ru.gamebot.platform.service.RubleText.rub(rub * 100) + " за каждого активного зрителя: на рублёвый баланс, вывод кнопкой ниже. "
                 + "Плюс 10% от EXC, которые он заработает, пока играет.\n"
                 + "Активный — выполнил 3 квеста и провёл в клубе 3 дня.\n"
                 + (gift > 0 ? "Зритель получает подарок от тебя: " + fmtExc(gift) + " EXC после подписки на канал клуба и ещё 3 000 EXC после 3 квестов."
@@ -26009,7 +26026,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorBalanceService.enabled() && user.getSponsorCoins() > 0) {
             rows.add(List.of(keyboardFactory.callback("💵 Вывести рубли", "spwd:start")));
         }
-        rows.add(List.of(keyboardFactory.callback("🏠 Главное меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("📋 Мои заявки на вывод", "menu:my-withdrawals")));
+        rows.add(List.of(keyboardFactory.callback("🎮 Игровой аккаунт", "streamer:mode:game")));
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
     }
 
@@ -26186,15 +26204,51 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     // ─── Заявка стримера (07.12.2026): три вопроса в боте, админу карточка «Подключить / Отклонить» ───
 
-    /** Новому игроку, пришедшему по ссылке стримера: после знакомства с ботом напоминание и кнопка «Подать заявку». */
-    private void sendStreamerApplyPrompt(AppUser user) {
+    /** Регистрация нового стримера без игрового онбординга: аватар, приветственный бонус и уведомление админам как у обычного игрока, но без слайдов и выбора пути. */
+    private void finishRegistrationToStreamer(AppUser saved) {
+        importTelegramAvatar(saved);
+        userService.applyWelcomeBonus(saved);
+        notifyAdminsNewRegistration(saved);
+    }
+
+    /** Куда ведёт «Главное меню» у стримера: кабинет (режим «стример») или экран «Заявка на рассмотрении» (заявка подана, игровой онбординг не проходил).
+     *  true - экран показан, дальше игровое меню не нужно. Админам и модераторам не мешает. */
+    private boolean streamerHome(AppUser user) {
         try {
-            sendText(user.getTelegramId(),
-                    "🎙 <b>Заявка стримера</b>\n\nКогда закончишь знакомство с ботом, нажми кнопку ниже: бот задаст три коротких вопроса.",
-                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎙 Подать заявку", "streamer:apply")))));
+            String role = resolveMenuRole(user, sessionService.get(user.getTelegramId()));
+            if (!ROLE_USER.equals(role)) return false;
+            if (streamerPartnerService.isStreamerMode(user.getTelegramId())) {
+                sendStreamerPartnerScreen(user);
+                return true;
+            }
+            if (!user.isOnboardingCompleted() && streamerPartnerService.pendingApplicationOf(user.getTelegramId()).isPresent()) {
+                sendStreamerPendingScreen(user);
+                return true;
+            }
         } catch (Exception e) {
-            log.warn("Failed to send streamer apply prompt to {}", user.getTelegramId(), e);
+            log.warn("Streamer home check failed for {}", user.getTelegramId(), e);
         }
+        return false;
+    }
+
+    private void sendStreamerPendingScreen(AppUser user) {
+        sendText(user.getTelegramId(),
+                "🎙 <b>Заявка на рассмотрении</b>\n\nКак только её посмотрят, бот пришлёт кабинет стримера со ссылкой и QR.\n\nПока можно открыть игровой аккаунт: квесты и награды.",
+                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎮 Игровой аккаунт", "streamer:mode:game")))));
+    }
+
+    /** «🎮 Игровой аккаунт»: включает игровой режим (меню по «Главное меню» снова игровое); тому, кто ещё не проходил знакомство, запускает его. */
+    private void openGameAccount(AppUser user) {
+        streamerPartnerService.setViewMode(user.getTelegramId(), false);
+        if (!user.isOnboardingCompleted()) {
+            startOnboarding(user);
+            if (isRequiredChannelMember(user.getTelegramId())) {
+                ru.gamebot.platform.service.UserService.ReferralActivationResult referral = activatePlayer(user);
+                if (referral != null) sendReferralBonusMessage(user, referral);
+            }
+            return;
+        }
+        sendMainMenu(user, mainMenuText(user));
     }
 
     private void startStreamerApplication(AppUser user, UserSession session) {
@@ -26247,7 +26301,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String audience = session.getData().get("sapp_audience");
                 session.reset();
                 ru.gamebot.platform.domain.model.StreamerApplication app = streamerPartnerService.apply(user.getTelegramId(), link, audience, slug);
-                sendText(user.getTelegramId(), "✅ <b>Заявка отправлена</b>\n\nКак только её посмотрят, бот пришлёт ссылку и QR для стрима.", backMenuKeyboard("menu:main"));
+                sendText(user.getTelegramId(), "✅ <b>Заявка отправлена</b>\n\nКак только её посмотрят, бот пришлёт кабинет стримера со ссылкой и QR.\n\nПока можно открыть игровой аккаунт: квесты и награды.",
+                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎮 Игровой аккаунт", "streamer:mode:game")))));
                 notifyAdminsStreamerApplication(app, user);
             }
         }
@@ -35600,7 +35655,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Стрим-пакет (03.12.2026): кнопка только у действующих стримеров-партнёров
         try {
             if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
-                rows.add(List.of(keyboardFactory.callback("🎙 Партнёр", "menu:partner")));
+                rows.add(List.of(keyboardFactory.callback("🎙 Кабинет стримера", "streamer:mode:streamer")));
             }
         } catch (Exception e) {
             log.warn("Streamer partner check failed for {}", user.getTelegramId(), e);

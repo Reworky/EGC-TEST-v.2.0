@@ -49,6 +49,10 @@ public class StreamerPartner {
     @Column(name = "paid_active", nullable = false, columnDefinition = "bigint default 0")
     private long paidActive;
 
+    /** Какое меню видит стример: STREAMER - кабинет стримера, GAME - обычный игровой аккаунт (переключается кнопкой). */
+    @Column(name = "view_mode", nullable = false, length = 10, columnDefinition = "varchar(10) default 'STREAMER'")
+    private String viewMode = "STREAMER";
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

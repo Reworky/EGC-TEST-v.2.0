@@ -117,6 +117,19 @@ public class StreamerPartnerService {
         return partnerRepository.findBySlug(slug).filter(StreamerPartner::isActive).orElse(null);
     }
 
+    /** Действующий партнёр с включённым режимом «кабинет стримера»: ему вместо игрового главного меню показывается кабинет. */
+    public boolean isStreamerMode(Long telegramId) {
+        return findByTelegramId(telegramId).filter(StreamerPartner::isActive).map(p -> !"GAME".equals(p.getViewMode())).orElse(false);
+    }
+
+    @Transactional
+    public void setViewMode(Long telegramId, boolean streamerMode) {
+        partnerRepository.findByTelegramId(telegramId).ifPresent(p -> {
+            p.setViewMode(streamerMode ? "STREAMER" : "GAME");
+            partnerRepository.save(p);
+        });
+    }
+
     public boolean isActivePartner(Long telegramId) {
         return findByTelegramId(telegramId).map(StreamerPartner::isActive).orElse(false);
     }
