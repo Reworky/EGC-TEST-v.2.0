@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getStarsInvoiceLink } from '../api/client';
+import PassGift from './PassGift';
 import { openStarsInvoice } from '../utils/stars';
 import { starsApprox, useFundRatio } from '../utils/fundStars';
 
@@ -52,12 +53,6 @@ export default function EgcPassCard({ profile, price, onPurchased }) {
     }
   }
 
-  function openGift() {
-    const tg = window.Telegram?.WebApp;
-    const url = 'https://t.me/invitetogamebot?start=passgift';
-    if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
-  }
-
   const active = profile?.hasEgcPass;
 
   return (
@@ -95,9 +90,7 @@ export default function EgcPassCard({ profile, price, onPurchased }) {
           </button>
         </>
       )}
-      <button className="quest-btn quest-btn-secondary" onClick={openGift} style={{ width: '100%', marginTop: 8 }}>
-        🎁 Подарить Pass другу
-      </button>
+      <PassGift price={price} />
     </div>
   );
 }

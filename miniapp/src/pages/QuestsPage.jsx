@@ -16,6 +16,7 @@ import './QuestsPage.css';
 import QuestRow, { questIcon, timeLeft } from '../components/quests/QuestRow';
 import QuestSheet from '../components/quests/QuestSheet';
 import GameLinkForm, { GAME_LINK } from '../components/quests/GameLinkForm';
+import ChannelGate from '../components/quests/ChannelGate';
 import FlyerCard from '../components/quests/FlyerCard';
 import '../components/quests/quests3.css';
 
@@ -271,7 +272,7 @@ const CANCELABLE_STATUSES = ['DRAFT', 'PENDING', 'NEEDS_INFO', 'REJECTED'];
 function QuestActions({ quest, detail, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
-  const [needsTagLink, setNeedsTagLink] = useState(null);
+  const [needsChannel, setNeedsChannel] = useState(false);
   const [gameLink, setGameLink] = useState(null);
   // busy обновляется только после перерисовки: второе мгновенное нажатие отсекаем сразу
   const sending = useRef(false);
@@ -298,32 +299,20 @@ function QuestActions({ quest, detail, onChanged }) {
     return <LoadFailed text="Не удалось загрузить квест." onRetry={onChanged} />;
   }
 
-  const TAG_LINK_DEEPLINK = {
-    // Теги и игровые аккаунты привязываются прямо здесь (GameLinkForm, 03.12.2026).
-    // Подписка на канал теперь проверяется при взятии квеста, а не сразу после анкеты (2026-09-14) —
-    // тот же принцип, что и с привязкой тега: показать сообщение и увести в бота для завершения шага.
-    NEEDS_CHANNEL_SUBSCRIPTION: { startParam: 'subscribe', label: '📢 Открыть бота и подписаться' },
-  };
-
-  function openBotForTag(startParam) {
-    const tg = window.Telegram?.WebApp;
-    const url = `https://t.me/invitetogamebot?start=${startParam}`;
-    if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
-  }
-
   async function handleTake() {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setMessage(null);
-    setNeedsTagLink(null);
+    setNeedsChannel(false);
     setGameLink(null);
     try {
       const res = await takeQuest(quest.id);
       const link = GAME_LINK[res.status] || null;
+      const channel = res.status === 'NEEDS_CHANNEL_SUBSCRIPTION';
       setGameLink(link);
-      setMessage(link ? null : res.message);
-      setNeedsTagLink(TAG_LINK_DEEPLINK[res.status] || null);
+      setNeedsChannel(channel);
+      setMessage(link || channel ? null : res.message);
       if (res.success) onChanged();
     } catch (e) {
       setMessage(errorText(e, NO_ANSWER));
@@ -593,6 +582,8 @@ function QuestActions({ quest, detail, onChanged }) {
       {seatsLine}
       {gameLink ? (
         <GameLinkForm link={gameLink} onLinked={handleTake} />
+      ) : needsChannel ? (
+        <ChannelGate onDone={handleTake} />
       ) : (
         <button className="quest-btn" disabled={busy} onClick={handleTake}>
           {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : 'Взять квест'}
@@ -602,11 +593,6 @@ function QuestActions({ quest, detail, onChanged }) {
         <div className="quest-message">
           {message}
           <PassUpsell message={message} />
-          {needsTagLink && (
-            <button className="quest-btn" style={{ marginTop: 8 }} onClick={() => openBotForTag(needsTagLink.startParam)}>
-              {needsTagLink.label}
-            </button>
-          )}
         </div>
       )}
     </div>

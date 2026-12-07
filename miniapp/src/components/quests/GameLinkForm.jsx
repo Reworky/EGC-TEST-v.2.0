@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { lookupGameAccount, confirmGameAccount } from '../../api/client';
+import { lookupGameAccount, confirmGameAccount, saveSteamLogin } from '../../api/client';
 import { errorText } from '../../utils/errorText';
+import './quests3.css';
 
 // Привязка игрового аккаунта прямо в квесте (03.12.2026): тот же путь, что в боте — ввести, «Это ты?», привязать.
 export const GAME_LINK = {
@@ -10,6 +11,14 @@ export const GAME_LINK = {
   NEEDS_DOTA_LINK: { game: 'dota', title: 'Аккаунт Dota 2', placeholder: 'Friend ID или ссылка Steam', hintText: 'В Dota 2 включи «Expose Public Match Data» (Настройки → Социальное).' },
   NEEDS_CS2_LINK: { game: 'cs2', title: 'Аккаунт Steam', placeholder: 'Ссылка на профиль Steam', hintText: 'В Steam «Игровая статистика» должна быть открыта всем.' },
   NEEDS_PUBG_LINK: { game: 'pubg', title: 'Аккаунт PUBG PC', placeholder: 'Ник в PUBG (Steam)' },
+};
+
+// Донат по играм: какую форму показать, пока аккаунт не привязан. direct - проверить нечем, сохраняем как введено.
+export const DONATE_LINK = {
+  brawl_stars: GAME_LINK.NEEDS_BRAWL_TAG,
+  clash_royale: GAME_LINK.NEEDS_CLASH_ROYALE_TAG,
+  clash_of_clans: GAME_LINK.NEEDS_CLASH_TAG,
+  steam_topup: { game: 'steam', title: 'Логин Steam', placeholder: 'Логин, не ник и не email', hintText: 'Тот, которым входишь в аккаунт. Пароль не нужен.', direct: true },
 };
 
 const NO_ANSWER = 'Нет ответа от сервера. Проверь интернет и попробуй ещё раз.';
@@ -39,6 +48,11 @@ export default function GameLinkForm({ link, onLinked }) {
   const search = () => {
     if (!value.trim()) return;
     run(async () => {
+      if (link.direct) {
+        const saved = await saveSteamLogin(value.trim());
+        if (saved.success) await onLinked(); else setError(saved.message);
+        return;
+      }
       const res = await lookupGameAccount(link.game, value.trim());
       if (res.success) setFound(res); else setError(res.message);
     });
@@ -77,7 +91,7 @@ export default function GameLinkForm({ link, onLinked }) {
             onChange={e => setValue(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') search(); }}
           />
-          <button className="quest-btn" disabled={busy || !value.trim()} onClick={search}>{busy ? 'Ищем...' : 'Найти'}</button>
+          <button className="quest-btn" disabled={busy || !value.trim()} onClick={search}>{link.direct ? (busy ? 'Секунду...' : 'Сохранить') : (busy ? 'Ищем...' : 'Найти')}</button>
         </>
       )}
       {error && <div className="quest-message glink-error">{error}</div>}

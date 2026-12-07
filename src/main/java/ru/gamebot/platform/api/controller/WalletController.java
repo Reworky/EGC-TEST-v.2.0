@@ -360,7 +360,7 @@ public class WalletController {
             return ResponseEntity.ok(ShopActionResponseDto.builder().success(true).message("Телефон подтверждён.").build());
         }
         return ResponseEntity.ok(ShopActionResponseDto.builder().success(false)
-                .message("Номер пока не получен от Telegram. Нажмите «Подтвердить номер» и разрешите поделиться контактом, либо сделайте это в боте кнопкой «Поделиться номером».").build());
+                .message("Номер пока не получен от Telegram. Нажмите «Подтвердить номер» и разрешите поделиться контактом.").build());
     }
 
     @GetMapping("/withdrawals")

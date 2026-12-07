@@ -92,6 +92,20 @@ public class ShopController {
         return rewardService.findByPurchaseGroup("telegram_stars").stream().map(item -> toDto(item, user)).toList();
     }
 
+    /** Что показать на экране звёзд до выбора номинала (07.12.2026): открыт ли вывод и подтверждён ли телефон. */
+    public record StarsInfo(boolean open, boolean phoneConfirmed, boolean passCheaper) {}
+
+    @GetMapping("/withdraw/stars/info")
+    public ResponseEntity<StarsInfo> withdrawStarsInfo(@AuthenticationPrincipal Long telegramId) {
+        AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        boolean passCheaper = rewardService.findByPurchaseGroup("telegram_stars").stream()
+                .findFirst().map(item -> healthRatioService.starsMarkupApplies(user, item)).orElse(false);
+        return ResponseEntity.ok(new StarsInfo(gamePlatformBot.isStarsWithdrawalOpen(), user.isPhoneTelegramVerified(), passCheaper));
+    }
+
     /** Оплата токенами спонсорского баланса доступна: выключатель включён, у игрока есть токены, позиция обычная или звёзды (донат-игры «токены + звёзды» нет). */
     private boolean sponsorPayAvailable(AppUser user, RewardItem item) {
         if (user == null || !sponsorBalanceService.enabled() || user.getSponsorCoins() <= 0) return false;
@@ -172,6 +186,18 @@ public class ShopController {
                     .success(false)
                     .message("Укажите данные: " + item.getUserDataPrompt())
                     .build());
+        }
+
+        // Звёзды отправляются вручную по юзернейму: мусор вместо него не принимаем до списания
+        if ("telegram_stars".equals(item.getPurchaseGroup())) {
+            String username = userData == null ? "" : userData.trim().replaceFirst("^@", "");
+            if (!username.matches("[A-Za-z0-9_]{5,32}")) {
+                return ResponseEntity.ok(ShopActionResponseDto.builder()
+                        .success(false)
+                        .message("Укажи юзернейм Telegram: латиница, цифры и _, от 5 символов.")
+                        .build());
+            }
+            userData = username;
         }
 
         boolean paySponsor = body != null && body.isSponsor();

@@ -99,6 +99,20 @@ public class GameLinkController {
         }
     }
 
+    /** Логин Steam для пополнения (07.12.2026): те же правила, что в боте (handleSteamLoginInput). Проверить его во внешнем API нечем. */
+    @PostMapping("/steam-login")
+    public ResponseEntity<LinkResponse> steamLogin(@AuthenticationPrincipal Long telegramId, @RequestBody LinkRequest body) {
+        AppUser user = telegramId == null ? null : appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        String login = body == null || body.value() == null ? "" : body.value().trim();
+        if (login.length() < 3 || login.length() > 64 || login.contains(" ") || login.contains("@")) {
+            return ResponseEntity.ok(LinkResponse.fail("Логин Steam: от 3 до 64 символов, без пробелов и @. Это не email и не ник."));
+        }
+        user.setSteamLogin(login);
+        userService.save(user);
+        return ResponseEntity.ok(new LinkResponse(true, "Логин сохранён", login, null, login));
+    }
+
     /** Found при успехе, текст ошибки при неудаче. */
     private Object find(LinkRequest body) {
         String raw = body == null || body.value() == null ? "" : body.value().trim();

@@ -1,7 +1,8 @@
 import { rub } from '../utils/rub';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getDonateCatalog, getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices } from '../api/client';
+import { getDonateCatalog, getCs2Skins, getCs2Cases, getWallet, getShopItems, getShopStats, purchaseItem, getMyRewards, getProfile, getPerksState, purchasePerk, sendGiftBoost, sendExcTransfer, cancelReward, equipFrame, getStarsInvoiceLink, getStarsPrices, getStarsWithdrawItems, getStarsWithdrawInfo } from '../api/client';
+import PhoneGate from '../components/PhoneGate';
 import { openStarsInvoice } from '../utils/stars';
 import BackButton from '../components/BackButton';
 import Tile from '../components/shop/Tile';
@@ -79,13 +80,6 @@ const GAME_META = {
   'PUBG PC': { img: 'pubg_pc' },
 };
 
-// Telegram Stars - это вывод EXC, он оформляется в боте.
-function openStarsInBot() {
-  const url = 'https://t.me/invitetogamebot?start=shopstars';
-  const tg = window.Telegram?.WebApp;
-  if (tg) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener');
-}
-
 const STATUS_LABELS = {
   PENDING: <><i className="ti ti-clock"></i> На проверке</>,
   IN_PROGRESS: <><i className="ti ti-clock"></i> В обработке</>,
@@ -121,7 +115,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
       <Tile
         image={isFrame ? FRAME_IMAGES[frameKey] : itemImage(item.title)}
         emoji="🎁"
-        title={isFrame ? item.title.replace(/^\S+\s/, '').replace(/ рамка аватара$/, '') : item.title}
+        title={isFrame ? item.title.replace(/^\S+\s/, '').replace(/ рамка аватара$/, '') : item.tileTitle || item.title}
         price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : item.effectivePrice}
         dim={item.locked && !isOwned}
         progress={!isOwned && balance != null && item.effectivePrice > balance ? balance / item.effectivePrice : null}
@@ -153,6 +147,58 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
   );
 }
 
+// «Telegram Stars» - вывод EXC звёздами прямо в магазине (07.12.2026): те же позиции, цены и проверки, что в боте.
+function StarsWithdrawView({ balance, expanded, onToggle, onPurchased, onBack, header }) {
+  const navigate = useNavigate();
+  const [info, setInfo] = useState(null);
+  const [infoFailed, setInfoFailed] = useState(false);
+  const itemsState = useSaved('starsItems', getStarsWithdrawItems);
+
+  const loadInfo = () => {
+    setInfoFailed(false);
+    getStarsWithdrawInfo().then(setInfo).catch(() => setInfoFailed(true));
+  };
+  useEffect(loadInfo, []);
+
+  const bought = () => { itemsState.reload(); onPurchased(); };
+
+  let body;
+  if (infoFailed) {
+    body = <div className="category-section"><LoadFailed text="Звёзды не загрузились." onRetry={loadInfo} /></div>;
+  } else if (!info) {
+    body = <div className="category-section"><Skeleton tiles /></div>;
+  } else if (!info.open) {
+    body = <div className="category-section"><p className="shop-desc">Вывод звёздами временно недоступен. Жди новостей.</p></div>;
+  } else if (!info.phoneConfirmed) {
+    body = <PhoneGate onConfirmed={loadInfo} />;
+  } else {
+    body = (
+      <div className="category-section">
+        <div className="category-header">Telegram Stars</div>
+        <p className="sheet-hint">Звёзды придут на указанный юзернейм, обычно до 24 часов.</p>
+        {itemsState.failed && <LoadFailed text="Не удалось обновить цены." onRetry={itemsState.reload} />}
+        <div className="tile-grid">
+          {(itemsState.data || []).map(item => (
+            <ShopItemCard key={item.id} item={{ ...item, tileTitle: item.title.replace(/^.*- /, ''), userDataPrompt: 'Юзернейм Telegram без @, на него придут звёзды.' }}
+              balance={balance} expanded={expanded === item.id} onToggle={onToggle} onPurchased={bought} pending={pendingLabel(itemsState)} />
+          ))}
+        </div>
+        {info.passCheaper && (
+          <button className="quest-btn shop-btn-alt" onClick={() => navigate('/egcpass')}>С EGC Pass звёзды дешевле</button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div style={{ padding: '12px 16px 0' }}><BackButton label="В магазин" onClick={onBack} /></div>
+      {header}
+      {body}
+    </>
+  );
+}
+
 // баланс сохраняем отдельным числом: остальной профиль в память телефона не пишем
 // Рубли на телефон не сохраняем: держим в памяти до закрытия мини-аппа (null - рублёвый баланс выключен)
 let lastShopRub = null;
@@ -171,6 +217,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const balance = coinsState.fresh ? coins : null;
   const skinState = useSaved('cs2Skins', getCs2Skins);
   const [donateGame, setDonateGame] = useState(null);
+  const [starsOpen, setStarsOpen] = useState(false);
   const [activeGame, setActiveGame] = useState(null);
   const [cs2Tab, setCs2Tab] = useState('skins');
   const [usedTradeUrl, setUsedTradeUrl] = useState(null);
@@ -212,7 +259,14 @@ function ShopItemsView({ expanded, onToggle }) {
   const lastTradeUrl = usedTradeUrl ?? skinCatalog?.lastTradeUrl;
   const onCs2Purchased = url => { setUsedTradeUrl(url); reload(); };
 
-  useTelegramBack(!!donateGame || activeGame !== null, () => { if (donateGame) setDonateGame(null); else closeGame(); });
+  useTelegramBack(starsOpen || !!donateGame || activeGame !== null, () => { if (starsOpen) setStarsOpen(false); else if (donateGame) setDonateGame(null); else closeGame(); });
+
+  if (starsOpen) {
+    return (
+      <StarsWithdrawView balance={balance} expanded={expanded} onToggle={onToggle} onPurchased={reload}
+        onBack={() => setStarsOpen(false)} header={<BalanceHeader coins={coins} rubles={coinsState.fresh ? lastShopRub : null} />} />
+    );
+  }
 
   if (donateGame) {
     return (
@@ -258,7 +312,7 @@ function ShopItemsView({ expanded, onToggle }) {
         <div className="category-section">
           <div className="tile-grid">
             {grouped.CS2 && <Tile cover image={cover('cs2')} title="CS2" onClick={() => openGame('CS2')} />}
-            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={openStarsInBot} />
+            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={() => { setStarsOpen(true); window.scrollTo(0, 0); }} />
             {others.map(cat => {
               const img = GAME_META[cat]?.img;
               return <Tile key={cat} cover image={img ? cover(img) : null} emoji="🎁" title={cat} onClick={() => openGame(cat)} />;

@@ -113,6 +113,33 @@ export async function getQuestDetail(id) {
 }
 
 /** Привязка игрового аккаунта в мини-аппе: поиск игрока и подтверждение «это я». game: brawl|coc|cr|dota|cs2|pubg */
+// Подписка на канал клуба внутри мини-аппа: куда вести и «Я подписался».
+export async function getChannelPrompt() {
+  const { data } = await api.get('/api/activation');
+  return data;
+}
+
+export async function checkChannelSubscription() {
+  const { data } = await api.post('/api/activation/check', {}, { skipOfflineDetection: true });
+  if (data.success) invalidateCache('profile', 'wallet');
+  return data;
+}
+
+export async function saveSteamLogin(value) {
+  const { data } = await api.post('/api/game-link/steam-login', { game: 'steam', value }, { skipOfflineDetection: true });
+  return data;
+}
+
+export async function createPassGift(nickname) {
+  const { data } = await api.post('/api/stars/pass-gift', { nickname }, { skipOfflineDetection: true });
+  return data;
+}
+
+export async function getStarsWithdrawInfo() {
+  const { data } = await api.get('/api/shop/withdraw/stars/info');
+  return data;
+}
+
 export async function lookupGameAccount(game, value) {
   const { data } = await api.post('/api/game-link/lookup', { game, value }, { skipOfflineDetection: true });
   return data;

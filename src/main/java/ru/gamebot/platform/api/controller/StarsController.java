@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ru.gamebot.platform.bot.GamePlatformBot;
@@ -85,6 +86,24 @@ public class StarsController {
         res.setSuccess(true);
         res.setUrl(url);
         return ResponseEntity.ok(res);
+    }
+
+    public record GiftRequest(String nickname) {}
+
+    public record GiftResponse(boolean success, String message, String recipient, String url) {}
+
+    /** Подарок EGC Pass другу из мини-аппа (07.12.2026): счёт на 30 дней, получатель по нику. */
+    @PostMapping("/pass-gift")
+    public ResponseEntity<GiftResponse> passGift(@AuthenticationPrincipal Long telegramId, @RequestBody GiftRequest body) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        GamePlatformBot.GiftInvoice invoice = gamePlatformBot.miniAppPassGiftInvoice(user, body == null ? null : body.nickname());
+        if (invoice.error() != null) {
+            return ResponseEntity.ok(new GiftResponse(false, invoice.error(), null, null));
+        }
+        return ResponseEntity.ok(new GiftResponse(true, null, invoice.recipientName(), invoice.url()));
     }
 
     private InvoiceLinkResponse error(String message) {

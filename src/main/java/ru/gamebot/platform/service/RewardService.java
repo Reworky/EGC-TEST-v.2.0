@@ -404,7 +404,7 @@ public class RewardService {
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
             if (!lockedUser.isPhoneTelegramVerified()) {
-                throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона: откройте «Вывод» в боте и поделитесь контактом.");
+                throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона.");
             }
             checkDestinationNotBlocked(lockedUser, starsUsernameKey(userData), "@" + String.valueOf(userData).trim().replaceFirst("^@", ""));
             checkStarsUsernameNotShared(lockedUser, userData);

@@ -5715,6 +5715,30 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
     }
 
+    /** Подписка на канал прямо в мини-аппе (07.12.2026): куда вести игрока. manualApproval - рекламный трафик, заявку одобряет админ. */
+    public record ChannelPrompt(String url, boolean manualApproval) {}
+
+    public ChannelPrompt miniAppChannelPrompt(AppUser user) {
+        boolean isTrafficSourced = user.getTrafficSourceCode() != null;
+        return new ChannelPrompt(isTrafficSourced ? requiredChannelUrl() : activationChannelUrl(), isTrafficSourced);
+    }
+
+    /** «✅ Я подписался» из мини-аппа: та же активация, что по кнопке activation:check в боте. false - подписки не видно. */
+    public boolean miniAppActivate(AppUser user) {
+        if (!isRequiredChannelMember(user.getTelegramId())) {
+            return false;
+        }
+        if (user.isRegistrationCompleted()) {
+            subscriptionCheckCache.put(user.getTelegramId(), System.currentTimeMillis());
+            return true;
+        }
+        ru.gamebot.platform.service.UserService.ReferralActivationResult referral = activatePlayer(user);
+        if (referral != null) {
+            sendReferralBonusMessage(user, referral);
+        }
+        return true;
+    }
+
     private void handleActivationCheck(CallbackQuery callbackQuery, AppUser user) {
         if (isRequiredChannelMember(user.getTelegramId())) {
             ru.gamebot.platform.service.UserService.ReferralActivationResult referral = activatePlayer(user);
@@ -14727,14 +14751,41 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         session.reset();
-        StarsItemSpec giftSpec = new StarsItemSpec(
-                "Подарок: EGC Pass на 30 дней",
-                "Подарите игроку «" + displayUserName(recipient) + "» 30 дней EGC Pass без автопродления: 3-й слот, XP-буст +40%, выше лимиты, приоритет на вывод.",
-                "EGC Pass в подарок", EGC_PASS_GIFT_STARS_PRICE);
+        StarsItemSpec giftSpec = passGiftSpec(recipient);
         sendText(user.getTelegramId(),
                 "🎁 Счёт на подарок для <b>" + escape(displayUserName(recipient)) + "</b> отправлен ниже. После оплаты Pass сразу станет активен у друга.",
                 backMenuKeyboard("menu:main"));
         sendStarsInvoice(user, PASS_GIFT_PAYLOAD_PREFIX + recipient.getTelegramId(), giftSpec, EGC_PASS_GIFT_STARS_PRICE);
+    }
+
+    private StarsItemSpec passGiftSpec(AppUser recipient) {
+        return new StarsItemSpec(
+                "Подарок: EGC Pass на 30 дней",
+                "Подарите игроку «" + displayUserName(recipient) + "» 30 дней EGC Pass без автопродления: 3-й слот, XP-буст +40%, выше лимиты, приоритет на вывод.",
+                "EGC Pass в подарок", EGC_PASS_GIFT_STARS_PRICE);
+    }
+
+    /** Подарок Pass из мини-аппа: error - почему нельзя, иначе ник получателя и ссылка на счёт. */
+    public record GiftInvoice(String error, String recipientName, String url) {}
+
+    /** Те же проверки и тот же payload, что у диалога в боте (handlePassGiftInput): Pass выдаётся после successful_payment. */
+    public GiftInvoice miniAppPassGiftInvoice(AppUser sender, String nickname) {
+        if (!sender.isRegistrationCompleted()) {
+            return new GiftInvoice("Сначала подпишись на канал клуба: это предложим при взятии квеста.", null, null);
+        }
+        String nick = nickname == null ? "" : nickname.trim();
+        if (nick.isEmpty()) return new GiftInvoice("Введи ник друга.", null, null);
+        AppUser recipient = userService.findByNickname(nick).orElse(null);
+        if (recipient == null) return new GiftInvoice("Игрок с таким ником не найден. Проверь написание.", null, null);
+        if (recipient.getTelegramId().equals(sender.getTelegramId())) {
+            return new GiftInvoice("Себе подарок не нужен: оформи Pass выше.", null, null);
+        }
+        if (!recipient.isRegistrationCompleted() || recipient.isBlocked()) {
+            return new GiftInvoice("Этому игроку сейчас нельзя отправить подарок.", null, null);
+        }
+        String url = createStarsInvoiceLink(PASS_GIFT_PAYLOAD_PREFIX + recipient.getTelegramId(), passGiftSpec(recipient), EGC_PASS_GIFT_STARS_PRICE);
+        if (url == null) return new GiftInvoice("Не удалось создать счёт. Попробуй ещё раз позже.", null, null);
+        return new GiftInvoice(null, displayUserName(recipient), url);
     }
 
     private void sendEgcPassScreen(AppUser user) {

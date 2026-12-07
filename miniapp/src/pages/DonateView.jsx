@@ -1,5 +1,5 @@
 import { rub } from '../utils/rub';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
@@ -12,12 +12,13 @@ import { asset } from '../utils/shopImages';
 import { errorText } from '../utils/errorText';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { useSaved, pendingLabel } from '../hooks/useSaved';
+import GameLinkForm, { DONATE_LINK } from '../components/quests/GameLinkForm';
 import './QuestsPage.css';
 import './ShopPage.css';
 
 // Донат по играм (Купикод). Способы оплаты как в боте (29.11.2026): звёзды и покупка целиком за EXC прямо здесь,
 // скидка за EXC и рубли через менеджера - в карточке товара в боте. Цен в рублях нет.
-// Тег игры привязывается только в боте, как у квестов: без тега показываем кнопку «Открыть бота и привязать тег».
+// Тег игры и логин Steam вводятся прямо здесь (GameLinkForm).
 
 const STEAM_COUNTRIES = 'RU, BY, KZ, UZ, AM, KG, MD, TJ, TM';
 
@@ -188,17 +189,6 @@ export default function DonateView({ gameKey, shopItems = [], shopFresh, balance
   const [type, setType] = useState('currency');
   const [expanded, setExpanded] = useState(null);
 
-  // Тег привязывается в боте — вернувшись в мини-апп, сразу подтягиваем свежий статус.
-  useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === 'visible') reload(); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', reload);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', reload);
-    };
-  }, [reload]);
-
   if (catalog === null) {
     return (
       <div className="category-section">
@@ -230,10 +220,11 @@ export default function DonateView({ gameKey, shopItems = [], shopFresh, balance
           {catalog.egcPass && <span className="chip">⭐ Цены EGC Pass</span>}
         </div>
       ) : (
-        <div className="shop-card" style={{ marginBottom: 12 }}>
-          <p className="shop-desc">{game.gameKey === 'steam_topup' ? '🎮 Один раз укажите логин Steam в боте.' : `🏷️ Один раз привяжите тег ${game.name} в боте.`}</p>
-          <button className="quest-btn" onClick={() => openBotForTag(game.tagStartParam)}>{game.gameKey === 'steam_topup' ? '🎮 Указать логин' : '🏷️ Привязать тег'}</button>
-        </div>
+        DONATE_LINK[game.gameKey] && (
+          <div style={{ marginBottom: 12 }}>
+            <GameLinkForm key={game.gameKey} link={DONATE_LINK[game.gameKey]} onLinked={reload} />
+          </div>
+        )
       )}
       {game.gameKey === 'steam_topup' && <p className="sheet-hint">Только Steam из стран: {STEAM_COUNTRIES}.</p>}
 
