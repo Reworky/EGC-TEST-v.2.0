@@ -757,7 +757,9 @@ public class ChannelContentService {
             if (isEventType(type)) continue; // событийные/по срокам турнира: см. onSquadPrize, tournamentTick, onTournamentCancelled
             try {
                 TypeSettings s = settings(type);
-                if (!s.enabled() || now.getHour() != s.hour()) continue;
+                // 07.12.2026: окно догона 4 часа вместо ровно одного часа - если бот перезапускали (deploy) в час выхода, пост всё равно сформируется в тот же день;
+                // не больше одного раза в день на тип (маркер last), так что пачек и залпов нет
+                if (!s.enabled() || now.getHour() < s.hour() || now.getHour() > s.hour() + 3) continue;
                 boolean weekly = !NEW_QUESTS.equals(type) && !SHOP_NEW.equals(type);
                 if (weekly && now.getDayOfWeek().getValue() != s.dayOfWeek()) continue;
                 if (!phaseOk(type)) continue;
@@ -826,7 +828,7 @@ public class ChannelContentService {
     /** Раз в ClubActivityService.CODE_EVERY_DAYS дня в заданный час (UTC) создаёт черновик поста с кодом; публикация - только после одобрения админом
      *  (с 01.11.2026 расписание по дням недели не используется: раньше пост был раз в неделю). */
     private void dailyCodeTick(LocalDateTime now) {
-        if (!isDailyCodeEnabled() || now.getHour() != dailyCodeHour()) return;
+        if (!isDailyCodeEnabled() || now.getHour() < dailyCodeHour() || now.getHour() > dailyCodeHour() + 3) return; // окно догона 4 часа (07.12.2026), см. tick()
         LocalDate today = LocalDate.now();
         String last = get("cc.dcode.last");
         if (today.toString().equals(last)) return;
