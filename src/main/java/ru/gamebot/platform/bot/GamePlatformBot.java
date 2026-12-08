@@ -32618,16 +32618,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private String qaBuildText(List<Quest> quests) {
         java.util.Set<String> offers = quests.stream().map(Quest::getExternalOfferId).collect(java.util.stream.Collectors.toSet());
-        // Компьютерный «Сигил пламени» в одобренный текст не добавляем (игра уже названа, обе версии новому игроку могут не засчитать), но текст из-за него не сбрасываем
-        offers.remove("sigilflamepc");
+        // 08.12.2026: пока рассылка не отправлена, к одобренному тексту добавляются новые игры. Компьютерный «Сигил пламени» - не отдельная строка и не добавка
+        // к сумме: та же игра, обе версии новому игроку могут не засчитать. Уходит всё равно только по кнопке админа.
+        boolean sigilPc = offers.remove("sigilflamepc");
+        boolean slayer = offers.remove("demonslayerandroid");
         if (offers.equals(QA_GAMES_0712)) {
-            return QA_GAMES_0712_TEXT;
-        }
-        // 08.12.2026: добавилась пятая игра до отправки рассылки - тот же текст с ещё одной строкой (уходит всё равно только по кнопке админа)
-        if (offers.size() == QA_GAMES_0712.size() + 1 && offers.containsAll(QA_GAMES_0712) && offers.contains("demonslayerandroid")) {
-            return QA_GAMES_0712_TEXT.replace("Завезли 4 новые игры", "Завезли 5 новых игр")
+            String text = QA_GAMES_0712_TEXT;
+            if (sigilPc) text = text.replace("🔥 Сигил пламени: 36 ₽, Android, 18+", "🔥 Сигил пламени: 36 ₽, Android или компьютер, 18+");
+            if (slayer) text = text.replace("Завезли 4 новые игры", "Завезли 5 новых игр")
                     .replace("все четыре, и это до 129 ₽", "все пять, и это до 165 ₽")
                     .replace("🌑 Тёмный Исток 2", "⚔️ Охотник на Демонов: 36 ₽, Android, 16+\n🌑 Тёмный Исток 2");
+            return text;
         }
         String tail = "Рубли приходят на баланс, их можно вывести без лимитов.";
         if (quests.size() == 1) {
