@@ -10138,22 +10138,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Фоновая проверка заданий Flyer: раз в 30 минут по игрокам, открывавшим задания за 3 суток (каналы Flyer засчитывает через 24 ч). */
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1_800_000, initialDelay = 300_000)
+    /** Фоновая проверка заданий Flyer: раз в 10 минут по игрокам из FlyerService.recentVisitors (каналы Flyer засчитывает через 24 ч). */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 120_000)
     public void flyerRewardsTick() {
         if (!flyerService.enabled()) return;
         for (Long tid : flyerService.recentVisitors()) {
             try {
                 ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
-                int credited = credit.count();
-                if (credited > 0) {
-                    notifyUser(tid, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
-                            + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
-                }
+                notifyFlyerReward(tid, credit);
             } catch (Exception e) {
                 log.warn("[Flyer] background check failed for {}", tid, e);
             }
         }
+    }
+
+    /** Сообщение игроку о начислении за задания партнёров: из фоновой проверки и из проверки в мини-аппе. */
+    public void notifyFlyerReward(Long telegramId, ru.gamebot.platform.service.FlyerService.Credit credit) {
+        int credited = credit.count();
+        if (credited <= 0) return;
+        notifyUser(telegramId, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
+                + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
     }
 
     private void sendSponsoredCategories(AppUser user) {

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ru.gamebot.platform.bot.GamePlatformBot;
 import ru.gamebot.platform.service.FlyerService;
 
 /**
@@ -25,6 +26,7 @@ import ru.gamebot.platform.service.FlyerService;
 public class FlyerController {
 
     private final FlyerService flyerService;
+    private final GamePlatformBot gamePlatformBot;
 
     /** Включён ли раздел (на сервере задан ключ) и куда вести кнопку. */
     @GetMapping
@@ -56,6 +58,12 @@ public class FlyerController {
             if (credit.count() > 0) flyerService.recordOpen(telegramId);
         } catch (Exception e) {
             log.error("[Flyer] check from mini-app failed for {}", telegramId, e);
+        }
+        // Результат виден в карточке мини-аппа, но сообщение в чате остаётся, даже если окно сразу закрыли
+        try {
+            gamePlatformBot.notifyFlyerReward(telegramId, credit);
+        } catch (Exception e) {
+            log.warn("[Flyer] reward notification from mini-app failed for {}", telegramId, e);
         }
         return ResponseEntity.ok(Map.of("count", credit.count(), "units", credit.units()));
     }

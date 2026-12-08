@@ -103,9 +103,10 @@ public class FlyerService {
         visitRepository.save(v);
     }
 
-    /** Кого проверять в фоне: открывали задания за последние 3 суток (подписка на канал засчитывается Flyer через 24 ч). */
+    /** Кого проверять в фоне: открывали задания за окно напоминаний плюс 3 суток. Кнопка-ссылка из напоминания открытие не отмечает,
+     *  а само напоминание приходит не раньше чем через 3 дня - при окне в 3 суток такие игроки не получали ни денег, ни сообщения (08.12.2026). */
     public List<Long> recentVisitors() {
-        return visitRepository.findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime.now().minusDays(3))
+        return visitRepository.findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime.now().minusDays(REMIND_WINDOW_DAYS + 3))
                 .stream().map(FlyerVisit::getTelegramId).toList();
     }
 
