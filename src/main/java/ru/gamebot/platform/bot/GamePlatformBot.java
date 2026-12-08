@@ -10164,9 +10164,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<Quest> activeNow = activeSponsoredQuests();
         for (String[] c : SPONSOR_CATEGORIES) {
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
-            // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал
+            // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал (у «Игровых партнёров» с 08.12 - огонь 🔥)
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
-            rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? " · ⚡️ " + fresh : ""), "quests:sponsored:cat:" + c[0]));
+            rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? ("games".equals(c[0]) ? " · 🔥 " : " · ⚡️ ") + fresh : ""), "quests:sponsored:cat:" + c[0]));
         }
         // 05.12.2026: задания партнёров Flyer (FlyWebTasks) - кнопка видна, только когда на сервере задан ключ APP_FLYER_KEY
         if (flyerService.enabled()) {
@@ -10273,7 +10273,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean anyDone = false;
         boolean anyInProgress = false;
         for (Quest q : shown) {
-            String tag = freshIds.contains(q.getId()) ? "⚡️ " : sponsoredQuestTag(user, q);
+            String tag = freshIds.contains(q.getId()) ? (games ? "🔥 " : "⚡️ ") : sponsoredQuestTag(user, q);
             if (games && "🎯 ".equals(tag)) tag = "";
             if ("✅ ".equals(tag)) anyDone = true;
             if ("⏳ ".equals(tag)) anyInProgress = true;
