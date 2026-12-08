@@ -709,6 +709,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && text.trim().equalsIgnoreCase("/flyercheck") && isEffectiveAdmin(user)) {
+            startFlyerCheck(user.getTelegramId());
+            return;
+        }
+
         if (text != null && text.equals("/commands") && isEffectiveAdmin(user)) {
             sendAdminCommands(user);
             return;
@@ -9487,6 +9492,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
+            new AdminCommand("flyercheck", "", "Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -10102,6 +10108,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + credited + " " + flyerTasksWord(credited) + " партнёров на рублёвый баланс."
                         : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама."),
                 flyerKeyboard());
+        flyerService.markNotified(credit.signatures());
     }
 
     private static String flyerTasksWord(int n) {
@@ -10158,6 +10165,123 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (credited <= 0) return;
         notifyUser(telegramId, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
                 + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
+        flyerService.markNotified(credit.signatures());
+    }
+
+    // ─── Сверка начислений Flyer и досылка уведомлений (/flyercheck, 08.12.2026) ───────────────
+
+    private final java.util.concurrent.atomic.AtomicBoolean flyerCheckRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    private static String flyerMissedText(int count, long units) {
+        return "🎯 <b>Задания партнёров засчитаны</b>\n\nНачислено <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> за "
+                + count + " " + flyerTasksWord(count) + ".\n\nДеньги уже на рублёвом балансе.";
+    }
+
+    /** Спрашивает Flyer по всем, кто открывал задания, доначисляет пропущенное (с обычным уведомлением) и присылает админу сводку. */
+    private void startFlyerCheck(Long adminChat) {
+        if (!flyerService.enabled()) {
+            sendText(adminChat, "⚠️ Раздел «Задания партнёров» выключен: на сервере нет APP_FLYER_KEY.", null);
+            return;
+        }
+        if (!flyerCheckRunning.compareAndSet(false, true)) {
+            sendText(adminChat, "⏳ Проверка или отправка уже идёт.", null);
+            return;
+        }
+        sendText(adminChat, "⏳ Проверяю начисления за задания партнёров…", null);
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                List<Long> visitors = flyerService.allVisitors();
+                int newTasks = 0;
+                long newUnits = 0;
+                int errors = 0;
+                for (Long tid : visitors) {
+                    try {
+                        ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                        newTasks += credit.count();
+                        newUnits += credit.units();
+                        notifyFlyerReward(tid, credit);
+                    } catch (Exception e) {
+                        errors++;
+                        log.warn("[Flyer] manual check failed for {}", tid, e);
+                    }
+                }
+                sendFlyerCheckReport(adminChat, visitors.size(), newTasks, newUnits, errors);
+            } catch (Exception e) {
+                log.error("[Flyer] manual check failed", e);
+                sendText(adminChat, "⚠️ Проверка не удалась, подробности в логах по метке [Flyer].", null);
+            } finally {
+                flyerCheckRunning.set(false);
+            }
+        });
+    }
+
+    private void sendFlyerCheckReport(Long adminChat, int visitors, int newTasks, long newUnits, int errors) {
+        List<ru.gamebot.platform.domain.model.FlyerTaskReward> all = flyerService.allRewards();
+        java.util.Map<Long, List<ru.gamebot.platform.domain.model.FlyerTaskReward>> byPlayer = all.stream()
+                .collect(java.util.stream.Collectors.groupingBy(ru.gamebot.platform.domain.model.FlyerTaskReward::getTelegramId));
+        long waiting = byPlayer.values().stream().filter(l -> l.stream().anyMatch(r -> r.getNotifiedAt() == null)).count();
+        StringBuilder sb = new StringBuilder("🎯 <b>Начисления за задания партнёров</b>\n\n")
+                .append("Открывали задания: <b>").append(visitors).append("</b>\n")
+                .append("Доначислено сейчас: <b>").append(newTasks).append("</b> на ").append(ru.gamebot.platform.service.RubleText.rub(newUnits)).append("\n")
+                .append("Всего начислений: <b>").append(all.size()).append("</b> на ")
+                .append(ru.gamebot.platform.service.RubleText.rub(all.stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum()))
+                .append(", игроков: <b>").append(byPlayer.size()).append("</b>\n");
+        if (errors > 0) sb.append("Ошибок при проверке: <b>").append(errors).append("</b>\n");
+        if (!byPlayer.isEmpty()) {
+            sb.append("\n");
+            byPlayer.entrySet().stream().limit(30).forEach(en -> sb.append("<code>").append(en.getKey()).append("</code>: ")
+                    .append(en.getValue().size()).append(" ").append(flyerTasksWord(en.getValue().size())).append(", ")
+                    .append(ru.gamebot.platform.service.RubleText.rub(en.getValue().stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum()))
+                    .append(en.getValue().stream().anyMatch(r -> r.getNotifiedAt() == null) ? " · без отметки об уведомлении" : " · уведомлён")
+                    .append("\n"));
+            if (byPlayer.size() > 30) sb.append("…и ещё ").append(byPlayer.size() - 30).append("\n");
+        }
+        if (waiting == 0) {
+            sendText(adminChat, sb.toString(), null);
+            return;
+        }
+        sb.append("\nБез отметки: <b>").append(waiting).append("</b>. Отметки раньше не было, поэтому часть из них сообщение уже могла получить.\n\n")
+                .append("Игрок получит (сумма и число своих):\n<blockquote>").append(flyerMissedText(2, 157)).append("</blockquote>");
+        sendText(adminChat, sb.toString(), keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("📨 Отправить уведомления (" + waiting + ")", "admin:flyercheck:send")))));
+    }
+
+    /** Досылка по начислениям без отметки: отметка ставится до отправки, поэтому повторное нажатие никому не напишет дважды. */
+    private void startFlyerMissedNotify(Long adminChat) {
+        if (!flyerCheckRunning.compareAndSet(false, true)) {
+            sendText(adminChat, "⏳ Проверка или отправка уже идёт.", null);
+            return;
+        }
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                java.util.Map<Long, List<ru.gamebot.platform.domain.model.FlyerTaskReward>> byPlayer = flyerService.unnotifiedRewards().stream()
+                        .collect(java.util.stream.Collectors.groupingBy(ru.gamebot.platform.domain.model.FlyerTaskReward::getTelegramId));
+                int sent = 0;
+                int failed = 0;
+                for (var en : byPlayer.entrySet()) {
+                    try {
+                        flyerService.markNotified(en.getValue().stream().map(ru.gamebot.platform.domain.model.FlyerTaskReward::getSignature).toList());
+                        long units = en.getValue().stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum();
+                        if (units <= 0) continue;
+                        notifyUser(en.getKey(), flyerMissedText(en.getValue().size(), units));
+                        sent++;
+                        Thread.sleep(100);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    } catch (Exception e) {
+                        failed++;
+                        log.warn("[Flyer] missed notification failed for {}", en.getKey(), e);
+                    }
+                }
+                sendText(adminChat, "✅ Уведомления о заданиях партнёров: доставлено <b>" + sent + "</b>, не дошло <b>" + failed + "</b>.", null);
+            } catch (Exception e) {
+                log.error("[Flyer] missed notifications failed", e);
+                sendText(adminChat, "⚠️ Отправка не удалась, подробности в логах по метке [Flyer].", null);
+            } finally {
+                flyerCheckRunning.set(false);
+            }
+        });
     }
 
     private void sendSponsoredCategories(AppUser user) {
@@ -20977,6 +21101,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         answer(callbackQuery.getId(), "Голосование удалено.");
                         sendAdminPollList(user);
                     });
+                    return;
+                } else if (action.equals("flyercheck:send")) {
+                    answerSilently(callbackQuery.getId());
+                    startFlyerMissedNotify(user.getTelegramId());
                     return;
                 } else if (action.equals("flyerbc") || action.startsWith("flyerbc:")) {
                     handleFlyerBroadcast(callbackQuery, user, action);

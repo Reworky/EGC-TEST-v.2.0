@@ -140,7 +140,36 @@ public class FlyerService {
     }
 
     /** Сколько заданий оплачено и на какую сумму (единицы рублёвого баланса, 100 = 1 ₽). */
-    public record Credit(int count, long units) {}
+    public record Credit(int count, long units, List<String> signatures) {
+        public Credit(int count, long units) {
+            this(count, units, List.of());
+        }
+    }
+
+    /** Все, кто хоть раз открывал задания (для ручной сверки начислений командой /flyercheck). */
+    public List<Long> allVisitors() {
+        return visitRepository.findAll().stream().map(FlyerVisit::getTelegramId).toList();
+    }
+
+    /** Все начисления за задания. */
+    public List<FlyerTaskReward> allRewards() {
+        return rewardRepository.findAll();
+    }
+
+    /** Начисления без отметки об отправленном сообщении. */
+    public List<FlyerTaskReward> unnotifiedRewards() {
+        return rewardRepository.findByNotifiedAtIsNull();
+    }
+
+    @Transactional
+    public void markNotified(List<String> signatures) {
+        if (signatures == null || signatures.isEmpty()) return;
+        LocalDateTime now = LocalDateTime.now();
+        for (FlyerTaskReward r : rewardRepository.findBySignatureIn(signatures)) {
+            r.setNotifiedAt(now);
+            rewardRepository.save(r);
+        }
+    }
 
     /** Начисляет игроку 30% от цены каждого нового задания со статусом complete на рублёвый баланс. Рублёвый баланс выключен - ничего не начисляем
      *  (задания не помечаются оплаченными и будут оплачены позже). */
@@ -151,6 +180,7 @@ public class FlyerService {
         if (user == null || user.isBlocked()) return new Credit(0, 0);
         int credited = 0;
         long totalUnits = 0;
+        List<String> signatures = new ArrayList<>();
         for (CompletedTask t : tasks) {
             if (!"complete".equalsIgnoreCase(t.status()) || rewardRepository.existsBySignature(t.signature())) continue;
             long units = Math.round(t.price() * PLAYER_SHARE_PERCENT);
@@ -167,7 +197,8 @@ public class FlyerService {
             }
             credited++;
             totalUnits += units;
+            signatures.add(t.signature());
         }
-        return new Credit(credited, totalUnits);
+        return new Credit(credited, totalUnits, signatures);
     }
 }

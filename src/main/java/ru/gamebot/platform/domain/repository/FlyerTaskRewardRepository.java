@@ -8,6 +8,10 @@ public interface FlyerTaskRewardRepository extends JpaRepository<FlyerTaskReward
 
     boolean existsBySignature(String signature);
 
+    java.util.List<FlyerTaskReward> findByNotifiedAtIsNull();
+
+    java.util.List<FlyerTaskReward> findBySignatureIn(java.util.Collection<String> signatures);
+
     long countByCreatedAtGreaterThanEqual(LocalDateTime since);
 
     /** Сколько Flyer заплатил нам за оплаченные игрокам задания с указанной даты, ₽. */

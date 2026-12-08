@@ -45,4 +45,8 @@ public class FlyerTaskReward {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    /** Когда игроку отправлено сообщение об этой награде; null - не отправлялось или начислено до 08.12.2026 (тогда отметки не было). */
+    @Column(name = "notified_at")
+    private LocalDateTime notifiedAt;
 }
