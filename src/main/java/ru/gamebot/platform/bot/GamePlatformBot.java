@@ -32620,6 +32620,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.util.Set<String> offers = quests.stream().map(Quest::getExternalOfferId).collect(java.util.stream.Collectors.toSet());
         // 08.12.2026: пока рассылка не отправлена, к одобренному тексту добавляются новые игры. Компьютерный «Сигил пламени» - не отдельная строка и не добавка
         // к сумме: та же игра, обе версии новому игроку могут не засчитать. Уходит всё равно только по кнопке админа.
+        // Первые четыре уже разосланы (или сняты), а в черновике только две добавленные позже
+        if (offers.equals(java.util.Set.of("demonslayerandroid", "sigilflamepc"))) {
+            return "🎮 <b>Ещё две игры, и за них платят</b>\n\n"
+                    + "⚔️ Охотник на Демонов: 36 ₽, Android, 16+. Поставь и зайди в игру.\n"
+                    + "🔥 Сигил пламени: 36 ₽, компьютер, 18+. Зарегистрируйся с компьютера.\n\n"
+                    + "Мест всего по 100, и только для тех, кто ещё не играл. Рубли начислим после проверки партнёром. Суммы для России, в других странах поменьше.\n\n"
+                    + "Забирай: «Спонсорские квесты» → «🎮 Игровые партнёры»";
+        }
         boolean sigilPc = offers.remove("sigilflamepc");
         boolean slayer = offers.remove("demonslayerandroid");
         if (offers.equals(QA_GAMES_0712)) {
