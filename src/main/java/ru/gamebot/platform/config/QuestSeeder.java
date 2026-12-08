@@ -2888,6 +2888,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Акмайра (landing), reward {} EXC", AKMAIRA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Охотник на Демонов на Android (Admitad CPP), 08.12.2026 ──
+        // Отдельная от браузерной программа. Одна цель «Первый вход в игру»: Россия 120 ₽, остальные страны 60 ₽.
+        // Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100, суточный 50 (квестом не ограничивается).
+        gameCatalogService.setDifficultyMode("Охотник на Демонов на Android", "FLAT", DEMONSLAYERANDROID_REWARD_EXC, 0);
+        if (appSettingRepository.findById(DEMONSLAYERANDROID_CARD_KEY).isEmpty()) {
+            Quest ha = questRepository.findFirstByTitleAndGameName(DEMONSLAYERANDROID_TITLE, "Охотник на Демонов на Android").orElse(null);
+            if (ha == null) {
+                ha = new Quest();
+                ha.setGameName("Охотник на Демонов на Android");
+                ha.setTitle(DEMONSLAYERANDROID_TITLE);
+                ha.setParticipantLimit(100);
+                ha.setActive(false);
+                ha.setCreatedAt(LocalDateTime.now());
+            }
+            ha.setPlatform("Android");
+            ha.setDurationDays(0);
+            ha.setDurationText("Бессрочно");
+            ha.setRewardXp(0);
+            ha.setRewardCoins(DEMONSLAYERANDROID_REWARD_EXC);
+            ha.setDescription("Фэнтези RPG с гильдиями, PvP-ареной и своим городом. Установи игру на Android и зайди в неё: награду начислим, когда партнёр подтвердит первый вход.");
+            ha.setInstruction("Открой страницу игры и установи её:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#demonslayerandroid\n\n"
+                    + "Зайди в игру после установки: без входа партнёр действие не подтвердит. Награда: 36 ₽ из России, 18 ₽ из других стран.");
+            ha.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с телефона на Android.\n"
+                    + "2. Установи игру по этой ссылке (установочный файл APK).\n"
+                    + "3. Открой игру и войди в неё.\n\n"
+                    + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            ha.setExternalAutoApprove(true);
+            ha.setExternalOfferId("demonslayerandroid");
+            ha.setExternalNetwork("landing");
+            ha.setExternalTargetType("REGISTRATION");
+            ha.setExternalMinPaymentRub(null);
+            questRepository.save(ha);
+            saveSetting(DEMONSLAYERANDROID_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Охотник на Демонов на Android (landing), reward {} EXC", DEMONSLAYERANDROID_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2897,6 +2936,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
         enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
+        enableGameOfferOnce(DEMONSLAYERANDROID_TITLE, "Охотник на Демонов на Android", "quest.enable.demonslayerandroid.v1");
         enableGameOfferOnce(AKMAIRA_TITLE, "Акмайра", "quest.enable.akmaira.v1");
         enableGameOfferOnce(SIGILFLAME_TITLE, "Сигил пламени", "quest.enable.sigilflame.v1");
         enableGameOfferOnce(DEMONSEALANDROID_TITLE, "Печать демонов на Android", "quest.enable.demonsealandroid.v1");
@@ -4272,6 +4312,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String AKMAIRA_TITLE = "Акмайра: установи и зайди в игру";
     private static final long AKMAIRA_REWARD_EXC = 1_800L;
     private static final String AKMAIRA_CARD_KEY = "akmaira.card.v1.done";
+
+    private static final String DEMONSLAYERANDROID_TITLE = "Охотник на Демонов на Android: установи и зайди в игру";
+    private static final long DEMONSLAYERANDROID_REWARD_EXC = 1_800L;
+    private static final String DEMONSLAYERANDROID_CARD_KEY = "demonslayerandroid.card.v1.done";
 
     private static final String DARKGENESIS2_TITLE = "Тёмный Исток 2: зарегистрируйся";
     private static final long DARKGENESIS2_REWARD_EXC = 1_400L;

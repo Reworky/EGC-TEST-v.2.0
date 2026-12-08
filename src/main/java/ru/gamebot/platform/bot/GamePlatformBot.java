@@ -9480,7 +9480,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
-            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
+            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("sovcombonus", "ID [скин|вручную|повтор|отказ]", "Квест «Совкомбанк, кредитная карта» (1 500 ₽ или скин USP-S | Monster Mashup): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -11696,7 +11696,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     private boolean isGameOfferQuest(Quest quest) {
@@ -11959,6 +11959,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "pathofdoompc".equals(quest.getExternalOfferId()) && getClass().getResource("/pathofdoompc_quest_banner.jpg") != null) return "pathofdoompc_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "eldenquest".equals(quest.getExternalOfferId()) && getClass().getResource("/eldenquest_quest_banner.jpg") != null) return "eldenquest_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "demonseal".equals(quest.getExternalOfferId()) && getClass().getResource("/demonseal_quest_banner.jpg") != null) return "demonseal_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "demonslayerandroid".equals(quest.getExternalOfferId()) && getClass().getResource("/demonslayerandroid_quest_banner.jpg") != null) return "demonslayerandroid_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "akmaira".equals(quest.getExternalOfferId()) && getClass().getResource("/akmaira_quest_banner.jpg") != null) return "akmaira_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "sigilflame".equals(quest.getExternalOfferId()) && getClass().getResource("/sigilflame_quest_banner.jpg") != null) return "sigilflame_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "demonsealandroid".equals(quest.getExternalOfferId()) && getClass().getResource("/demonsealandroid_quest_banner.jpg") != null) return "demonsealandroid_quest_banner.jpg";
@@ -32615,9 +32616,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             + "Забирай: «Спонсорские квесты» → «🎮 Игровые партнёры»";
 
     private String qaBuildText(List<Quest> quests) {
-        if (quests.size() == QA_GAMES_0712.size() && quests.stream().map(Quest::getExternalOfferId)
-                .collect(java.util.stream.Collectors.toSet()).equals(QA_GAMES_0712)) {
+        java.util.Set<String> offers = quests.stream().map(Quest::getExternalOfferId).collect(java.util.stream.Collectors.toSet());
+        if (quests.size() == QA_GAMES_0712.size() && offers.equals(QA_GAMES_0712)) {
             return QA_GAMES_0712_TEXT;
+        }
+        // 08.12.2026: добавилась пятая игра до отправки рассылки - тот же текст с ещё одной строкой (уходит всё равно только по кнопке админа)
+        if (quests.size() == QA_GAMES_0712.size() + 1 && offers.containsAll(QA_GAMES_0712) && offers.contains("demonslayerandroid")) {
+            return QA_GAMES_0712_TEXT.replace("Завезли 4 новые игры", "Завезли 5 новых игр")
+                    .replace("все четыре, и это до 129 ₽", "все пять, и это до 165 ₽")
+                    .replace("🌑 Тёмный Исток 2", "⚔️ Охотник на Демонов: 36 ₽, Android, 16+\n🌑 Тёмный Исток 2");
         }
         String tail = "Рубли приходят на баланс, их можно вывести без лимитов.";
         if (quests.size() == 1) {
