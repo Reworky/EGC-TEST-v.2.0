@@ -209,8 +209,7 @@
 .wl-fold-ads { padding: 0 8px 8px; }
 .wl-pocket-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-/* ── «Что такое код дня» (08.12.2026) ── */
-.wl-codeinfo { font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,0.7); }
-.wl-codeinfo-title { margin-bottom: 4px; font-size: 14px; font-weight: 700; color: #fff; }
-.wl-codeinfo p { margin: 0 0 4px; }
-.wl-codeinfo .wl-link { padding: 4px 0 0; }
+/* ── «Что такое код дня»: вопрос под замком и окно с ответом (08.12.2026) ── */
+.wl-codeinfo-ask { display: block; margin: 4px 0 0; padding: 4px 0; }
+.wl-codeinfo { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.8); }
+.wl-codeinfo p { margin: 0 0 8px; }

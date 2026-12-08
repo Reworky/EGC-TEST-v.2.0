@@ -771,6 +771,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
 }
 
 function WithdrawView({ wallet, onChanged, initialSponsor }) {
+  const [codeInfo, setCodeInfo] = useState(false);
   const navigate = useNavigate();
   const [method, setMethod] = useState('rub');
   const uiOn = sponsorUiOn(wallet);
@@ -835,9 +836,17 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
           {codesMissing(wallet) && (
             <LockRow label="Коды дня" value={`${wallet.withdrawalCodesHave} из ${wallet.withdrawalCodesNeed}`} done={wallet.withdrawalCodesHave} total={wallet.withdrawalCodesNeed} />
           )}
+          {codesMissing(wallet) && (
+            <button type="button" className="wl-link wl-codeinfo-ask" onClick={() => setCodeInfo(true)}>Что такое код дня?</button>
+          )}
           <button type="button" className="wl-btn wl-btn-gold" onClick={() => navigate('/quests')}>К квестам</button>
         </div>
-        {codesMissing(wallet) && <CodeDayInfo need={wallet.withdrawalCodesNeed} />}
+        {codeInfo && (
+          <WalletSheet title="🔑 Что такое код дня" onClose={() => setCodeInfo(false)}>
+            <CodeDayInfo need={wallet.withdrawalCodesNeed} />
+            <button type="button" className="wl-btn wl-btn-ghost" onClick={() => setCodeInfo(false)}>Закрыть</button>
+          </WalletSheet>
+        )}
         {sponsorUpsell}
         <PayoutFeedCard />
       </>
