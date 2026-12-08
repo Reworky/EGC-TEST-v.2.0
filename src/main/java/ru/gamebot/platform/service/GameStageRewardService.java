@@ -43,7 +43,8 @@ public class GameStageRewardService {
             java.util.Map.entry("demonsealandroid", new RussiaExtra("Печать демонов на Android", 1_800L)),  // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
             java.util.Map.entry("sigilflame", new RussiaExtra("Сигил пламени", 1_800L)),
             java.util.Map.entry("akmaira", new RussiaExtra("Акмайра", 1_800L)),
-            java.util.Map.entry("demonslayerandroid", new RussiaExtra("Охотник на Демонов на Android", 1_800L)));          // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
+            java.util.Map.entry("demonslayerandroid", new RussiaExtra("Охотник на Демонов на Android", 1_800L)),
+            java.util.Map.entry("sigilflamepc", new RussiaExtra("Сигил пламени на ПК", 1_800L)));          // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
 
     /** EXCASH в рубли с копейками: 1920 -> «19,20», 1800 -> «18». */
     public static String rubWithKopecks(long exc) {

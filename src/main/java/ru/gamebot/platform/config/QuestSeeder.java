@@ -2927,6 +2927,47 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Охотник на Демонов на Android (landing), reward {} EXC", DEMONSLAYERANDROID_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Сигил пламени на ПК (Admitad CPP), 08.12.2026 ──
+        // Отдельная от Android программа. Одна цель «Подтверждённая регистрация»: Россия 120 ₽, остальные страны 60 ₽. Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой.
+        // Мобильный трафик программой запрещён (на афише desktopOnly); 18+; тестовый лимит рекламодателя - 100.
+        gameCatalogService.setDifficultyMode("Сигил пламени на ПК", "FLAT", SIGILFLAMEPC_REWARD_EXC, 0);
+        if (appSettingRepository.findById(SIGILFLAMEPC_CARD_KEY).isEmpty()) {
+            Quest sp = questRepository.findFirstByTitleAndGameName(SIGILFLAMEPC_TITLE, "Сигил пламени на ПК").orElse(null);
+            if (sp == null) {
+                sp = new Quest();
+                sp.setGameName("Сигил пламени на ПК");
+                sp.setTitle(SIGILFLAMEPC_TITLE);
+                sp.setParticipantLimit(100);
+                sp.setActive(false);
+                sp.setCreatedAt(LocalDateTime.now());
+            }
+            sp.setPlatform("ПК");
+            sp.setDurationDays(0);
+            sp.setDurationText("Бессрочно");
+            sp.setRewardXp(0);
+            sp.setRewardCoins(SIGILFLAMEPC_REWARD_EXC);
+            sp.setDescription("MMORPG в азиатском фэнтези: боссы, PvP и гильдии. Зарегистрируйся в игре: награду начислим, когда партнёр подтвердит регистрацию.");
+            sp.setInstruction("Открой страницу игры с компьютера и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#sigilflamepc\n\n"
+                    + "Награда: 36 ₽ из России, 18 ₽ из других стран.");
+            sp.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с компьютера.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Если игра попросит, подтверди регистрацию.\n\n"
+                    + "Играть только с компьютера: регистрация с телефона не засчитывается.\n"
+                    + "Только новые игроки: если уже регистрировался в «Сигиле пламени», в том числе на телефоне, награду могут не засчитать.\n"
+                    + "🔞 18+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            sp.setExternalAutoApprove(true);
+            sp.setExternalOfferId("sigilflamepc");
+            sp.setExternalNetwork("landing");
+            sp.setExternalTargetType("REGISTRATION");
+            sp.setExternalMinPaymentRub(null);
+            questRepository.save(sp);
+            saveSetting(SIGILFLAMEPC_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Сигил пламени на ПК (landing), reward {} EXC", SIGILFLAMEPC_REWARD_EXC);
+        }
+
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
@@ -2936,6 +2977,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.enable.eldenquest.v1");
         enableGameOfferOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.enable.demonseal.v1");
         enableGameOfferOnce(GTA5RP_TITLE, "GTA5 RP", "quest.enable.gta5rp.v1");
+        enableGameOfferOnce(SIGILFLAMEPC_TITLE, "Сигил пламени на ПК", "quest.enable.sigilflamepc.v1");
         enableGameOfferOnce(DEMONSLAYERANDROID_TITLE, "Охотник на Демонов на Android", "quest.enable.demonslayerandroid.v1");
         enableGameOfferOnce(AKMAIRA_TITLE, "Акмайра", "quest.enable.akmaira.v1");
         enableGameOfferOnce(SIGILFLAME_TITLE, "Сигил пламени", "quest.enable.sigilflame.v1");
@@ -4316,6 +4358,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String DEMONSLAYERANDROID_TITLE = "Охотник на Демонов на Android: установи и зайди в игру";
     private static final long DEMONSLAYERANDROID_REWARD_EXC = 1_800L;
     private static final String DEMONSLAYERANDROID_CARD_KEY = "demonslayerandroid.card.v1.done";
+
+    private static final String SIGILFLAMEPC_TITLE = "Сигил пламени на ПК: зарегистрируйся";
+    private static final long SIGILFLAMEPC_REWARD_EXC = 1_800L;
+    private static final String SIGILFLAMEPC_CARD_KEY = "sigilflamepc.card.v1.done";
 
     private static final String DARKGENESIS2_TITLE = "Тёмный Исток 2: зарегистрируйся";
     private static final long DARKGENESIS2_REWARD_EXC = 1_400L;
