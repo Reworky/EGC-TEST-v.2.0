@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { getPayoutFeed } from '../api/client';
+import { shortTitle } from '../utils/shopImages';
 
-const METHOD_LABEL = { stars: '⭐ Stars', ton: 'GRAM', sbp: 'СБП' };
+// Подписываем только СБП: у звёзд и GRAM способ уже виден из самой суммы («50 ⭐», «~1.69 GRAM»)
+const METHOD_LABEL = { sbp: 'СБП' };
 
 function agoText(minutes) {
   if (minutes == null || minutes < 0) return '';
@@ -49,8 +51,10 @@ export default function PayoutFeedCard() {
         <div className="pf-list">
           {items.map((it, i) => (
             <div key={i} className="pf-row">
-              <span className="pf-amount">{it.amountText || rub(it.rub)}</span>
-              {METHOD_LABEL[it.method] && <span className="pf-method">{METHOD_LABEL[it.method]}</span>}
+              <span className="pf-what">
+                <span className="pf-amount">{it.amountText ? shortTitle(it.amountText) : rub(it.rub)}</span>
+                {METHOD_LABEL[it.method] && <span className="pf-method">{METHOD_LABEL[it.method]}</span>}
+              </span>
               <span className="pf-meta">{[agoText(it.minutesAgo), it.name].filter(Boolean).join(' · ')}</span>
             </div>
           ))}

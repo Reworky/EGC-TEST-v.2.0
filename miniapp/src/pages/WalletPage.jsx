@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PhoneGate from '../components/PhoneGate';
+import CodeDayInfo from '../components/CodeDayInfo';
 import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, invalidateCache, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
 import { openStarsInvoice } from '../utils/stars';
 import chestRegularImg from '../assets/chests/regular.webp';
@@ -836,6 +837,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
           )}
           <button type="button" className="wl-btn wl-btn-gold" onClick={() => navigate('/quests')}>К квестам</button>
         </div>
+        {codesMissing(wallet) && <CodeDayInfo need={wallet.withdrawalCodesNeed} />}
         {sponsorUpsell}
         <PayoutFeedCard />
       </>
