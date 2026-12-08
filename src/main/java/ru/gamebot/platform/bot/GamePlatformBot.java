@@ -10200,6 +10200,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(adminChat, "🎯 <b>Flyer: " + escape(player.getNickname() == null ? who : player.getNickname()) + "</b> (<code>" + tid + "</code>)\n\n"
                         + "Открывал задания: <b>" + (opened == null ? "нет" : opened.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")) + " (UTC)") + "</b>\n"
                         + "Начислено у нас: <b>" + own.size() + "</b> на " + ru.gamebot.platform.service.RubleText.rub(own.stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum()) + "\n"
+                        + own.stream().limit(10).map(r -> "• " + r.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")) + " · "
+                                + escape(r.getTask() == null ? "задание" : r.getTask()) + " · цена " + r.getPriceRub() + " ₽ · игроку "
+                                + ru.gamebot.platform.service.RubleText.rub(r.getRewardUnits()) + (r.getRewardExc() > 0 ? " и " + r.getRewardExc() + " EXC" : "") + "\n")
+                                .collect(java.util.stream.Collectors.joining())
                         + "Рублёвый баланс включён: <b>" + (sponsorBalanceService.enabled() ? "да" : "НЕТ, начисления не идут") + "</b>\n"
                         + "Игрок заблокирован: <b>" + (player.isBlocked() ? "да, начисления не идут" : "нет") + "</b>\n\n"
                         + "Ответ Flyer:\n<pre>" + escape(raw) + "</pre>", null);
