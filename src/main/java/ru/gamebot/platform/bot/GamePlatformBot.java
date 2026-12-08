@@ -1809,6 +1809,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
+        if (data.startsWith("quests:sponsored:page:")) {
+            // Листание страниц «Игровых партнёров» (08.12.2026)
+            sessionService.get(user.getTelegramId()).getData().put(GAME_PARTNERS_PAGE_KEY, data.substring("quests:sponsored:page:".length()));
+            sendSponsoredQuestList(user, "games");
+            answerSilently(callbackQuery.getId());
+            return;
+        }
         if (data.startsWith("quests:sponsored:cat:")) {
             sendSponsoredQuestList(user, data.substring("quests:sponsored:cat:".length()));
             answerSilently(callbackQuery.getId());
@@ -10151,6 +10158,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendSponsoredCategories(AppUser user) {
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_SECTION);
+        sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_PAGE_KEY); // из разделов список открывается с первой страницы
         List<InlineKeyboardButton> rows = new ArrayList<>();
         // На кнопке разделов - число активных квестов внутри (15.11.2026, просьба владельца)
         List<Quest> activeNow = activeSponsoredQuests();
@@ -10194,6 +10202,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return keyboardFactory.rowsLayout(out);
     }
 
+    /** Страницы «Игровых партнёров» (08.12.2026, макет владельца): партнёров стало много для одной ленты. */
+    private static final int GAME_PARTNERS_PAGE_SIZE = 6;
+    private static final String GAME_PARTNERS_PAGE_KEY = "sponsored_games_page";
+
+    /** Порядок «Игровых партнёров»: сначала дорогие, выполненные - в конце. Общий для списка и листания карточек. */
+    private void sortGamePartners(AppUser user, List<Quest> quests) {
+        Map<Long, Boolean> done = new java.util.HashMap<>();
+        Map<Long, Long> reward = new java.util.HashMap<>();
+        for (Quest q : quests) {
+            done.put(q.getId(), "✅ ".equals(sponsoredQuestTag(user, q)));
+            reward.put(q.getId(), isGameOfferQuest(q) && sponsorBalanceService.applies(q)
+                    ? gameStageRewardService.remainingMaxExc(q, user.getId())
+                    : (long) q.getRewardCoins());
+        }
+        quests.sort(java.util.Comparator.comparing((Quest q) -> done.get(q.getId()))
+                .thenComparing((Quest q) -> reward.get(q.getId()), java.util.Comparator.reverseOrder()));
+    }
+
+    private int gamePartnersPage(AppUser user, int totalPages) {
+        try {
+            int page = Integer.parseInt(sessionService.get(user.getTelegramId()).getData().getOrDefault(GAME_PARTNERS_PAGE_KEY, "0"));
+            return Math.floorMod(page, totalPages);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     private void sendSponsoredQuestList(AppUser user, String categoryKey) {
         String[] cat = null;
         for (String[] c : SPONSOR_CATEGORIES) if (c[0].equals(categoryKey)) cat = c;
@@ -10209,7 +10244,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<Quest> catLeft = sponsoredNotDone(user, quests);
         long catSum = sponsoredBankRub(user, catLeft);
         boolean catPremium = sponsoredHasPremium(catLeft);
-        if (catSum > 0 || catPremium) {
+        boolean games = "games".equals(key);
+        if (games) {
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + (catSum > 0 ? "Забери до " + fmtExc(catSum) + " ₽.\n" : "");
+        } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
         if (quests.isEmpty()) {
@@ -10218,14 +10256,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     backMenuKeyboard("quests:section:sponsored"));
             return;
         }
-        // 02.12.2026 (владелец): новые квесты, которые игрок ещё не брал, - первыми и с молнией ⚡️
+        // 02.12.2026 (владелец): новые квесты, которые игрок ещё не брал, - с молнией ⚡️ и первыми (в «Игровых партнёрах» с 08.12 порядок по награде)
         java.util.Set<Long> freshIds = quests.stream().filter(q -> freshForUser(user, q)).map(Quest::getId).collect(java.util.stream.Collectors.toSet());
-        quests.sort(java.util.Comparator.comparing((Quest q) -> !freshIds.contains(q.getId())));
+        int totalPages = 1;
+        int page = 0;
+        List<Quest> shown = quests;
+        if (games) {
+            sortGamePartners(user, quests);
+            totalPages = (quests.size() + GAME_PARTNERS_PAGE_SIZE - 1) / GAME_PARTNERS_PAGE_SIZE;
+            page = gamePartnersPage(user, totalPages);
+            shown = quests.subList(page * GAME_PARTNERS_PAGE_SIZE, Math.min(quests.size(), (page + 1) * GAME_PARTNERS_PAGE_SIZE));
+        } else {
+            quests.sort(java.util.Comparator.comparing((Quest q) -> !freshIds.contains(q.getId())));
+        }
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         boolean anyDone = false;
         boolean anyInProgress = false;
-        for (Quest q : quests) {
+        for (Quest q : shown) {
             String tag = freshIds.contains(q.getId()) ? "⚡️ " : sponsoredQuestTag(user, q);
+            if (games && "🎯 ".equals(tag)) tag = "";
             if ("✅ ".equals(tag)) anyDone = true;
             if ("⏳ ".equals(tag)) anyInProgress = true;
             // У партнёрского квеста «ОТП Карта» в списке своя подпись кнопки (как в рекламе банка: «получи 1 000 ₽»), название квеста длиннее и обрезалось на 60 символах
@@ -10250,9 +10299,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String legend = (anyInProgress || anyDone)
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
+        InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored");
+        if (totalPages > 1) {
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>(keyboard.getKeyboard());
+            rows.add(rows.size() - 1, List.of(
+                    keyboardFactory.callback("◀️", "quests:sponsored:page:" + Math.floorMod(page - 1, totalPages)),
+                    keyboardFactory.callback((page + 1) + " из " + totalPages, "noop"),
+                    keyboardFactory.callback("▶️", "quests:sponsored:page:" + Math.floorMod(page + 1, totalPages))));
+            keyboard = keyboardFactory.rowsLayout(rows);
+        }
         sendSponsorCategoryScreen(user.getTelegramId(), key,
-                head + "Выберите задание:" + legend,
-                verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored"));
+                head + (games ? "Выбери игру:" : "Выберите задание:") + legend,
+                keyboard);
     }
 
     /** Максимум квеста игрового партнёра («до 54 ₽» или «87,21 ₽», если сумма одна): кнопка в боте и карточка мини-аппа; null - не такой квест или платить уже нечего. */
@@ -11073,10 +11131,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // Листание только внутри раздела, который открыл игрок (владелец 18.11.2026): из «Дебетовых карт» - только дебетовые, а не все спонсорские квесты
             final String flipCategory = backData.substring("quests:sponsored:cat:".length());
             List<Quest> sponsoredFlip = sponsoredQuestsInDisplayOrder().stream()
-                    .filter(fq -> flipCategory.equals(sponsoredCategory(fq))).toList();
+                    .filter(fq -> flipCategory.equals(sponsoredCategory(fq)))
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            if ("games".equals(flipCategory)) sortGamePartners(user, sponsoredFlip);
             int flipN = sponsoredFlip.size();
             int flipIdx = -1;
             for (int i = 0; i < flipN; i++) if (sponsoredFlip.get(i).getId().equals(questId)) { flipIdx = i; break; }
+            // «Назад» из карточки игрового партнёра - на ту страницу списка, где лежит этот квест
+            if ("games".equals(flipCategory) && flipIdx >= 0) {
+                sessionService.get(user.getTelegramId()).getData().put(GAME_PARTNERS_PAGE_KEY, String.valueOf(flipIdx / GAME_PARTNERS_PAGE_SIZE));
+            }
             if (flipN > 1 && flipIdx >= 0) {
                 List<List<InlineKeyboardButton>> flipRows = new ArrayList<>();
                 flipRows.add(List.of(
