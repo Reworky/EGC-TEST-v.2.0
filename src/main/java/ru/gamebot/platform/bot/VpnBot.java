@@ -1027,8 +1027,8 @@ public class VpnBot extends TelegramLongPollingBot {
             LocalDateTime now = LocalDateTime.now();
             for (Vpn2Account a : accountRepository.findByStatusAndReminderStageLessThanAndExpiresAtBetween(
                     Vpn2Account.STATUS_ACTIVE, 1, now, now.plusDays(REMIND_SOON_DAYS))) {
-                remindOne(a, 1, "🔐 <b>EGC VPN скоро закончится</b>\nДействует до <b>" + a.getExpiresAt().format(DATE_SHORT) + "</b>. "
-                        + (Vpn2Account.PLAN_TRIAL.equals(a.getPlanType()) ? "Понравилось? Оформи тариф, чтобы не потерять доступ." : "Продли заранее, чтобы не остаться без VPN."),
+                remindOne(a, 1, "🔐 <b>EGC VPN скоро закончится!</b>\n\nДействует до <b>" + a.getExpiresAt().format(DATE_SHORT) + "</b>.\n\n"
+                        + (Vpn2Account.PLAN_TRIAL.equals(a.getPlanType()) ? "Если понравилось? Оформи тариф, чтобы не потерять доступ." : "Продли заранее, чтобы не остаться без VPN."),
                         "💳 Продлить");
             }
             for (Vpn2Account a : accountRepository.findByStatusAndReminderStageLessThanAndExpiresAtBetween(
@@ -1049,7 +1049,7 @@ public class VpnBot extends TelegramLongPollingBot {
             accountRepository.save(a); // сначала отметка: при сбое отправки лучше пропустить напоминание, чем слать его каждый час
             long coins = excBalance(a.getTelegramId());
             String excLine = coins >= Vpn2Service.EXC_DISCOUNT
-                    ? "\n\n🪙 У тебя " + formatExc(coins) + " EXC. Можно продлить на 50 ₽ дешевле: спишем " + formatExc(Vpn2Service.EXC_DISCOUNT) + " EXC."
+                    ? "\n\n🪙 У тебя " + formatExc(coins) + " EXC, можно продлить на 50 ₽ дешевле: спишем " + formatExc(Vpn2Service.EXC_DISCOUNT) + " EXC."
                     : coins >= 0
                             ? "\n\n🪙 Ещё " + formatExc(Vpn2Service.EXC_DISCOUNT - coins) + " EXC, и можно будет продлить на 50 ₽ дешевле."
                             : "";
