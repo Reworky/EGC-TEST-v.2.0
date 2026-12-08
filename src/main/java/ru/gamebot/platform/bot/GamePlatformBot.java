@@ -709,8 +709,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
-        if (text != null && text.trim().equalsIgnoreCase("/flyercheck") && isEffectiveAdmin(user)) {
-            startFlyerCheck(user.getTelegramId());
+        if (text != null && (text.trim().equalsIgnoreCase("/flyercheck") || text.startsWith("/flyercheck ")) && isEffectiveAdmin(user)) {
+            String who = text.trim().substring("/flyercheck".length()).trim();
+            if (who.isEmpty()) startFlyerCheck(user.getTelegramId());
+            else sendFlyerPlayerCheck(user.getTelegramId(), who);
             return;
         }
 
@@ -9492,7 +9494,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
-            new AdminCommand("flyercheck", "", "Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
+            new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -10175,6 +10177,37 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static String flyerMissedText(int count, long units) {
         return "🎯 <b>Задания партнёров засчитаны</b>\n\nНачислено <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> за "
                 + count + " " + flyerTasksWord(count) + ".\n\nДеньги уже на рублёвом балансе.";
+    }
+
+    /** /flyercheck ID|ник: что Flyer отвечает по одному игроку и что ему начислено. Ничего не начисляет и игроку не пишет. */
+    private void sendFlyerPlayerCheck(Long adminChat, String who) {
+        String name = who.startsWith("@") ? who.substring(1) : who;
+        AppUser player = (name.matches("\\d{5,18}") ? userService.findByTelegramId(Long.parseLong(name)) : userService.findByNickname(name))
+                .or(() -> userService.findByTelegramUsername(name))
+                .orElse(null);
+        if (player == null) {
+            sendText(adminChat, "Игрок «" + escape(who) + "» не найден. Пришли ID, ник в клубе или @username.", null);
+            return;
+        }
+        Long tid = player.getTelegramId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                String raw = flyerService.enabled() ? flyerService.rawCompleted(tid) : "нет APP_FLYER_KEY";
+                if (raw.length() > 2500) raw = raw.substring(0, 2500) + "…";
+                List<ru.gamebot.platform.domain.model.FlyerTaskReward> own = flyerService.allRewards().stream()
+                        .filter(r -> tid.equals(r.getTelegramId())).toList();
+                java.time.LocalDateTime opened = flyerService.lastOpenedAt(tid);
+                sendText(adminChat, "🎯 <b>Flyer: " + escape(player.getNickname() == null ? who : player.getNickname()) + "</b> (<code>" + tid + "</code>)\n\n"
+                        + "Открывал задания: <b>" + (opened == null ? "нет" : opened.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")) + " (UTC)") + "</b>\n"
+                        + "Начислено у нас: <b>" + own.size() + "</b> на " + ru.gamebot.platform.service.RubleText.rub(own.stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum()) + "\n"
+                        + "Рублёвый баланс включён: <b>" + (sponsorBalanceService.enabled() ? "да" : "НЕТ, начисления не идут") + "</b>\n"
+                        + "Игрок заблокирован: <b>" + (player.isBlocked() ? "да, начисления не идут" : "нет") + "</b>\n\n"
+                        + "Ответ Flyer:\n<pre>" + escape(raw) + "</pre>", null);
+            } catch (Exception e) {
+                log.error("[Flyer] player check failed for {}", tid, e);
+                sendText(adminChat, "⚠️ Проверка не удалась, подробности в логах по метке [Flyer].", null);
+            }
+        });
     }
 
     /** Спрашивает Flyer по всем, кто открывал задания, доначисляет пропущенное (с обычным уведомлением) и присылает админу сводку. */

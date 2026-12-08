@@ -139,6 +139,27 @@ public class FlyerService {
         return out;
     }
 
+    /** Ответ Flyer как есть (для /flyercheck по одному игроку): ошибки и статусы заданий видны без логов сервера. Ключа в ответе нет. */
+    public String rawCompleted(Long telegramId) {
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("key", key, "user_id", telegramId));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(API))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            return "HTTP " + resp.statusCode() + " " + resp.body().replace(key, "***");
+        } catch (Exception e) {
+            return "Запрос не прошёл: " + e.getClass().getSimpleName() + " " + e.getMessage();
+        }
+    }
+
+    /** Когда игрок последний раз открывал задания (null - не открывал). */
+    public LocalDateTime lastOpenedAt(Long telegramId) {
+        return visitRepository.findById(telegramId).map(FlyerVisit::getOpenedAt).orElse(null);
+    }
+
     /** Сколько заданий оплачено и на какую сумму (единицы рублёвого баланса, 100 = 1 ₽). */
     public record Credit(int count, long units, List<String> signatures) {
         public Credit(int count, long units) {
