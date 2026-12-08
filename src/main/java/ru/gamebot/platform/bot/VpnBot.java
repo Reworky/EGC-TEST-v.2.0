@@ -1028,7 +1028,7 @@ public class VpnBot extends TelegramLongPollingBot {
             for (Vpn2Account a : accountRepository.findByStatusAndReminderStageLessThanAndExpiresAtBetween(
                     Vpn2Account.STATUS_ACTIVE, 1, now, now.plusDays(REMIND_SOON_DAYS))) {
                 remindOne(a, 1, "🔐 <b>EGC VPN скоро закончится!</b>\n\nДействует до <b>" + a.getExpiresAt().format(DATE_SHORT) + "</b>.\n\n"
-                        + (Vpn2Account.PLAN_TRIAL.equals(a.getPlanType()) ? "Если понравилось? Оформи тариф, чтобы не потерять доступ." : "Продли заранее, чтобы не остаться без VPN."),
+                        + (Vpn2Account.PLAN_TRIAL.equals(a.getPlanType()) ? "Если понравилось, оформи тариф, чтобы не потерять доступ." : "Продли заранее, чтобы не остаться без VPN."),
                         "💳 Продлить");
             }
             for (Vpn2Account a : accountRepository.findByStatusAndReminderStageLessThanAndExpiresAtBetween(
