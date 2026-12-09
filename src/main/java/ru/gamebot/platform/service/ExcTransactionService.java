@@ -151,6 +151,14 @@ public class ExcTransactionService {
         return repo.findByUserOrderByCreatedAtDesc(user, PageRequest.of(page, pageSize));
     }
 
+    public List<ExcTransaction> getSponsorHistory(AppUser user, int page, int pageSize) {
+        return repo.findByUserAndSponsorTrueOrderByCreatedAtDesc(user, PageRequest.of(page, pageSize));
+    }
+
+    public long countSponsor(AppUser user) {
+        return repo.countByUserAndSponsorTrue(user);
+    }
+
     public long countAll(AppUser user) {
         return repo.countByUser(user);
     }
