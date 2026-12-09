@@ -29515,9 +29515,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** История рублёвого баланса игрока для админа (13.12.2026): только операции со sponsor=true, суммы и «Было/Стало» в рублях. */
     private void sendAdminUserRubHistory(AppUser admin, Long telegramId, int page) {
+        sendUserRubHistory(admin, telegramId, page, "admin");
+    }
+
+    /** prefix - "admin" или "mod": куда ведут кнопки навигации. */
+    private void sendUserRubHistory(AppUser admin, Long telegramId, int page, String prefix) {
         AppUser target = userService.findByTelegramId(telegramId).orElse(null);
         if (target == null) {
-            sendText(admin.getTelegramId(), "⚠️ Пользователь не найден.", backMenuKeyboard("admin:users:0"));
+            sendText(admin.getTelegramId(), "⚠️ Пользователь не найден.", backMenuKeyboard("admin".equals(prefix) ? "admin:users:0" : "menu:main"));
             return;
         }
         int pageSize = 10;
@@ -29531,7 +29536,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, target.getSponsorCoins())) + "</b>\n"
                 + "Всего операций: <b>" + total + "</b>\n\n");
         if (items.isEmpty()) {
-            sendText(admin.getTelegramId(), sb + "Операций нет.", backMenuKeyboard("admin:user:view:" + telegramId + ":0"));
+            sendText(admin.getTelegramId(), sb + "Операций нет.", backMenuKeyboard(prefix + ":user:view:" + telegramId + ":0"));
             return;
         }
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm");
@@ -29551,11 +29556,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (totalPages > 1) sb.append("📄 Стр. ").append(safePage + 1).append(" / ").append(totalPages);
         List<InlineKeyboardButton> navRow = new ArrayList<>();
-        if (safePage > 0) navRow.add(keyboardFactory.callback("⬅️", "admin:user:rubhist:" + telegramId + ":" + (safePage - 1)));
-        if (safePage < totalPages - 1) navRow.add(keyboardFactory.callback("➡️", "admin:user:rubhist:" + telegramId + ":" + (safePage + 1)));
+        if (safePage > 0) navRow.add(keyboardFactory.callback("⬅️", prefix + ":user:rubhist:" + telegramId + ":" + (safePage - 1)));
+        if (safePage < totalPages - 1) navRow.add(keyboardFactory.callback("➡️", prefix + ":user:rubhist:" + telegramId + ":" + (safePage + 1)));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (!navRow.isEmpty()) rows.add(navRow);
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад к карточке", "admin:user:view:" + telegramId + ":0")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад к карточке", prefix + ":user:view:" + telegramId + ":0")));
         sendText(admin.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -29812,6 +29817,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendUserExcHistory(mod, telegramId, page == null ? 0 : page, "mod");
             return;
         }
+        if ("rubhist".equals(action)) {
+            sendUserRubHistory(mod, telegramId, page == null ? 0 : page, "mod");
+            return;
+        }
         if ("withdrawals".equals(action)) {
             sendUserWithdrawalHistory(mod, telegramId, "mod");
             return;
@@ -29847,7 +29856,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         List<List<InlineKeyboardButton>> rows = new ArrayList<>(List.of(
                 List.of(keyboardFactory.callback("📋 Квесты игрока", "mod:user:quests:" + telegramId + ":0")),
-                List.of(keyboardFactory.callback("💳 История EXC", "mod:user:exc:" + telegramId + ":0")),
+                List.of(keyboardFactory.callback("💳 История EXC", "mod:user:exc:" + telegramId + ":0"),
+                        keyboardFactory.callback("💵 История рублей", "mod:user:rubhist:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("💸 История выводов", "mod:user:withdrawals:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("🎁 Начислить бонус", "mod:user:bonus:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))
@@ -29891,7 +29901,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🆔 TG ID: <b>" + target.getTelegramId() + "</b>\n"
                 + "⭐ Уровень: <b>" + userService.getLevelNumber(target.getXp()) + ". " + escape(userService.getLevelName(target.getXp())) + "</b>\n"
                 + "✨ XP: <b>" + target.getXp() + "</b>\n"
-                + "💰 EXC: <b>" + target.getCoins() + "</b>\n"
+                + "🪙 EXC: <b>" + target.getCoins() + "</b>\n"
+                + "💵 Рубли: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, target.getSponsorCoins())) + "</b>\n"
                 + "🎟 Билеты: <b>" + target.getTickets() + "</b>\n"
                 + "📅 Зарегистрирован: <b>" + (target.getCreatedAt() != null ? target.getCreatedAt().toLocalDate().toString() : "—") + "</b>\n"
                 + "🛡️ Роль: <b>" + escape(humanRole(highestAvailableRole(target))) + "</b>\n"
