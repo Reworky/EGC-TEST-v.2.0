@@ -195,6 +195,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.ExcTransactionService excTransactionService;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
     private final ru.gamebot.platform.service.GameStageRewardService gameStageRewardService;
+    private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
     private final ru.gamebot.platform.service.SponsoredQuestsService sponsoredQuestsService;
     private final ru.gamebot.platform.service.UgcPilotService ugcPilotService;
     private final ru.gamebot.platform.service.SquadService squadService;
@@ -713,6 +714,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String who = text.trim().substring("/flyercheck".length()).trim();
             if (who.isEmpty()) startFlyerCheck(user.getTelegramId());
             else sendFlyerPlayerCheck(user.getTelegramId(), who);
+            return;
+        }
+
+        // /partnerhold ID оффер ID_действия: вручную поставить в кошелёк «Ждёт подтверждения партнёра» (накопленное до 09.12.2026); игроку уходит то же сообщение, что при постбеке
+        if (text != null && (text.equals("/partnerhold") || text.startsWith("/partnerhold ")) && isEffectiveAdmin(user)) {
+            String[] a = text.trim().split("\\s+");
+            if (a.length < 4) {
+                sendText(user.getTelegramId(), "Формат: <code>/partnerhold ID_игрока ключ_оффера ID_действия</code>\nНапример: <code>/partnerhold 559559241 gta5rp admitad-1344497178</code>\n\nКлюч оффера - как в списке конверсий (gta5rp, gta5rp_ru, darkgenesis2 …). Игроку придёт сообщение «Квест засчитан», в кошельке появится строка «Ждёт подтверждения партнёра». Когда партнёр подтвердит, строка исчезнет сама.", null);
+                return;
+            }
+            String res = partnerHoldService.register("landing", a[1], a[2], a[3], true);
+            sendText(user.getTelegramId(), "ok".equals(res) ? "✅ Поставили в ожидание: игрок " + escape(a[1]) + ", " + escape(a[2]) + ", " + escape(a[3]) + "." : "⚠️ Не вышло: " + escape(res), null);
             return;
         }
 
@@ -8282,7 +8295,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String sponsorBalanceBlock(AppUser user) {
         if (!sponsorBalanceService.enabled()) return "";
         long sp = Math.max(0, user.getSponsorCoins());
-        // «⏳ Ждёт подтверждения банка» (19.11.2026): сколько придёт по банковским квестам, где менеджер уже проверил первую часть; на баланс это не входит
+        // «⏳ Ждёт подтверждения партнёра» (19.11.2026): сколько придёт по банковским квестам, где менеджер уже проверил первую часть; на баланс это не входит
         long pending = 0;
         try {
             pending = questService.pendingClubExcash(user);
@@ -8291,7 +8304,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 06.12.2026 (владелец): без пояснения «Выводятся полностью, без лимита», только баланс и (если есть) ожидание банка
         return "💵 <b>Рубли: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
-                + (pending > 0 ? "<blockquote>⏳ Ждёт подтверждения банка: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "</blockquote>\n" : "");
+                + (pending > 0 ? "<blockquote>⏳ Ждёт подтверждения партнёра: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "</blockquote>\n" : "");
     }
 
     /** Начало строки статуса на «Балансе»: «🏷 Стандарт · бонус» / «🤝 Партнёр · бонус»; без уровней вывода - только бонус. */
@@ -9494,6 +9507,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
+            new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
             new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -10050,7 +10064,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Первый экран «Спонсорских квестов»: выбор раздела (15.11.2026). Пустые разделы тоже показываем: внутри сообщение «скоро». */
-    /** Строка баланса EXCASH на экране «Спонсорские квесты» (20.11.2026, владелец): «💎 Твой баланс: N EXCASH (≈ R ₽)» и, если есть, «⏳ Ждёт подтверждения банка». Пусто при выключенном EXCASH. */
+    /** Строка баланса EXCASH на экране «Спонсорские квесты» (20.11.2026, владелец): «💎 Твой баланс: N EXCASH (≈ R ₽)» и, если есть, «⏳ Ждёт подтверждения партнёра». Пусто при выключенном EXCASH. */
     private String sponsorBalanceMiniLine(AppUser user) {
         // 06.12.2026 (владелец): строка баланса в разделе видна всегда, даже при 0 ₽
         long sp = Math.max(0, user.getSponsorCoins());
@@ -10061,7 +10075,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             log.warn("pendingClubExcash failed", e);
         }
         return "💵 Твой баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
-                + (pending > 0 ? "⏳ Ждёт подтверждения банка: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" : "")
+                + (pending > 0 ? "⏳ Ждёт подтверждения партнёра: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" : "")
                 + "\n";
     }
 
@@ -14113,7 +14127,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Блок над вводом суммы вывода: баланс, сколько можно вывести сейчас (меньшее из баланса и остатка месячного лимита), минимум. */
     private String withdrawalAmountInfo(AppUser user) {
         if (sponsorWd(user)) {
+            long waiting = 0;
+            try {
+                waiting = questService.pendingClubExcash(user);
+            } catch (Exception e) {
+                log.warn("pendingClubExcash failed", e);
+            }
             return "💵 Доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>\n"
+                    + (waiting > 0 ? "⏳ Ещё " + ru.gamebot.platform.service.RubleText.rub(waiting) + " ждут подтверждения партнёра\n" : "")
                     + "✅ Без лимита · минимум " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
         }
         long balance = user.getCoins();

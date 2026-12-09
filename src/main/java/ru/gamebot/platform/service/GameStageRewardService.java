@@ -216,6 +216,32 @@ public class GameStageRewardService {
         return paid.answer();
     }
 
+    /** Сумма и название для строки «Ждёт подтверждения партнёра» (09.12.2026): что получит игрок по ключу оффера из постбека (sacralium1_ru, rodina_active, amazing_donat, gta5rp_ru, gta5rp).
+     *  Для игр с доплатой за Россию без суффикса _ru показывается награда квеста (минимум), точную сумму начислит подтверждение. null - такого оффера или активного квеста нет. */
+    public record Preview(long units, String title) {}
+
+    public Preview previewAmount(String offerKey) {
+        if (offerKey == null || offerKey.isBlank()) return null;
+        String offer = offerKey.trim();
+        if (offer.startsWith("sacralium1")) {
+            return new Preview(offer.endsWith("_ru") ? SACRALIUM_STAGE1_RU_EXC : SACRALIUM_STAGE1_EXC, "Sacralium");
+        }
+        for (String game : new String[] {"rodina", "amazing"}) {
+            if (offer.startsWith(game + "_")) {
+                Stage stage = stagesOf(game).get(offer.substring(game.length() + 1));
+                return stage == null ? null : new Preview(stage.exc(), gameNameOf(game) + ": " + stage.label());
+            }
+        }
+        boolean ru = offer.endsWith("_ru");
+        String base = ru ? offer.substring(0, offer.length() - 3) : offer;
+        var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", base).orElse(null);
+        if (quest == null) return null;
+        long units = quest.getRewardCoins();
+        RussiaExtra extra = ru ? RUSSIA_EXTRAS.get(base) : null;
+        if (extra != null) units += extra.exc();
+        return units > 0 ? new Preview(units, quest.getTitle()) : null;
+    }
+
     private boolean paidStage(Long userId, String offer, String stageKey) {
         return appSettingRepository.findById("gamestage." + offer + "." + stageKey + "." + userId).isPresent();
     }

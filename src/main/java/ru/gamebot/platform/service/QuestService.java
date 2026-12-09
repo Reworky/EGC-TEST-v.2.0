@@ -91,6 +91,7 @@ public class QuestService {
 
     private final QuestRepository questRepository;
     private final QuestSubmissionRepository questSubmissionRepository;
+    private final ru.gamebot.platform.domain.repository.PartnerHoldRepository partnerHoldRepository;
     private final AppUserRepository appUserRepository;
     private final GameCatalogRepository gameCatalogRepository;
     private final UserService userService;
@@ -1861,7 +1862,7 @@ public class QuestService {
         return true;
     }
 
-    /** Сколько EXCASH игрок получит после подтверждения банка: заявки банковских миссий с клубной наградой в EXCASH, где менеджер уже проверил первую часть (APPROVED),
+    /** Сколько EXCASH игрок получит после подтверждения партнёра (банка или игрового партнёра): заявки банковских миссий с клубной наградой в EXCASH, где менеджер уже проверил первую часть (APPROVED),
      *  а выплата ещё не отмечена и отказа банка нет. По одной заявке на квест (последняя). Строка «⏳ Ждёт подтверждения банка» на экране «Баланс». */
     public long pendingClubExcash(AppUser user) {
         long sum = 0;
@@ -1874,6 +1875,8 @@ public class QuestService {
             if (sb.getStatus() != SubmissionStatus.APPROVED || sb.getBonusPaidAt() != null || sb.getBankDeclinedAt() != null) continue;
             sum += pm.clubRewardRub() * 100L + Math.max(0, pm.compensationExc());
         }
+        // игровые партнёры (09.12.2026): засчитанные квесты, которые партнёр ещё не подтвердил
+        sum += partnerHoldRepository.sumHeld(user.getTelegramId());
         return sum;
     }
 

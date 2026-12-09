@@ -60,6 +60,7 @@ public class PostbackController {
     private String landingToken;
 
     private final ru.gamebot.platform.service.GameStageRewardService gameStageRewardService;
+    private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
 
     private final ru.gamebot.platform.domain.repository.LeadgidConversionRepository leadgidConversionRepository;
     private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository questSubmissionRepository;
@@ -217,8 +218,31 @@ public class PostbackController {
         }
     }
 
+    /** Афиша игр (09.12.2026): партнёр сообщил, что действие игрока на проверке (state=hold) или отклонено (state=declined). Только учёт строки «Ждёт подтверждения партнёра»: ничего не начисляет. */
+    @GetMapping("/landing-hold")
+    public ResponseEntity<String> landingHold(@RequestParam Map<String, String> params) {
+        if (!isValidToken(params.get("token"), landingToken)) {
+            log.warn("[LandingHold] rejected: bad token");
+            return ResponseEntity.status(403).body("forbidden");
+        }
+        try {
+            return ResponseEntity.ok(partnerHoldService.handle(params.get("state"), params.get("subid"), params.get("offer"), params.get("id")));
+        } catch (Exception e) {
+            log.warn("[LandingHold] failed: {}", e.getMessage());
+            return ResponseEntity.ok("error");
+        }
+    }
+
     @GetMapping("/landing-offer")
     public ResponseEntity<String> landingOffer(@RequestParam Map<String, String> params) {
+        ResponseEntity<String> result = landingOfferPay(params);
+        if (result.getStatusCode().is2xxSuccessful() && "ok".equals(result.getBody())) {
+            partnerHoldService.release("landing", params.get("id"));   // партнёр подтвердил: строка «ждёт подтверждения» исчезает, деньги уже на балансе
+        }
+        return result;
+    }
+
+    private ResponseEntity<String> landingOfferPay(Map<String, String> params) {
         if (!isValidToken(params.get("token"), landingToken)) {
             log.warn("[LandingOffer] Postback rejected: bad token");
             return ResponseEntity.status(403).body("forbidden");

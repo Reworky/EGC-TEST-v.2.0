@@ -506,7 +506,7 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
             </div>
           </div>
           {wallet.sponsorPendingExcash > 0 && (
-            <div className="wl-vio">⏳ Ждёт подтверждения банка: +{rub(wallet.sponsorPendingExcash)}</div>
+            <div className="wl-vio">⏳ Ждёт подтверждения партнёра: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
           <div className="wl-pocket-btns">
             <button type="button" className="wl-btn wl-btn-vio" disabled={wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
