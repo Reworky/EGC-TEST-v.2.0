@@ -15,6 +15,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByTelegramId(Long telegramId);
 
+    /** Следующая порция не заблокированных игроков по возрастанию id (сплошная проверка заданий Flyer, 10.12.2026). */
+    List<AppUser> findTop100ByIdGreaterThanAndBlockedFalseOrderByIdAsc(Long id);
+
     /** Игроки, которым вопрос про возраст и страну показали в окне [from, before], без ответа и без напоминания (напоминание одно). */
     @org.springframework.data.jpa.repository.Query("select u from AppUser u where u.aboutPromptedAt is not null and u.aboutPromptedAt >= :from and u.aboutPromptedAt < :before "
             + "and u.aboutRemindedAt is null and u.blocked = false and (u.age is null or ((u.country is null or u.country = '') and u.phoneNumber is null))")

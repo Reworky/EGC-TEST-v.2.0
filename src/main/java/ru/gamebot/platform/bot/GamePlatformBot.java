@@ -10171,7 +10171,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 120_000)
     public void flyerRewardsTick() {
         if (!flyerService.enabled()) return;
-        for (Long tid : flyerService.recentVisitors()) {
+        java.util.Set<Long> visitors = new java.util.HashSet<>(flyerService.recentVisitors());
+        for (Long tid : visitors) {
             try {
                 ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
                 notifyFlyerReward(tid, credit);
@@ -10179,6 +10180,30 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 log.warn("[Flyer] background check failed for {}", tid, e);
             }
         }
+        // Сплошная проверка (10.12.2026): задания, открытые не нашей кнопкой, тоже оплачиваются игроку. По 100 игроков за проход, пауза между запросами, чтобы не нагружать Flyer.
+        int scanned = 0, credited = 0;
+        try {
+            for (Long tid : flyerService.nextScanBatch()) {
+                if (visitors.contains(tid)) continue;
+                try {
+                    ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                    scanned++;
+                    if (credit.count() > 0) {
+                        credited += credit.count();
+                        notifyFlyerReward(tid, credit);
+                    }
+                    Thread.sleep(150);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                } catch (Exception e) {
+                    log.warn("[Flyer] scan failed for {}", tid, e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[Flyer] scan batch failed", e);
+        }
+        if (credited > 0) log.info("[Flyer] scan: checked {}, credited tasks {}", scanned, credited);
     }
 
     /** Сообщение игроку о начислении за задания партнёров: из фоновой проверки и из проверки в мини-аппе. */

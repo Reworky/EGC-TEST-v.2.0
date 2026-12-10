@@ -42,6 +42,7 @@ public class FlyerService {
     private final FlyerTaskRewardRepository rewardRepository;
     private final FlyerVisitRepository visitRepository;
     private final AppUserRepository appUserRepository;
+    private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final UserService userService;
     private final ExcTransactionService excTx;
     private final SponsorBalanceService sponsorBalanceService;
@@ -108,6 +109,31 @@ public class FlyerService {
     public List<Long> recentVisitors() {
         return visitRepository.findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime.now().minusDays(REMIND_WINDOW_DAYS + 3))
                 .stream().map(FlyerVisit::getTelegramId).toList();
+    }
+
+    public static final String SCAN_CURSOR_KEY = "flyer.scan.cursor";
+    /** Если в app_settings есть эта запись - сплошная проверка отключена (аварийный выключатель). */
+    public static final String SCAN_OFF_KEY = "flyer.scan.off";
+
+    /** Сплошная проверка (10.12.2026): задания можно открыть не только нашей кнопкой (Избранное, ссылка у Flyer), такие игроки не попадают в список открывавших,
+     *  и Flyer платит нам, а мы им нет. Поэтому по кругу, порциями по 100, опрашиваем всех не заблокированных игроков: отметка места хранится в app_settings.
+     *  Пустой список - круг закончен (отметка сброшена, следующая порция начнёт сначала) или проверка выключена. */
+    @Transactional
+    public List<Long> nextScanBatch() {
+        if (!enabled() || appSettingRepository.findById(SCAN_OFF_KEY).isPresent()) return List.of();
+        long cursor = appSettingRepository.findById(SCAN_CURSOR_KEY).map(s -> {
+            try {
+                return Long.parseLong(s.getValue().trim());
+            } catch (Exception e) {
+                return 0L;
+            }
+        }).orElse(0L);
+        List<AppUser> page = appUserRepository.findTop100ByIdGreaterThanAndBlockedFalseOrderByIdAsc(cursor);
+        ru.gamebot.platform.domain.model.AppSetting mark = appSettingRepository.findById(SCAN_CURSOR_KEY).orElseGet(ru.gamebot.platform.domain.model.AppSetting::new);
+        mark.setKey(SCAN_CURSOR_KEY);
+        mark.setValue(page.isEmpty() ? "0" : String.valueOf(page.get(page.size() - 1).getId()));
+        appSettingRepository.save(mark);
+        return page.stream().map(AppUser::getTelegramId).toList();
     }
 
     /** Выполненные задания игрока у Flyer. Пустой список при ошибке сети/API (ошибка в логе). */
