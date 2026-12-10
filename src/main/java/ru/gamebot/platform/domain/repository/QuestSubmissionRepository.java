@@ -162,6 +162,10 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT COUNT(s) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED'")
     long countApprovedByUser(@Param("user") AppUser user);
 
+    /** Одобренные спонсорские квесты игрока (sponsored или внешнее автоподтверждение). */
+    @Query("SELECT COUNT(s) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED' AND (s.quest.sponsored = true OR s.quest.externalAutoApprove = true)")
+    long countApprovedSponsoredByUser(@Param("user") AppUser user);
+
     @Query("SELECT s.createdAt FROM QuestSubmission s WHERE s.user = :user AND s.status = 'PENDING' ORDER BY s.createdAt DESC")
     List<LocalDateTime> findRecentPendingSubmissionTimes(@Param("user") AppUser user);
 

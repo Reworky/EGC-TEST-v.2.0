@@ -22906,6 +22906,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "📅 Аккаунт: " + (ageDays >= 0 ? ageDays + " дн." : "дата неизвестна") + ", последняя активность: "
                 + (daysSinceActive >= 0 ? daysSinceActive + " дн. назад" : "нет данных") + "\n"
                 + "🎯 Квестов выполнено: <b>" + quests + "</b>, заработано: <b>" + String.format("%,d", earned).replace(',', ' ') + " EXC</b>\n"
+                + "💎 Спонсорских квестов выполнено: <b>" + questService.countApprovedSponsoredByUser(p) + "</b>\n"
                 + "💵 Заработано рублей: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, excTransactionService.sumSponsorEarnedTotal(p))) + "</b>\n"
                 + "💸 Выплат уже было: <b>" + paidBefore + "</b>, заявок в очереди: <b>" + inQueue + "</b>\n"
                 + "📱 Телефон: " + (p.getPhoneNumber() != null ? "подтверждён" : "<b>не подтверждён</b>") + "\n"

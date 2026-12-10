@@ -2002,6 +2002,10 @@ public class QuestService {
         return questSubmissionRepository.countApprovedByQuest(quest);
     }
 
+    public long countApprovedSponsoredByUser(AppUser user) {
+        return questSubmissionRepository.countApprovedSponsoredByUser(user);
+    }
+
     public long sumEarnedCoinsByUser(AppUser user) {
         return questSubmissionRepository.sumIssuedCoinsByUser(user);
     }
