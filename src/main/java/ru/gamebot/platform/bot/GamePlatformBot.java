@@ -13393,7 +13393,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         List.of(keyboardFactory.url("🔗 Поделиться", userService.buildShareUrl(user))),
                         List.of(keyboardFactory.callback("🏆 Рейтинг недели", "menu:referral-rating")),
                         List.of(keyboardFactory.callback("👥 Мои друзья", "menu:referral-friends")),
-                        backRow("menu:profile")
+                        backRow("menu:main")
                 )));
     }
 
@@ -36135,7 +36135,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 || user.getTickets() > 0 || userService.isChestAvailable(user)
                 || !pollService.findActive().isEmpty();
         // 10.12.2026 (владелец): «Друзья», «Отряд» и «Ещё» переехали внутрь профиля; 🔔 «Ещё» теперь на кнопке профиля
-        rows.add(List.of(keyboardFactory.callback(moreBadge ? "👤 Профиль 🔔" : "👤 Профиль", "menu:profile")));
+        rows.add(List.of(
+                keyboardFactory.callback(moreBadge ? "👤 Профиль 🔔" : "👤 Профиль", "menu:profile"),
+                keyboardFactory.callback("🤝 Друзья", "menu:referrals")));
         // Живая «витрина доверия»: последняя выплата прямо на кнопке внизу меню, нажатие открывает ленту выплат
         rows.add(List.of(keyboardFactory.callback(payoutMenuLabel(), "menu:payouts")));
         return keyboardFactory.rowsLayout(rows);
