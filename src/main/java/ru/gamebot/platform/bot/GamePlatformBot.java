@@ -8688,7 +8688,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // Кнопка ввода есть всегда (даже пока код не опубликован: игрок сразу видит, куда его вставлять); если кода нет, бот ответит об этом при вводе
         if (!claimed) rows.add(List.of(keyboardFactory.callback("✍️ Ввести код", "club:code:enter")));
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:quests"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendResourceBanner(user.getTelegramId(), "code_day_banner.jpg", sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -8824,7 +8824,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (url != null) rows.add(0, List.of(keyboardFactory.url("📢 Открыть пост", url)));
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:quests"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:profile"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -10592,7 +10592,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             buttons.add(keyboardFactory.callback((done ? "✅ " : "") + task.title(), "social:view:" + task.code()));
         }
         text.append("\nСкоро появятся и другие площадки.");
-        sendText(user.getTelegramId(), text.toString(), verticalWithBackMenu(buttons, "⬅️ Назад", "menu:quests"));
+        sendText(user.getTelegramId(), text.toString(), verticalWithBackMenu(buttons, "⬅️ Назад", "menu:profile"));
     }
 
     /** extraNote - короткая строка над карточкой (например «подписки пока не видно»); null - обычная карточка. */
