@@ -11991,7 +11991,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
-        sb.append(questMetaLine(quest)).append("\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
         // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги, возраст, страны и EXCASH - одной сворачиваемой цитатой; сроки проверки партнёром не пишем
         String head;
@@ -12021,15 +12020,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
-        if (quest.getDescription() != null && !quest.getDescription().isBlank()) {
-            // 06.12.2026 (владелец): только первое предложение (что за игра) - что сделать, видно в заголовке и в шагах ниже
-            String gameDesc = quest.getDescription().trim();
-            java.util.regex.Matcher firstSentence = java.util.regex.Pattern.compile("^.*?\\.(?=\\s+\\p{Lu})").matcher(gameDesc);
-            sb.append("\n").append(escape(firstSentence.find() ? firstSentence.group() : gameDesc)).append("\n");
-        }
+        // 10.12.2026 (владелец): без строки «игра · жанр», описания игры и приписки про баланс
         if (quest.getRequirements() != null && !quest.getRequirements().isBlank()) {
-            // «📎 Как получить» - жирным, под ним одна сворачиваемая цитата
-            String header = null;
+            // 10.12.2026 (владелец): «📎 Как получить» жирным заголовком, всё что ниже - свёрнутой цитатой
+            String header = "📎 Как получить";
             List<String> quoted = new ArrayList<>();
             List<String> limits = new ArrayList<>();
             List<String> money = new ArrayList<>();
@@ -12037,15 +12031,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String line = raw.trim();
                 if (line.isEmpty()) continue;
                 if (line.startsWith("Реклама")) continue;   // 27.11.2026 (владелец): «Реклама · erid» на карточке не пишем, маркировка есть на странице-лендинге
-                else if (line.startsWith("⏳")) money.add("💵 Рубли начислим на баланс: выводятся без лимитов");
-                else if ((line.startsWith("💰") || line.startsWith("💵"))) money.add(ru.gamebot.platform.service.RubleText.normalize(line)
-                        .replace("Рубли начислим на баланс, они выводятся без лимитов.", "Рубли начислим на баланс: выводятся без лимитов"));
+                else if (line.startsWith("⏳")) continue;   // срок подтверждения пишем одной общей строкой ниже
+                else if (line.startsWith("💰") || line.startsWith("💵")) {
+                    // про баланс и лимиты не пишем; остальное из строки (порядок начисления по шагам) оставляем
+                    String rest = line.replaceFirst("\\s*Рубли начислим[^.]*\\.?", "").replaceFirst("^(💰|💵)\\s*", "").trim().replaceFirst("\\.$", "");
+                    if (!rest.isEmpty()) money.add("⏳ " + rest);
+                }
                 else if (line.startsWith("📎")) header = line;
                 else if (line.startsWith("🔞") || line.startsWith("🌍")) limits.add(line);   // уже в виде «🔞 16+ · 🌍 …» (Амазинг, Evolve, Малиновка, GTA5 RP): раньше попадало в шаги
                 else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line));
                 else quoted.add(gameOfferStepLine(line));
             }
-            // 06.12.2026 (владелец): «📎 Как получить» с шагами, возрастом, странами и выплатой - одной сворачиваемой цитатой, заголовок жирным внутри.
             // Сумма в конце шага («...: 5,40 ₽») - жирным
             List<String> footer = new ArrayList<>(limits);
             footer.addAll(money);
@@ -12054,7 +12050,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!quoted.isEmpty()) blocks.add(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
                     .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"));
             blocks.add(escape(String.join("\n", footer)));
-            sb.append("\n<blockquote expandable>").append(header != null ? "<b>" + escape(header) + "</b>\n" : "")
+            sb.append("\n<b>").append(escape(header)).append("</b>\n<blockquote expandable>")
                     .append(String.join("\n\n", blocks)).append("</blockquote>");
         }
         return sb.toString().trim();
