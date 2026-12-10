@@ -7307,7 +7307,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : userService.isChestAvailable(user) ? "🍀 Фортуна 🔔" : "🍀 Фортуна";
         long activePolls = pollService.findActive().size();
         String clubLabel = activePolls > 0 ? "👥 Клуб (" + activePolls + ")" : "👥 Клуб";
-        profileRows.add(List.of(keyboardFactory.callback("🤝 Друзья", "menu:referrals"), keyboardFactory.callback("⚔️ Отряд", "menu:squads")));
+        profileRows.add(List.of(keyboardFactory.callback("⚔️ Отряд", "menu:squads")));
         profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating"), keyboardFactory.callback(tournamentLabel, "menu:tournament")));
         profileRows.add(List.of(keyboardFactory.callback(fortuneLabel, "menu:cat:fortune"), keyboardFactory.callback(clubLabel, "menu:cat:club")));
         profileRows.add(socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()
