@@ -32946,8 +32946,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String adjectives = one ? (games ? "новый игровой" : "новый партнёрский") : (games ? "новых игровых" : "новых партнёрских");
         String noun = one ? "квест" : few ? "квеста" : "квестов";
         String count = n == 1 ? "" : n + " ";
+        // значок как в списке квестов: у игровых партнёров новые помечены огоньком, в остальных разделах - молнией
+        boolean noGames = quests.stream().noneMatch(this::isGameOfferQuest);
+        String mark = (n == 1 ? "Новый отмечен " : "Новые отмечены ") + (noGames ? "молнией ⚡️" : "огоньком 🔥");
         return "🔥 <b>Добавили " + count + adjectives + " " + noun + "</b>\n\n"
                 + (n == 1 ? "За него платят рублями. Какой именно, загляни и посмотри." : "За них платят рублями. Какие именно, загляни и посмотри.") + "\n\n"
+                + mark + "\n\n"
                 + "Мест немного👇";
     }
 
