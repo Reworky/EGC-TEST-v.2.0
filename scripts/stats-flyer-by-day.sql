@@ -9,3 +9,8 @@ SELECT CAST(created_at AS DATE) AS day_,
 FROM flyer_task_rewards
 GROUP BY CAST(created_at AS DATE)
 ORDER BY day_;
+-- Прогресс сплошной проверки: сколько игроков уже опрошено в текущем круге (после конца круга счётчик начинается заново; 100 игроков за 10 минут).
+SELECT (SELECT COUNT(*) FROM app_users WHERE blocked = FALSE AND id <= CAST(s.setting_value AS BIGINT)) AS checked_players,
+       (SELECT COUNT(*) FROM app_users WHERE blocked = FALSE) AS all_players
+FROM app_settings s
+WHERE s.setting_key = 'flyer.scan.cursor';
