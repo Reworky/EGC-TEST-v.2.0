@@ -32936,85 +32936,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return out;
     }
 
-    /** Строка квеста для рассылки: «Малиновка — 300 ₽». */
-    private String qaLine(Quest q) {
-        if (isGameOfferQuest(q)) {
-            String reward = gameOfferRewardLabel(q, null);
-            return escape(q.getGameName()) + (reward == null ? "" : " — " + reward);
-        }
-        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
-        if (pm != null) {
-            long sum = ru.gamebot.platform.service.PartnerMissions.rubReward(pm);
-            boolean skin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm);
-            long total = sum + (skin ? ru.gamebot.platform.service.QuestSkinService.skinRub(pm) : 0);
-            return escape(pm.listLabel()) + (total > 0 ? " — " + fmtExc(total) + " ₽" + (skin ? " или скин" : "") : "");
-        }
-        return escape(trim(q.getTitle(), 60)) + (sponsorBalanceService.applies(q) ? " — " + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(q.getRewardCoins()) + " ₽" : "");
-    }
-
-    /** Что сделать - второе предложение описания до двоеточия («Зарегистрируйся и дойди до 2 уровня»); null - не нашли. */
-    private String qaAction(Quest q) {
-        String d = q.getDescription();
-        if (d == null) return null;
-        int dot = d.indexOf(". ");
-        if (dot < 0) return null;
-        String rest = d.substring(dot + 2).trim();
-        int end = rest.length();
-        for (char c : new char[] {':', '.', '!'}) {
-            int i = rest.indexOf(c);
-            if (i > 0 && i < end) end = i;
-        }
-        String act = rest.substring(0, end).trim();
-        return act.isEmpty() || act.length() > 160 ? null : act;
-    }
-
-    /** Одобренный владельцем текст (07.12.2026) для черновика ровно про эти четыре игры; для любого другого набора квестов текст собирается как обычно. */
-    private static final java.util.Set<String> QA_GAMES_0712 = java.util.Set.of("akmaira", "demonsealandroid", "sigilflame", "darkgenesis2");
-    private static final String QA_GAMES_0712_TEXT = "🎮 <b>Завезли 4 новые игры, и за них платят</b>\n\n"
-            + "Заходишь, пробуешь, забираешь рубли на баланс. Пройдёшь все четыре, и это до 129 ₽.\n\n"
-            + "🌸 Акмайра: 36 ₽, Android, 16+\n"
-            + "😈 Печать демонов: 36 ₽, Android, 16+\n"
-            + "🔥 Сигил пламени: 36 ₽, Android, 18+\n"
-            + "🌑 Тёмный Исток 2: 21 ₽, компьютер, 16+\n\n"
-            + "Мест всего по 100, и только для тех, кто ещё не играл. Рубли начислим после проверки партнёром. Суммы для России, в других странах поменьше.\n\n"
-            + "Забирай: «Спонсорские квесты» → «🎮 Игровые партнёры»";
-
+    /** Универсальный текст владельца (08.12.2026), с 10.12.2026 - для любого набора новых партнёрских квестов: без названий и сумм, меняется только число.
+     *  Уходит по кнопке админа; конкретный черновик по-прежнему можно переписать кнопкой «Изменить текст». */
     private String qaBuildText(List<Quest> quests) {
-        java.util.Set<String> offers = quests.stream().map(Quest::getExternalOfferId).collect(java.util.stream.Collectors.toSet());
-        // 08.12.2026: пока рассылка не отправлена, к одобренному тексту добавляются новые игры. Компьютерный «Сигил пламени» - не отдельная строка и не добавка
-        // к сумме: та же игра, обе версии новому игроку могут не засчитать. Уходит всё равно только по кнопке админа.
-        // Первые четыре уже разосланы (или сняты), а в черновике только две добавленные позже
-        if (offers.equals(java.util.Set.of("demonslayerandroid", "sigilflamepc"))) {
-            return "🔥 <b>Добавили 2 новых игровых квеста</b>\n\n"
-                    + "За них платят рублями. Какие именно, загляни и посмотри.\n\n"
-                    + "Мест немного👇";
-        }
-        boolean sigilPc = offers.remove("sigilflamepc");
-        boolean slayer = offers.remove("demonslayerandroid");
-        if (offers.equals(QA_GAMES_0712)) {
-            String text = QA_GAMES_0712_TEXT;
-            if (sigilPc) text = text.replace("🔥 Сигил пламени: 36 ₽, Android, 18+", "🔥 Сигил пламени: 36 ₽, Android или компьютер, 18+");
-            if (slayer) text = text.replace("Завезли 4 новые игры", "Завезли 5 новых игр")
-                    .replace("все четыре, и это до 129 ₽", "все пять, и это до 165 ₽")
-                    .replace("🌑 Тёмный Исток 2", "⚔️ Охотник на Демонов: 36 ₽, Android, 16+\n🌑 Тёмный Исток 2");
-            return text;
-        }
-        String tail = "Рубли приходят на баланс, их можно вывести без лимитов.";
-        if (quests.size() == 1) {
-            Quest q = quests.get(0);
-            String line = qaLine(q);
-            int sep = line.indexOf(" — ");
-            String name = sep < 0 ? line : line.substring(0, sep);
-            String reward = sep < 0 ? null : line.substring(sep + 3);
-            String act = qaAction(q);
-            return "⚡️ <b>Новый квест: " + name + "</b>\n\n"
-                    + (reward != null ? "Награда — " + reward + ".\n\n" : "")
-                    + (act != null ? escape(act) + ".\n\n" : "")
-                    + tail;
-        }
-        StringBuilder sb = new StringBuilder("⚡️ <b>Новые квесты</b>\n\nВ «Спонсорских квестах» появились новые задания:\n\n");
-        for (Quest q : quests) sb.append("• ").append(qaLine(q)).append("\n");
-        return sb.append("\n").append(tail).toString();
+        int n = quests.size();
+        boolean games = quests.stream().allMatch(this::isGameOfferQuest);
+        boolean one = n % 10 == 1 && n % 100 != 11;                                     // 1, 21, 31 квест
+        boolean few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);      // 2-4, 22-24 квеста
+        String adjectives = one ? (games ? "новый игровой" : "новый партнёрский") : (games ? "новых игровых" : "новых партнёрских");
+        String noun = one ? "квест" : few ? "квеста" : "квестов";
+        String count = n == 1 ? "" : n + " ";
+        return "🔥 <b>Добавили " + count + adjectives + " " + noun + "</b>\n\n"
+                + (n == 1 ? "За него платят рублями. Какой именно, загляни и посмотри." : "За них платят рублями. Какие именно, загляни и посмотри.") + "\n\n"
+                + "Мест немного👇";
     }
 
     /** Кнопка игрока: один квест - его карточка; несколько в одном разделе - раздел; иначе экран спонсорских квестов. */
