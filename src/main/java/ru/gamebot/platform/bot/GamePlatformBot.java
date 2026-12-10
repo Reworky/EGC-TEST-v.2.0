@@ -8506,7 +8506,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!eventLine.isEmpty()) parts.add(eventLine.trim());
             if (!claimable && user.isRegistrationCompleted() && userService.referralGoalOpen(user)
                     && user.getInvitedFriends() == 0 && user.getCompletedQuests() >= 1) {
-                parts.add("🤝 Позови друга: +2 500 EXC");
+                parts.add("🤝 Позови друга: +2 800 EXC");
             }
             StringBuilder sb = new StringBuilder();
             if (claimable) sb.append("\n\n<b>🎁 Забери награду недели!</b>");
@@ -13383,12 +13383,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "\n🔗 " + escape(referralLink) + "\n\n"
                         + (referralGoalBlock(user).isEmpty() ? "" : referralGoalBlock(user) + "\n")
                         + "👥 Друзей: <b>" + user.getInvitedFriends() + "</b>\n"
-                        + "💎 <b>" + earned + " EXC</b>"
+                        + "💎 Заработано с друзей: <b>" + earned + " EXC</b>"
                         + friendBadgeProgress + "\n\n"
                         + "<blockquote expandable><b>Как это работает</b>\n"
                         + "1. Друг вступает в клуб: тебе <b>+300 EXC</b>, ему <b>+500 EXC</b>.\n"
-                        + "2. Друг выполняет 3 квеста, и проходит 3 дня в клубе: тебе <b>+2 500 EXC</b>, ему <b>+3 000 EXC</b>.\n"
-                        + "3. Дальше ты получаешь <b>10% от его EXC</b>, пока он играет (квест хотя бы раз в 14 дней).</blockquote>",
+                        + "2. Он выполняет 3 квеста и проводит в клубе 3 дня: тебе ещё <b>+2 500 EXC</b>, ему <b>+3 000 EXC</b>.\n"
+                        + "3. Потом ты получаешь <b>10% EXC за его квесты</b> (с EGC Pass 12%). Если у него 14 дней нет квестов, начисления встают на паузу.</blockquote>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.url("🔗 Поделиться", userService.buildShareUrl(user))),
                         List.of(keyboardFactory.callback("🏆 Рейтинг недели", "menu:referral-rating")),
@@ -35945,7 +35945,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (user.getInvitedFriends() > 0) {
             return "🎯 Друг в клубе: " + reward + " после 3 квестов и 3 дней\n";
         }
-        return "🎯 Позови друга: " + reward + " тебе, до <b>+3 500 EXC</b> ему\n";
+        return "🎯 Позови друга: <b>+2 800 EXC</b> тебе и <b>+3 500 EXC</b> ему\n";
     }
 
     /** Кнопка-подсказка «позови друга» под сообщением в удачный момент (moment: quest, payout, streak3, streak7) или null: не подходит по правилам
