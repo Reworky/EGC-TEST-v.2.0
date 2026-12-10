@@ -2617,6 +2617,49 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Амазинг Онлайн (landing), reward {} EXC", AMAZING_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Аризона РП (Admitad, CPP, ПК), 10.12.2026 ──
+        // Только Россия, тестовый лимит 100 конверсий; мотивированный трафик согласован владельцем с партнёром (в правилах программы он запрещён).
+        // Игроку 30%, каждая цель оплачивается отдельно (GameStageRewardService.ARIZONA_STAGES): 3,60 + 18 + 9,60 + 36 = 67,20 ₽.
+        gameCatalogService.setDifficultyMode("Аризона РП", "FLAT", ARIZONA_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ARIZONA_CARD_KEY).isEmpty()) {
+            Quest az = questRepository.findFirstByTitleAndGameName(ARIZONA_TITLE, "Аризона РП").orElse(null);
+            if (az == null) {
+                az = new Quest();
+                az.setGameName("Аризона РП");
+                az.setTitle(ARIZONA_TITLE);
+                az.setParticipantLimit(100);
+                az.setActive(false);
+                az.setCreatedAt(LocalDateTime.now());
+            }
+            az.setPlatform("ПК · Россия");
+            az.setDurationDays(0);
+            az.setDurationText("Бессрочно");
+            az.setRewardXp(0);
+            az.setRewardCoins(ARIZONA_REWARD_EXC);
+            az.setDescription("Ролевая онлайн-игра про Россию на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            az.setInstruction("Открой страницу игры на компьютере, установи её и зарегистрируйся:\n"
+                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#arizona\n\n"
+                    + "Дальше проходи шаги: вступление в организацию (3,60 ₽), военный билет (18 ₽), активный игрок (9,60 ₽). "
+                    + "По желанию: пополнение счёта от 100 ₽ своими деньгами (36 ₽).");
+            az.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Вступи в организацию: 3,60 ₽\n"
+                    + "3. Получи военный билет: 18 ₽\n"
+                    + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 9,60 ₽\n"
+                    + "5. По желанию: пополни счёт от 100 ₽ своими деньгами: 36 ₽\n"
+                    + "Без пополнения можно получить 31,20 ₽.\n\n"
+                    + "🔞 16+ · 🌍 Россия\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            az.setExternalAutoApprove(true);
+            az.setExternalOfferId("arizona");
+            az.setExternalNetwork("landing");
+            az.setExternalTargetType("REGISTRATION");
+            az.setExternalMinPaymentRub(null);
+            questRepository.save(az);
+            saveSetting(ARIZONA_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Аризона РП (landing), reward {} EXC", ARIZONA_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Evolve Role Play (Admitad, CPP), 02.12.2026 ──
         // Одна цель «Регистрация»: 116,67 ₽ партнёра, игроку 30% = 35 ₽. Страны: Россия, Беларусь, Украина, Казахстан, Армения.
         gameCatalogService.setDifficultyMode("Evolve Role Play", "FLAT", EVOLVE_REWARD_EXC, 0);
@@ -2986,6 +3029,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
+        enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
@@ -4378,6 +4422,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String EVOLVE_TITLE = "Evolve Role Play: зарегистрируйся";
     private static final long EVOLVE_REWARD_EXC = 3_500L;
     private static final String EVOLVE_CARD_KEY = "evolve.card.v1.done";
+
+    private static final String ARIZONA_TITLE = "Аризона РП: пройди шаги в игре";
+    private static final long ARIZONA_REWARD_EXC = 6_720L;   // сумма всех шагов (GameStageRewardService.ARIZONA_STAGES)
+    private static final String ARIZONA_CARD_KEY = "arizona.card.v1.done";
 
     private static final String AMAZING_TITLE = "Амазинг Онлайн: зарегистрируйся и поиграй";
     private static final long AMAZING_REWARD_EXC = 28_847L;   // сумма всех шагов (GameStageRewardService.AMAZING_STAGES)

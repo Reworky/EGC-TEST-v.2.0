@@ -73,13 +73,22 @@ public class GameStageRewardService {
         AMAZING_STAGES.put("donat", new Stage("первый донат", 4_808L));        // 160,26 ₽ -> 48,08 ₽
     }
 
+    /** «Аризона РП» (10.12.2026): четыре цели партнёра, только Россия, игроку 30% выплаты сети. Пополнение - по желанию игрока. */
+    public static final java.util.Map<String, Stage> ARIZONA_STAGES = new java.util.LinkedHashMap<>();
+    static {
+        ARIZONA_STAGES.put("org", new Stage("вступление в организацию", 360L));   // 12 ₽ -> 3,60 ₽
+        ARIZONA_STAGES.put("ticket", new Stage("военный билет", 1_800L));         // 60 ₽ -> 18 ₽
+        ARIZONA_STAGES.put("active", new Stage("активный игрок", 960L));          // 32 ₽ -> 9,60 ₽
+        ARIZONA_STAGES.put("deposit", new Stage("первое пополнение", 3_600L));    // 120 ₽ -> 36 ₽
+    }
+
     /** Игры с оплатой по шагам: ключ оффера -> шаги. */
     public static java.util.Map<String, Stage> stagesOf(String offer) {
-        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : null;
+        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : null;
     }
 
     private static String gameNameOf(String offer) {
-        return "amazing".equals(offer) ? "Амазинг Онлайн" : "Родина РП";
+        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "Родина РП";
     }
 
     /** Две цели с одинаковой выплатой, которые сеть может не назвать: занимаем свободную из двух. */
@@ -226,7 +235,7 @@ public class GameStageRewardService {
         if (offer.startsWith("sacralium1")) {
             return new Preview(offer.endsWith("_ru") ? SACRALIUM_STAGE1_RU_EXC : SACRALIUM_STAGE1_EXC, "Sacralium");
         }
-        for (String game : new String[] {"rodina", "amazing"}) {
+        for (String game : new String[] {"rodina", "amazing", "arizona"}) {
             if (offer.startsWith(game + "_")) {
                 Stage stage = stagesOf(game).get(offer.substring(game.length() + 1));
                 return stage == null ? null : new Preview(stage.exc(), gameNameOf(game) + ": " + stage.label());

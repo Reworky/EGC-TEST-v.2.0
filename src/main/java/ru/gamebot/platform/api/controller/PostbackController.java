@@ -266,9 +266,9 @@ public class PostbackController {
                 return ResponseEntity.ok("error");
             }
         }
-        if (offer.startsWith("amazing_")) {   // «Амазинг Онлайн»: четыре цели, каждая оплачивается отдельно (amazing_quests, amazing_org, amazing_novice, amazing_donat, amazing_job)
+        if (offer.startsWith("amazing_") || offer.startsWith("arizona_")) {   // «Амазинг Онлайн» и «Аризона РП»: каждая цель оплачивается отдельно (amazing_quests, arizona_org и т.п.)
             try {
-                return ResponseEntity.ok(gameStageRewardService.payStage("amazing", params.get("subid"), offer.substring("amazing_".length()), params.get("id")));
+                return ResponseEntity.ok(gameStageRewardService.payStage(offer.substring(0, offer.indexOf('_')), params.get("subid"), offer.substring(offer.indexOf('_') + 1), params.get("id")));
             } catch (Exception e) {
                 log.error("[LandingOffer] {} failed, subid={}", offer, params.get("subid"), e);
                 return ResponseEntity.ok("error");
