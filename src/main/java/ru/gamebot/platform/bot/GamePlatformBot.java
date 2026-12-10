@@ -11394,12 +11394,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String[] info = bankCardInfo(quest, pm);
         if (info == null) return null;
         String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
-        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n💰 ");
+        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n\n💰 <b>Награда: ");
         if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
-        sb.append(escape(clubShort)).append(" от клуба\n\n");
-        sb.append(placesLeftLine(quest));
-        // 06.12.2026 (владелец): «Что сделать» и «Кому подходит» - в сворачиваемых цитатах
-        sb.append("<blockquote expandable><b>Что сделать</b>\n");
+        sb.append(escape(clubShort)).append(" от клуба</b>\n\n");
+        String places = placesLeftLine(quest);
+        if (!places.isEmpty()) sb.append(places).append("\n");
+        // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
+        sb.append("<b>Что сделать</b>\n<blockquote expandable>");
         sb.append("1. ").append(escape(info[0])).append(" по ссылке после «Взять». Без VPN, иначе банк может не засчитать.\n");
         sb.append("2. ").append(escape(info[1])).append("\n");
         sb.append("3. ");
@@ -11411,8 +11412,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Когда банк подтвердит, выбери награду клуба: ");
         }
         sb.append(escape(pm.bonusItem())).append(".</blockquote>\n");
-        if (!info[2].isEmpty()) sb.append("<blockquote expandable><b>Кому подходит</b>\n").append(escape(info[2])).append("</blockquote>\n");
-        sb.append("\n🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.");
+        sb.append("\n<b>Кому подходит</b>\n<blockquote expandable>");
+        if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
+        sb.append("🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
     }
 
