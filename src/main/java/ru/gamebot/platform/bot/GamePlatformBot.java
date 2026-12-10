@@ -5708,7 +5708,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "При HR &lt; 100% курс EXC к рублю снижается пропорционально.\n"
                 + "Текущий HR всегда виден в боте перед выводом.\n\n"
                 + "<b>5. Реферальная программа</b>\n"
-                + "• Тебе: +300 EXC сразу, +2 500 EXC когда друг выполнит 3 квеста и пройдёт 3 дня в клубе, +10% от EXC друга пока он активен (квест хотя бы раз в 14 дней)\n"
+                + "• Тебе: +300 EXC сразу, +2 500 EXC когда друг выполнит 3 квеста и пройдёт 3 дня в клубе, 10% EXC за квесты друга (с EGC Pass 12%), пока он активен (квест хотя бы раз в 14 дней)\n"
                 + "• Другу: +500 EXC сразу, +3 000 EXC после 3 квестов и 3 дней в клубе\n"
                 + "Самореферал и технические аккаунты не засчитываются.\n\n"
                 + "<b>6. Блокировка аккаунтов</b>\n"
@@ -35954,18 +35954,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("quest".equals(moment) && user.getCompletedQuests() != 1) return null;
         if ("payout".equals(moment) && rewardService.countPaidWithdrawalsByUser(user) > 1) return null;
         if (!userService.tryConsumeReferralNudge(user)) return null;
-        String label = "🤝 Позови друга — +2 500 EXC";
+        String label = "🤝 Позови друга — +2 800 EXC";
         return keyboardFactory.callback(label, "refnudge:" + moment);
     }
 
     private void sendReferralNudge(AppUser user, String moment) {
-        String passPart = "";
         String text = switch (moment) {
-            case "quest" -> "🎉 <b>Первый квест выполнен!</b>\n\nХочешь, чтобы друг заработал так же? Позови его: ему до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + ".";
-            case "payout" -> "🤝 <b>Позови друга</b>\n\nПокажи ему, что в клубе правда платят.\n\nЗа каждого друга ты получишь <b>+2 500 EXC</b>.\n\n"
-                    + "Бонус придёт, когда друг подпишется на канал и выполнит 3 квеста, но не раньше чем через 3 дня после его регистрации.";
-            case "streak3", "streak7" -> "🔥 <b>Серия " + ("streak3".equals(moment) ? "3" : "7") + " дней!</b>\n\nС другом веселее: позови его — ему до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + " за первого.";
-            default -> "🤝 <b>Позови друга</b>\n\nЕму до <b>+3 500 EXC</b>, тебе <b>+2 500 EXC</b>" + passPart + " за первого, кто выполнит 3 квеста.";
+            case "quest" -> "🎉 <b>Первый квест выполнен!</b>\n\nХочешь, чтобы друг заработал так же? Позови его: ему до <b>+3 500 EXC</b>, тебе <b>+2 800 EXC</b>.";
+            case "payout" -> "🤝 <b>Позови друга</b>\n\nПокажи ему, что в клубе правда платят.\n\nЗа каждого друга ты получишь <b>+2 800 EXC</b>.\n\n"
+                    + "300 придут, когда друг подпишется на канал. Ещё 2 500, когда он выполнит 3 квеста, но не раньше чем через 3 дня после его регистрации.";
+            case "streak3", "streak7" -> "🔥 <b>Серия " + ("streak3".equals(moment) ? "3" : "7") + " дней!</b>\n\nС другом веселее: позови его — ему до <b>+3 500 EXC</b>, тебе <b>+2 800 EXC</b>.";
+            default -> "🤝 <b>Позови друга</b>\n\nЕму до <b>+3 500 EXC</b>, тебе <b>+2 800 EXC</b>, когда он выполнит 3 квеста.";
         };
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.url("📣 Позвать друга", userService.buildShareUrl(user))),
