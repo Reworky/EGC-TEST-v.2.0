@@ -11,31 +11,31 @@ public final class PartnerMissions {
     private PartnerMissions() {}
 
     /** Ссылка на онлайн-заявку на карту ОТП (владелец, 15.11.2026): игрок получает её сразу после «Взять», без ожидания менеджера. Только у квеста ОТП. */
-    public static final String OTP_APPLY_LINK = "https://karty-bonus.pages.dev/#otp";
+    public static final String OTP_APPLY_LINK = "https://cards.bonus-vitrina.online/#otp";
     /** Ссылка на заявку Киберкарты ВТБ (витрина cards-landing, карточка vtb; оффер LeadGid 7040). */
-    public static final String VTB_APPLY_LINK = "https://karty-bonus.pages.dev/#vtb";
+    public static final String VTB_APPLY_LINK = "https://cards.bonus-vitrina.online/#vtb";
     /** Ссылка на заявку Апельсиновой карты Альфа-Банка (витрина cards-landing, карточка alfa; оффер LeadGid 7049). */
-    public static final String ALFA_APPLY_LINK = "https://karty-bonus.pages.dev/#alfa";
+    public static final String ALFA_APPLY_LINK = "https://cards.bonus-vitrina.online/#alfa";
     /** Ссылка на заявку карты «Все включено» Фора-Банка (витрина cards-landing, карточка fora; оффер LeadGid 6236). */
-    public static final String FORA_APPLY_LINK = "https://karty-bonus.pages.dev/#fora";
+    public static final String FORA_APPLY_LINK = "https://cards.bonus-vitrina.online/#fora";
     /** Ссылка на заявку карты «Твой кэшбэк» ПСБ (витрина cards-landing, карточка psb; оффер LeadGid 7249). */
-    public static final String PSB_APPLY_LINK = "https://karty-bonus.pages.dev/#psb";
+    public static final String PSB_APPLY_LINK = "https://cards.bonus-vitrina.online/#psb";
     /** Ссылка на заявку карты «Моя Жизнь» УБРиР (витрина cards-landing, карточка ubrir; оффер LeadGid 5393). */
-    public static final String UBRR_APPLY_LINK = "https://karty-bonus.pages.dev/#ubrir";
+    public static final String UBRR_APPLY_LINK = "https://cards.bonus-vitrina.online/#ubrir";
     /** Ссылка на заявку кредитной карты «180 дней без %» Совкомбанка (витрина cards-landing, карточка sovcom, раздел «Кредитные карты»; оффер LeadGid 7487). */
-    public static final String SOVCOM_APPLY_LINK = "https://karty-bonus.pages.dev/#sovcom";
+    public static final String SOVCOM_APPLY_LINK = "https://cards.bonus-vitrina.online/#sovcom";
     /** Ссылка на заявку кредитной карты ОТП Банка «120 дней без %» (витрина cards-landing, карточка otpcredit, раздел «Кредитные карты»; оффер LeadGid 7375). */
-    public static final String OTPCREDIT_APPLY_LINK = "https://karty-bonus.pages.dev/#otpcredit";
+    public static final String OTPCREDIT_APPLY_LINK = "https://cards.bonus-vitrina.online/#otpcredit";
     /** Ссылка на заявку кредитной карты Т-Банка (витрина cards-landing, карточка tbankcredit, раздел «Кредитные карты»; оффер LeadGid 5642). */
-    public static final String TBANKCREDIT_APPLY_LINK = "https://karty-bonus.pages.dev/#tbankcredit";
+    public static final String TBANKCREDIT_APPLY_LINK = "https://cards.bonus-vitrina.online/#tbankcredit";
     /** Ссылка на заявку дебетовой карты Т-Банка Black (витрина cards-landing, карточка tbank, раздел «Дебетовые карты»). */
     /** Ссылка на заявку кредитной карты ВТБ (витрина cards-landing, карточка vtbcredit, раздел «Кредитные карты»). */
-    public static final String VTBCREDIT_APPLY_LINK = "https://karty-bonus.pages.dev/#vtbcredit";
+    public static final String VTBCREDIT_APPLY_LINK = "https://cards.bonus-vitrina.online/#vtbcredit";
     /** Ссылка на заявку дебетовой карты Ренессанс Банка (витрина cards-landing, карточка rencredit). */
-    public static final String RENESSANS_APPLY_LINK = "https://karty-bonus.pages.dev/#rencredit";
+    public static final String RENESSANS_APPLY_LINK = "https://cards.bonus-vitrina.online/#rencredit";
     /** Ссылка на заявку дебетовой карты МТС Деньги (витрина cards-landing, карточка mtsmoney). */
-    public static final String MTSMONEY_APPLY_LINK = "https://karty-bonus.pages.dev/#mtsmoney";
-    public static final String TBANKBLACK_APPLY_LINK = "https://karty-bonus.pages.dev/#tbank";
+    public static final String MTSMONEY_APPLY_LINK = "https://cards.bonus-vitrina.online/#mtsmoney";
+    public static final String TBANKBLACK_APPLY_LINK = "https://cards.bonus-vitrina.online/#tbank";
 
     private static final String[] COMMON_STAGE_NAMES = {"Закажи карту", "Первый платёж", "Докажи", "Банк платит"};
     private static final String COMMON_STAGE3 = "Покупка может висеть «В обработке» 1–3 дня. Когда статус изменится, пришли отчёт.";
