@@ -8368,13 +8368,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!userService.dailyTasksEnabled()) {
             balanceRows.add(List.of(keyboardFactory.callback(dailyBonusWalletLabel(user), "menu:daily")));
         }
-        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "wallet:section:ads"), keyboardFactory.callback("🔑 Код дня", "club:code")));
+        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "wallet:section:ads")));
         if (!partnerCompareLines(user, user.getCoins()).isEmpty()) addPartnerRow(balanceRows, user, "bl");
-        String vpnBotLink = vpnBotLinkFor(user);
-        if (vpnBotLink != null) {
-            balanceRows.add(List.of(keyboardFactory.url(user.getCoins() >= ru.gamebot.platform.service.Vpn2Service.EXC_DISCOUNT
-                    ? "🔐 Получить VPN за EXC: хватает!" : "🔐 Получить VPN, потратив EXC", vpnBotLink)));
-        }
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
