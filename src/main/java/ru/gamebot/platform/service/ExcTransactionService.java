@@ -155,6 +155,11 @@ public class ExcTransactionService {
         return repo.findByUserAndSponsorTrueOrderByCreatedAtDesc(user, PageRequest.of(page, pageSize));
     }
 
+    /** Заработано рублями за всё время (единицы 100 = 1 ₽): без возвратов, переводов и переноса админом из EXC. */
+    public long sumSponsorEarnedTotal(AppUser user) {
+        return repo.sumSponsorEarnedByUserSince(user, java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+    }
+
     public long countSponsor(AppUser user) {
         return repo.countByUserAndSponsorTrue(user);
     }
