@@ -8348,10 +8348,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             double ownRatio = tiers ? withdrawalRatioFor(user, user.getCoins(), false) : ratio;
             long ownRub = Math.round(user.getCoins() * ownRatio / 100.0);
             long partnerRub = Math.round(user.getCoins() / 100.0);
-            equivalent = "<blockquote>Сейчас ≈ " + fmtExc(ownRub) + " ₽"
-                    + (tiers && ownRatio < 1.0 && partnerCompareApplies(user) && partnerRub - ownRub >= 1
-                            ? "\nС партнёрским курсом ≈ " + fmtExc(partnerRub) + " ₽" : "")
-                    + "</blockquote>";
+            // 10.12.2026 (владелец): без цитаты, коротко - «≈ 1 108 ₽ по твоему курсу» и «≈ 3 182 ₽ с партнёрским»
+            boolean showPartner = tiers && ownRatio < 1.0 && partnerCompareApplies(user) && partnerRub - ownRub >= 1;
+            equivalent = "≈ <b>" + fmtExc(ownRub) + " ₽</b>" + (showPartner ? " по твоему курсу" : "") + "\n"
+                    + (showPartner ? "≈ <b>" + fmtExc(partnerRub) + " ₽</b> с партнёрским\n" : "");
         }
         // Ежедневный бонус забирается в «Заданиях дня»; на балансе он появляется лишь пока задания выключены (app_settings).
         List<List<InlineKeyboardButton>> balanceRows = new ArrayList<>();
@@ -8378,7 +8378,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>\n"
                         + equivalent
                         + (sponsorBalanceService.enabled() ? "\n\n" + sponsorBalanceBlock(user) : "")
-                        + "\n<blockquote expandable><b>Курс и фонд</b>\n"
+                        + "\n<b>Курс и фонд</b>\n<blockquote expandable>"
                         + balanceRatesLines(ratioPercent, effectiveQuestReward) + "\n"
                         + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
                         + "<blockquote expandable>" + balanceStatusPrefix(user)
