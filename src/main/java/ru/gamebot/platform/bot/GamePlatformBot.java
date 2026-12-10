@@ -22157,7 +22157,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final String CARDS_BC_LAST_KEY = "cardsbc.last";
     private static final String CARDS_BC_TEXT = "💳 <b>Теперь можно оформить карту</b>\n\n"
-            + "Если ты пытался выполнить квест по карте, но не получилось, теперь можно.\n\n"
+            + "Если ты пытался выполнить квест по карте, но не открывался сайт, теперь можно, починили.\n\n"
             + "Открой квест и нажми «💳 Оформить карту».";
 
     private InlineKeyboardMarkup cardsBroadcastKeyboard() {
@@ -22174,7 +22174,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 })
                 .map(Quest::getId)
                 .toList();
-        java.util.Set<Long> interested = partnerQuestFunnelService.interestedInBankCards(questIds);
+        java.util.Set<Long> interested = partnerQuestFunnelService.tookBankCardUnfinished(questIds);
         return userService.allRegisteredUsers().stream().filter(u -> interested.contains(u.getTelegramId())).toList();
     }
 
@@ -22217,7 +22217,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!sent) rows.add(List.of(keyboardFactory.callback("📤 Разослать", "admin:cardsbc:ask")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")));
         sendText(adminChat, "👆 Так это увидит игрок.\n📊 Получателей: <b>" + audience.size() + "</b>\n"
-                        + "<i>Открывали или брали банковский квест и ещё не отправили его на проверку.</i>"
+                        + "<i>Брали банковский квест и ещё не отправили его на проверку.</i>"
                         + (sent ? "\n\n✅ Рассылка уже отправлена." : ""),
                 keyboardFactory.rowsLayout(rows));
     }
