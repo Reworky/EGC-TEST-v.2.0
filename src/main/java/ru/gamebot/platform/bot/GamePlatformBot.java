@@ -3445,7 +3445,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "gemdonate" -> sendGemPackageList(user, "brawl_stars"); // обратная совместимость со старыми сообщениями (см. "shop:donate:" — актуальный путь)
             case "cat:club" -> sendClubCategory(user);
             case "cat:help" -> sendHelpCategory(user);
-            case "cat:more" -> sendMoreCategory(user);
+            case "cat:more" -> sendProfile(user); // «Ещё» растворено в профиле (10.12.2026): старые кнопки «Назад» ведут в профиль
             case "cat:fortune" -> sendFortuneCategory(user);
             case "squads" -> sendSquadMenu(user);
             default -> sendMainMenu(user, mainMenuText(user));
@@ -7301,9 +7301,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             profileRows.add(List.of(keyboardFactory.callback("🎁 Расскажи о себе (+" + ABOUT_REWARD_EXC + " EXC)", "about:start")));
         }
         addPartnerRow(profileRows, user, "pf");
-        profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks")));
-        profileRows.add(List.of(keyboardFactory.callback(avatarBtn, "profile:avatar")));
-        profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать профиль", "profile:edit")));
+        // 10.12.2026 (владелец): профиль стал центром - сюда переехали «Друзья», «Отряд» и всё из бывшего «Ещё» (код дня ушёл в кошелёк)
+        String tournamentLabel = tournamentService.findCurrentForUser().isPresent() ? "⚔️ Турнир 🔥" : "⚔️ Турнир";
+        String fortuneLabel = user.getTickets() > 0 ? "🍀 Фортуна 🎟 " + user.getTickets()
+                : userService.isChestAvailable(user) ? "🍀 Фортуна 🔔" : "🍀 Фортуна";
+        long activePolls = pollService.findActive().size();
+        String clubLabel = activePolls > 0 ? "👥 Клуб (" + activePolls + ")" : "👥 Клуб";
+        profileRows.add(List.of(keyboardFactory.callback("🤝 Друзья", "menu:referrals"), keyboardFactory.callback("⚔️ Отряд", "menu:squads")));
+        profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating"), keyboardFactory.callback(tournamentLabel, "menu:tournament")));
+        profileRows.add(List.of(keyboardFactory.callback(fortuneLabel, "menu:cat:fortune"), keyboardFactory.callback(clubLabel, "menu:cat:club")));
+        profileRows.add(socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()
+                ? List.of(keyboardFactory.callback("🎯 Цель клуба", "club:goal"), keyboardFactory.callback("🌐 Соцсети", "quests:section:social"))
+                : List.of(keyboardFactory.callback("🎯 Цель клуба", "club:goal")));
+        profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks"), keyboardFactory.callback(avatarBtn, "profile:avatar")));
+        profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать", "profile:edit"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help")));
+        profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
         profileRows.add(backRow("menu:main"));
         InlineKeyboardMarkup profileKeyboard = keyboardFactory.rowsLayout(profileRows);
 
@@ -8356,7 +8368,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!userService.dailyTasksEnabled()) {
             balanceRows.add(List.of(keyboardFactory.callback(dailyBonusWalletLabel(user), "menu:daily")));
         }
-        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "wallet:section:ads")));
+        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "wallet:section:ads"), keyboardFactory.callback("🔑 Код дня", "club:code")));
         if (!partnerCompareLines(user, user.getCoins()).isEmpty()) addPartnerRow(balanceRows, user, "bl");
         String vpnBotLink = vpnBotLinkFor(user);
         if (vpnBotLink != null) {
@@ -13350,7 +13362,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         List.of(keyboardFactory.url("🔗 Поделиться", userService.buildShareUrl(user))),
                         List.of(keyboardFactory.callback("🏆 Рейтинг недели", "menu:referral-rating")),
                         List.of(keyboardFactory.callback("👥 Мои друзья", "menu:referral-friends")),
-                        backRow("menu:main")
+                        backRow("menu:profile")
                 )));
     }
 
@@ -17684,7 +17696,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             keyboardFactory.callback("➕ Создать отряд", "squad:create"),
                             keyboardFactory.callback("🔗 Вступить по коду", "squad:join_prompt"),
                             keyboardFactory.callback("🏆 Рейтинг отрядов", "squad:leaderboard"),
-                            keyboardFactory.callback("⬅️ Назад", "menu:main")
+                            keyboardFactory.callback("⬅️ Назад", "menu:profile")
                     )));
         } else {
             sendSquadCard(user, squad);
@@ -17753,7 +17765,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("🏆 Рейтинг отрядов", "squad:leaderboard")));
         rows.add(List.of(keyboardFactory.callback("🔎 Каталог отрядов", "squad:catalog:0"),
                 keyboardFactory.callback("🔍 Поиск", "squad:search_prompt")));
-        rows.add(backRow("menu:main"));
+        rows.add(backRow("menu:profile"));
 
         sendCardWithPhoto(user.getTelegramId(), squad.getFlagFileId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -36080,10 +36092,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.callback(walletLabel, "menu:balance"),
                 keyboardFactory.callback("🛍️ Магазин", "menu:cat:shop")
         ));
-        rows.add(List.of(
-                keyboardFactory.callback("🤝 Друзья", "menu:referrals"),
-                keyboardFactory.callback("⚔️ Отряд", "menu:squads")
-        ));
         // Стрим-пакет (03.12.2026): кнопка только у действующих стримеров-партнёров
         try {
             if (streamerPartnerService.isActivePartner(user.getTelegramId())) {
@@ -36095,10 +36103,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean moreBadge = tournamentService.findCurrentForUser().isPresent()
                 || user.getTickets() > 0 || userService.isChestAvailable(user)
                 || !pollService.findActive().isEmpty();
-        rows.add(List.of(
-                keyboardFactory.callback("👤 Профиль", "menu:profile"),
-                keyboardFactory.callback(moreBadge ? "⋯ Ещё 🔔" : "⋯ Ещё", "menu:cat:more")
-        ));
+        // 10.12.2026 (владелец): «Друзья», «Отряд» и «Ещё» переехали внутрь профиля; 🔔 «Ещё» теперь на кнопке профиля
+        rows.add(List.of(keyboardFactory.callback(moreBadge ? "👤 Профиль 🔔" : "👤 Профиль", "menu:profile")));
         // Живая «витрина доверия»: последняя выплата прямо на кнопке внизу меню, нажатие открывает ленту выплат
         rows.add(List.of(keyboardFactory.callback(payoutMenuLabel(), "menu:payouts")));
         return keyboardFactory.rowsLayout(rows);
