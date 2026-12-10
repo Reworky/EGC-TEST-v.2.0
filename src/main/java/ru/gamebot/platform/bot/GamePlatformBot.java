@@ -22156,13 +22156,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     // ─── Рассылка «карту можно оформить» (10.12.2026): витрина переехала на свой домен и открывается из России. Разовая. ───
 
     private static final String CARDS_BC_LAST_KEY = "cardsbc.last";
-    private static final String CARDS_BC_TEXT = "💳 <b>Карту можно оформить</b>\n\n"
-            + "Если хотел заказать карту по банковскому квесту, сейчас это можно сделать.\n\n"
+    private static final String CARDS_BC_TEXT = "💳 <b>Теперь можно оформить карту</b>\n\n"
+            + "Если ты пытался выполнить квест по карте, но не получилось, теперь можно.\n\n"
             + "Открой квест и нажми «💳 Оформить карту».";
 
     private InlineKeyboardMarkup cardsBroadcastKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("💳 К банковским квестам", "quests:section:sponsored")),
+                List.of(keyboardFactory.callback("💼 Спонсорские квесты", "quests:section:sponsored")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
     }
 
