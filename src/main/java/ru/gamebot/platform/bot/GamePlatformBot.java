@@ -10388,7 +10388,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
         // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
         String prize = sum > 0
-                ? "🎁 В этом разделе ты можешь забрать награды на сумму до <b>" + fmtExc(sum) + " ₽</b>\n\n"
+                ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(sum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" // неразрывные пробелы: сумма не рвётся на две строки
                 : "";
         // 15.11.2026: баннер раздела (золотой билет с алмазом, пушистый Экси, вариант 1, одобрен владельцем)
         sendResourceBanner(user.getTelegramId(), "sponsored_quests_banner.jpg",
