@@ -21210,6 +21210,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 } else if (action.equals("flyerbc") || action.startsWith("flyerbc:")) {
                     handleFlyerBroadcast(callbackQuery, user, action);
                     return;
+                } else if (action.equals("cardsbc") || action.startsWith("cardsbc:")) {
+                    handleCardsBroadcast(callbackQuery, user, action);
+                    return;
                 } else if (action.equals("readybc") || action.startsWith("readybc:")) {
                     handleReadyBroadcastAction(callbackQuery, user, action);
                     return;
@@ -22150,12 +22153,82 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         : List.of(List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")))));
     }
 
+    // ─── Рассылка «карту можно оформить» (10.12.2026): витрина переехала на свой домен и открывается из России. Разовая. ───
+
+    private static final String CARDS_BC_LAST_KEY = "cardsbc.last";
+    private static final String CARDS_BC_TEXT = "💳 <b>Карту можно оформить</b>\n\n"
+            + "Если хотел заказать карту по банковскому квесту, сейчас это можно сделать.\n\n"
+            + "Открой квест и нажми «💳 Оформить карту».";
+
+    private InlineKeyboardMarkup cardsBroadcastKeyboard() {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("💳 К банковским квестам", "quests:section:sponsored")),
+                List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
+    }
+
+    private List<AppUser> cardsBroadcastAudience() {
+        List<Long> questIds = questRepository.findAll().stream()
+                .filter(q -> {
+                    var mission = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+                    return mission != null && mission.applyLink() != null && mission.applyLink().contains("bonus-vitrina");
+                })
+                .map(Quest::getId)
+                .toList();
+        java.util.Set<Long> interested = partnerQuestFunnelService.interestedInBankCards(questIds);
+        return userService.allRegisteredUsers().stream().filter(u -> interested.contains(u.getTelegramId())).toList();
+    }
+
+    private void handleCardsBroadcast(CallbackQuery callbackQuery, AppUser admin, String action) {
+        answerSilently(callbackQuery.getId());
+        Long adminChat = admin.getTelegramId();
+        boolean sent = appSettingRepository.findById(CARDS_BC_LAST_KEY).isPresent();
+        List<AppUser> audience = cardsBroadcastAudience();
+        if (!sent && action.equals("cardsbc:ask")) {
+            sendText(adminChat, "⚠️ <b>Подтвердите рассылку</b>\n\nУйдёт <b>" + audience.size() + "</b> игрокам. Отправить можно только один раз, остановить после запуска нельзя.",
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("✅ Да, разослать", "admin:cardsbc:go")),
+                            List.of(keyboardFactory.callback("❌ Отмена", "admin:cardsbc")))));
+            return;
+        }
+        if (!sent && action.equals("cardsbc:go")) {
+            // метка ставится до отправки: повторное нажатие не разошлёт второй раз
+            AppSetting mark = new AppSetting();
+            mark.setKey(CARDS_BC_LAST_KEY);
+            mark.setValue(java.time.LocalDateTime.now().toString());
+            appSettingRepository.save(mark);
+            boolean queued = runBroadcastInBackground("cards-open", () -> {
+                int delivered = 0;
+                for (AppUser player : audience) {
+                    try {
+                        sendText(player.getTelegramId(), CARDS_BC_TEXT, cardsBroadcastKeyboard());
+                        delivered++;
+                    } catch (Exception e) {
+                        log.debug("[CardsBroadcast] not delivered to {}", player.getTelegramId(), e);
+                    }
+                }
+                return delivered;
+            }, delivered -> sendText(adminChat, "✅ Рассылка про карты завершена. Получателей: <b>" + delivered + "</b>.", null));
+            sendText(adminChat, (queued ? "⏳ Рассылка встала в очередь." : "🚀 Рассылка запущена.") + "\n\nОтчёт придёт, когда она закончится.",
+                    backMenuKeyboard("admin:readybc"));
+            return;
+        }
+        sendText(adminChat, CARDS_BC_TEXT, cardsBroadcastKeyboard());
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (!sent) rows.add(List.of(keyboardFactory.callback("📤 Разослать", "admin:cardsbc:ask")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")));
+        sendText(adminChat, "👆 Так это увидит игрок.\n📊 Получателей: <b>" + audience.size() + "</b>\n"
+                        + "<i>Открывали или брали банковский квест и ещё не отправили его на проверку.</i>"
+                        + (sent ? "\n\n✅ Рассылка уже отправлена." : ""),
+                keyboardFactory.rowsLayout(rows));
+    }
+
     private void sendReadyBroadcastList(AppUser user) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback(READY_BC_W1_TITLE, "admin:readybc:" + READY_BC_W1)));
         rows.add(List.of(keyboardFactory.callback(READY_BC_W2_TITLE, "admin:readybc:" + READY_BC_W2)));
         rows.add(List.of(keyboardFactory.callback("⏰ Авто-запуск", "admin:readybc:auto")));
         rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "admin:flyerbc")));
+        rows.add(List.of(keyboardFactory.callback("💳 Карты: можно оформить", "admin:cardsbc")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm")));
         StringBuilder sb = new StringBuilder("📦 <b>Готовые рассылки</b>\n\nЗаготовленные посты с картинкой: откройте, посмотрите, как увидит игрок, подтвердите и разошлите. "
                 + "Тем, кому рассылка про VPN уже дошла, повторно она не уйдёт.\n");

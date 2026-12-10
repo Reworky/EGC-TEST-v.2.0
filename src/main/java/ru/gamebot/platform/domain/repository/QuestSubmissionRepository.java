@@ -14,6 +14,10 @@ import ru.gamebot.platform.domain.model.QuestSubmission;
 
 public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission, Long> {
 
+    /** Заявки на банковские квесты: [telegramId игрока, статус]. */
+    @Query("SELECT s.user.telegramId, s.status FROM QuestSubmission s WHERE s.quest.id IN :questIds")
+    List<Object[]> findUserStatusesByQuestIds(@Param("questIds") java.util.Collection<Long> questIds);
+
     /** Взятые за окно и ещё не закрытые заявки (напоминания о спонсорских квестах). */
     @EntityGraph(attributePaths = {"user", "quest"})
     List<QuestSubmission> findAllByStatusAndCreatedAtBetween(SubmissionStatus status, LocalDateTime from, LocalDateTime to);

@@ -17,6 +17,22 @@ public class PartnerQuestFunnelService {
 
     private final PartnerQuestEventRepository eventRepository;
     private final jakarta.persistence.EntityManager entityManager;
+    private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository submissionRepository;
+
+    /** Кто открывал или брал банковский квест, но ещё не отправил его на проверку и не выполнил (рассылка «карту можно оформить», 10.12.2026). */
+    public java.util.Set<Long> interestedInBankCards(java.util.Collection<Long> questIds) {
+        if (questIds.isEmpty()) return java.util.Set.of();
+        java.util.Set<Long> out = new java.util.HashSet<>(eventRepository.findBankViewers(questIds));
+        java.util.Set<Long> finished = new java.util.HashSet<>();
+        for (Object[] row : submissionRepository.findUserStatusesByQuestIds(questIds)) {
+            Long telegramId = (Long) row[0];
+            out.add(telegramId);
+            String status = String.valueOf(row[1]);
+            if ("APPROVED".equals(status) || "PENDING".equals(status)) finished.add(telegramId);
+        }
+        out.removeAll(finished);
+        return out;
+    }
 
     public void record(Long telegramId, String type) {
         try {
