@@ -103,9 +103,9 @@ public class ChannelContentService {
     // 07.12.2026 (владелец): «Популярное в магазине» (SHOP_POPULAR) тоже убрано из плана (в ALL_TYPES нет, код оставлен).
     // 07.12.2026 (владелец): «Перк EGC Pass» (EGCPASS_PERK) из автопостинга убран, в ALL_TYPES его нет - расписания и кнопки «Сформировать» у него больше нет (код оставлен ради старых черновиков)
     public static final List<String> ALL_TYPES = List.of(NEW_QUESTS, TOP_QUESTS_WEEK, SQUAD_MIDWEEK, SQUAD_RESULTS, SQUAD_STATS,
-            TOURNEY_REG_CLOSING, TOURNEY_ACTIVE, TOURNEY_CANCELLED, WITHDRAW_SUMMARY, WITHDRAW_MILESTONE, WITHDRAW_HOWTO, WITHDRAW_PROOF,
-            HALL_OF_FAME, SHOP_NEW, SHOP_ITEMS,
-            REFERRAL_HOWTO, REFERRAL_STATS);
+            TOURNEY_REG_CLOSING, TOURNEY_ACTIVE, TOURNEY_CANCELLED, WITHDRAW_SUMMARY, WITHDRAW_MILESTONE, WITHDRAW_PROOF,
+            HALL_OF_FAME, SHOP_NEW, REFERRAL_STATS);
+    // 11.12.2026 (владелец): посты раз в 4 недели («Как вывести», «Предметы клуба», «Как пригласить друга») убраны из плана, код оставлен ради старых черновиков.
     // 26.10.2026: сетка объединена. «Итоги недели: игроки» = HALL_OF_FAME + блок лиг (бывший LEAGUES_WEEK); «Гонка недели» = SQUAD_MIDWEEK + топ игроков
     // (бывший WEEKLY_RACE); «Топы недели» = TOP_QUESTS_WEEK + блок рефереров (бывший REFERRAL_TOP). Константы WEEKLY_RACE, LEAGUES_WEEK, REFERRAL_TOP
     // оставлены ради старых черновиков и подписей в админке, но в расписание больше не входят.
@@ -230,6 +230,20 @@ public class ChannelContentService {
     /** Разовая миграция настроек (17.10.2026): раз и навсегда выключает автопосты, убранные владельцем, даже если раньше они были включены явно.
      *  Маркер cc.migr.20261017 - чтобы после этого владелец мог включить любой из них обратно и перезапуск бота не выключал его снова. */
     private void applyChannelPlanMigration() {
+        if (get("cc.migr.20261211") == null) {
+            // 11.12.2026 (решение владельца): все разовые и повторяющиеся посты плана и посты раз в 4 недели сняты. Удаляем только
+            // неопубликованные черновики (опубликованные и отклонённые остаются как история); маркер - чтобы новая пачка плана не удалялась.
+            int removed = 0;
+            for (String type : List.of(MANUAL_POST, WITHDRAW_HOWTO, SHOP_ITEMS, REFERRAL_HOWTO)) {
+                for (ChannelPostDraft d : draftRepository.findAllByType(type)) {
+                    if (!ChannelPostDraft.PENDING.equals(d.getStatus())) continue;
+                    draftRepository.delete(d);
+                    removed++;
+                }
+            }
+            put("cc.migr.20261211", "1");
+            log.info("[ChannelContent] 11.12.2026 plan applied: {} pending draft(s) removed", removed);
+        }
         if (get("cc.migr.20261027") == null) {
             // 27.10.2026 (решение владельца): итоги отрядов - понедельник 19 UTC (зазор 4 ч от смены пачки в 15 UTC); код дня выходит раз в неделю,
             // вторник 09 UTC (во вторник это окно свободно на все недели плана; K-напоминания идут по средам).
