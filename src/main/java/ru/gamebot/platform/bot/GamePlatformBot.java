@@ -9739,7 +9739,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
             new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
-            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ|arizona_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
+            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ|arizona_ШАГ|throne_ШАГ]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("sovcombonus", "ID [скин|вручную|повтор|отказ]", "Квест «Совкомбанк, кредитная карта» (1 500 ₽ или скин USP-S | Monster Mashup): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -12196,7 +12196,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     private boolean isGameOfferQuest(Quest quest) {
@@ -12392,6 +12392,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         : "⚠️ Не начислено: " + escape(result), null);
                 return;
             }
+            if (offerKey.equals("throne") || offerKey.startsWith("throne_")) {
+                String stage = offerKey.startsWith("throne_") ? offerKey.substring("throne_".length()) : "";
+                if (!ru.gamebot.platform.service.GameStageRewardService.THRONE_STAGES.containsKey(stage)) {
+                    sendText(admin.getTelegramId(), "⚠️ «Throne and Liberty» оплачивается по шагам: <code>/wowpay ID throne_login</code> (первый вход, 24 ₽), "
+                            + "<code>throne_active</code> (активный игрок, 54 ₽).", null);
+                    return;
+                }
+                String throneResult = gameStageRewardService.payStage("throne", String.valueOf(targetId), stage, null);
+                sendText(admin.getTelegramId(), "ok".equals(throneResult)
+                        ? "✅ Throne and Liberty, шаг начислен игроку " + targetId + " (или был начислен раньше)."
+                        : "⚠️ Не начислено: " + escape(throneResult), null);
+                return;
+            }
             if (offerKey.equals("arizona") || offerKey.startsWith("arizona_")) {
                 String stage = offerKey.startsWith("arizona_") ? offerKey.substring("arizona_".length()) : "";
                 if (!ru.gamebot.platform.service.GameStageRewardService.ARIZONA_STAGES.containsKey(stage)) {
@@ -12478,6 +12491,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "malinovka".equals(quest.getExternalOfferId()) && getClass().getResource("/malinovka_quest_banner.jpg") != null) return "malinovka_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "evolve".equals(quest.getExternalOfferId()) && getClass().getResource("/evolve_quest_banner.jpg") != null) return "evolve_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "arizona".equals(quest.getExternalOfferId()) && getClass().getResource("/arizona_quest_banner.jpg") != null) return "arizona_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "throne".equals(quest.getExternalOfferId()) && getClass().getResource("/throne_quest_banner.jpg") != null) return "throne_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "amazing".equals(quest.getExternalOfferId()) && getClass().getResource("/amazing_quest_banner.jpg") != null) return "amazing_quest_banner.jpg";
         ru.gamebot.platform.service.PartnerMission bannerPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         return bannerPm != null && bannerPm.bannerResource() != null && getClass().getResource("/" + bannerPm.bannerResource()) != null ? bannerPm.bannerResource() : null;

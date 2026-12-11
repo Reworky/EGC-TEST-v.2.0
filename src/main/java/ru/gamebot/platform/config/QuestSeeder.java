@@ -2660,6 +2660,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Аризона РП (landing), reward {} EXC", ARIZONA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Throne and Liberty (Admitad, CPP, ПК), 11.12.2026 ──
+        // Площадка «Игровая афиша» (igro-afisha.online). Тестовый лимит рекламодателя - 50 первых входов. Игроку 30%: 24 + 54 = 78 ₽.
+        // Квест создаётся выключенным: площадки клуба рекламодатель отклонил, включать только после подтверждения мотивированного трафика.
+        gameCatalogService.setDifficultyMode("Throne and Liberty", "FLAT", THRONE_REWARD_EXC, 0);
+        if (appSettingRepository.findById(THRONE_CARD_KEY).isEmpty()) {
+            Quest tl = questRepository.findFirstByTitleAndGameName(THRONE_TITLE, "Throne and Liberty").orElse(null);
+            if (tl == null) {
+                tl = new Quest();
+                tl.setGameName("Throne and Liberty");
+                tl.setTitle(THRONE_TITLE);
+                tl.setParticipantLimit(50);
+                tl.setActive(false);
+                tl.setCreatedAt(LocalDateTime.now());
+            }
+            tl.setPlatform("ПК · Россия и СНГ");
+            tl.setDurationDays(0);
+            tl.setDurationText("Бессрочно");
+            tl.setRewardXp(0);
+            tl.setRewardCoins(THRONE_REWARD_EXC);
+            tl.setDescription("Бесплатная ролевая онлайн-игра на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            tl.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#throne\n\n"
+                    + "Дальше проходи шаги: первый вход в игру (24 ₽), активный игрок (54 ₽).");
+            tl.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 24 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 54 ₽\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            tl.setExternalAutoApprove(true);
+            tl.setExternalOfferId("throne");
+            tl.setExternalNetwork("landing");
+            tl.setExternalTargetType("REGISTRATION");
+            tl.setExternalMinPaymentRub(null);
+            questRepository.save(tl);
+            saveSetting(THRONE_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Evolve Role Play (Admitad, CPP), 02.12.2026 ──
         // Одна цель «Регистрация»: 116,67 ₽ партнёра, игроку 30% = 35 ₽. Страны: Россия, Беларусь, Украина, Казахстан, Армения.
         gameCatalogService.setDifficultyMode("Evolve Role Play", "FLAT", EVOLVE_REWARD_EXC, 0);
@@ -4419,6 +4458,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final long MALINOVKA_REWARD_EXC = 30_000L;
     private static final String MALINOVKA_CARD_KEY = "malinovka.card.v1.done";
 
+    private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
+    private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
+    private static final String THRONE_CARD_KEY = "throne.card.v1.done";
     private static final String EVOLVE_TITLE = "Evolve Role Play: зарегистрируйся";
     private static final long EVOLVE_REWARD_EXC = 3_500L;
     private static final String EVOLVE_CARD_KEY = "evolve.card.v1.done";

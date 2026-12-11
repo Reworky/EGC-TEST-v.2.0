@@ -1060,6 +1060,7 @@ public class QuestService {
         String code = telegramId == null ? null : RefCode.encode(telegramId);
         if (code != null) {
             text = text.replace("igro-afisha.pages.dev/?tg={TG_ID}", "igro-afisha.pages.dev/?r=" + code)
+                    .replace("igro-afisha.online/?tg={TG_ID}", "igro-afisha.online/?r=" + code)
                     .replace("&subid={TG_ID}", "&subid=" + code);
         }
         return text.replace("{TG_ID}", String.valueOf(telegramId));

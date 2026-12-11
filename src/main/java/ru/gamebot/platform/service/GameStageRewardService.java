@@ -82,13 +82,20 @@ public class GameStageRewardService {
         ARIZONA_STAGES.put("deposit", new Stage("первое пополнение", 3_600L));    // 120 ₽ -> 36 ₽
     }
 
+    /** Throne and Liberty (11.12.2026): две цели, всем странам одинаково, игроку 30%. */
+    public static final java.util.Map<String, Stage> THRONE_STAGES = new java.util.LinkedHashMap<>();
+    static {
+        THRONE_STAGES.put("login", new Stage("первый вход в игру", 2_400L));   // 80 ₽ -> 24 ₽
+        THRONE_STAGES.put("active", new Stage("активный игрок", 5_400L));      // 180 ₽ -> 54 ₽
+    }
+
     /** Игры с оплатой по шагам: ключ оффера -> шаги. */
     public static java.util.Map<String, Stage> stagesOf(String offer) {
-        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : null;
+        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : "throne".equals(offer) ? THRONE_STAGES : null;
     }
 
     private static String gameNameOf(String offer) {
-        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "Родина РП";
+        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "throne".equals(offer) ? "Throne and Liberty" : "Родина РП";
     }
 
     /** Две цели с одинаковой выплатой, которые сеть может не назвать: занимаем свободную из двух. */
@@ -235,7 +242,7 @@ public class GameStageRewardService {
         if (offer.startsWith("sacralium1")) {
             return new Preview(offer.endsWith("_ru") ? SACRALIUM_STAGE1_RU_EXC : SACRALIUM_STAGE1_EXC, "Sacralium");
         }
-        for (String game : new String[] {"rodina", "amazing", "arizona"}) {
+        for (String game : new String[] {"rodina", "amazing", "arizona", "throne"}) {
             if (offer.startsWith(game + "_")) {
                 Stage stage = stagesOf(game).get(offer.substring(game.length() + 1));
                 return stage == null ? null : new Preview(stage.exc(), gameNameOf(game) + ": " + stage.label());
