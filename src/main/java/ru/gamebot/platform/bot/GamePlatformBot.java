@@ -194,6 +194,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.SponsorService sponsorService;
     private final ru.gamebot.platform.service.ExcTransactionService excTransactionService;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
+    private final ru.gamebot.platform.service.VpnCashbackService vpnCashbackService;
     private final ru.gamebot.platform.service.GameStageRewardService gameStageRewardService;
     private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
     private final ru.gamebot.platform.service.SponsoredQuestsService sponsoredQuestsService;
@@ -810,6 +811,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && (text.equals("/vpncashback") || text.startsWith("/vpncashback ")) && isEffectiveAdmin(user)) {
+            handleVpnCashbackCommand(user, text.trim());
+            return;
+        }
+
         if (text != null && (text.equals("/vpn") || text.startsWith("/vpn ")) && isEffectiveAdmin(user)) {
             handleVpnCommand(user, text.trim());
             return;
@@ -914,6 +920,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendAdminTournamentView(user, tid);
             }, () -> sendText(user.getTelegramId(), "❌ Турнир не найден.", backMenuKeyboard("admin:tournaments")));
             return;
+        }
+
+        if (session.getState() == SessionState.VPNREF_RECEIPT) {
+            if (message.hasPhoto()) {
+                handleVpnCashbackReceipt(user, session, message);
+                return;
+            }
+            if (message.hasDocument()) {
+                sendText(user.getTelegramId(), "📸 Пришли скриншот картинкой, не файлом.", backMenuKeyboard("vpnref:open"));
+                return;
+            }
+            session.reset(); // игрок написал что-то другое: чек не ждём, сообщение обрабатываем как обычно
         }
 
         if (session.getState() == SessionState.WITHDRAWAL_RECEIPT) {
@@ -2727,6 +2745,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (data.startsWith("shop:buy:")) {
             handleRewardPurchase(callbackQuery, user, parseLong(data.substring("shop:buy:".length())));
+            return;
+        }
+        if (data.startsWith("vpnref:")) {
+            answerSilently(callbackQuery.getId());
+            handleVpnCashbackAction(user, session, data.substring("vpnref:".length()));
             return;
         }
         if (data.startsWith("vpn:")) {
@@ -7326,8 +7349,205 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    // ---------- VPN по партнёрской ссылке с кэшбэком (11.12.2026) ----------
+
+    private void handleVpnCashbackAction(AppUser user, UserSession session, String action) {
+        Long chatId = user.getTelegramId();
+        if (action.startsWith("ok:") || action.startsWith("no:")) {
+            decideVpnCashback(user, parseLongSafe(action.substring(3)), action.startsWith("ok:"));
+            return;
+        }
+        session.reset();
+        if (!vpnCashbackService.enabled()) {
+            sendText(chatId, "🔐 Кэшбэк за VPN сейчас выключен.", backMenuKeyboard("menu:main"));
+            return;
+        }
+        if (action.equals("open")) {
+            sendText(chatId, "🔐 <b>Привет, это Экси</b>\n\n"
+                    + "Нужен VPN? Подключай LiteVPN по кнопке ниже и выбирай любой тариф.\n\n"
+                    + "Потом возвращайся ко мне, и я обменяю твои EXC на рубли и верну от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
+                    + "Только для тех, кто ещё не был в LiteVPN.",
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.url("🚀 Подключить VPN", vpnCashbackService.link())),
+                            List.of(keyboardFactory.callback("💸 Вернуть часть денег", "vpnref:cash")),
+                            List.of(keyboardFactory.callback("◀️ Назад", "menu:main")))));
+            return;
+        }
+        if (vpnCashbackService.hasPending(chatId)) {
+            sendVpnCashbackAccepted(chatId);
+            return;
+        }
+        if (action.equals("cash")) {
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            for (ru.gamebot.platform.service.VpnCashbackService.Tier t : ru.gamebot.platform.service.VpnCashbackService.TIERS) {
+                rows.add(List.of(keyboardFactory.callback(t.label() + ": " + t.rub() + " ₽ за " + vpnExc(t.exc()) + " EXC", "vpnref:tier:" + t.months())));
+            }
+            rows.add(List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open")));
+            sendText(chatId, "🧾 <b>Что ты оплатил?</b>", keyboardFactory.rowsLayout(rows));
+            return;
+        }
+        if (action.startsWith("tier:")) {
+            ru.gamebot.platform.service.VpnCashbackService.Tier tier =
+                    ru.gamebot.platform.service.VpnCashbackService.tier((int) parseLongSafe(action.substring("tier:".length()))).orElse(null);
+            if (tier == null) return;
+            if (user.getCoins() < tier.exc()) {
+                sendVpnCashbackNotEnough(chatId, tier.exc());
+                return;
+            }
+            session.setState(SessionState.VPNREF_RECEIPT);
+            session.getData().put("vpnrefMonths", String.valueOf(tier.months()));
+            sendText(chatId, "📸 <b>Покажи чек</b>\n\nПришли скриншот оплаты, где видно сумму и дату. Ключ подписки не присылай, он только твой 🔑",
+                    backMenuKeyboard("vpnref:cash"));
+        }
+    }
+
+    private static String vpnExc(long exc) {
+        return String.format(java.util.Locale.US, "%,d", exc).replace(',', ' ');
+    }
+
+    private void sendVpnCashbackAccepted(Long chatId) {
+        sendText(chatId, "👀 <b>Чек у меня</b>\n\nПроверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open"));
+    }
+
+    private void sendVpnCashbackNotEnough(Long chatId, long exc) {
+        sendText(chatId, "🪙 <b>Чуть-чуть не хватает</b>\n\nНужно " + vpnExc(exc) + " EXC. Загляни в квесты и возвращайся 🎮",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
+                        List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open")))));
+    }
+
+    private void handleVpnCashbackReceipt(AppUser user, UserSession session, Message message) {
+        Long chatId = user.getTelegramId();
+        ru.gamebot.platform.service.VpnCashbackService.Tier tier =
+                ru.gamebot.platform.service.VpnCashbackService.tier((int) parseLongSafe(session.getData().get("vpnrefMonths"))).orElse(null);
+        if (tier == null || !vpnCashbackService.enabled() || vpnCashbackService.hasPending(chatId)) {
+            session.reset();
+            if (vpnCashbackService.hasPending(chatId)) sendVpnCashbackAccepted(chatId);
+            else sendMainMenu(user, roleWelcomeText(user, null));
+            return;
+        }
+        List<PhotoSize> photos = message.getPhoto();
+        PhotoSize photo = photos.get(photos.size() - 1);
+        if (vpnCashbackService.receiptUsed(photo.getFileUniqueId())) {
+            sendText(chatId, "🤔 Этот чек у меня уже был. Пришли чек новой оплаты.", backMenuKeyboard("vpnref:open"));
+            return;
+        }
+        session.reset();
+        ru.gamebot.platform.domain.model.VpnCashbackClaim claim =
+                vpnCashbackService.create(chatId, tier, photo.getFileId(), photo.getFileUniqueId());
+        sendVpnCashbackAccepted(chatId);
+        for (Long adminId : adminService.allAdminIds()) {
+            try {
+                sendVpnCashbackCard(adminId, claim);
+            } catch (Exception e) {
+                log.warn("VPN cashback card {} not sent to admin {}", claim.getId(), adminId, e);
+            }
+        }
+    }
+
+    private void sendVpnCashbackCard(Long adminId, ru.gamebot.platform.domain.model.VpnCashbackClaim claim) {
+        AppUser player = userService.findByTelegramId(claim.getTelegramId()).orElse(null);
+        String name = player == null || player.getUsername() == null || player.getUsername().isBlank() ? "без ника" : "@" + player.getUsername();
+        String period = ru.gamebot.platform.service.VpnCashbackService.tier(claim.getPeriodMonths())
+                .map(ru.gamebot.platform.service.VpnCashbackService.Tier::label).orElse(claim.getPeriodMonths() + " мес.");
+        String caption = "🔐 <b>Кэшбэк за VPN №" + claim.getId() + "</b>\n\n"
+                + "Игрок: " + escape(name) + " (<code>" + claim.getTelegramId() + "</code>)\n"
+                + "Тариф: " + period + "\n"
+                + "Выдать: " + (claim.getExcAmount() / 100) + " ₽ за " + vpnExc(claim.getExcAmount()) + " EXC\n"
+                + "EXC у игрока: " + (player == null ? "?" : vpnExc(player.getCoins())) + "\n"
+                + "Оплат в кабинете: " + vpnCashbackService.payments() + ", одобрено заявок: "
+                + vpnCashbackService.countByStatus(ru.gamebot.platform.service.VpnCashbackService.APPROVED) + "\n\n"
+                + "Сверься с кабинетом LiteVPN. Новое число оплат: <code>/vpncashback payments N</code>";
+        sendPhotoCaption(adminId, claim.getReceiptFileId(), caption, keyboardFactory.rowsLayout(List.of(List.of(
+                keyboardFactory.callback("✅ Одобрить", "vpnref:ok:" + claim.getId()),
+                keyboardFactory.callback("❌ Отклонить", "vpnref:no:" + claim.getId())))));
+    }
+
+    private void decideVpnCashback(AppUser admin, long claimId, boolean approve) {
+        if (!adminService.isAdmin(admin.getTelegramId())) return;
+        try {
+            ru.gamebot.platform.service.VpnCashbackService.Result result =
+                    approve ? vpnCashbackService.approve(claimId) : vpnCashbackService.reject(claimId);
+            ru.gamebot.platform.domain.model.VpnCashbackClaim claim = result.claim();
+            switch (result.decision()) {
+                case NOT_PENDING -> sendText(admin.getTelegramId(), "Заявка №" + claimId + " уже обработана или не найдена.", null);
+                case NO_PAYMENT -> sendText(admin.getTelegramId(), "⛔ Заявка №" + claimId + " не одобрена: оплат в кабинете " + vpnCashbackService.payments()
+                        + ", и все они уже закрыты. Если новая оплата есть, внеси число: <code>/vpncashback payments N</code> и нажми «Одобрить» ещё раз.", null);
+                case NOT_ENOUGH_EXC -> {
+                    sendVpnCashbackNotEnough(claim.getTelegramId(), claim.getExcAmount());
+                    sendText(admin.getTelegramId(), "⚠️ У игрока не хватает EXC. Заявка №" + claimId + " ждёт, игроку отправлено сообщение.", null);
+                }
+                case DONE -> {
+                    if (approve) {
+                        sendText(claim.getTelegramId(), "🎉 <b>Держи свои " + (claim.getExcAmount() / 100) + " ₽</b>\n\nМеняю " + vpnExc(claim.getExcAmount())
+                                + " EXC на рубли, они уже в «Рублях» 💰 Перед выводом будут обычные проверки.",
+                                keyboardFactory.rowsLayout(List.of(
+                                        List.of(keyboardFactory.callback("💵 Вывести рубли", "spwd:start")),
+                                        List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                    } else {
+                        sendText(claim.getTelegramId(), "🤔 <b>Не вижу эту оплату</b>\n\nПо моей ссылке она не нашлась. Если это ошибка, напиши в поддержку.",
+                                keyboardFactory.rowsLayout(List.of(
+                                        List.of(keyboardFactory.callback("🆘 Поддержка", "menu:support")),
+                                        List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                    }
+                    sendText(admin.getTelegramId(), (approve ? "✅ Заявка №" + claimId + " одобрена." : "❌ Заявка №" + claimId + " отклонена."), null);
+                }
+            }
+        } catch (Exception e) {
+            log.error("VPN cashback decision failed for claim {}", claimId, e);
+            for (Long adminId : adminService.allAdminIds()) {
+                sendText(adminId, "🚨 Кэшбэк за VPN: ошибка по заявке №" + claimId + ". Проверь баланс игрока и логи.", null);
+            }
+        }
+    }
+
+    private void handleVpnCashbackCommand(AppUser admin, String text) {
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
+        Long chatId = admin.getTelegramId();
+        switch (sub) {
+            case "on" -> {
+                if (!sponsorBalanceService.enabled()) {
+                    sendText(chatId, "⛔ Сначала нужен рублёвый баланс: он выключен, и кэшбэк некуда начислять.", null);
+                    return;
+                }
+                vpnCashbackService.setEnabled(true);
+            }
+            case "off" -> vpnCashbackService.setEnabled(false);
+            case "payments" -> {
+                if (parts.length < 3 || !parts[2].matches("\\d{1,9}")) {
+                    sendText(chatId, "Формат: <code>/vpncashback payments N</code>, где N - всего оплат в кабинете партнёрки.", null);
+                    return;
+                }
+                vpnCashbackService.setPayments(parseLongSafe(parts[2]));
+            }
+            case "link" -> {
+                if (parts.length < 3 || !parts[2].startsWith("https://t.me/")) {
+                    sendText(chatId, "Формат: <code>/vpncashback link https://t.me/...</code>", null);
+                    return;
+                }
+                vpnCashbackService.setLink(parts[2]);
+            }
+            case "pending" -> {
+                java.util.List<ru.gamebot.platform.domain.model.VpnCashbackClaim> pending = vpnCashbackService.pending();
+                if (pending.isEmpty()) sendText(chatId, "Заявок на проверке нет.", null);
+                for (ru.gamebot.platform.domain.model.VpnCashbackClaim claim : pending) sendVpnCashbackCard(chatId, claim);
+                return;
+            }
+            default -> { }
+        }
+        sendText(chatId, "🔐 <b>Кэшбэк за VPN</b>: " + (vpnCashbackService.enabled() ? "включён" : "выключен") + "\n"
+                + "Ссылка: " + escape(vpnCashbackService.link()) + "\n"
+                + "Оплат в кабинете (внесено тобой): " + vpnCashbackService.payments() + "\n"
+                + "Одобрено: " + vpnCashbackService.countByStatus(ru.gamebot.platform.service.VpnCashbackService.APPROVED)
+                + ", на проверке: " + vpnCashbackService.countByStatus(ru.gamebot.platform.service.VpnCashbackService.PENDING)
+                + ", отклонено: " + vpnCashbackService.countByStatus(ru.gamebot.platform.service.VpnCashbackService.REJECTED) + "\n\n"
+                + "<code>/vpncashback on</code> | <code>off</code> | <code>payments N</code> | <code>pending</code>", null);
+    }
+
     /** Ссылка на отдельный бот EGC VPN (с меткой from_egc) для этого игрока; null - бот ему пока не показываем (выключен или закрыт: видят только админы и тестеры). */
     private String vpnBotLinkFor(AppUser user) {
+        if (vpnCashbackService.enabled()) return null; // VPN по партнёрской ссылке (11.12.2026): свой VPN-бот игрокам больше не предлагаем
         if (!vpn2Service.isVisibleFor(user.getTelegramId(), adminService.isAdmin(user.getTelegramId()))) {
             return null;
         }
@@ -7336,6 +7556,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Кнопка VPN в магазине: ведёт в отдельный бот EGC VPN, когда он виден игроку; иначе прежний экран VPN в этом боте. */
     private InlineKeyboardButton vpnShopButton(AppUser user) {
+        if (vpnCashbackService.enabled()) return keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open");
         String link = vpnBotLinkFor(user);
         if (link != null) {
             return keyboardFactory.url("🔐 EGC VPN: скидка за EXC", link);
@@ -7345,6 +7566,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Кнопка VPN в главном меню: про оплату токенами пишем, только когда новый VPN-бот игроку доступен. */
     private InlineKeyboardButton vpnMenuButton(AppUser user) {
+        if (vpnCashbackService.enabled()) return keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open");
         String link = vpnBotLinkFor(user);
         if (link != null) return keyboardFactory.url("🔐 EGC VPN · за токены EXC", link);
         return keyboardFactory.callback(vpnService.isEnabled() ? "🔐 EGC VPN" : "🔐 EGC VPN (скоро)", "menu:vpn");
@@ -9484,6 +9706,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("keys", "[off]", "Горячие клавиши: показать нижнюю клавиатуру (админ: Админ-панель; модератор: Центр модерации) или убрать её"),
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
+            new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
             new AdminCommand("push", "status|on NAME|off NAME", "Короткие рассылки игрокам: буст выходных, новые квесты по игре, гонка отрядов, гонка за Зал славы"),
             new AdminCommand("threads", "[owner] status|on|off", "Автопубликация в Threads: аккаунт проекта или личный (owner): статус, включить, выключить"),
