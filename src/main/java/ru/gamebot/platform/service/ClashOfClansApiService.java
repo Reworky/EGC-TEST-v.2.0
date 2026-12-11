@@ -113,7 +113,7 @@ public class ClashOfClansApiService {
                         .header("Authorization", "Bearer " + apiToken)
                         .timeout(REQUEST_TIMEOUT)
                         .GET().build();
-                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> resp = HttpDeadline.send(httpClient, req, HttpResponse.BodyHandlers.ofString());
 
                 if (resp.statusCode() == 200) {
                     return Optional.of(parsePlayer(resp.body(), "#" + normalizedTag));

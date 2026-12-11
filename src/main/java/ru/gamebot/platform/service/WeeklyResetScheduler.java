@@ -256,7 +256,7 @@ public class WeeklyResetScheduler {
     // и прогресс квеста молча теряется без следа (жалоба игрока 2026-09-17: "нужно 5 матчей, играю
     // 20 — не засчитывается"). Более частый опрос не убирает проблему полностью (риск есть при любом
     // интервале > 0), но резко сокращает окно, в которое это может произойти.
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkBrawlAutoVerifyProgress() {
         try {
             brawlQuestVerificationService.checkInProgressSubmissions();
@@ -268,7 +268,7 @@ public class WeeklyResetScheduler {
     // Проверка прогресса авто-верификации квестов Clash of Clans — каждые 2 минуты (выровнено с Brawl
     // Stars 2026-09-22 по прямому запросу: единый темп проверки для всех игр с авто-верификацией,
     // чтобы задержка первого зачёта не отличалась от игры к игре).
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkClashAutoVerifyProgress() {
         try {
             clashQuestVerificationService.checkInProgressSubmissions();
@@ -278,7 +278,7 @@ public class WeeklyResetScheduler {
     }
 
     // Проверка прогресса авто-верификации квестов Clash Royale — каждые 2 минуты (см. комментарий у checkClashAutoVerifyProgress).
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkClashRoyaleAutoVerifyProgress() {
         try {
             clashRoyaleQuestVerificationService.checkInProgressSubmissions();
@@ -288,7 +288,7 @@ public class WeeklyResetScheduler {
     }
 
     // Проверка прогресса авто-верификации квестов Dota 2 (Steam Web API) — каждые 2 минуты (см. комментарий у checkClashAutoVerifyProgress).
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkDotaAutoVerifyProgress() {
         try {
             dota2QuestVerificationService.checkInProgressSubmissions();
@@ -298,7 +298,7 @@ public class WeeklyResetScheduler {
     }
 
     // Проверка прогресса авто-верификации квестов CS2 (Steam Web API) — каждые 2 минуты (см. комментарий у checkClashAutoVerifyProgress).
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkCs2AutoVerifyProgress() {
         try {
             cs2QuestVerificationService.checkInProgressSubmissions();
@@ -308,7 +308,7 @@ public class WeeklyResetScheduler {
     }
 
     // Проверка прогресса авто-верификации квестов PUBG PC (официальный API developer.pubg.com) — каждые 2 минуты (см. комментарий у checkClashAutoVerifyProgress).
-    @Scheduled(fixedDelay = 120_000)
+    @Scheduled(fixedDelay = 120_000, scheduler = ru.gamebot.platform.config.SchedulingConfig.GAME_CHECKS)
     public void checkPubgAutoVerifyProgress() {
         try {
             pubgQuestVerificationService.checkInProgressSubmissions();

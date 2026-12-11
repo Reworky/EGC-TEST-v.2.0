@@ -142,7 +142,7 @@ public class PubgApiService {
                         .timeout(REQUEST_TIMEOUT)
                         .GET()
                         .build();
-                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> resp = HttpDeadline.send(httpClient, req, HttpResponse.BodyHandlers.ofString());
 
                 if (resp.statusCode() == 200) {
                     return objectMapper.readTree(resp.body());

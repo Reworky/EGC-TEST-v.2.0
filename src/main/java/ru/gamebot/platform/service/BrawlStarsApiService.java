@@ -121,7 +121,7 @@ public class BrawlStarsApiService {
                         .header("Authorization", "Bearer " + apiToken)
                         .timeout(REQUEST_TIMEOUT)
                         .GET().build();
-                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> resp = HttpDeadline.send(httpClient, req, HttpResponse.BodyHandlers.ofString());
 
                 if (resp.statusCode() == 200) {
                     return Optional.of(objectMapper.readTree(resp.body()));
@@ -183,7 +183,7 @@ public class BrawlStarsApiService {
                         .header("Authorization", "Bearer " + apiToken)
                         .timeout(REQUEST_TIMEOUT)
                         .GET().build();
-                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> resp = HttpDeadline.send(httpClient, req, HttpResponse.BodyHandlers.ofString());
 
                 if (resp.statusCode() == 200) {
                     return parseBattleLog(resp.body(), "#" + normalizedTag);
