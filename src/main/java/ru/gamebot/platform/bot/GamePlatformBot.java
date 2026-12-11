@@ -7447,7 +7447,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendVpnCashbackCard(Long adminId, ru.gamebot.platform.domain.model.VpnCashbackClaim claim) {
         AppUser player = userService.findByTelegramId(claim.getTelegramId()).orElse(null);
-        String name = player == null || player.getUsername() == null || player.getUsername().isBlank() ? "без ника" : "@" + player.getUsername();
+        String name = player == null || player.getTelegramUsername() == null || player.getTelegramUsername().isBlank() ? "без ника" : "@" + player.getTelegramUsername();
         String period = ru.gamebot.platform.service.VpnCashbackService.tier(claim.getPeriodMonths())
                 .map(ru.gamebot.platform.service.VpnCashbackService.Tier::label).orElse(claim.getPeriodMonths() + " мес.");
         String caption = "🔐 <b>Кэшбэк за VPN №" + claim.getId() + "</b>\n\n"
