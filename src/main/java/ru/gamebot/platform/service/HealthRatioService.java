@@ -138,7 +138,7 @@ public class HealthRatioService {
     /** Коэффициент курса для цен магазина: 1,0 = изначальная формула (покупка в магазине на ~17% хуже вывода). С 06.11.2026 был 0,6 («вдвое хуже вывода»), по решению владельца возвращён к 1,0 после введения доплаты звёздами. Меньше 1 - дороже в токенах, больше - дешевле (1,2 = на уровне вывода). От реального курса фонда соотношение не зависит. */
     public static final double SHOP_PRICE_RATIO_FACTOR = 0.8;
 
-    /** Курс вывода не-партнёра (дублирует NONPARTNER_RATE / NONPARTNER_RATE_REF в GamePlatformBot: менять вместе) и коэффициент паритета магазина: 1,416 x 0,45. */
+    /** NONPARTNER_RATE_REF дублирует GamePlatformBot. Коэффициент паритета магазина - 1,416 x 0,45: с 11.12.2026 курс вывода 25%, а цены магазина пока оставлены по 45% до решения владельца. */
     public static final double NONPARTNER_RATE_REF = 0.9;
     public static final double SHOP_PARITY_FACTOR = 1.416 * 0.45;
     // 07.11.2026 (владелец): 0,8 вместо 1,0 - товары магазина на 25% дороже в токенах (игрок получает ~75% стоимости против 100% при выводе через партнёров), чтобы магазин оставался менее выгодным, чем вывод на карту банка-партнёра или биржу.
@@ -167,7 +167,7 @@ public class HealthRatioService {
     /** Коэффициент цен магазина для партнёра (режим уровней): 1,0 против 0,8 у остальных - токены партнёра в магазине ценятся ~75% против ~60%. */
     public static final double PARTNER_SHOP_RATIO_FACTOR = 1.0;
 
-    /** Цена позиции вывода звёздами по уровню (07.11.2026): asPartner - цена партнёра (база x1,12, фиксированно); иначе - без партнёра: база x2,2 (с Pass x1,8), делённая на min(1, курс фонда / 0,9), чтобы звёзды не были выгоднее вывода в рубли по 45% (закупка звезды 1,58 ₽). Нужна и для показа цен другого уровня на экране звёзд. */
+    /** Цена позиции вывода звёздами по уровню (07.11.2026): asPartner - цена партнёра (база x1,12, фиксированно); иначе - без партнёра: база x3,96 (с Pass x3,24), делённая на min(1, курс фонда / 0,9), чтобы звёзды не были выгоднее вывода в рубли по 25% (11.12.2026, было x2,2 / x1,8 при 45%) (закупка звезды 1,58 ₽). Нужна и для показа цен другого уровня на экране звёзд. */
     public long starsPriceFor(ru.gamebot.platform.domain.model.AppUser user, ru.gamebot.platform.domain.model.RewardItem item, boolean asPartner) {
         double base = item.getPriceCoins();
         double mult;
@@ -175,7 +175,7 @@ public class HealthRatioService {
             mult = STARS_PRICE_FACTOR;
         } else {
             double fundScale = Math.min(1.0, getCurrentRatio() / 0.9);
-            mult = (starsMarkupApplies(user, item) ? 2.2 : 1.8) / Math.max(0.1, fundScale);
+            mult = (starsMarkupApplies(user, item) ? 3.96 : 3.24) / Math.max(0.1, fundScale);
         }
         return Math.round(base * mult / 100.0) * 100;
     }

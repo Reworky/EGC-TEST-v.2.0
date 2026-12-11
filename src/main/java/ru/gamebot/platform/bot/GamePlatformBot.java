@@ -9877,7 +9877,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return s.isEmpty() ? "" : " (" + s + ")";
     }
 
-    /** Курс вывода по уровню игрока (без слова «фонд»): «1 000 EXC = 4,5 ₽ (курс 45%)». */
+    /** Курс вывода по уровню игрока (без слова «фонд»): «1 000 EXC = 2,5 ₽ (курс 25%)». */
     private String tierRateString(int percent) {
         double rubPer1000 = 10.0 * percent / 100.0;
         String rubStr = rubPer1000 == Math.floor(rubPer1000)
@@ -13733,7 +13733,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Уровни вывода (07.11.2026, владелец): партнёры - курс 100%, остальные - первые 10 000 EXC за всё время по курсу фонда (с 08.11.2026), дальше NONPARTNER_RATE x min(1, курс фонда / NONPARTNER_RATE_REF); лимиты ранга остаются.
      *  Выключено по умолчанию (app_settings 'wd.tiers.enabled'): включать вместе с новыми текстами экранов вывода (scripts/wd-tiers-on.sql). */
-    private static final double NONPARTNER_RATE = 0.45;
+    private static final double NONPARTNER_RATE = 0.25;
     private static final double NONPARTNER_RATE_REF = 0.9;
 
     /** Курс вывода игрока без партнёра, в процентах (на всю сумму; курс 100% только у партнёров). */
