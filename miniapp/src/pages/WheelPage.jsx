@@ -8,12 +8,12 @@ import { useAdOffersAllowed } from '../hooks/useAdOffersAllowed';
 import './WheelPage.css';
 
 const SECTORS = [
-  { label: '50 EXC',       color: '#4c1d95', textColor: '#ddd6fe' },
-  { label: '100 EXC',      color: '#5b21b6', textColor: '#ede9fe' },
-  { label: '300 EXC',      color: '#7c3aed', textColor: '#f5f3ff' },
-  { label: '500 EXC',      color: '#9333ea', textColor: '#faf5ff' },
-  { label: '1 000 EXC',    color: '#a21caf', textColor: '#fdf4ff' },
-  { label: '2 000 EXC',    color: '#be185d', textColor: '#fce7f3' },
+  { label: '25 EXC',       color: '#4c1d95', textColor: '#ddd6fe' },
+  { label: '50 EXC',      color: '#5b21b6', textColor: '#ede9fe' },
+  { label: '100 EXC',      color: '#7c3aed', textColor: '#f5f3ff' },
+  { label: '300 EXC',      color: '#9333ea', textColor: '#faf5ff' },
+  { label: '500 EXC',    color: '#a21caf', textColor: '#fdf4ff' },
+  { label: '1 000 EXC',    color: '#be185d', textColor: '#fce7f3' },
   { label: 'XP-буст 24ч', color: '#0e7490', textColor: '#e0f2fe' },
   { label: 'Рамка 👑',     color: '#92400e', textColor: '#fef3c7' },
 ];
@@ -80,12 +80,12 @@ function drawWheel(canvas, rotation) {
 }
 
 const PRIZES = [
-  { label: '🥉 50 EXC',       prob: '30%' },
-  { label: '🥉 100 EXC',      prob: '25%' },
-  { label: '🥈 300 EXC',      prob: '20%' },
-  { label: '🥈 500 EXC',      prob: '12%' },
-  { label: '🥇 1 000 EXC',    prob: '8%'  },
-  { label: '🥇 2 000 EXC',    prob: '3%'  },
+  { label: '🥉 25 EXC',       prob: '30%' },
+  { label: '🥉 50 EXC',      prob: '25%' },
+  { label: '🥈 100 EXC',      prob: '20%' },
+  { label: '🥈 300 EXC',      prob: '12%' },
+  { label: '🥇 500 EXC',    prob: '8%'  },
+  { label: '🥇 1 000 EXC',    prob: '3%'  },
   { label: '💎 XP-буст 24ч',  prob: '1.5%'},
   { label: '👑 Рамка аватара', prob: '0.5%'},
 ];
@@ -119,7 +119,7 @@ function ClassicWheel({ onBack, onOpenAds }) {
   function sectorIndexForResult(res) {
     if (res.type === 'BOOST_24H') return 6;
     if (res.type === 'AVATAR_FRAME') return 7;
-    const excMap = { 50: 0, 100: 1, 300: 2, 500: 3, 1000: 4, 2000: 5 };
+    const excMap = { 25: 0, 50: 1, 100: 2, 300: 3, 500: 4, 1000: 5 };
     return excMap[res.excAmount] ?? 0;
   }
 
@@ -368,7 +368,7 @@ export default function WheelPage() {
       <div className="wheel-hub">
         <HubTile
           meta={WHEEL_SECTIONS.classic}
-          subtitle={`Крутите за билеты · до 2 000 EXC${tickets != null ? ` · 🎟 ${tickets}` : ''}`}
+          subtitle={`Крутите за билеты · до 1 000 EXC${tickets != null ? ` · 🎟 ${tickets}` : ''}`}
           onClick={() => open('classic')}
         />
         <HubTile

@@ -186,10 +186,10 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT COUNT(s) FROM QuestSubmission s WHERE s.status IN ('APPROVED', 'REJECTED')")
     long countModerated();
 
-    @Query("SELECT COALESCE(SUM(s.quest.rewardCoins), 0) FROM QuestSubmission s WHERE s.status = 'APPROVED'")
+    @Query("SELECT COALESCE(SUM(COALESCE(s.awardedCoins, s.quest.rewardCoins)), 0) FROM QuestSubmission s WHERE s.status = 'APPROVED'")
     long sumAllIssuedCoins();
 
-    @Query("SELECT COALESCE(SUM(s.quest.rewardCoins), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED'")
+    @Query("SELECT COALESCE(SUM(COALESCE(s.awardedCoins, s.quest.rewardCoins)), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED'")
     long sumIssuedCoinsByUser(@Param("user") AppUser user);
 
     @Query("SELECT s.quest.gameName FROM QuestSubmission s WHERE s.status = 'APPROVED' GROUP BY s.quest.gameName ORDER BY COUNT(s) DESC")
@@ -264,7 +264,7 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     boolean existsByPhotoUniqueIdFromSameUser(@Param("uid") String uid, @Param("userId") Long userId, @Param("submissionId") Long submissionId);
 
     /** Сумма EXC (rewardCoins) по одобренным заявкам пользователя за период — для дайджеста. */
-    @Query("SELECT COALESCE(SUM(s.quest.rewardCoins), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED' AND s.updatedAt >= :from AND s.updatedAt < :to")
+    @Query("SELECT COALESCE(SUM(COALESCE(s.awardedCoins, s.quest.rewardCoins)), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED' AND s.updatedAt >= :from AND s.updatedAt < :to")
     long sumApprovedCoinsByUserBetween(@Param("user") AppUser user, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Рейтинг пользователей по XP за прошлую неделю: [userId, xpSum], по убыванию — для дайджеста. */

@@ -25,10 +25,10 @@ public class WheelService {
 
     // Cumulative weights out of 1000 (probabilities × 10)
     private static final int[] WEIGHTS    = {300, 250, 200, 120,  80,  30,  15,   5};
-    private static final long[] EXC_PRIZES = { 50, 100, 300, 500,1000,2000,   0,   0};
+    private static final long[] EXC_PRIZES = { 25,  50, 100, 300, 500,1000,   0,   0};
     private static final String[] LABELS  = {
-        "🥉 50 EXC", "🥉 100 EXC", "🥈 300 EXC", "🥈 500 EXC",
-        "🥇 1 000 EXC", "🥇 2 000 EXC", "💎 XP-буст 24ч", "👑 Рамка аватара"
+        "🥉 25 EXC", "🥉 50 EXC", "🥈 100 EXC", "🥈 300 EXC",
+        "🥇 500 EXC", "🥇 1 000 EXC", "💎 XP-буст 24ч", "👑 Рамка аватара"
     };
     private static final String[] TYPES   = {
         "EXC", "EXC", "EXC", "EXC", "EXC", "EXC", "BOOST_24H", "AVATAR_FRAME"

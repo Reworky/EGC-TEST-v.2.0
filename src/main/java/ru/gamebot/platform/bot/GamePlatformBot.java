@@ -7480,7 +7480,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!userService.isDailyBonusAvailable(user)) {
             alert(callbackQuery.getId(), "🎁 Бонус уже получен\n\nПриходи завтра.");
             int streak = user.getStreakDays();
-            long nextBonus = Math.min(150L + (long) streak * 50, 500L);
+            long nextBonus = UserService.dailyBonusFor(streak + 1);
             sendText(user.getTelegramId(),
                     "✅ <b>Ежедневный бонус уже получен</b>\n\n"
                             + "🔥 Серия: <b>" + streak + " " + dayWord(streak) + " подряд</b>\n\n"
@@ -7536,7 +7536,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (result.xpBonus() > 0) {
             msg.append("\n⭐ XP: <b>+").append(result.xpBonus()).append(" XP</b>");
         }
-        long nextBonus = Math.min(150L + (long) result.streakDays() * 50, 500L);
+        long nextBonus = UserService.dailyBonusFor(result.streakDays() + 1);
         msg.append("\n\n💰 Баланс: <b>").append(user.getCoins()).append(" EXC</b>");
         msg.append("\n\nВозвращайся завтра — тебя ждёт <b>+").append(nextBonus).append(" EXC</b>.");
         answer(callbackQuery.getId(), "+" + result.totalExc() + " EXC получено!");
@@ -7554,10 +7554,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🎟️ 2 билета колеса фортуны — 15%\n"
                         + "✨ 400-600 EXC — 40%\n"
                         + "🪙 200-350 EXC — 40%"
-                : "🎉 500 EXC (джекпот) — 2%\n"
+                : "🎉 250 EXC (джекпот) — 2%\n"
                         + "🎟️ Билет колеса фортуны — 8%\n"
-                        + "✨ 150-250 EXC — 25%\n"
-                        + "🪙 75-125 EXC — 65%";
+                        + "✨ 75-125 EXC — 25%\n"
+                        + "🪙 40-60 EXC — 65%";
     }
 
     /** Экран сундука дня ПЕРЕД открытием (запрошено 2026-09-26): игрок видит, что может выпасть, и сам жмёт «Открыть».
@@ -18447,12 +18447,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String text = "🎡 <b>Колесо фортуны</b>\n"
                 + "🎟 Билетов: <b>" + tickets + "</b>\n\n"
                 + "<blockquote expandable>Призы:\n"
-                + "🥉 50 EXC — 30%\n"
-                + "🥉 100 EXC — 25%\n"
-                + "🥈 300 EXC — 20%\n"
-                + "🥈 500 EXC — 12%\n"
-                + "🥇 1 000 EXC — 8%\n"
-                + "🥇 2 000 EXC — 3%\n"
+                + "🥉 25 EXC — 30%\n"
+                + "🥉 50 EXC — 25%\n"
+                + "🥈 100 EXC — 20%\n"
+                + "🥈 300 EXC — 12%\n"
+                + "🥇 500 EXC — 8%\n"
+                + "🥇 1 000 EXC — 3%\n"
                 + "💎 XP-буст 24ч — 1.5%\n"
                 + "👑 Рамка аватара — 0.5%\n\n"
                 + "Билеты — за выполнение квестов и серию входов в бот. Лимит: " + ru.gamebot.platform.service.WheelService.MAX_SPINS_PER_DAY + " кручений в сутки.</blockquote>";
@@ -20618,7 +20618,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     session.setState(SessionState.QUEST_EDIT_REWARD);
                     ru.gamebot.platform.domain.model.Quest qCur = questService.getQuest(qid);
                     sendText(user.getTelegramId(),
-                            "✨ <b>Изменить награды</b>\n\nСейчас: <i>" + qCur.getRewardXp() + " XP, " + qCur.getRewardCoins() + " EXC</i>\n\nОтправьте новые награды в формате:\n<code>XP COINS</code>\n\nПример: <code>150 250</code>",
+                            "✨ <b>Изменить награды</b>\n\nСейчас: <i>" + qCur.getRewardXp() + " XP, " + qCur.getBaseRewardCoins() + " EXC</i>"
+                                    + (qCur.getRewardCoins() == qCur.getBaseRewardCoins() ? ""
+                                            : "\nИгрок получает <b>" + qCur.getRewardCoins() + " EXC</b> (игровые квесты урезаны на 30%)") + "\n\nОтправьте новые награды в формате:\n<code>XP COINS</code>\n\nПример: <code>150 250</code>",
                             cancelKeyboard());
                 } else if (action.startsWith("edit-category:")) {
                     long qid = parseLong(action.substring("edit-category:".length()));
@@ -31305,7 +31307,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     // Серию сохраняет сам заход, а ежедневный бонус нужно забрать отдельно - раньше после кнопки из уведомления игрок
                     // оставался в меню и бонус (до 500 EXC) оставался нетронутым днями (разбор игрока 7770977063, 11.10.2026).
                     boolean bonusLeft = userService.isDailyBonusAvailable(user);
-                    long bonusExc = Math.min(150L + (long) (user.getStreakDays() - 1) * 50, 500L);
+                    long bonusExc = UserService.dailyBonusFor(user.getStreakDays());
                     sendText(user.getTelegramId(),
                             "✅ <b>Успел! Серия сохранена</b>\n\nСерия: <b>" + user.getStreakDays() + " " + dayWord(user.getStreakDays())
                                     + " подряд</b>. "

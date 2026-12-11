@@ -852,6 +852,11 @@ public class UserService {
         return user.getLastBonusDate() == null || !user.getLastBonusDate().equals(LocalDate.now());
     }
 
+    /** Ежедневный бонус за N-й день серии (без бонуса за рубеж). 11.12.2026 награды урезаны вдвое: было 150..500 с шагом 50. */
+    public static long dailyBonusFor(int streakDay) {
+        return Math.min(75L + (long) (Math.max(streakDay, 1) - 1) * 25, 250L);
+    }
+
     /** Сколько ежедневного EXC игрок получит, если заберёт бонус сейчас (без бонуса за рубеж серии): считает серию так же, как claimDailyBonus, но ничего не меняет.
      *  Нужен экрану мини-аппа: раньше там показывалась сумма «на завтра» (на 50 EXC больше реальной, если игрок уже заходил сегодня). */
     public long previewDailyBonusExc(AppUser user) {
@@ -869,7 +874,7 @@ public class UserService {
         } else {
             streak = 1;
         }
-        return Math.min(150L + (long) (Math.max(streak, 1) - 1) * 50, 500L);
+        return dailyBonusFor(streak);
     }
 
     @Transactional
@@ -890,7 +895,7 @@ public class UserService {
         }
 
         int streak = user.getStreakDays();
-        long dailyExc = Math.min(150L + (long)(streak - 1) * 50, 500L);
+        long dailyExc = dailyBonusFor(streak);
         long milestoneExc = 0;
         long xpBonus = 0;
         String milestoneText = null;
@@ -907,18 +912,18 @@ public class UserService {
         }
 
         if (streak == 7) {
-            milestoneExc = 1000;
+            milestoneExc = 500;
             xpBonus = 20;
             milestoneText = "🔥 Неделя подряд!";
         } else if (streak == 14) {
-            milestoneExc = 1500;
+            milestoneExc = 750;
             milestoneText = "💥 2 недели подряд!";
         } else if (streak == 30) {
-            milestoneExc = 5000;
+            milestoneExc = 2500;
             xpBonus = 100;
             milestoneText = "⭐ Месяц без пропуска!";
         } else if (streak == 90) {
-            milestoneExc = 15000;
+            milestoneExc = 7500;
             xpBonus = 500;
             milestoneText = "🏆 3 месяца подряд!";
         }
@@ -1083,7 +1088,7 @@ public class UserService {
     public static final int DAILY_TASK_QUEST = 2;
     public static final int DAILY_TASK_CHEST = 4;
     public static final int DAILY_TASKS_ALL = 7;
-    public static final long DAILY_TASKS_CHEST_EXC = 300;
+    public static final long DAILY_TASKS_CHEST_EXC = 150;
     public static final int DAILY_TASKS_CHEST_TICKETS = 1;
     public static final long DAILY_TASKS_DEFAULT_CAP_EXC = 15_000;
     private static final String DAILY_TASKS_ENABLED_KEY = "daily_tasks.enabled";
@@ -1196,16 +1201,16 @@ public class UserService {
         int tickets = 0;
         String label;
         if (roll < 2) {
-            exc = 500;
+            exc = 250;
             label = "🎉 Джекпот!";
         } else if (roll < 10) {
             tickets = 1;
             label = "🎟️ Билет колеса фортуны!";
         } else if (roll < 35) {
-            exc = ThreadLocalRandom.current().nextInt(150, 251);
+            exc = ThreadLocalRandom.current().nextInt(75, 126);
             label = "✨ Хороший улов!";
         } else {
-            exc = ThreadLocalRandom.current().nextInt(75, 126);
+            exc = ThreadLocalRandom.current().nextInt(40, 61);
             label = "🪙 Немного EXC";
         }
         if (exc > 0) {

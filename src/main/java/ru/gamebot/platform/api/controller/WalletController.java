@@ -90,7 +90,7 @@ public class WalletController {
                 : null;
         boolean bonusAvailable = userService.isDailyBonusAvailable(user);
         // Пока бонус не забран - сумма СЕГОДНЯШНЕГО бонуса; после - завтрашнего (серия + 1)
-        long nextDailyBonus = bonusAvailable ? userService.previewDailyBonusExc(user) : Math.min(150L + (long) user.getStreakDays() * 50, 500L);
+        long nextDailyBonus = bonusAvailable ? userService.previewDailyBonusExc(user) : UserService.dailyBonusFor(user.getStreakDays() + 1);
         // Как в боте (sendDailyBonus): снимок прерванной серии делаем ДО показа бонуса, иначе первый же
         // claimDailyBonus обнулит серию, не оставив шанса её восстановить.
         int restorableDays = 0;

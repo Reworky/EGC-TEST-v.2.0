@@ -57,10 +57,10 @@ const STATUS_LABELS = {
 const CHEST_REROLL_STARS_PRICE = 15;
 
 const CHEST_PRIZES = [
-  { label: '🎉 500 EXC (джекпот)', chance: '2%' },
+  { label: '🎉 250 EXC (джекпот)', chance: '2%' },
   { label: '🎟️ Билет колеса фортуны', chance: '8%' },
-  { label: '✨ 150-250 EXC', chance: '25%' },
-  { label: '🪙 75-125 EXC', chance: '65%' },
+  { label: '✨ 75-125 EXC', chance: '25%' },
+  { label: '🪙 40-60 EXC', chance: '65%' },
 ];
 
 const CHEST_REROLL_PRIZES = [
