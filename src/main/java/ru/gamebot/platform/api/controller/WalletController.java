@@ -48,6 +48,27 @@ public class WalletController {
     private final GamePlatformBot gamePlatformBot;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
     private final ru.gamebot.platform.service.QuestService questService;
+    private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
+    private final ru.gamebot.platform.service.ExcTransactionService excTransactionService;
+
+    private java.util.List<WalletDto.RubSoon> safeRubSoon(AppUser user) {
+        try {
+            if (!sponsorBalanceService.enabled()) return java.util.List.of();
+            return partnerHoldService.held(user.getTelegramId()).stream()
+                    .map(h -> new WalletDto.RubSoon(h.getTitle() != null && !h.getTitle().isBlank() ? h.getTitle() : "Партнёрский квест", h.getAmountUnits()))
+                    .toList();
+        } catch (Exception e) {
+            return java.util.List.of();
+        }
+    }
+
+    private long safeRubEarnedTotal(AppUser user) {
+        try {
+            return sponsorBalanceService.enabled() ? Math.max(0, excTransactionService.sumSponsorEarnedTotal(user)) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
 
     private long safePendingClubExcash(AppUser user) {
         try {
@@ -109,6 +130,8 @@ public class WalletController {
                 .sponsorPendingExcash(safePendingClubExcash(user))
                 .sponsorBalanceEnabled(sponsorBalanceService.enabled())
                 .sponsorApi(1)
+                .rubSoon(safeRubSoon(user))
+                .rubEarnedTotal(safeRubEarnedTotal(user))
                 .excBonusPercent(userService.getExcBonusPercent(user.getXp()))
                 .tickets(user.getTickets())
                 .xp(user.getXp())

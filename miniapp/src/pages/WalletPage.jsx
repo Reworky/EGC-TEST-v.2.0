@@ -434,7 +434,11 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
   const showRubles = sponsorUiOn(wallet);
   // Карточка рублей видна, когда есть рубли или ожидаемое начисление (03.12.2026, «Два кошелька»)
-  const rublesCard = showRubles && (wallet.sponsorCoins > 0 || wallet.sponsorPendingExcash > 0);
+  // rubSoon есть только у нового сервера: «Скоро придёт» по постбекам партнёров; со старым ботом карточка остаётся прежней
+  const rubSoon = Array.isArray(wallet.rubSoon) ? wallet.rubSoon : null;
+  const rubSoonSum = rubSoon ? rubSoon.reduce((sum, r) => sum + r.units, 0) : 0;
+  const rublesCard = showRubles && (wallet.sponsorCoins > 0
+    || (rubSoon ? rubSoonSum > 0 || wallet.rubEarnedTotal > 0 : wallet.sponsorPendingExcash > 0));
   const restoreOffered = wallet.dailyBonusAvailable && wallet.restorableStreakDays > 0;
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
@@ -501,11 +505,20 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
           <div className="wl-pocket-top">
             <span className="wl-coin wl-coin-rub">₽</span>
             <div className="wl-grow">
-              <div className="wl-pocket-label">Рубли</div>
+              <div className="wl-pocket-label">{rubSoon ? 'Рубли · доступно' : 'Рубли'}</div>
               <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
             </div>
           </div>
-          {wallet.sponsorPendingExcash > 0 && (
+          {rubSoon ? (
+            <>
+              <div className="wl-pocket-row"><span>Скоро придёт</span><span>{rub(rubSoonSum)}</span></div>
+              {rubSoon.slice(0, 10).map((r, i) => (
+                <div key={i} className="wl-vio">⏳ {r.title}: {rub(r.units)}</div>
+              ))}
+              {rubSoon.length > 10 && <div className="wl-vio">и ещё {rubSoon.length - 10}</div>}
+              <div className="wl-pocket-row"><span>Заработано за всё время</span><span>{rub(wallet.rubEarnedTotal)}</span></div>
+            </>
+          ) : wallet.sponsorPendingExcash > 0 && (
             <div className="wl-vio">⏳ Ждёт подтверждения партнёра: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
           <div className="wl-pocket-btns">

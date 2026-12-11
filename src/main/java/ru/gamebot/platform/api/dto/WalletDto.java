@@ -12,6 +12,10 @@ public class WalletDto {
     /** Сколько EXCASH ждёт подтверждения банка (банковские квесты с клубной наградой в EXCASH; в баланс не входит). */
     private long sponsorPendingExcash;
     private boolean sponsorBalanceEnabled;
+    /** «Скоро придёт»: только суммы, о которых партнёр прислал постбек (11.12.2026, как экран «Мои рубли» в боте). */
+    private java.util.List<RubSoon> rubSoon;
+    /** Заработано рублями за всё время (100 = 1 ₽). */
+    private long rubEarnedTotal;
     /** Версия API спонсорского баланса (1 - вывод/покупки по флагу sponsor): мини-апп показывает спонсорские элементы только если сервер её отдаёт (защита от деплоя интерфейса раньше бота). */
     private int sponsorApi;
     private int excBonusPercent;
@@ -50,4 +54,6 @@ public class WalletDto {
     private boolean partnerCompare;
     /** «Получить до N ₽» за спонсорские квесты (не партнёрам; уже выполненные игроком не входят; 0 - блок не показывать). Как на экранах вывода в боте. */
     private long sponsoredPrizeRub;
+
+    public record RubSoon(String title, long units) {}
 }
