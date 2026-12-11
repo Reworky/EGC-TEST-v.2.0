@@ -497,7 +497,7 @@
 /* ── Два баланса в магазине (03.12.2026), стиль как в кошельке ── */
 .wallet-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 16px 12px; }
 .wallet-duo-one { grid-template-columns: 1fr; }
-.wallet-pocket { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 16px; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.wallet-pocket { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border-radius: 16px; color: #fff; font: inherit; text-align: left; }
 .wallet-pocket-exc { background: linear-gradient(135deg, rgba(245,166,35,0.22), rgba(245,166,35,0.05)); border: 1px solid rgba(255,214,106,0.35); }
 .wallet-pocket-rub { background: linear-gradient(135deg, rgba(139,92,246,0.28), rgba(139,92,246,0.06)); border: 1px solid rgba(196,181,253,0.35); }
 .wallet-coin { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 900; color: #6b3b00; background: radial-gradient(circle at 35% 30%, #fff3b0, #f6c65a 45%, #d9822b); box-shadow: 0 0 0 2px rgba(255,214,106,0.3), 0 3px 10px rgba(245,166,35,0.4); }

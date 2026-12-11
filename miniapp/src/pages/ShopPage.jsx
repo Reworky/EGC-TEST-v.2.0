@@ -365,20 +365,19 @@ function ShopItemsView({ expanded, onToggle }) {
   );
 }
 
-/** Два баланса, как в кошельке (03.12.2026): EXC и рубли. rubles - в копейках-единицах, null - рублёвого баланса нет. Нажатие открывает кошелёк. */
+/** Два баланса, как в кошельке (03.12.2026): EXC и рубли. rubles - в копейках-единицах, null - рублёвого баланса нет. Только показ, не нажимаются (11.12.2026). */
 function BalanceHeader({ coins, rubles = null }) {
-  const navigate = useNavigate();
   return (
     <div className={`wallet-duo${rubles != null ? '' : ' wallet-duo-one'}`}>
-      <button type="button" className="wallet-pocket wallet-pocket-exc" onClick={() => navigate('/wallet')}>
+      <div className="wallet-pocket wallet-pocket-exc">
         <span className="wallet-coin">E</span>
         <span className="wallet-pocket-text"><small>EXC</small><b>{coins != null ? coins.toLocaleString('ru-RU') : '…'}</b></span>
-      </button>
+      </div>
       {rubles != null && (
-        <button type="button" className="wallet-pocket wallet-pocket-rub" onClick={() => navigate('/wallet')}>
+        <div className="wallet-pocket wallet-pocket-rub">
           <span className="wallet-coin wallet-coin-rub">₽</span>
           <span className="wallet-pocket-text"><small>Рубли</small><b>{rub(rubles)}</b></span>
-        </button>
+        </div>
       )}
     </div>
   );
