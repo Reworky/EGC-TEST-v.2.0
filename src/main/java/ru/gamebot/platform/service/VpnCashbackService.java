@@ -93,6 +93,10 @@ public class VpnCashbackService {
         return claims.existsByTelegramIdAndStatus(telegramId, PENDING);
     }
 
+    public Optional<VpnCashbackClaim> pendingOf(Long telegramId) {
+        return claims.findFirstByTelegramIdAndStatus(telegramId, PENDING);
+    }
+
     public boolean receiptUsed(String uniqueId) {
         return claims.existsByReceiptUniqueIdAndStatusNot(uniqueId, REJECTED);
     }

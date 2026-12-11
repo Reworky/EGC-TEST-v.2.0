@@ -7370,12 +7370,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "Только для тех, кто ещё не был в LiteVPN.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.url("🚀 Подключить VPN", vpnCashbackService.link())),
-                            List.of(keyboardFactory.callback("💸 Вернуть часть денег", "vpnref:cash")),
+                            List.of(keyboardFactory.callback(vpnCashbackService.hasPending(chatId) ? "⏳ Чек на проверке" : "💸 Вернуть часть денег", "vpnref:cash")),
                             List.of(keyboardFactory.callback("◀️ Назад", "menu:main")))));
             return;
         }
-        if (vpnCashbackService.hasPending(chatId)) {
-            sendVpnCashbackAccepted(chatId);
+        ru.gamebot.platform.domain.model.VpnCashbackClaim waiting = vpnCashbackService.pendingOf(chatId).orElse(null);
+        if (waiting != null) {
+            sendText(chatId, "⏳ <b>Чек на проверке</b>\n\nОтправлен " + waiting.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))
+                    + ". Проверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open"));
             return;
         }
         if (action.equals("cash")) {

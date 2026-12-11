@@ -18,6 +18,8 @@ public interface VpnCashbackClaimRepository extends JpaRepository<VpnCashbackCla
 
     boolean existsByTelegramIdAndStatus(Long telegramId, String status);
 
+    Optional<VpnCashbackClaim> findFirstByTelegramIdAndStatus(Long telegramId, String status);
+
     boolean existsByReceiptUniqueIdAndStatusNot(String receiptUniqueId, String status);
 
     long countByStatus(String status);
