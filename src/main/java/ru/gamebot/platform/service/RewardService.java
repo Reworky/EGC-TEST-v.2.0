@@ -366,12 +366,12 @@ public class RewardService {
         return createRewardRequest(user, rewardItem, userData, false);
     }
 
-    /** Цена позиции в токенах СПОНСОРСКОГО баланса (18.11.2026, решение владельца): обычная цена магазина (effectivePrice, без партнёрского коэффициента - выгоднее клубу);
+    /** Цена позиции в токенах СПОНСОРСКОГО баланса (18.11.2026, решение владельца): обычная цена магазина (sponsorShopPrice, без партнёрского коэффициента - выгоднее клубу);
      *  звёзды - по цене партнёра (курс 100%, как у вывода спонсорского баланса). */
     public long sponsorPriceFor(AppUser user, RewardItem item) {
         long price = "telegram_stars".equals(item.getPurchaseGroup())
                 ? healthRatioService.starsPriceFor(user, item, true)
-                : healthRatioService.effectivePrice(item);
+                : healthRatioService.sponsorShopPrice(item);
         return price < 5_000 ? item.getPriceCoins() : price;   // как у игрового баланса: мелкие позиции - по номиналу каталога
     }
 
