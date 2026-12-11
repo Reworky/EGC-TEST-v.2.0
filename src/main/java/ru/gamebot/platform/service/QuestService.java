@@ -1853,6 +1853,7 @@ public class QuestService {
     /** Отказ банка (19.11.2026): отмечает последнюю одобренную (иначе последнюю неотменённую) заявку игрока по миссии игры gameName как «банк не подтвердил». false - заявки нет. */
     @Transactional
     public boolean markBankDeclined(Long userId, String gameName) {
+        closeLeadgidHolds(userId, gameName, ru.gamebot.platform.domain.model.PartnerHold.REVOKED);
         List<QuestSubmission> list = questSubmissionRepository.findApprovedByUserAndGame(userId, gameName);
         if (list.isEmpty()) list = questSubmissionRepository.findNotCancelledByUserAndGame(userId, gameName);
         if (list.isEmpty()) return false;
@@ -1873,11 +1874,62 @@ public class QuestService {
             PartnerMission pm = PartnerMissions.forQuest(q);
             if (pm == null || !pm.clubExcash() || pm.clubRewardRub() <= 0) continue;
             if (sb.getStatus() != SubmissionStatus.APPROVED || sb.getBonusPaidAt() != null || sb.getBankDeclinedAt() != null) continue;
+            // по этой заявке уже есть запись от постбека банка: сумма (если ещё ждёт) считается ниже в sumHeld, второй раз не прибавляем
+            if (partnerHoldRepository.findByNetworkAndActionId(LEADGID_NETWORK, leadgidHoldKey(sb.getId())).isPresent()) continue;
             sum += pm.clubRewardRub() * 100L + Math.max(0, pm.compensationExc());
         }
         // игровые партнёры (09.12.2026): засчитанные квесты, которые партнёр ещё не подтвердил
         sum += partnerHoldRepository.sumHeld(user.getTelegramId());
         return sum;
+    }
+
+    private static final String LEADGID_NETWORK = "leadgid";
+
+    private static String leadgidHoldKey(Long submissionId) {
+        return "sub-" + submissionId;
+    }
+
+    /** Постбек банка (LeadGid) по заявке: «ожидает» или «подтверждено» - сумма клуба появляется в «Скоро придёт», «отклонено» - убирается.
+     *  Ничего не начисляет: награду по-прежнему выдаёт админ кнопкой, тогда запись закрывается (см. closeLeadgidHolds). Одна запись на заявку. */
+    @Transactional
+    public void syncLeadgidHold(Long submissionId, String statusNorm) {
+        if (submissionId == null) return;
+        QuestSubmission sb = questSubmissionRepository.findById(submissionId).orElse(null);
+        if (sb == null || sb.getUser() == null || sb.getQuest() == null) return;
+        PartnerMission pm = PartnerMissions.forQuest(sb.getQuest());
+        if (pm == null || !pm.clubExcash() || pm.clubRewardRub() <= 0) return;
+        if (sb.getBonusPaidAt() != null || sb.getBankDeclinedAt() != null) return;
+        boolean rejected = ru.gamebot.platform.domain.model.LeadgidConversion.REJECTED.equals(statusNorm);
+        boolean waiting = ru.gamebot.platform.domain.model.LeadgidConversion.PENDING.equals(statusNorm)
+                || ru.gamebot.platform.domain.model.LeadgidConversion.APPROVED.equals(statusNorm);
+        if (!rejected && !waiting) return;
+        ru.gamebot.platform.domain.model.PartnerHold hold = partnerHoldRepository
+                .findByNetworkAndActionId(LEADGID_NETWORK, leadgidHoldKey(submissionId)).orElse(null);
+        if (hold == null) {
+            hold = new ru.gamebot.platform.domain.model.PartnerHold();
+            hold.setTelegramId(sb.getUser().getTelegramId());
+            hold.setNetwork(LEADGID_NETWORK);
+            hold.setActionId(leadgidHoldKey(submissionId));
+            String title = pm.shortTitle();
+            hold.setTitle(title.length() <= 120 ? title : title.substring(0, 120));
+            hold.setAmountUnits(pm.clubRewardRub() * 100L + Math.max(0, pm.compensationExc()));
+        }
+        hold.setHoldState(rejected ? ru.gamebot.platform.domain.model.PartnerHold.REVOKED : ru.gamebot.platform.domain.model.PartnerHold.HELD);
+        hold.setResolvedAt(rejected ? LocalDateTime.now() : null);
+        partnerHoldRepository.save(hold);
+    }
+
+    /** Награда начислена или банк отказал: убираем «Скоро придёт» по заявкам этой игры. */
+    private void closeLeadgidHolds(Long userId, String gameName, String state) {
+        for (QuestSubmission sb : questSubmissionRepository.findNotCancelledByUserAndGame(userId, gameName)) {
+            partnerHoldRepository.findByNetworkAndActionId(LEADGID_NETWORK, leadgidHoldKey(sb.getId())).ifPresent(h -> {
+                if (ru.gamebot.platform.domain.model.PartnerHold.HELD.equals(h.getHoldState())) {
+                    h.setHoldState(state);
+                    h.setResolvedAt(LocalDateTime.now());
+                    partnerHoldRepository.save(h);
+                }
+            });
+        }
     }
 
     /** Бонус по партнёрской миссии игры gameName этому игроку уже начислялся (бейдж, защита от двойной выплаты). */
@@ -1894,6 +1946,7 @@ public class QuestService {
     /** Отмечает «бонус выплачен» на последней одобренной заявке игрока по миссии игры gameName. false - одобренной заявки нет (бонус начислен вручную без миссии). */
     @Transactional
     public boolean markPartnerBonusPaid(Long userId, String gameName) {
+        closeLeadgidHolds(userId, gameName, ru.gamebot.platform.domain.model.PartnerHold.RELEASED);
         List<QuestSubmission> approved = questSubmissionRepository.findApprovedByUserAndGame(userId, gameName);
         if (approved.isEmpty()) {
             // С 09.11.2026 банковские квесты ведёт менеджер в личке, одобренной заявки может не быть. Выплату всё равно фиксируем на последней неотменённой заявке

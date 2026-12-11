@@ -183,6 +183,11 @@ public class PostbackController {
             }
             c.setRaw(cutTo(raw.toString(), 2000));
             leadgidConversionRepository.save(c);
+            try {
+                questService.syncLeadgidHold(c.getSubmissionId(), norm);
+            } catch (Exception e) {
+                log.warn("[LeadGid] hold sync failed for submission {}", c.getSubmissionId(), e);
+            }
             eventPublisher.publishEvent(new ru.gamebot.platform.event.LeadgidConversionEvent(this, c.getId()));
             return ResponseEntity.ok("ok");
         } catch (Exception e) {
