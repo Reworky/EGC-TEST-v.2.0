@@ -8581,8 +8581,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
                     keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
-                    keyboardFactory.callback("💵 Вывести рубли", "spwd:start")));
-            balanceRows.add(List.of(keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
+                    keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")));   // 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
