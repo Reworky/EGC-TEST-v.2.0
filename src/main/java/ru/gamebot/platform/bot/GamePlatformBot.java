@@ -20618,9 +20618,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     session.setState(SessionState.QUEST_EDIT_REWARD);
                     ru.gamebot.platform.domain.model.Quest qCur = questService.getQuest(qid);
                     sendText(user.getTelegramId(),
-                            "✨ <b>Изменить награды</b>\n\nСейчас: <i>" + qCur.getRewardXp() + " XP, " + qCur.getBaseRewardCoins() + " EXC</i>"
-                                    + (qCur.getRewardCoins() == qCur.getBaseRewardCoins() ? ""
-                                            : "\nИгрок получает <b>" + qCur.getRewardCoins() + " EXC</b> (игровые квесты урезаны на 30%)") + "\n\nОтправьте новые награды в формате:\n<code>XP COINS</code>\n\nПример: <code>150 250</code>",
+                            "✨ <b>Изменить награды</b>\n\nСейчас: <i>" + qCur.getRewardXp() + " XP, " + qCur.getRewardCoins() + " EXC</i>\n\nОтправьте новые награды в формате:\n<code>XP COINS</code>\n\nПример: <code>150 250</code>",
                             cancelKeyboard());
                 } else if (action.startsWith("edit-category:")) {
                     long qid = parseLong(action.substring("edit-category:".length()));

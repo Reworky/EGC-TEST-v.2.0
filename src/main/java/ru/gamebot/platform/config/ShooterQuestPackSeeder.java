@@ -88,7 +88,7 @@ public class ShooterQuestPackSeeder implements CommandLineRunner {
                 q.setGameName(game);
                 q.setCategory(null);
                 q.setRewardXp(d.coins() >= 2500 ? 100 : 50);
-                q.setRewardCoins(d.coins());
+                q.setRewardCoins(GameRewardCut.apply(game, d.coins()));
                 q.setCouncilOnly(false);
                 q.setCreatedAt(LocalDateTime.now());
                 q.setActive(pack.isActive());

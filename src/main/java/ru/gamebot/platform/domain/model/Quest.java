@@ -95,7 +95,6 @@ public class Quest {
     private String moderatorChecklist;
 
     private long rewardXp;
-    /** Базовая награда, как записана сидером или админом. Игроку показывается и начисляется getRewardCoins(). */
     private long rewardCoins;
     @jakarta.persistence.Column(columnDefinition = "INT DEFAULT 0")
     private int ticketReward;
@@ -284,33 +283,4 @@ public class Quest {
     /** Краткое условие (до ~150 символов) для подстановки в шаблон быстрого отклонения «Недостаточно данных». */
     @Column(length = 200)
     private String shortCondition;
-
-    /** Сколько процентов базовой награды получает игрок за обычный игровой квест (решение владельца 11.12.2026). */
-    private static final int GAME_REWARD_PERCENT = 70;
-    private static final java.util.List<String> GAME_QUEST_NAMES = java.util.List.of(
-            "Brawl Stars", "Clash Royale", "Clash of Clans", "CS2", "Dota 2", "PUBG PC", "PUBG Mobile");
-
-    /** Обычный игровой квест: не спонсорский, не партнёрский оффер, не подписка и не UGC. */
-    private boolean isReducedGameReward() {
-        return !sponsored && !externalAutoApprove && externalOfferId == null && channelCheckChatId == null
-                && gameName != null && GAME_QUEST_NAMES.stream().anyMatch(gameName::equalsIgnoreCase);
-    }
-
-    /** Урезание считается здесь, а не в базе: сидеры переписывают награды на каждом старте. */
-    public long getRewardCoins() {
-        return isReducedGameReward() ? Math.round(rewardCoins * GAME_REWARD_PERCENT / 100.0) : rewardCoins;
-    }
-
-    /** Потолок повторяемого квеста режется той же долей, иначе кривая убывания вернула бы прежнюю сумму. */
-    public Long getTargetPeriodCeiling() {
-        if (targetPeriodCeiling == null || !isReducedGameReward()) {
-            return targetPeriodCeiling;
-        }
-        return Math.round(targetPeriodCeiling * GAME_REWARD_PERCENT / 100.0);
-    }
-
-    public long getBaseRewardCoins() {
-        return rewardCoins;
-    }
-
 }

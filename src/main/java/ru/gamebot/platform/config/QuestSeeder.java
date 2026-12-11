@@ -105,7 +105,7 @@ public class QuestSeeder implements CommandLineRunner {
                 });
 
         // ── Brawl Stars: переход на FLAT-режим — деактивируем все старые TIERED квесты ──
-        gameCatalogService.setDifficultyMode("Brawl Stars", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("Brawl Stars", "FLAT", 1400L, 50);
 
         Set<String> keepBsTitles = Set.of(
                 "Сразись в бою 8 раз",
@@ -559,7 +559,7 @@ public class QuestSeeder implements CommandLineRunner {
         ));
 
         // ── PUBG PC: FLAT-режим — единый список без выбора категории, по образцу Brawl Stars/Clash of Clans/Clash Royale ──
-        gameCatalogService.setDifficultyMode("PUBG PC", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("PUBG PC", "FLAT", 1400L, 50);
 
         // ── PUBG PC — Лёгкие ────────────────────────────────────────────────────
 
@@ -662,7 +662,7 @@ public class QuestSeeder implements CommandLineRunner {
                 pubgAutoReq);
 
         // ── PUBG Mobile: FLAT-режим — единый список без выбора категории, по образцу Brawl Stars/Clash of Clans/Clash Royale ──
-        gameCatalogService.setDifficultyMode("PUBG Mobile", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("PUBG Mobile", "FLAT", 1400L, 50);
 
         // ── PUBG Mobile — деактивация старых квестов ─────────────────────────────
         java.util.Set<String> keepPubgMobileTitles = java.util.Set.of(
@@ -880,7 +880,7 @@ public class QuestSeeder implements CommandLineRunner {
         setShortLabel("Достигни ранга Легенда", "Mobile Legends: Bang Bang", "Ранг Легенда");
 
         // ── Clash of Clans: FLAT-режим, по аналогии с Brawl Stars — без деления на сложность, 2000 EXC ──
-        gameCatalogService.setDifficultyMode("Clash of Clans", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("Clash of Clans", "FLAT", 1400L, 50);
 
         // ── Clash of Clans: удаляем все старые квесты ───────────────────────────
         Set<String> keepCocTitles = Set.of(
@@ -1219,7 +1219,7 @@ public class QuestSeeder implements CommandLineRunner {
         deactivateQuests("Grim Soul: Dark Survival RPG", keepGrimSoulTitles);
 
         // ── Clash Royale: FLAT-режим, по аналогии с Brawl Stars/Clash of Clans — без деления на сложность, 2000 EXC ──
-        gameCatalogService.setDifficultyMode("Clash Royale", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("Clash Royale", "FLAT", 1400L, 50);
 
         // ── Clash Royale: удаляем все старые квесты ─────────────────────────────
         Set<String> keepCrTitles = Set.of(
@@ -1531,7 +1531,7 @@ public class QuestSeeder implements CommandLineRunner {
         setShortLabel("Достигни дивизиона Elite в Division Rivals", "EA FC 26", "Див. Elite: Rivals");
 
         // ── CS2: FLAT-режим — единый список без выбора категории, по образцу Brawl Stars/Clash of Clans/Clash Royale ──
-        gameCatalogService.setDifficultyMode("CS2", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("CS2", "FLAT", 1400L, 50);
 
         // ── CS2: удаляем все старые квесты ──────────────────────────────────────
         // 2026-09-09: убраны квесты без пути автоматизации (см. блок "перевод части ручных квестов на
@@ -1904,7 +1904,7 @@ public class QuestSeeder implements CommandLineRunner {
         }
 
         // ── Dota 2: FLAT-режим — единый список без выбора категории, по образцу Brawl Stars/Clash of Clans/Clash Royale ──
-        gameCatalogService.setDifficultyMode("Dota 2", "FLAT", 2000L, 50);
+        gameCatalogService.setDifficultyMode("Dota 2", "FLAT", 1400L, 50);
 
         // ── Dota 2 — деактивация старых квестов ──────────────────────────────────
         java.util.Set<String> keepDotaTitles = java.util.Set.of(
@@ -4854,7 +4854,7 @@ public class QuestSeeder implements CommandLineRunner {
         questRepository.findFirstByTitleAndGameName(title, gameName).ifPresent(q -> {
             q.setRepeatableNoCooldownEligible(true);
             q.setParticipantLimit(null);
-            q.setTargetPeriodCeiling(targetPeriodCeiling);
+            q.setTargetPeriodCeiling(GameRewardCut.apply(gameName, targetPeriodCeiling));
             q.setRewardDecayWindow(window);
             if (q.getBaseRewardBeforeChange() == null) {
                 q.setBaseRewardBeforeChange(q.getRewardCoins());
@@ -4945,7 +4945,7 @@ public class QuestSeeder implements CommandLineRunner {
     private void flattenQuest(String title, String gameName, long rewardCoins, int rewardXp) {
         questRepository.findFirstByTitleAndGameName(title, gameName).ifPresent(q -> {
             q.setCategory(null);
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
             q.setRewardXp(rewardXp);
             questRepository.save(q);
         });
@@ -4975,7 +4975,7 @@ public class QuestSeeder implements CommandLineRunner {
             q.setDurationDays(durationDays);
             q.setDurationText(durationText);
             q.setRewardXp(rewardXp);
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
             q.setDescription(description);
             q.setInstruction(instruction);
             q.setRequirements(requirements);
@@ -4991,7 +4991,7 @@ public class QuestSeeder implements CommandLineRunner {
         quest.setDurationDays(durationDays);
         quest.setDurationText(durationText);
         quest.setRewardXp(rewardXp);
-        quest.setRewardCoins(rewardCoins);
+        quest.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
         quest.setDescription(description);
         quest.setInstruction(instruction);
         quest.setRequirements(requirements);
@@ -5019,7 +5019,7 @@ public class QuestSeeder implements CommandLineRunner {
         quest.setDurationDays(durationDays);
         quest.setDurationText(durationText);
         quest.setRewardXp(rewardXp);
-        quest.setRewardCoins(rewardCoins);
+        quest.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
         quest.setDescription(description);
         quest.setInstruction(instruction);
         quest.setRequirements(requirements);
@@ -5047,7 +5047,7 @@ public class QuestSeeder implements CommandLineRunner {
             q.setDurationDays(durationDays);
             q.setDurationText(durationText);
             q.setRewardXp(rewardXp);
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
             q.setDescription(description);
             q.setInstruction(instruction);
             q.setRequirements(requirements);
@@ -5066,7 +5066,7 @@ public class QuestSeeder implements CommandLineRunner {
         if (byNewTitle.isPresent()) {
             Quest q = byNewTitle.get();
             q.setRewardXp(rewardXp);
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
             questRepository.save(q);
             log.info("[QuestSeeder] Updated rewards: '{}'", newTitle);
             return;
@@ -5180,7 +5180,7 @@ public class QuestSeeder implements CommandLineRunner {
      */
     private void setBrawlReward(String title, long rewardCoins) {
         questRepository.findFirstByTitleAndGameName(title, "Brawl Stars").ifPresentOrElse(q -> {
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply("Brawl Stars", rewardCoins));
             questRepository.save(q);
         }, () -> log.warn("[QuestSeeder] setBrawlReward: quest not found: '{}'", title));
     }
@@ -5189,7 +5189,7 @@ public class QuestSeeder implements CommandLineRunner {
      *  ручной наградой, seed()/updateQuest() их не тронет, т.к. quest уже существует). */
     private void setCs2Reward(String title, long rewardCoins) {
         questRepository.findFirstByTitleAndGameName(title, "CS2").ifPresentOrElse(q -> {
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply("CS2", rewardCoins));
             questRepository.save(q);
         }, () -> log.warn("[QuestSeeder] setCs2Reward: quest not found: '{}'", title));
     }
@@ -5199,7 +5199,7 @@ public class QuestSeeder implements CommandLineRunner {
      *  isFlat(), но сама категория в БД остаётся заполненной (как у CS2). */
     private void setQuestReward(String title, String gameName, long rewardCoins) {
         questRepository.findFirstByTitleAndGameName(title, gameName).ifPresentOrElse(q -> {
-            q.setRewardCoins(rewardCoins);
+            q.setRewardCoins(GameRewardCut.apply(gameName, rewardCoins));
             questRepository.save(q);
         }, () -> log.warn("[QuestSeeder] setQuestReward: quest not found: '{}' [{}]", title, gameName));
     }

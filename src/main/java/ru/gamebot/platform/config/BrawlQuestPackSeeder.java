@@ -101,7 +101,7 @@ public class BrawlQuestPackSeeder implements CommandLineRunner {
                 q.setCategory(null);
                 q.setPlatform("Mobile");
                 q.setRewardXp(50);
-                q.setRewardCoins(d.coins());
+                q.setRewardCoins(GameRewardCut.apply(GAME, d.coins()));
                 q.setCouncilOnly(false);
                 q.setCreatedAt(LocalDateTime.now());
                 q.setActive(pack.isActive());
