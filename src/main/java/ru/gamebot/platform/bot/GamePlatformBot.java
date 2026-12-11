@@ -2138,6 +2138,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 backMenuKeyboard("menu:shop"));
             return;
         }
+        if (data.startsWith("myrubh:")) {
+            answerSilently(callbackQuery.getId());
+            sendMyRubHistory(user, Integer.parseInt(data.substring("myrubh:".length())));
+            return;
+        }
         if (data.startsWith("myexc:")) {
             answerSilently(callbackQuery.getId());
             int page = Integer.parseInt(data.substring("myexc:".length()));
@@ -3431,6 +3436,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "quests" -> sendQuestGames(user, peekBackTo(user, "menu:main"));
             case "myquests" -> sendMySubmissions(user);
             case "balance" -> sendBalance(user);
+            case "myrub" -> sendMyRubles(user);
             case "rating" -> sendRatingMenu(user);
             case "payouts" -> sendPayoutFeed(user);
             case "referrals" -> sendReferrals(user);
@@ -8581,6 +8587,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             balanceRows.add(List.of(
                     keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
                     keyboardFactory.callback("💵 Вывести рубли", "spwd:start")));
+            balanceRows.add(List.of(keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
@@ -17032,7 +17039,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("menu:shop") || data.equals("menu:sink") || data.equals("menu:payouts")
                 || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("gem") || data.startsWith("case:")
                 || data.startsWith("skin:") || data.startsWith("wdquick:") || data.startsWith("rwquick:") || data.startsWith("spwd:")
-                || data.startsWith("wdc:") || data.startsWith("myexc:")) {
+                || data.startsWith("wdc:") || data.startsWith("myexc:") || data.startsWith("myrubh:") || data.equals("menu:myrub")) {
             return TopicSection.SHOP;
         }
         if (data.equals("menu:support") || data.startsWith("support:")) {
@@ -29984,6 +29991,58 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  но без чужого telegramId в параметрах и с возвратом в «Баланс» вместо карточки пользователя. */
     private static String historyAmount(long amount, boolean sponsor) {
         return sponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : amount + " EXC";
+    }
+
+    /** «Мои рубли» (11.12.2026, макет владельца): доступно для вывода, ждёт подтверждения партнёра, заработано за всё время. Сроки партнёра не показываем. */
+    private void sendMyRubles(AppUser user) {
+        if (!sponsorBalanceService.enabled()) {
+            sendBalance(user);
+            return;
+        }
+        long available = Math.max(0, user.getSponsorCoins());
+        long pending = 0;
+        long earned = 0;
+        try {
+            pending = questService.pendingClubExcash(user);
+            earned = Math.max(0, excTransactionService.sumSponsorEarnedTotal(user));
+        } catch (Exception e) {
+            log.warn("Failed to read ruble summary for {}", user.getTelegramId(), e);
+        }
+        String text = "💵 <b>Мои рубли</b>\n\n"
+                + "Доступно для вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n\n"
+                + "Ждёт подтверждения партнёра: <b>" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n\n"
+                + "Заработано за всё время: <b>" + ru.gamebot.platform.service.RubleText.rub(earned) + "</b>";
+        sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback(available > 0 ? "💵 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) : "💵 Вывести рубли", "spwd:start")),
+                List.of(keyboardFactory.callback("📜 История", "myrubh:0")),
+                List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))));
+    }
+
+    /** Только рублёвые операции игрока. */
+    private void sendMyRubHistory(AppUser user, int page) {
+        int pageSize = 10;
+        long total = excTransactionService.countSponsor(user);
+        int totalPages = total == 0 ? 1 : (int) ((total + pageSize - 1) / pageSize);
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+        List<ru.gamebot.platform.domain.model.ExcTransaction> items = excTransactionService.getSponsorHistory(user, safePage, pageSize);
+        java.util.Collections.reverse(items);
+        StringBuilder sb = new StringBuilder("📜 <b>История рублей</b>\n\n");
+        if (items.isEmpty()) sb.append("Операций пока нет.");
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm");
+        for (ru.gamebot.platform.domain.model.ExcTransaction tx : items) {
+            String desc = tx.getDescription() != null ? escape(ru.gamebot.platform.service.RubleText.normalize(tx.getDescription())) : "";
+            sb.append("💵 ").append(ru.gamebot.platform.service.ExcTransactionService.typeLabel(tx.getType()))
+              .append("  <b>").append(tx.getAmount() >= 0 ? "+" : "−").append(ru.gamebot.platform.service.RubleText.rub(Math.abs(tx.getAmount()))).append("</b>")
+              .append(" (").append(tx.getCreatedAt().format(fmt)).append(desc.isEmpty() ? "" : ", " + desc).append(")\n\n");
+        }
+        if (totalPages > 1) sb.append("📄 Стр. ").append(safePage + 1).append(" / ").append(totalPages);
+        List<InlineKeyboardButton> nav = new ArrayList<>();
+        if (safePage > 0) nav.add(keyboardFactory.callback("⬅️", "myrubh:" + (safePage - 1)));
+        if (safePage < totalPages - 1) nav.add(keyboardFactory.callback("➡️", "myrubh:" + (safePage + 1)));
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (!nav.isEmpty()) rows.add(nav);
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
     private void sendMyExcHistory(AppUser user, int page) {
