@@ -29988,7 +29988,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : amount + " EXC";
     }
 
-    /** «Мои рубли» (11.12.2026, макет владельца): доступно для вывода, ждёт подтверждения партнёра, заработано за всё время. Сроки партнёра не показываем. */
+    /** «Мои рубли» (11.12.2026, макет владельца): «Скоро придёт» (только суммы по постбекам партнёров), доступно для вывода, заработано за всё время. Сроки партнёра не показываем. */
     private void sendMyRubles(AppUser user) {
         if (!sponsorBalanceService.enabled()) {
             sendBalance(user);
@@ -29997,15 +29997,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long available = Math.max(0, user.getSponsorCoins());
         long pending = 0;
         long earned = 0;
+        StringBuilder pendingLines = new StringBuilder();
         try {
-            pending = questService.pendingClubExcash(user);
+            List<ru.gamebot.platform.domain.model.PartnerHold> holds = partnerHoldService.held(user.getTelegramId());
+            for (int i = 0; i < holds.size(); i++) {
+                ru.gamebot.platform.domain.model.PartnerHold h = holds.get(i);
+                pending += h.getAmountUnits();
+                if (i < 10) {
+                    pendingLines.append("• ").append(escape(h.getTitle() != null && !h.getTitle().isBlank() ? h.getTitle() : "Партнёрский квест"))
+                            .append(": ").append(ru.gamebot.platform.service.RubleText.rub(h.getAmountUnits())).append("\n");
+                }
+            }
+            if (holds.size() > 10) pendingLines.append("• и ещё ").append(holds.size() - 10).append("\n");
             earned = Math.max(0, excTransactionService.sumSponsorEarnedTotal(user));
         } catch (Exception e) {
             log.warn("Failed to read ruble summary for {}", user.getTelegramId(), e);
         }
         String text = "💵 <b>Мои рубли</b>\n\n"
+                + "Скоро придёт: <b>" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n"
+                + pendingLines + "\n"
                 + "Доступно для вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n\n"
-                + "Ждёт подтверждения партнёра: <b>" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n\n"
                 + "Заработано за всё время: <b>" + ru.gamebot.platform.service.RubleText.rub(earned) + "</b>";
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback(available > 0 ? "💵 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) : "💵 Вывести рубли", "spwd:start")),

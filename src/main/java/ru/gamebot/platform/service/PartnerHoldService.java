@@ -34,6 +34,11 @@ public class PartnerHoldService {
     }
 
     /** Сумма, которую партнёр ещё не подтвердил, в единицах спонсорского баланса (100 = 1 ₽). */
+    /** Что сейчас ждёт подтверждения по постбекам партнёров, новые сверху. */
+    public java.util.List<ru.gamebot.platform.domain.model.PartnerHold> held(Long telegramId) {
+        return repository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(telegramId, ru.gamebot.platform.domain.model.PartnerHold.HELD);
+    }
+
     public long heldUnits(Long telegramId) {
         if (telegramId == null) return 0;
         try {
