@@ -2662,7 +2662,7 @@ public class QuestSeeder implements CommandLineRunner {
 
         // ── Игровой оффер: Throne and Liberty (Admitad, CPP, ПК), 11.12.2026 ──
         // Площадка «Игровая афиша» (igro-afisha.online). Тестовый лимит рекламодателя - 50 первых входов. Игроку 30%: 24 + 54 = 78 ₽.
-        // Квест создаётся выключенным: площадки клуба рекламодатель отклонил, включать только после подтверждения мотивированного трафика.
+        // Мотивированный трафик подтверждён владельцем 11.12.2026 (площадки клуба рекламодатель при этом отклонил).
         gameCatalogService.setDifficultyMode("Throne and Liberty", "FLAT", THRONE_REWARD_EXC, 0);
         if (appSettingRepository.findById(THRONE_CARD_KEY).isEmpty()) {
             Quest tl = questRepository.findFirstByTitleAndGameName(THRONE_TITLE, "Throne and Liberty").orElse(null);
@@ -3069,6 +3069,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
+        enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
