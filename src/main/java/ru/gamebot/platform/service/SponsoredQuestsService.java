@@ -29,8 +29,8 @@ public class SponsoredQuestsService {
     }
 
     public static final List<Category> CATEGORIES = List.of(
+            new Category("games", "🎮 Игровые партнёры", "Игровые партнёры"), // 12.12.2026 (владелец): первым в списке разделов
             new Category("debit", "💳 Дебетовые карты", "Дебетовые карты"),
-            new Category("games", "🎮 Игровые партнёры", "Игровые партнёры"),
             new Category("credit", "🏦 Кредитные карты", "Кредитные карты"),
             new Category("mobile", "📱 Мобильная связь", "Мобильная связь"),
             new Category("gigs", "💼 Подработка", "Подработка"));
