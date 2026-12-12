@@ -21,10 +21,11 @@ const icons = {
       <path d="M16 10a4 4 0 0 1-8 0"/>
     </svg>
   ),
-  top: (
+  wallet: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 21V10M12 21V3M16 21v-6"/>
-      <path d="M5 21h14"/>
+      <path d="M20 7H5a2 2 0 0 1 0-4h12v4"/>
+      <path d="M3 5v14a2 2 0 0 0 2 2h15V7"/>
+      <path d="M16 14h.01"/>
     </svg>
   ),
 };
@@ -44,7 +45,7 @@ const tabs = [
   { to: '/quests', icon: icons.quests, label: 'Квесты' },
   { to: '/wheel', icon: wheelIcon, label: 'Колесо' },
   { to: '/shop', icon: icons.shop, label: 'Магазин' },
-  { to: '/top', icon: icons.top, label: 'Топ' },
+  { to: '/wallet', icon: icons.wallet, label: 'Кошелёк' },
   { to: '/profile', icon: icons.profile, label: 'Профиль' },
 ];
 

@@ -317,7 +317,6 @@ export default function ProfilePage() {
         <span>{monthly > 0 ? `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')} из ${monthly.toLocaleString('ru-RU')}` : `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')}`}</span>
         <span className="p3-track"><span style={{ width: `${withdrawPct}%`, background: '#22c55e' }} /></span>
       </div>
-      <button type="button" className="p3-wallet-link" onClick={() => navigate('/wallet')}>Открыть кошелёк</button>
 
       {/* ── Квесты и серия ── */}
       <div className="p3-stats">
@@ -353,7 +352,7 @@ export default function ProfilePage() {
               : 'Бонусы к EXC, XP и выводу'}
           </small>
         </button>
-        {[['/referrals', 'Рефералы'], ['/squads', 'Отряды'], ['/support', 'Поддержка']].map(([path, label]) => (
+        {[['/referrals', 'Рефералы'], ['/squads', 'Отряды'], ['/top', 'Рейтинг'], ['/support', 'Поддержка']].map(([path, label]) => (
           <button key={path} type="button" className="p3-link" onClick={() => navigate(path)}><b>{label}</b></button>
         ))}
       </div>
