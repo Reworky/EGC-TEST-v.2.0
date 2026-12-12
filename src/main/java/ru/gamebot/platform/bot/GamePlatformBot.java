@@ -36584,7 +36584,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 || !pollService.findActive().isEmpty();
         // 10.12.2026 (владелец): «Друзья», «Отряд» и «Ещё» переехали внутрь профиля; 🔔 «Ещё» теперь на кнопке профиля
         rows.add(List.of(
-                keyboardFactory.callback(moreBadge ? "👤 Профиль 🔔" : "👤 Профиль", "menu:profile"),
+                keyboardFactory.callback("👤 Профиль", "menu:profile"),
                 keyboardFactory.callback("🤝 Друзья", "menu:referrals")));
         // Живая «витрина доверия»: последняя выплата прямо на кнопке внизу меню, нажатие открывает ленту выплат
         rows.add(List.of(keyboardFactory.callback(payoutMenuLabel(), "menu:payouts")));
