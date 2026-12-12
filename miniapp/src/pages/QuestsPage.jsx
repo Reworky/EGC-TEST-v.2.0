@@ -1030,7 +1030,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                 return q.sponsorReward ? (q.rewardCoins || 0) / 100 : 0;
               };
               const dir = rewardSort === 'asc' ? 1 : -1;
-              list = [...list].sort((a, b) => dir * (rewardKey(a) - rewardKey(b)));
+              // «Сначала новые»: новые (огонёк) выше, внутри групп - по награде от большей к меньшей
+              list = rewardSort === 'new'
+                ? [...list].sort((a, b) => (b.highlightNew ? 1 : 0) - (a.highlightNew ? 1 : 0) || rewardKey(b) - rewardKey(a))
+                : [...list].sort((a, b) => dir * (rewardKey(a) - rewardKey(b)));
             }
             return (
               <div className="category-section">
@@ -1043,8 +1046,9 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                 )}
                 {sortable && list.length > 1 && (
                   <div className="reward-sort">
-                    <button type="button" className={rewardSort === 'desc' ? 'active' : ''} onClick={() => setRewardSort('desc')}>Награда: больше ↓</button>
-                    <button type="button" className={rewardSort === 'asc' ? 'active' : ''} onClick={() => setRewardSort('asc')}>Награда: меньше ↑</button>
+                    <button type="button" className={rewardSort === 'new' ? 'active' : ''} onClick={() => setRewardSort('new')}>🔥 Сначала новые</button>
+                    <button type="button" className={rewardSort === 'desc' ? 'active' : ''} onClick={() => setRewardSort('desc')}>Награда ↓</button>
+                    <button type="button" className={rewardSort === 'asc' ? 'active' : ''} onClick={() => setRewardSort('asc')}>Награда ↑</button>
                   </div>
                 )}
                 {list.length === 0 && <div className="quest-empty-section">👀 Скоро здесь появятся новые задания.</div>}
