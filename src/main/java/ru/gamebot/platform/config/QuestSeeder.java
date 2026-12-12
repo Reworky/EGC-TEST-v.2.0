@@ -2699,6 +2699,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Аллоды Онлайн [CPP] RU, BY (Admitad, ПК), 12.12.2026 ──
+        // Две цели: первый вход 52,50 ₽ (игроку 15,75 ₽) и активный игрок 262,50 ₽ (игроку 78,75 ₽); всего 94,50 ₽. Регистрация 0 ₽.
+        // Правила: запрещён любой контекст на бренд, реклама в соцсетях, таргет и форумах, контекст в Google Ads. Включается при деплое по решению владельца.
+        gameCatalogService.setDifficultyMode("Аллоды Онлайн", "FLAT", ALLODS_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ALLODS_CARD_KEY).isEmpty()) {
+            Quest al = questRepository.findFirstByTitleAndGameName(ALLODS_TITLE, "Аллоды Онлайн").orElse(null);
+            if (al == null) {
+                al = new Quest();
+                al.setGameName("Аллоды Онлайн");
+                al.setTitle(ALLODS_TITLE);
+                al.setParticipantLimit(100);
+                al.setActive(false);
+                al.setCreatedAt(LocalDateTime.now());
+            }
+            al.setPlatform("ПК · Россия и Беларусь");
+            al.setDurationDays(0);
+            al.setDurationText("Бессрочно");
+            al.setRewardXp(0);
+            al.setRewardCoins(ALLODS_REWARD_EXC);
+            al.setDescription("Бесплатная MMORPG на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            al.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#allods\n\n"
+                    + "Дальше проходи шаги: первый вход (15,75 ₽), активный игрок (78,75 ₽).");
+            al.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 15,75 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 78,75 ₽\n\n"
+                    + "🔞 16+ · 🌍 Россия и Беларусь · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            al.setExternalAutoApprove(true);
+            al.setExternalOfferId("allods");
+            al.setExternalNetwork("landing");
+            al.setExternalTargetType("REGISTRATION");
+            al.setExternalMinPaymentRub(null);
+            questRepository.save(al);
+            saveSetting(ALLODS_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Аллоды Онлайн (landing), reward {} EXC", ALLODS_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Blade and Soul NEO [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 320 ₽ партнёра, игроку 30% = 96 ₽. Мобильный трафик запрещён; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Blade and Soul NEO", "FLAT", BLADESOUL_REWARD_EXC, 0);
@@ -3315,6 +3354,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ARCHEAGE_TITLE, "ArcheAge", "quest.enable.archeage.v1");
         enableGameOfferOnce(POINTBLANK_TITLE, "Point Blank", "quest.enable.pointblank.v1");
         enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
+        enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         switchAfishaHostOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.afishahost.demonslayer.v1");
@@ -4721,6 +4761,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
+    private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
+    private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
     private static final String BLADESOUL_TITLE = "Blade and Soul NEO: зарегистрируйся и войди в игру";
     private static final long BLADESOUL_REWARD_EXC = 9_600L;
     private static final String BLADESOUL_CARD_KEY = "bladesoul.card.v1.done";
