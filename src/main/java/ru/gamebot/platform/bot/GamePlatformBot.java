@@ -10799,11 +10799,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         NavCtx navNow = navCtx.get();
         if (banner != null && navNow != null && navNow.captionOnly) {
             // листание страниц и смена порядка: картинка та же, меняем только подпись и кнопки
-            Integer editId = takeEditableSource(chatId, true);
+            // Нажатая кнопка стоит под нашей картинкой - правим её напрямую, не завися от памяти ленты (после перезапуска бота она пуста, и экран слался бы заново)
+            Integer editId = (navNow.sourcePhoto && !navNow.firstSendDone) ? navNow.sourceMessageId : null;
+            navNow.firstSendDone = true;
             if (editId != null && editPhotoCaptionOnly(chatId, editId, text, keyboard)) {
                 navEdited();
                 return;
             }
+            navNow.firstSendDone = true;
         }
         if (banner != null) {
             sendResourceBanner(chatId, banner, text, keyboard);
