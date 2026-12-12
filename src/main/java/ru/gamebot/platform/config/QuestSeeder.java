@@ -2778,6 +2778,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Аллоды Онлайн (landing), reward {} EXC", ALLODS_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Ragnarok Online Prime [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Одна цель «Первый логин»: 144 ₽ партнёра, игроку 30% = 43,20 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
+        gameCatalogService.setDifficultyMode("Ragnarok Online Prime", "FLAT", RAGNAROK_REWARD_EXC, 0);
+        if (appSettingRepository.findById(RAGNAROK_CARD_KEY).isEmpty()) {
+            Quest rg = questRepository.findFirstByTitleAndGameName(RAGNAROK_TITLE, "Ragnarok Online Prime").orElse(null);
+            if (rg == null) {
+                rg = new Quest();
+                rg.setGameName("Ragnarok Online Prime");
+                rg.setTitle(RAGNAROK_TITLE);
+                rg.setParticipantLimit(50);
+                rg.setActive(false);
+                rg.setCreatedAt(LocalDateTime.now());
+            }
+            rg.setPlatform("ПК · Россия и СНГ");
+            rg.setDurationDays(0);
+            rg.setDurationText("Бессрочно");
+            rg.setRewardXp(0);
+            rg.setRewardCoins(RAGNAROK_REWARD_EXC);
+            rg.setDescription("MMORPG Ragnarok Online Prime на компьютере. Зарегистрируйся, установи игру, войди в неё и обязательно зайди ещё раз на следующий день: награду начислим, когда партнёр подтвердит первый вход.");
+            rg.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#ragnarok\n\n"
+                    + "Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "Награда: 43,20 ₽.");
+            rg.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Установи игру и войди в неё.\n"
+                    + "4. Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "🔞 7+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
+                    + "💰 Награду начислим после подтверждения партнёром.");
+            rg.setExternalAutoApprove(true);
+            rg.setExternalOfferId("ragnarok");
+            rg.setExternalNetwork("landing");
+            rg.setExternalTargetType("REGISTRATION");
+            rg.setExternalMinPaymentRub(null);
+            questRepository.save(rg);
+            saveSetting(RAGNAROK_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Ragnarok Online Prime (landing), reward {} EXC", RAGNAROK_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Black Desert [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 120 ₽ партнёра, игроку 30% = 36 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Black Desert", "FLAT", BLACKDESERT_REWARD_EXC, 0);
@@ -3435,6 +3475,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(POINTBLANK_TITLE, "Point Blank", "quest.enable.pointblank.v1");
         enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
         enableGameOfferOnce(BLACKDESERT_TITLE, "Black Desert", "quest.enable.blackdesert.v1");
+        enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -4849,6 +4890,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
     private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
     private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
+    private static final String RAGNAROK_TITLE = "Ragnarok Online Prime: зарегистрируйся и войди в игру";
+    private static final long RAGNAROK_REWARD_EXC = 4_320L;
+    private static final String RAGNAROK_CARD_KEY = "ragnarok.card.v1.done";
     private static final String BLACKDESERT_TITLE = "Black Desert: зарегистрируйся и войди в игру";
     private static final long BLACKDESERT_REWARD_EXC = 3_600L;
     private static final String BLACKDESERT_CARD_KEY = "blackdesert.card.v1.done";
