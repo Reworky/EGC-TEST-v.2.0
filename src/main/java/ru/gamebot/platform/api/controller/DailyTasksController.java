@@ -71,10 +71,10 @@ public class DailyTasksController {
                     .success(false).status("ERROR").message("Не получилось, попробуй чуть позже.").build());
         }
         String message = switch (result.status()) {
-            case OK -> "🎁 Сундук заданий открыт! +" + result.exc() + " EXC и " + result.tickets() + " билет колеса.";
+            case OK -> "🎁 Награда дня получена! +" + result.exc() + " EXC и " + result.tickets() + " билет колеса.";
             case NOT_READY -> "Сначала выполни все три задания.";
-            case ALREADY_CLAIMED -> "Сегодня сундук заданий уже получен. Новые задания — завтра.";
-            case CAP_REACHED -> "Сундуки заданий на сегодня закончились: дневной лимит клуба исчерпан. Завтра будет новый.";
+            case ALREADY_CLAIMED -> "Сегодня награда дня уже получена. Новые задания — завтра.";
+            case CAP_REACHED -> "Награды дня на сегодня закончились: дневной лимит клуба исчерпан. Завтра будут новые.";
             case DISABLED -> "Задания дня сейчас недоступны.";
         };
         return ResponseEntity.ok(DailyTasksClaimDto.builder()

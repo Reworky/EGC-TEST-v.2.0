@@ -8120,16 +8120,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         text.append(bonus ? "✅" : "⚪").append(" Забери ежедневный бонус\n");
         text.append(quest ? "✅" : "⚪").append(" ").append(questText).append("\n");
         text.append(chest ? "✅" : "⚪").append(" Открой сундук дня\n\n");
-        text.append("🎁 За все три — <b>Сундук заданий</b>: +").append(UserService.DAILY_TASKS_CHEST_EXC)
+        text.append("🎁 За все три — <b>Награда дня</b>: +").append(UserService.DAILY_TASKS_CHEST_EXC)
                 .append(" EXC и 🎟️ ").append(UserService.DAILY_TASKS_CHEST_TICKETS).append(" билет колеса.\n");
-        text.append(claimed ? "\n✅ Сундук заданий сегодня уже получен. Новые задания — завтра."
+        text.append(claimed ? "\n✅ Награда дня сегодня уже получена. Новые задания — завтра."
                 : "\nНовые задания — каждый день.");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (weeklyGoalClaimable(user)) {
             rows.add(List.of(keyboardFactory.callback("🎁 Забрать награду недели", "weekly:claim")));
         }
         if (!claimed && mask == UserService.DAILY_TASKS_ALL) {
-            rows.add(List.of(keyboardFactory.callback("🎁 Забрать сундук заданий", "dtasks:claim")));
+            rows.add(List.of(keyboardFactory.callback("🎁 Забрать награду дня", "dtasks:claim")));
         } else if (!claimed) {
             // 12.12.2026 (владелец): три задания одной строкой, подписи короткие, чтобы влезали в треть ширины
             List<InlineKeyboardButton> taskRow = new ArrayList<>();
@@ -8156,7 +8156,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case OK -> {
                 answerSilently(callbackQuery.getId());
                 sendText(user.getTelegramId(),
-                        "🎁 <b>Сундук заданий открыт!</b>\n\n"
+                        "🎁 <b>Награда дня получена!</b>\n\n"
                                 + "🪙 <b>+" + result.exc() + " EXC</b>" + starsNote(result.exc()) + "\n"
                                 + "🎟️ <b>+" + result.tickets() + " билет колеса</b>\n\n"
                                 + "Новые задания — завтра. До встречи!",
@@ -8165,7 +8165,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             }
             case ALREADY_CLAIMED -> {
-                alert(callbackQuery.getId(), "🎁 Сундук заданий получен\n\nСегодня ты уже забрал эту награду.");
+                alert(callbackQuery.getId(), "🎁 Награда дня получена\n\nСегодня ты уже забрал эту награду.");
                 sendDailyTasks(user);
             }
             case NOT_READY -> {
@@ -8189,7 +8189,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(event.getTelegramId(),
                     "🎉 <b>Задания дня выполнены</b>\n\nВ сундуке <b>+" + UserService.DAILY_TASKS_CHEST_EXC
                             + " EXC</b> и 🎟 " + UserService.DAILY_TASKS_CHEST_TICKETS + " билет.",
-                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎁 Забрать сундук заданий", "dtasks:claim")))));
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🎁 Забрать награду дня", "dtasks:claim")))));
         } catch (Exception e) {
             log.warn("Failed to send daily tasks completed message to {}", event.getTelegramId(), e);
         }

@@ -61,11 +61,11 @@ export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest
         ))}
       </div>
       <div className="dt-reward">
-        🎁 За все три — Сундук заданий: +{data.rewardExc} EXC и 🎟️ {data.rewardTickets} билет колеса
+        🎁 За все три — Награда дня: +{data.rewardExc} EXC и 🎟️ {data.rewardTickets} билет колеса
       </div>
       {data.ready && (
         <button className="quest-btn" disabled={busy} onClick={handleClaim}>
-          {busy ? 'Секунду...' : '🎁 Забрать сундук заданий'}
+          {busy ? 'Секунду...' : '🎁 Забрать награду дня'}
         </button>
       )}
       {data.claimed && !message && <div className="dt-claimed">✅ Получено. Новые — завтра.</div>}
