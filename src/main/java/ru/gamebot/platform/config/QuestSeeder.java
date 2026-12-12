@@ -3407,6 +3407,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Акмайра (landing), reward {} EXC", AKMAIRA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Звероморф (Admitad CPP, Android), 12.12.2026 ──
+        // Одна цель «Подтверждённая регистрация»: Россия 120 ₽, остальные страны 60 ₽. Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100 регистраций.
+        // Правила: креативы согласовывать с рекламодателем, таргет - мужчины от 25 лет, сервисы Kadam и Teasernet запрещены, мобильный трафик по правилам запрещён (см. вопрос владельцу).
+        gameCatalogService.setDifficultyMode("Звероморф", "FLAT", ZVEROMORF_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ZVEROMORF_CARD_KEY).isEmpty()) {
+            Quest zv = questRepository.findFirstByTitleAndGameName(ZVEROMORF_TITLE, "Звероморф").orElse(null);
+            if (zv == null) {
+                zv = new Quest();
+                zv.setGameName("Звероморф");
+                zv.setTitle(ZVEROMORF_TITLE);
+                zv.setParticipantLimit(100);
+                zv.setActive(false);
+                zv.setCreatedAt(LocalDateTime.now());
+            }
+            zv.setPlatform("Android");
+            zv.setDurationDays(0);
+            zv.setDurationText("Бессрочно");
+            zv.setRewardXp(0);
+            zv.setRewardCoins(ZVEROMORF_REWARD_EXC);
+            zv.setDescription("Экшен-RPG с автобоями. Установи игру на Android и зайди в неё: награду начислим, когда партнёр подтвердит регистрацию.");
+            zv.setInstruction("Открой страницу игры и установи её:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#zveromorf\n\n"
+                    + "Зайди в игру после установки: без входа партнёр действие не подтвердит. Награда: 36 ₽ из России, 18 ₽ из других стран.");
+            zv.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры с телефона на Android.\n"
+                    + "2. Установи игру на этой странице.\n"
+                    + "3. Открой игру и зарегистрируйся.\n\n"
+                    + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            zv.setExternalAutoApprove(true);
+            zv.setExternalOfferId("zveromorf");
+            zv.setExternalNetwork("landing");
+            zv.setExternalTargetType("REGISTRATION");
+            zv.setExternalMinPaymentRub(null);
+            questRepository.save(zv);
+            saveSetting(ZVEROMORF_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Звероморф (landing), reward {} EXC", ZVEROMORF_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Охотник на Демонов на Android (Admitad CPP), 08.12.2026 ──
         // Отдельная от браузерной программа. Одна цель «Первый вход в игру»: Россия 120 ₽, остальные страны 60 ₽.
         // Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100, суточный 50 (квестом не ограничивается).
@@ -3516,6 +3555,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(BLACKDESERT_TITLE, "Black Desert", "quest.enable.blackdesert.v1");
         enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
         enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
+        enableGameOfferOnce(ZVEROMORF_TITLE, "Звероморф", "quest.enable.zveromorf.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -4897,6 +4937,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final long SIGILFLAME_REWARD_EXC = 1_800L;
     private static final String SIGILFLAME_CARD_KEY = "sigilflame.card.v1.done";
 
+    private static final String ZVEROMORF_TITLE = "Звероморф: установи и зайди в игру";
+    private static final long ZVEROMORF_REWARD_EXC = 1_800L;
+    private static final String ZVEROMORF_CARD_KEY = "zveromorf.card.v1.done";
     private static final String AKMAIRA_TITLE = "Акмайра: установи и зайди в игру";
     private static final long AKMAIRA_REWARD_EXC = 1_800L;
     private static final String AKMAIRA_CARD_KEY = "akmaira.card.v1.done";
