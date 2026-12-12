@@ -10315,7 +10315,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
-        return "💵 Твой баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
+        return "<b>💵 Баланс: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
                 + (pending > 0 ? "⏳ Ждёт подтверждения партнёра: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" : "")
                 + "\n";
     }
