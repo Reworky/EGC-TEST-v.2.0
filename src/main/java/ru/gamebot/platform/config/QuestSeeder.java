@@ -2699,6 +2699,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Lost Ark [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Две цели: первый вход 48 ₽ (игроку 14,40 ₽) и активный игрок 133,30 ₽ (игроку 40 ₽); всего 54,40 ₽. Регистрация 0 ₽.
+        // В правилах: запрещён контекст Google/Yandex и реклама в соцсетях, кроме MyTarget. Включается при деплое по решению владельца (12.12.2026).
+        gameCatalogService.setDifficultyMode("Lost Ark", "FLAT", LOSTARK_REWARD_EXC, 0);
+        if (appSettingRepository.findById(LOSTARK_CARD_KEY).isEmpty()) {
+            Quest la = questRepository.findFirstByTitleAndGameName(LOSTARK_TITLE, "Lost Ark").orElse(null);
+            if (la == null) {
+                la = new Quest();
+                la.setGameName("Lost Ark");
+                la.setTitle(LOSTARK_TITLE);
+                la.setParticipantLimit(100);
+                la.setActive(false);
+                la.setCreatedAt(LocalDateTime.now());
+            }
+            la.setPlatform("ПК · Россия и СНГ");
+            la.setDurationDays(0);
+            la.setDurationText("Бессрочно");
+            la.setRewardXp(0);
+            la.setRewardCoins(LOSTARK_REWARD_EXC);
+            la.setDescription("Бесплатная action-RPG с элементами MMO на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            la.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#lostark\n\n"
+                    + "Дальше проходи шаги: первый вход (14,40 ₽), активный игрок (40 ₽).");
+            la.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 14,40 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 40 ₽\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            la.setExternalAutoApprove(true);
+            la.setExternalOfferId("lostark");
+            la.setExternalNetwork("landing");
+            la.setExternalTargetType("REGISTRATION");
+            la.setExternalMinPaymentRub(null);
+            questRepository.save(la);
+            saveSetting(LOSTARK_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Lost Ark (landing), reward {} EXC", LOSTARK_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Lineage 2 [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 240 ₽ партнёра, игроку 30% = 72 ₽, всем странам одинаково. Мобильный трафик запрещён (на афише desktopOnly), iOS исключать.
         // Hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 оплачиваемых действий. Владелец 12.12.2026 велел включать при деплое и прописать обязательный заход на следующий день.
@@ -3112,6 +3151,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
         enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
         enableGameOfferOnce(LINEAGE2_TITLE, "Lineage 2", "quest.enable.lineage2.v1");
+        enableGameOfferOnce(LOSTARK_TITLE, "Lost Ark", "quest.enable.lostark.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
@@ -4517,6 +4557,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String LOSTARK_TITLE = "Lost Ark: пройди шаги в игре";
+    private static final long LOSTARK_REWARD_EXC = 5_440L;   // сумма шагов (GameStageRewardService.LOSTARK_STAGES)
+    private static final String LOSTARK_CARD_KEY = "lostark.card.v1.done";
     private static final String LINEAGE2_TITLE = "Lineage 2: зарегистрируйся и войди в игру";
     private static final long LINEAGE2_REWARD_EXC = 7_200L;
     private static final String LINEAGE2_CARD_KEY = "lineage2.card.v2.done";
