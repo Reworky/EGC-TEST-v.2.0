@@ -2778,6 +2778,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Аллоды Онлайн (landing), reward {} EXC", ALLODS_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Perfect World [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Две цели: первый вход 40 ₽ (игроку 12 ₽) и активный игрок 160 ₽ (игроку 48 ₽); всего 60 ₽. Регистрация 0 ₽.
+        // Правила: запрещён любой контекст на бренд; реклама в соцсетях запрещена, кроме MyTarget (рекомендуемая аудитория - мужчины от 18); YouTube и тизерные сети разрешены.
+        gameCatalogService.setDifficultyMode("Perfect World", "FLAT", PERFECTWORLD_REWARD_EXC, 0);
+        if (appSettingRepository.findById(PERFECTWORLD_CARD_KEY).isEmpty()) {
+            Quest pw = questRepository.findFirstByTitleAndGameName(PERFECTWORLD_TITLE, "Perfect World").orElse(null);
+            if (pw == null) {
+                pw = new Quest();
+                pw.setGameName("Perfect World");
+                pw.setTitle(PERFECTWORLD_TITLE);
+                pw.setParticipantLimit(100);
+                pw.setActive(false);
+                pw.setCreatedAt(LocalDateTime.now());
+            }
+            pw.setPlatform("ПК · Россия и СНГ");
+            pw.setDurationDays(0);
+            pw.setDurationText("Бессрочно");
+            pw.setRewardXp(0);
+            pw.setRewardCoins(PERFECTWORLD_REWARD_EXC);
+            pw.setDescription("Бесплатная MMORPG на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            pw.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#perfectworld\n\n"
+                    + "Дальше проходи шаги: первый вход (12 ₽), активный игрок (48 ₽).");
+            pw.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 12 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 48 ₽\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            pw.setExternalAutoApprove(true);
+            pw.setExternalOfferId("perfectworld");
+            pw.setExternalNetwork("landing");
+            pw.setExternalTargetType("REGISTRATION");
+            pw.setExternalMinPaymentRub(null);
+            questRepository.save(pw);
+            saveSetting(PERFECTWORLD_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Perfect World (landing), reward {} EXC", PERFECTWORLD_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Ragnarok Online Prime [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 144 ₽ партнёра, игроку 30% = 43,20 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Ragnarok Online Prime", "FLAT", RAGNAROK_REWARD_EXC, 0);
@@ -3476,6 +3515,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
         enableGameOfferOnce(BLACKDESERT_TITLE, "Black Desert", "quest.enable.blackdesert.v1");
         enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
+        enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -4890,6 +4930,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
     private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
     private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
+    private static final String PERFECTWORLD_TITLE = "Perfect World: пройди шаги в игре";
+    private static final long PERFECTWORLD_REWARD_EXC = 6_000L;   // сумма шагов (GameStageRewardService.PERFECTWORLD_STAGES)
+    private static final String PERFECTWORLD_CARD_KEY = "perfectworld.card.v1.done";
     private static final String RAGNAROK_TITLE = "Ragnarok Online Prime: зарегистрируйся и войди в игру";
     private static final long RAGNAROK_REWARD_EXC = 4_320L;
     private static final String RAGNAROK_CARD_KEY = "ragnarok.card.v1.done";
