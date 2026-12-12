@@ -96,13 +96,20 @@ public class GameStageRewardService {
         LOSTARK_STAGES.put("active", new Stage("активный игрок", 4_000L));
     }
 
+    /** ArcheAge (12.12.2026): первый вход 40 ₽ -> 12 ₽, активный игрок 135,60 ₽ -> 40,68 ₽ (30%). Регистрация 0 ₽. */
+    public static final java.util.Map<String, Stage> ARCHEAGE_STAGES = new java.util.LinkedHashMap<>();
+    static {
+        ARCHEAGE_STAGES.put("login", new Stage("первый вход в игру", 1_200L));
+        ARCHEAGE_STAGES.put("active", new Stage("активный игрок", 4_068L));
+    }
+
     /** Игры с оплатой по шагам: ключ оффера -> шаги. */
     public static java.util.Map<String, Stage> stagesOf(String offer) {
-        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : "throne".equals(offer) ? THRONE_STAGES : "lostark".equals(offer) ? LOSTARK_STAGES : null;
+        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : "throne".equals(offer) ? THRONE_STAGES : "lostark".equals(offer) ? LOSTARK_STAGES : "archeage".equals(offer) ? ARCHEAGE_STAGES : null;
     }
 
     private static String gameNameOf(String offer) {
-        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "throne".equals(offer) ? "Throne and Liberty" : "lostark".equals(offer) ? "Lost Ark" : "Родина РП";
+        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "throne".equals(offer) ? "Throne and Liberty" : "lostark".equals(offer) ? "Lost Ark" : "archeage".equals(offer) ? "ArcheAge" : "Родина РП";
     }
 
     /** Две цели с одинаковой выплатой, которые сеть может не назвать: занимаем свободную из двух. */
@@ -249,7 +256,7 @@ public class GameStageRewardService {
         if (offer.startsWith("sacralium1")) {
             return new Preview(offer.endsWith("_ru") ? SACRALIUM_STAGE1_RU_EXC : SACRALIUM_STAGE1_EXC, "Sacralium");
         }
-        for (String game : new String[] {"rodina", "amazing", "arizona", "throne", "lostark"}) {
+        for (String game : new String[] {"rodina", "amazing", "arizona", "throne", "lostark", "archeage"}) {
             if (offer.startsWith(game + "_")) {
                 Stage stage = stagesOf(game).get(offer.substring(game.length() + 1));
                 return stage == null ? null : new Preview(stage.exc(), gameNameOf(game) + ": " + stage.label());

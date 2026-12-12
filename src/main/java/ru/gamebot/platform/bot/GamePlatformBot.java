@@ -9741,7 +9741,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
             new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
-            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ|arizona_ШАГ|throne_ШАГ|lostark_ШАГ|lineage2|lineage2essence]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
+            new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|sigilflamepc|amazing_ШАГ|arizona_ШАГ|throne_ШАГ|lostark_ШАГ|archeage_ШАГ|lineage2|lineage2essence]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("sovcombonus", "ID [скин|вручную|повтор|отказ]", "Квест «Совкомбанк, кредитная карта» (1 500 ₽ или скин USP-S | Monster Mashup): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -12198,7 +12198,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     private boolean isGameOfferQuest(Quest quest) {
@@ -12394,6 +12394,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         : "⚠️ Не начислено: " + escape(result), null);
                 return;
             }
+            if (offerKey.equals("archeage") || offerKey.startsWith("archeage_")) {
+                String stage = offerKey.startsWith("archeage_") ? offerKey.substring("archeage_".length()) : "";
+                if (!ru.gamebot.platform.service.GameStageRewardService.ARCHEAGE_STAGES.containsKey(stage)) {
+                    sendText(admin.getTelegramId(), "⚠️ «ArcheAge» оплачивается по шагам: <code>/wowpay ID archeage_login</code> (первый вход, 12 ₽), "
+                            + "<code>archeage_active</code> (активный игрок, 40,68 ₽).", null);
+                    return;
+                }
+                String archeageResult = gameStageRewardService.payStage("archeage", String.valueOf(targetId), stage, null);
+                sendText(admin.getTelegramId(), "ok".equals(archeageResult)
+                        ? "✅ ArcheAge, шаг начислен игроку " + targetId + " (или был начислен раньше)."
+                        : "⚠️ Не начислено: " + escape(archeageResult), null);
+                return;
+            }
             if (offerKey.equals("lostark") || offerKey.startsWith("lostark_")) {
                 String stage = offerKey.startsWith("lostark_") ? offerKey.substring("lostark_".length()) : "";
                 if (!ru.gamebot.platform.service.GameStageRewardService.LOSTARK_STAGES.containsKey(stage)) {
@@ -12509,6 +12522,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "throne".equals(quest.getExternalOfferId()) && getClass().getResource("/throne_quest_banner.jpg") != null) return "throne_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "lineage2".equals(quest.getExternalOfferId()) && getClass().getResource("/lineage2_quest_banner.jpg") != null) return "lineage2_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "lostark".equals(quest.getExternalOfferId()) && getClass().getResource("/lostark_quest_banner.jpg") != null) return "lostark_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "archeage".equals(quest.getExternalOfferId()) && getClass().getResource("/archeage_quest_banner.jpg") != null) return "archeage_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "lineage2essence".equals(quest.getExternalOfferId()) && getClass().getResource("/lineage2essence_quest_banner.jpg") != null) return "lineage2essence_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "amazing".equals(quest.getExternalOfferId()) && getClass().getResource("/amazing_quest_banner.jpg") != null) return "amazing_quest_banner.jpg";
         ru.gamebot.platform.service.PartnerMission bannerPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);

@@ -271,7 +271,7 @@ public class PostbackController {
                 return ResponseEntity.ok("error");
             }
         }
-        if (offer.startsWith("amazing_") || offer.startsWith("arizona_") || offer.startsWith("throne_") || offer.startsWith("lostark_")) {   // «Амазинг Онлайн» и «Аризона РП»: каждая цель оплачивается отдельно (amazing_quests, arizona_org и т.п.)
+        if (offer.startsWith("amazing_") || offer.startsWith("arizona_") || offer.startsWith("throne_") || offer.startsWith("lostark_") || offer.startsWith("archeage_")) {   // «Амазинг Онлайн» и «Аризона РП»: каждая цель оплачивается отдельно (amazing_quests, arizona_org и т.п.)
             try {
                 return ResponseEntity.ok(gameStageRewardService.payStage(offer.substring(0, offer.indexOf('_')), params.get("subid"), offer.substring(offer.indexOf('_') + 1), params.get("id")));
             } catch (Exception e) {

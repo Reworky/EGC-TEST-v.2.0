@@ -2699,6 +2699,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: ArcheAge [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Две цели: первый вход 40 ₽ (игроку 12 ₽) и активный игрок 135,60 ₽ (игроку 40,68 ₽); всего 52,68 ₽. Регистрация 0 ₽. Мобильный трафик в оффере разрешён.
+        // Правило: запрещена контекстная реклама на бренд, при нарушении заработок списывается. Включается при деплое по решению владельца.
+        gameCatalogService.setDifficultyMode("ArcheAge", "FLAT", ARCHEAGE_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ARCHEAGE_CARD_KEY).isEmpty()) {
+            Quest ag = questRepository.findFirstByTitleAndGameName(ARCHEAGE_TITLE, "ArcheAge").orElse(null);
+            if (ag == null) {
+                ag = new Quest();
+                ag.setGameName("ArcheAge");
+                ag.setTitle(ARCHEAGE_TITLE);
+                ag.setParticipantLimit(100);
+                ag.setActive(false);
+                ag.setCreatedAt(LocalDateTime.now());
+            }
+            ag.setPlatform("ПК · Россия и СНГ");
+            ag.setDurationDays(0);
+            ag.setDurationText("Бессрочно");
+            ag.setRewardXp(0);
+            ag.setRewardCoins(ARCHEAGE_REWARD_EXC);
+            ag.setDescription("Бесплатная MMORPG на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            ag.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#archeage\n\n"
+                    + "Дальше проходи шаги: первый вход (12 ₽), активный игрок (40,68 ₽).");
+            ag.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 12 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 40,68 ₽\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            ag.setExternalAutoApprove(true);
+            ag.setExternalOfferId("archeage");
+            ag.setExternalNetwork("landing");
+            ag.setExternalTargetType("REGISTRATION");
+            ag.setExternalMinPaymentRub(null);
+            questRepository.save(ag);
+            saveSetting(ARCHEAGE_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: ArcheAge (landing), reward {} EXC", ARCHEAGE_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Lineage 2 Essence [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 440 ₽ партнёра, игроку 30% = 132 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Lineage 2 Essence", "FLAT", LINEAGE2ESS_REWARD_EXC, 0);
@@ -3193,6 +3232,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(LINEAGE2_TITLE, "Lineage 2", "quest.enable.lineage2.v1");
         enableGameOfferOnce(LOSTARK_TITLE, "Lost Ark", "quest.enable.lostark.v1");
         enableGameOfferOnce(LINEAGE2ESS_TITLE, "Lineage 2 Essence", "quest.enable.lineage2essence.v1");
+        enableGameOfferOnce(ARCHEAGE_TITLE, "ArcheAge", "quest.enable.archeage.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
@@ -4598,6 +4638,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String ARCHEAGE_TITLE = "ArcheAge: пройди шаги в игре";
+    private static final long ARCHEAGE_REWARD_EXC = 5_268L;   // сумма шагов (GameStageRewardService.ARCHEAGE_STAGES)
+    private static final String ARCHEAGE_CARD_KEY = "archeage.card.v1.done";
     private static final String LINEAGE2ESS_TITLE = "Lineage 2 Essence: зарегистрируйся и войди в игру";
     private static final long LINEAGE2ESS_REWARD_EXC = 13_200L;
     private static final String LINEAGE2ESS_CARD_KEY = "lineage2essence.card.v1.done";
