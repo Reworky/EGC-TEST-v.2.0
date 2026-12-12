@@ -3547,7 +3547,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         "📷 <b>Загрузка аватара</b>\n\n"
                                 + "Отправьте фото, которое станет вашим аватаром в профиле.\n"
                                 + "Рекомендуем квадратное фото для лучшего отображения.",
-                        backOnlyKeyboard("menu:profile"));
+                        backOnlyKeyboard("profile:edit"));
             }
             case "nickname" -> {
                 session.setState(SessionState.NICKNAME_CHANGE);
@@ -7378,7 +7378,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()) {
             profileRows.add(List.of(keyboardFactory.callback("🌐 Соцсети", "quests:section:social")));
         }
-        profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks"), keyboardFactory.callback(avatarBtn, "profile:avatar")));
+        profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks")));
         profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать", "profile:edit"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help")));
         profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
         profileRows.add(backRow("menu:main"));
@@ -7653,6 +7653,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🎮 Платформы: <b>" + platforms + "</b>\n"
                         + "🧩 Жанры: <b>" + genres + "</b>",
                 keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback(user.getAvatarFileId() != null ? "📷 Сменить аватар" : "📷 Загрузить аватар", "profile:avatar")),
                         List.of(keyboardFactory.callback("✏️ Изменить никнейм", "profile:nickname")),
                         List.of(keyboardFactory.callback("🎂 " + (user.getAge() != null ? "Изменить возраст" : "Указать возраст"), "profile:edit_age")),
                         List.of(keyboardFactory.callback("🎮 " + (user.getPlatformsCsv() != null ? "Изменить платформы" : "Указать платформы"), "profile:edit_platforms")),
