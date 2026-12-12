@@ -355,7 +355,7 @@ export default function ProfilePage() {
               : 'Бонусы к EXC, XP и выводу'}
           </small>
         </button>
-        {[['/referrals', 'Рефералы'], ['/squads', 'Отряды'], ['/polls', 'Голосования'], ['/support', 'Поддержка']].map(([path, label]) => (
+        {[['/referrals', 'Рефералы'], ['/squads', 'Отряды'], ['/support', 'Поддержка']].map(([path, label]) => (
           <button key={path} type="button" className="p3-link" onClick={() => navigate(path)}><b>{label}</b></button>
         ))}
       </div>
