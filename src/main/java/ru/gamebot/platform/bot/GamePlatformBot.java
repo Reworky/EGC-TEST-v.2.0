@@ -10756,10 +10756,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "";
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored");
         if (games && !freshIds.isEmpty()) {
-            // Переключатель порядка: только пока есть новые, которые игрок ещё не брал
+            // Переключатель порядка: первой строкой над списком, только пока есть новые, которые игрок ещё не брал
             boolean newFirstNow = gamePartnersNewFirst(user);
             List<List<InlineKeyboardButton>> sortRows = new ArrayList<>(keyboard.getKeyboard());
-            sortRows.add(sortRows.size() - 1, List.of(keyboardFactory.callback(newFirstNow ? "💰 Сначала дорогие" : "🔥 Сначала новые",
+            sortRows.add(0, List.of(keyboardFactory.callback(newFirstNow ? "💰 Сначала дорогие" : "🔥 Сначала новые",
                     "quests:sponsored:sort:" + (newFirstNow ? "money" : "new"))));
             keyboard = keyboardFactory.rowsLayout(sortRows);
         }
