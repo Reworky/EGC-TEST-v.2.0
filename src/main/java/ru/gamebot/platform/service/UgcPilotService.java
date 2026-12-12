@@ -39,6 +39,7 @@ public class UgcPilotService {
     public static final int MIN_TIER = 1;
 
     private static final String KEY_STOPPED = "ugc.excash.stopped";
+    private static final String KEY_MAINTENANCE = "ugc.maintenance";
     private static final String KEY_DIGEST_SPENT = "ugc.excash.digest.spent";
 
     private final AppSettingRepository appSettingRepository;
@@ -81,6 +82,15 @@ public class UgcPilotService {
 
     private static String num(long n) {
         return String.format(java.util.Locale.US, "%,d", n).replace(',', ' ');
+    }
+
+    /** Раздел UGC закрыт на технические работы (12.12.2026, владелец): пока в app_settings нет явного «off», раздел закрыт. */
+    public boolean isClosed() {
+        return !"off".equals(get(KEY_MAINTENANCE));
+    }
+
+    public synchronized void setClosed(boolean closed) {
+        put(KEY_MAINTENANCE, closed ? "on" : "off");
     }
 
     /** Платим ли за UGC в EXCASH: не остановлено админом и включён спонсорский баланс. */

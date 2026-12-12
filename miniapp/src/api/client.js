@@ -86,6 +86,16 @@ export async function getRecommendedQuest() {
   return res.status === 204 ? null : res.data;
 }
 
+// Раздел UGC на технических работах (12.12.2026); старый сервер без эндпоинта - считаем открытым
+export async function getUgcStatus() {
+  try {
+    const { data } = await api.get('/api/quests/ugc-status');
+    return { closed: data?.closed === true };
+  } catch {
+    return { closed: false };
+  }
+}
+
 export async function getQuests(game, category) {
   const params = {};
   if (game) params.game = game;

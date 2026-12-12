@@ -689,6 +689,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             handleReviewButtonsCommand(user);
             return;
         }
+        if (text != null && (text.equals("/ugcmaint") || text.startsWith("/ugcmaint ")) && isEffectiveAdmin(user)) {
+            String[] maintParts = text.trim().split("\\s+");
+            String maintSub = maintParts.length > 1 ? maintParts[1].toLowerCase() : "status";
+            if ("on".equals(maintSub)) ugcPilotService.setClosed(true);
+            else if ("off".equals(maintSub)) ugcPilotService.setClosed(false);
+            sendText(user.getTelegramId(), "🛠 Раздел UGC: <b>" + (ugcPilotService.isClosed() ? "закрыт на технические работы" : "открыт") + "</b>", null);
+            return;
+        }
         if (text != null && (text.equals("/ugcpilot") || text.startsWith("/ugcpilot ")) && isEffectiveAdmin(user)) {
             String[] pilotParts = text.trim().split("\\s+");
             String pilotSub = pilotParts.length > 1 ? pilotParts[1].toLowerCase() : "status";
@@ -9703,6 +9711,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("wdwidget", "demo|on|off", "Живая карточка статуса вывода у игрока: demo - показать себе, on/off - включить/выключить для игроков"),
             new AdminCommand("topics","on|off|reset", "Разделы в личке с ботом (только где BOT_TOPICS_ALLOWED=true, пилот): включить, выключить, пересоздать свои разделы"),
             new AdminCommand("reviewbuttons", "", "Добавить кнопку «Начать зарабатывать с EGC» под уже опубликованные отзывы в канале выплат"),
+            new AdminCommand("ugcmaint", "status|on|off", "Раздел UGC на технических работах: on - закрыть (бот и мини-апп, по умолчанию закрыт), off - открыть, status - состояние"),
             new AdminCommand("ugcpilot", "status|start|stop", "UGC в EXCASH (постоянно): от 500 просмотров платим EXCASH с удержанием 3 дня, граница 150 000 EXCASH (1 500 ₽) в сутки на игрока, общего бюджета нет; status - расход, stop - аварийно остановить и вернуть EXC, start - включить снова"),
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
@@ -10777,7 +10786,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Раздел UGC закрыт на технические работы (/ugcmaint). true - показали заглушку, дальше идти не нужно. */
+    private boolean denyIfUgcClosed(AppUser user) {
+        if (!ugcPilotService.isClosed()) return false;
+        sendText(user.getTelegramId(), "🛠 <b>Технические работы</b>\n\nРаздел UGC временно закрыт.", backMenuKeyboard("menu:main"));
+        return true;
+    }
+
     private void sendUgcQuestList(AppUser user) {
+        if (denyIfUgcClosed(user)) return;
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.UGC_SECTION);
         sendQuestList(user, "UGC", null, "menu:main");
     }
@@ -12716,6 +12733,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void handleTakeQuest(CallbackQuery callbackQuery, AppUser user, UserSession session, Long questId) {
+        try {
+            Quest ugcCheck = questId == null ? null : questService.getQuest(questId);
+            if (ugcCheck != null && QuestService.isUgcQuest(ugcCheck) && !ugcCheck.isSponsored() && ugcPilotService.isClosed()) {
+                answerSilently(callbackQuery.getId());
+                denyIfUgcClosed(user);
+                return;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // квеста нет - дальше обычная обработка
+        }
         if (!requireActiveSubscriptionForQuest(callbackQuery, user, session, questId, null)) {
             return;
         }
@@ -13404,6 +13431,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** «Мои квесты»: kind = null - все, "game" - только игровые, "sponsored" - только спонсорские (15.11.2026, владелец), "ugc" - только UGC (19.11.2026). */
     private void sendMySubmissions(AppUser user, String kind) {
+        if ("ugc".equals(kind) && denyIfUgcClosed(user)) return;
         List<QuestSubmission> submissions = questService.getUserSubmissions(user).stream()
                 .filter(sb -> matchesMyQuestsKind(kind, sb.getQuest()))
                 .toList();

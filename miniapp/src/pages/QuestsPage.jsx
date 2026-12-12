@@ -1,7 +1,7 @@
 import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getFlyerStatus, getQuests, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
+import { getFlyerStatus, getQuests, getUgcStatus, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
 import AdRewardCard from '../components/AdRewardCard';
@@ -858,6 +858,14 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const gameState = useSaved(selectedGame ? `quests:${selectedGame}` : null, loadGameQuests, activeSection === 'gaming');
   const quests = gameState.data || [];
   const ugcState = useSaved('quests:UGC', loadUgcQuests, activeSection === 'ugc');
+  // null - ещё узнаём; true - раздел закрыт на технические работы
+  const [ugcClosed, setUgcClosed] = useState(null);
+  useEffect(() => {
+    if (activeSection !== 'ugc') return undefined;
+    let cancelled = false;
+    getUgcStatus().then(st => { if (!cancelled) setUgcClosed(st.closed); });
+    return () => { cancelled = true; };
+  }, [activeSection]);
   const ugcQuests = ugcState.data || [];
   const sponsoredState = useSaved('questsSponsored', getSponsoredQuests, activeSection === 'sponsored');
   const sponsoredQuests = sponsoredState.data || [];
@@ -1036,7 +1044,15 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
         </>
       )}
 
-      {activeSection === 'ugc' && (
+      {activeSection === 'ugc' && ugcClosed === null && <div className="category-section"><Skeleton /></div>}
+      {activeSection === 'ugc' && ugcClosed === true && (
+        <div className="quest-empty-section">
+          <div style={{ fontSize: 40 }}>🛠</div>
+          <b>Технические работы</b>
+          <div>Раздел UGC временно закрыт.</div>
+        </div>
+      )}
+      {activeSection === 'ugc' && ugcClosed === false && (
         <>
           {ugcLoading && <div className="category-section"><Skeleton /></div>}
           {failed.ugc && <div className="category-section"><LoadFailed text="Не удалось загрузить квесты." onRetry={ugcState.reload} /></div>}

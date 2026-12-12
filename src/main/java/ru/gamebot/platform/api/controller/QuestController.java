@@ -45,6 +45,7 @@ public class QuestController {
     private static final int GAME_PHOTO_CACHE_MAX = 64;
 
     private final QuestService questService;
+    private final ru.gamebot.platform.service.UgcPilotService ugcPilotService;
     private final AppUserRepository appUserRepository;
     private final TelegramFileService telegramFileService;
     private final GamePlatformBot gamePlatformBot;
@@ -472,8 +473,29 @@ public class QuestController {
         return ResponseEntity.ok(builder.build());
     }
 
+    private static final String UGC_CLOSED_MESSAGE = "Технические работы. Раздел UGC временно закрыт.";
+
+    private ResponseEntity<QuestActionResponseDto> ugcClosedResponse(Long questId) {
+        if (!ugcPilotService.isClosed()) return null;
+        try {
+            Quest q = questService.getQuest(questId);
+            if (!QuestService.isUgcQuest(q) || q.isSponsored()) return null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        return ResponseEntity.ok(QuestActionResponseDto.builder().success(false).status("UGC_CLOSED").message(UGC_CLOSED_MESSAGE).build());
+    }
+
+    /** Закрыт ли раздел UGC на технические работы (мини-апп показывает заглушку вместо списка). */
+    @GetMapping("/ugc-status")
+    public java.util.Map<String, Object> ugcStatus() {
+        return java.util.Map.of("closed", ugcPilotService.isClosed());
+    }
+
     @PostMapping("/{id}/take")
     public ResponseEntity<QuestActionResponseDto> takeQuest(@PathVariable Long id, @AuthenticationPrincipal Long telegramId) {
+        ResponseEntity<QuestActionResponseDto> ugcClosed = ugcClosedResponse(id);
+        if (ugcClosed != null) return ugcClosed;
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -622,6 +644,8 @@ public class QuestController {
             @RequestParam(required = false) MultipartFile photo,
             @RequestParam(required = false) String externalLink,
             @RequestParam(required = false) String comment) {
+        ResponseEntity<QuestActionResponseDto> ugcClosed = ugcClosedResponse(id);
+        if (ugcClosed != null) return ugcClosed;
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
