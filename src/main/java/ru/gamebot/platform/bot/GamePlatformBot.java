@@ -33416,7 +33416,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             famous.put("pointblank", "Point Blank");
             java.util.Set<String> inBatch = quests.stream().map(Quest::getExternalOfferId).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
             List<String> famousNames = famous.entrySet().stream().filter(e -> inBatch.contains(e.getKey())).map(java.util.Map.Entry::getValue).toList();
-            if (!famousNames.isEmpty()) famousLine = "Среди них известные игры: " + String.join(", ", famousNames) + ".\n\n";
+            // в тексте первые три известные игры и «и другие» (макет владельца 12.12.2026)
+            if (!famousNames.isEmpty()) famousLine = "Среди них известные игры: " + String.join(", ", famousNames.subList(0, Math.min(3, famousNames.size()))) + (n > Math.min(3, famousNames.size()) ? " и другие" : "") + "\n\n";
         }
         return "🔥 <b>Добавили " + count + adjectives + " " + noun + "</b>\n\n"
                 + (n == 1 ? "За него платят рублями, какой именно, загляни и посмотри!" : "За них платят рублями, какие именно, загляни и посмотри!") + "\n\n"
