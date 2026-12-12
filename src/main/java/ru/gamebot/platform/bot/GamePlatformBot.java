@@ -5352,7 +5352,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("🛍️ Магазин наград", "menu:shop")));
         rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
         rows.add(List.of(keyboardFactory.callback(passLabel, "menu:battlepass")));
-        rows.add(List.of(vpnShopButton(user)));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
                 + "🪙 Баланс: <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>\n\n"
@@ -7559,16 +7558,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return null;
         }
         return "https://t.me/" + vpn2Service.getBotUsername() + "?start=from_egc";
-    }
-
-    /** Кнопка VPN в магазине: ведёт в отдельный бот EGC VPN, когда он виден игроку; иначе прежний экран VPN в этом боте. */
-    private InlineKeyboardButton vpnShopButton(AppUser user) {
-        if (vpnCashbackService.enabled()) return keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open");
-        String link = vpnBotLinkFor(user);
-        if (link != null) {
-            return keyboardFactory.url("🔐 EGC VPN: скидка за EXC", link);
-        }
-        return keyboardFactory.callback(vpnService.isEnabled() ? "🔐 VPN" : "🔐 VPN (скоро)", "menu:vpn");
     }
 
     /** Кнопка VPN в главном меню: про оплату токенами пишем, только когда новый VPN-бот игроку доступен. */
