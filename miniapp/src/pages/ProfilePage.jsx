@@ -317,7 +317,7 @@ export default function ProfilePage() {
         <span>{monthly > 0 ? `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')} из ${monthly.toLocaleString('ru-RU')}` : `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')}`}</span>
         <span className="p3-track"><span style={{ width: `${withdrawPct}%`, background: '#22c55e' }} /></span>
       </div>
-      <button type="button" className="p3-wallet-link" onClick={() => navigate('/wallet')}>Открыть кошелёк ›</button>
+      <button type="button" className="p3-wallet-link" onClick={() => navigate('/wallet')}>Открыть кошелёк</button>
 
       {/* ── Квесты и серия ── */}
       <div className="p3-stats">

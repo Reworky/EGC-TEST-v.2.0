@@ -429,7 +429,8 @@
 .p3-btn-vio { color: #fff; background: linear-gradient(90deg, #8b5cf6, #6d28d9); }
 .p3-limit { margin: 0 18px 4px; font-size: 11px; color: rgba(255,255,255,0.65); }
 .p3-limit .p3-track { height: 5px; margin: 5px 0 0; }
-.p3-wallet-link { display: block; margin: 0 auto 8px; padding: 6px 12px; border: 0; background: none; font-size: 13px; font-weight: 700; color: #a78bfa; cursor: pointer; }
+.p3-wallet-link { display: block; width: calc(100% - 32px); margin: 0 16px 12px; padding: 13px 16px; border-radius: 14px; border: 1px solid rgba(196,181,253,0.45); background: linear-gradient(135deg, rgba(139,92,246,0.45), rgba(109,40,217,0.35)); font: inherit; font-size: 15px; font-weight: 800; color: #fff; text-align: center; cursor: pointer; }
+.p3-wallet-link:active { transform: scale(0.98); }
 .p3-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 16px 10px; }
 .p3-stat { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px 11px; border-radius: 14px; border: 0.5px solid rgba(255,255,255,0.09); background: rgba(255,255,255,0.045); color: rgba(255,255,255,0.55); font: inherit; font-size: 11px; text-align: left; }
 button.p3-stat { cursor: pointer; }
