@@ -1149,7 +1149,7 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
   const sponsorCount = myQuests.filter(m => m.sponsoredKind).length;
   const shownQuests = myQuests.filter(m => !!m.sponsoredKind === (kind === 'sponsored'));
   const kindToggle = (
-    <div className="view-toggle" style={{ padding: '8px 0 0' }}>
+    <div className="view-toggle" style={{ padding: '8px 0 16px' }}>
       <button className={`view-tab ${kind !== 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('game')}>Мои игровые{gameCount > 0 ? ` · ${gameCount}` : ''}</button>
       <button className={`view-tab ${kind === 'sponsored' ? 'active' : ''}`} onClick={() => onKindChange('sponsored')}>Мои спонсорские{sponsorCount > 0 ? ` · ${sponsorCount}` : ''}</button>
     </div>
