@@ -1185,25 +1185,19 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
     </div>
   );
 
-  if (shownQuests.length === 0) {
-    return (
-      <div>
-        {cancelSheet}
-        {kindToggle}
-        <div className="page-center">
-          📭 {kind === 'sponsored'
-            ? 'Пусто. Возьмите: «Все квесты» → «Спонсоры».'
-            : 'Пусто. Возьмите квест во «Все квесты».'}
-        </div>
-      </div>
-    );
-  }
-
+  // Одна и та же обёртка и для пустого списка, и для списка: переключатель не сдвигается при смене вкладки
   return (
     <div className="category-section" style={{ marginTop: 12 }}>
       {cancelSheet}
       {kindToggle}
       {error && <LoadFailed text="Список не обновился." onRetry={reload} />}
+      {shownQuests.length === 0 && (
+        <div className="my-empty">
+          📭 {kind === 'sponsored'
+            ? 'Пусто. Возьмите: «Все квесты» → «Спонсоры».'
+            : 'Пусто. Возьмите квест во «Все квесты».'}
+        </div>
+      )}
       {shownQuests.map(m => {
         const label = m.status === 'DRAFT' && (m.brawlAutoVerify || m.externalAutoApprove) ? 'Авто-отслеживание' : (STATUS_LABELS[m.status] || m.status);
         const reward = (

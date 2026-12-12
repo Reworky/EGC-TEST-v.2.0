@@ -653,3 +653,6 @@
 .reward-sort { display: flex; gap: 6px; margin: 0 0 12px; }
 .reward-sort button { flex: 1; padding: 8px 6px; border-radius: 10px; border: 0.5px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.55); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .reward-sort button.active { background: rgba(108,99,255,0.25); border-color: rgba(108,99,255,0.5); color: #c7d2fe; }
+
+/* «Мои квесты»: пустой список занимает место, как список с карточками, чтобы вкладки не прыгали */
+.my-empty { min-height: 40vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 24px; font-size: 15px; color: #888; }
