@@ -859,7 +859,11 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const [sort, setSort] = useState(0);
 
   const gamesState = useSaved('questGames', getGames, activeSection === 'gaming');
-  const games = (gamesState.data || []).filter(name => name !== 'UGC');
+  // CS2, Dota 2 и PUBG PC всегда первые (12.12.2026, владелец), остальные - в порядке сервера
+  const GAME_FIRST = ['CS2', 'Dota 2', 'PUBG PC'];
+  const gameRank = g => { const i = GAME_FIRST.indexOf(g); return i === -1 ? GAME_FIRST.length : i; };
+  const games = (gamesState.data || []).filter(name => name !== 'UGC')
+    .map((g, i) => [g, i]).sort((a, b) => gameRank(a[0]) - gameRank(b[0]) || a[1] - b[1]).map(x => x[0]);
   const selectedGame = pickedGame || games[0] || null;
   const loadGameQuests = useCallback(() => getQuests(selectedGame), [selectedGame]);
   const gameState = useSaved(selectedGame ? `quests:${selectedGame}` : null, loadGameQuests, activeSection === 'gaming');
