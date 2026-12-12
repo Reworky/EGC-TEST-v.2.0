@@ -3407,6 +3407,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Акмайра (landing), reward {} EXC", AKMAIRA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Звероморф [SOI] в браузере (Admitad), 12.12.2026 ──
+        // Одна цель «Подтверждённая регистрация»: Россия 72 ₽, остальные страны 48 ₽ (по диапазону 48-72 ₽ в кабинете). Игроку 30%: 14,40 ₽ - награда квеста, за Россию ещё 7,20 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100 регистраций.
+        // Правила те же, что у версии для Android: креативы согласовывать, таргет мужчины от 25 лет, Kadam и Teasernet запрещены, мобильный трафик запрещён.
+        gameCatalogService.setDifficultyMode("Звероморф в браузере", "FLAT", ZVEROMORFWEB_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ZVEROMORFWEB_CARD_KEY).isEmpty()) {
+            Quest zw = questRepository.findFirstByTitleAndGameName(ZVEROMORFWEB_TITLE, "Звероморф в браузере").orElse(null);
+            if (zw == null) {
+                zw = new Quest();
+                zw.setGameName("Звероморф в браузере");
+                zw.setTitle(ZVEROMORFWEB_TITLE);
+                zw.setParticipantLimit(100);
+                zw.setActive(false);
+                zw.setCreatedAt(LocalDateTime.now());
+            }
+            zw.setPlatform("Браузер · ПК");
+            zw.setDurationDays(0);
+            zw.setDurationText("Бессрочно");
+            zw.setRewardXp(0);
+            zw.setRewardCoins(ZVEROMORFWEB_REWARD_EXC);
+            zw.setDescription("Экшен-RPG с автобоями в браузере. Зарегистрируйся и зайди в игру: награду начислим, когда партнёр подтвердит регистрацию.");
+            zw.setInstruction("Открой страницу игры на компьютере и зарегистрируйся:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#zveromorfweb\n\n"
+                    + "Зайди в игру после регистрации: без входа партнёр действие не подтвердит. Награда: 21,60 ₽ из России, 14,40 ₽ из других стран.");
+            zw.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся на этой странице.\n"
+                    + "3. Открой игру и войди в неё.\n\n"
+                    + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии. Только компьютер.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            zw.setExternalAutoApprove(true);
+            zw.setExternalOfferId("zveromorfweb");
+            zw.setExternalNetwork("landing");
+            zw.setExternalTargetType("REGISTRATION");
+            zw.setExternalMinPaymentRub(null);
+            questRepository.save(zw);
+            saveSetting(ZVEROMORFWEB_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Звероморф в браузере (landing), reward {} EXC", ZVEROMORFWEB_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Звероморф (Admitad CPP, Android), 12.12.2026 ──
         // Одна цель «Подтверждённая регистрация»: Россия 120 ₽, остальные страны 60 ₽. Игроку 30%: 18 ₽ - награда квеста, за Россию ещё 18 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100 регистраций.
         // Правила: креативы согласовывать с рекламодателем, таргет - мужчины от 25 лет, сервисы Kadam и Teasernet запрещены, мобильный трафик по правилам запрещён (см. вопрос владельцу).
@@ -3556,6 +3595,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
         enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
         enableGameOfferOnce(ZVEROMORF_TITLE, "Звероморф", "quest.enable.zveromorf.v1");
+        enableGameOfferOnce(ZVEROMORFWEB_TITLE, "Звероморф в браузере", "quest.enable.zveromorfweb.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -4937,6 +4977,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final long SIGILFLAME_REWARD_EXC = 1_800L;
     private static final String SIGILFLAME_CARD_KEY = "sigilflame.card.v1.done";
 
+    private static final String ZVEROMORFWEB_TITLE = "Звероморф в браузере: зарегистрируйся и зайди в игру";
+    private static final long ZVEROMORFWEB_REWARD_EXC = 1_440L;
+    private static final String ZVEROMORFWEB_CARD_KEY = "zveromorfweb.card.v1.done";
     private static final String ZVEROMORF_TITLE = "Звероморф: установи и зайди в игру";
     private static final long ZVEROMORF_REWARD_EXC = 1_800L;
     private static final String ZVEROMORF_CARD_KEY = "zveromorf.card.v1.done";
