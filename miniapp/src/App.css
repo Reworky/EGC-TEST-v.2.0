@@ -197,3 +197,23 @@ body {
 .reward-ad { margin-top: 10px; }
 .reward-ad-left { margin-top: 5px; font-size: 11px; opacity: 0.6; text-align: center; }
 .wheel-to-ads { margin: 10px 0; }
+
+/* Плавный переход между разделами: короткое появление без сдвига вёрстки */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.page-enter { animation: page-enter 0.24s cubic-bezier(0.22, 0.8, 0.3, 1) backwards; }
+.page-fallback { padding: 16px; min-height: 60vh; }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+}
+
+/* Заготовки на время загрузки */
+.sk { border-radius: 14px; background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 37%, rgba(255,255,255,0.04) 63%); background-size: 400% 100%; animation: sk-shine 1.2s ease infinite; }
+.sk-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.sk-tile { aspect-ratio: 4 / 4.3; }
+.sk-list { display: flex; flex-direction: column; gap: 10px; }
+.sk-row { height: 56px; }
+@keyframes sk-shine { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

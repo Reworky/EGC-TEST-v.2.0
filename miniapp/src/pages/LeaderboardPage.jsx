@@ -5,6 +5,7 @@ import BackButton from '../components/BackButton';
 import PlayerSheet from '../components/PlayerSheet';
 import './QuestsPage.css';
 import './LeaderboardPage.css';
+import Skeleton from '../components/Skeleton';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -70,7 +71,7 @@ export default function LeaderboardPage() {
       )}
 
       {error && <div className="page-center error-msg">{error}</div>}
-      {!error && data === null && <div className="page-center">Загрузка...</div>}
+      {!error && data === null && <div style={{ padding: 16 }}><Skeleton /></div>}
 
       {!error && data && (
         <>

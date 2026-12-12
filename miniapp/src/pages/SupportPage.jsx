@@ -4,6 +4,7 @@ import BackButton from '../components/BackButton';
 import './QuestsPage.css';
 import './ShopPage.css';
 import './ReferralsPage.css';
+import Skeleton from '../components/Skeleton';
 
 const STATUS_LABELS = {
   OPEN: '🟡 Открыта',
@@ -96,7 +97,7 @@ function TicketList() {
   useEffect(() => { reload(); }, []);
 
   if (error) return <div className="page-center error-msg">{error}</div>;
-  if (tickets === null) return <div className="page-center">Загрузка...</div>;
+  if (tickets === null) return <div style={{ padding: 16 }}><Skeleton /></div>;
   if (tickets.length === 0) {
     return <div className="page-center">📭 У вас пока нет заявок в поддержку.</div>;
   }

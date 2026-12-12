@@ -3,6 +3,7 @@ import { getReferrals, getReferralRanking } from '../api/client';
 import BackButton from '../components/BackButton';
 import AnimatedNumber from '../components/AnimatedNumber';
 import './ReferralsPage.css';
+import Skeleton from '../components/Skeleton';
 
 function formatCountdown(endsAtIso) {
   const diff = new Date(endsAtIso).getTime() - Date.now();
@@ -68,7 +69,7 @@ export default function ReferralsPage() {
   }
 
   if (error) return <div style={{ padding: 32, color: '#ef4444', textAlign: 'center' }}>{error}</div>;
-  if (!data) return <div style={{ padding: 32, color: '#888', textAlign: 'center' }}>Загрузка...</div>;
+  if (!data) return <div style={{ padding: 16 }}><Skeleton /></div>;
 
   const pct = Math.min(data.progressPercent, 100);
 

@@ -4,6 +4,7 @@ import BackButton from '../components/BackButton';
 import './QuestsPage.css';
 import './ReferralsPage.css';
 import './PollsPage.css';
+import Skeleton from '../components/Skeleton';
 
 function PollCard({ poll, onChanged }) {
   const [busy, setBusy] = useState(false);
@@ -76,7 +77,7 @@ export default function PollsPage() {
       <h2 className="ref-title">🗳 Голосования</h2>
 
       {error && <div className="page-center error-msg">{error}</div>}
-      {!error && polls === null && <div className="page-center">Загрузка...</div>}
+      {!error && polls === null && <div style={{ padding: 16 }}><Skeleton /></div>}
       {!error && polls && polls.length === 0 && (
         <div className="page-center">🗳 Активных голосований нет. Следите за обновлениями!</div>
       )}

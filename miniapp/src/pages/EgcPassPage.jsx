@@ -5,6 +5,7 @@ import EgcPassCard from '../components/EgcPassCard';
 import './QuestsPage.css';
 import './ShopPage.css';
 import './ReferralsPage.css';
+import Skeleton from '../components/Skeleton';
 
 /** Раздел «EGC Pass» — единый платный продукт (2026-09-24, решение владельца: Battle Pass объединён с
  *  подпиской). Без подписки — предложение оформить, с подпиской — статус и срок. Прежний Battle Pass, купленный
@@ -32,7 +33,7 @@ export default function EgcPassPage() {
   useEffect(() => { reload(); }, []);
 
   if (error) return <div className="page-center error-msg">{error}</div>;
-  if (!profile) return <div className="page-center">Загрузка...</div>;
+  if (!profile) return <div style={{ padding: 16 }}><Skeleton /></div>;
 
   return (
     <div className="quests-page shop-page">

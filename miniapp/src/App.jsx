@@ -6,22 +6,59 @@ import { useTelegram } from './hooks/useTelegram';
 import BottomNav from './components/BottomNav';
 import EventBanner from './components/EventBanner';
 import UpdatesPopup from './components/UpdatesPopup';
+import Skeleton from './components/Skeleton';
 import RegistrationRequiredScreen from './components/RegistrationRequiredScreen';
 import { LottieProvider } from './components/LottieContext';
 import { ParticlesProvider } from './components/ParticlesContext';
 import './App.css';
 
-const ProfilePage    = lazy(() => import('./pages/ProfilePage'));
-const QuestsPage     = lazy(() => import('./pages/QuestsPage'));
-const ShopPage       = lazy(() => import('./pages/ShopPage'));
-const LeaderboardPage= lazy(() => import('./pages/LeaderboardPage'));
-const ReferralsPage  = lazy(() => import('./pages/ReferralsPage'));
-const WalletPage     = lazy(() => import('./pages/WalletPage'));
-const PollsPage      = lazy(() => import('./pages/PollsPage'));
-const SupportPage    = lazy(() => import('./pages/SupportPage'));
-const EgcPassPage = lazy(() => import('./pages/EgcPassPage'));
-const SquadsPage     = lazy(() => import('./pages/SquadsPage'));
-const WheelPage      = lazy(() => import('./pages/WheelPage'));
+// Загрузчики разделов: после запуска все они подгружаются в фоне, поэтому переход между разделами не ждёт сети
+const loadProfile     = () => import('./pages/ProfilePage');
+const loadQuests      = () => import('./pages/QuestsPage');
+const loadShop        = () => import('./pages/ShopPage');
+const loadLeaderboard = () => import('./pages/LeaderboardPage');
+const loadReferrals   = () => import('./pages/ReferralsPage');
+const loadWallet      = () => import('./pages/WalletPage');
+const loadPolls       = () => import('./pages/PollsPage');
+const loadSupport     = () => import('./pages/SupportPage');
+const loadEgcPass     = () => import('./pages/EgcPassPage');
+const loadSquads      = () => import('./pages/SquadsPage');
+const loadWheel       = () => import('./pages/WheelPage');
+
+const ProfilePage    = lazy(loadProfile);
+const QuestsPage     = lazy(loadQuests);
+const ShopPage       = lazy(loadShop);
+const LeaderboardPage= lazy(loadLeaderboard);
+const ReferralsPage  = lazy(loadReferrals);
+const WalletPage     = lazy(loadWallet);
+const PollsPage      = lazy(loadPolls);
+const SupportPage    = lazy(loadSupport);
+const EgcPassPage = lazy(loadEgcPass);
+const SquadsPage     = lazy(loadSquads);
+const WheelPage      = lazy(loadWheel);
+
+// Сначала главные вкладки нижнего меню, потом остальное; по одному, чтобы не мешать первому экрану
+const PRELOAD_ORDER = [loadQuests, loadProfile, loadShop, loadWheel, loadLeaderboard, loadWallet, loadSquads, loadReferrals, loadEgcPass, loadSupport, loadPolls];
+function preloadPages() {
+  const idle = window.requestIdleCallback || (cb => setTimeout(cb, 400));
+  let i = 0;
+  const next = () => {
+    if (i >= PRELOAD_ORDER.length) return;
+    PRELOAD_ORDER[i++]().catch(() => {}).finally(() => idle(next));
+  };
+  idle(next);
+}
+
+/** Пока раздел догружается (редко, после предзагрузки): те же заготовки, что и внутри разделов, без пустого экрана и скачка. */
+function PageFallback() {
+  return <div className="page-fallback"><Skeleton /></div>;
+}
+
+/** Каждый переход между разделами - мягкое появление, без рывка. */
+function AnimatedRoutes({ children }) {
+  const { pathname } = useLocation();
+  return <div key={pathname} className="page-enter">{children}</div>;
+}
 
 /** Показывается вместо ошибки, когда страница открыта вне Telegram (initData отсутствует) —
  * например, при проверке ссылки рекламной сетью или прямом переходе по Web App URL в браузере.
@@ -131,6 +168,10 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (ready) preloadPages();
+  }, [ready]);
+
+  useEffect(() => {
     if (ready) checkRegistration();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -174,7 +215,8 @@ export default function App() {
       <ParticlesProvider>
       <div className="app">
         <EventBanner />
-        <Suspense fallback={null}>
+        <Suspense fallback={<PageFallback />}>
+        <AnimatedRoutes>
         <Routes>
           <Route path="/" element={<Navigate to="/quests" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
@@ -190,6 +232,7 @@ export default function App() {
           <Route path="/squads" element={<SquadsPage />} />
           <Route path="/wheel" element={<WheelPage />} />
         </Routes>
+        </AnimatedRoutes>
         </Suspense>
         <BottomNav />
       </div>

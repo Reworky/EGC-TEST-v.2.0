@@ -427,14 +427,6 @@
 .quest-btn.shop-btn-alt { background: rgba(255,255,255,0.07); border: 0.5px solid rgba(255,255,255,0.18); color: #e2e4ff; }
 .shop-error { margin: 8px 0 0; }
 
-/* Заготовки на время загрузки */
-.sk { border-radius: 14px; background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 37%, rgba(255,255,255,0.04) 63%); background-size: 400% 100%; animation: sk-shine 1.2s ease infinite; }
-.sk-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.sk-tile { aspect-ratio: 4 / 4.3; }
-.sk-list { display: flex; flex-direction: column; gap: 10px; }
-.sk-row { height: 56px; }
-@keyframes sk-shine { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .sk-failed { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: #ffd9a0; background: rgba(245,166,35,0.10); border: 1px solid rgba(245,166,35,0.35); }
 .sk-failed button { border: 0; border-radius: 9px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #1a1030; background: #F5A623; cursor: pointer; }
 
