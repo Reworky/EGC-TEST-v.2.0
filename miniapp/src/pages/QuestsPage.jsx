@@ -18,6 +18,7 @@ import QuestSheet from '../components/quests/QuestSheet';
 import GameLinkForm, { GAME_LINK } from '../components/quests/GameLinkForm';
 import ChannelGate from '../components/quests/ChannelGate';
 import FlyerCard from '../components/quests/FlyerCard';
+import { GAME_BANNERS } from '../data/gameBanners';
 import '../components/quests/quests3.css';
 
 const loadUgcQuests = () => getQuests('UGC');
@@ -651,6 +652,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
   // что показать слева: скин, баннер площадки UGC, значок игрового партнёра или значок задания
   const art = skinCard ? { image: `/sponsored/skins/${partnerKey}.webp`, wideArt: true }
     : isUgc ? { image: UGC_BANNERS[String(q.platform || '').toLowerCase()], emoji: '🤳', wideArt: true, photoArt: true }
+    : q.sponsored && !partnerKey && GAME_BANNERS[q.gameName] ? { image: GAME_BANNERS[q.gameName], emoji: '🎮', wideArt: true, photoArt: true }
     : { emoji: q.sponsored ? (partnerKey ? '💳' : '🎮') : questIcon(q.title) };
   const meta = skinCard ? null : (
     <>
@@ -698,6 +700,9 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
             <>
               {!skinCard && PARTNER_BANNERS[partnerKey] && (
                 <img className="sponsor-banner" src={PARTNER_BANNERS[partnerKey]} alt="" />
+              )}
+              {!skinCard && !partnerKey && GAME_BANNERS[q.gameName] && (
+                <img className="sponsor-banner" src={GAME_BANNERS[q.gameName]} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               )}
               <SponsorDescription
                 text={details[q.id]?.description ?? q.description}
