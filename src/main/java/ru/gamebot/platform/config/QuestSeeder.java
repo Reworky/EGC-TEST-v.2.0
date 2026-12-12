@@ -2724,7 +2724,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "Вернём: за покупку игры 187,94 ₽, за полное издание 270,67 ₽, за каждое дополнение 30,01 ₽.");
             ah.setRequirements("📎 Как получить\n"
                     + "1. Нажми «Взять» и открой страницу игры.\n"
-                    + "2. Купи игру на этой странице на свои деньги: 187,94 ₽ (полное издание: 270,67 ₽)\n"
+                    + "2. Купи игру на этой странице на свои деньги и получи 187,94 ₽ (полное издание: 270,67 ₽)\n"
                     + "3. Если докупишь золотое издание: ещё 240,58 ₽\n"
                     + "4. Каждое купленное дополнение: 30,01 ₽\n\n"
                     + "🔞 18+ · 🌍 Россия и СНГ · 💻 компьютер\n"
@@ -4802,7 +4802,7 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
-    private static final String ATOMICHEART_TITLE = "Atomic Heart: купи игру и получи часть стоимости";
+    private static final String ATOMICHEART_TITLE = "Atomic Heart: купи игру и получи часть стоимости обратно";
     private static final long ATOMICHEART_REWARD_EXC = 27_067L;   // максимум за одну покупку (полное издание); суммы шагов - GameStageRewardService.ATOMICHEART_STAGES
     private static final String ATOMICHEART_CARD_KEY = "atomicheart.card.v1.done";
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
