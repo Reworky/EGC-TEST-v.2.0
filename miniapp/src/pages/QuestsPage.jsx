@@ -845,6 +845,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const [activeSection, setActiveSection] = useState(initialSection === 'sponsored' ? 'sponsored' : 'gaming');
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [sponsorCategory, setSponsorCategory] = useState(null);
+  // «Игровые партнёры»: сортировка по награде, сначала большие (desc) или сначала малые (asc)
+  const [rewardSort, setRewardSort] = useState('desc');
+  // Раздел открывается с начала страницы, а не с места, где игрок листал список разделов
+  useEffect(() => { window.scrollTo(0, 0); }, [sponsorCategory]);
   const [pickedGame, setPickedGame] = useState(null);
   const [difficulty, setDifficulty] = useState('');
   const [sort, setSort] = useState(0);
@@ -1011,7 +1015,18 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           )}
           {sponsorCategory && sponsorOverview && (() => {
             const cat = sponsorOverview.categories.find(c => c.key === sponsorCategory);
-            const list = sponsoredQuests.filter(q => q.sponsorCategory === sponsorCategory);
+            let list = sponsoredQuests.filter(q => q.sponsorCategory === sponsorCategory);
+            const sortable = sponsorCategory === 'games';
+            if (sortable) {
+              // Максимум награды в рублях: из подписи «до 54 ₽» / «87,21 ₽», иначе из суммы квеста
+              const rewardKey = q => {
+                const m = String(q.gameOfferReward || '').match(/(\d[\d\s]*(?:[.,]\d+)?)/);
+                if (m) return parseFloat(m[1].replace(/\s/g, '').replace(',', '.')) || 0;
+                return q.sponsorReward ? (q.rewardCoins || 0) / 100 : 0;
+              };
+              const dir = rewardSort === 'asc' ? 1 : -1;
+              list = [...list].sort((a, b) => dir * (rewardKey(a) - rewardKey(b)));
+            }
             return (
               <div className="category-section">
                 <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
@@ -1019,6 +1034,12 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                 {cat && (cat.prizeRub > 0 || cat.premium) && (
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
+                  </div>
+                )}
+                {sortable && list.length > 1 && (
+                  <div className="reward-sort">
+                    <button type="button" className={rewardSort === 'desc' ? 'active' : ''} onClick={() => setRewardSort('desc')}>Награда: больше ↓</button>
+                    <button type="button" className={rewardSort === 'asc' ? 'active' : ''} onClick={() => setRewardSort('asc')}>Награда: меньше ↑</button>
                   </div>
                 )}
                 {list.length === 0 && <div className="quest-empty-section">👀 Скоро здесь появятся новые задания.</div>}

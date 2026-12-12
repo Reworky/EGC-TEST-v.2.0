@@ -648,3 +648,8 @@
 .sp-quote.open .sp-quote-body { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .sp-quote::after { content: '⌄'; display: block; text-align: right; opacity: 0.5; font-size: 12px; }
 .sp-quote.open::after { content: '⌃'; }
+
+/* «Игровые партнёры»: переключатель сортировки по награде */
+.reward-sort { display: flex; gap: 6px; margin: 0 0 12px; }
+.reward-sort button { flex: 1; padding: 8px 6px; border-radius: 10px; border: 0.5px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.55); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.reward-sort button.active { background: rgba(108,99,255,0.25); border-color: rgba(108,99,255,0.5); color: #c7d2fe; }
