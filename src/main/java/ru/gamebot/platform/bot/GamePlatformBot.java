@@ -10212,7 +10212,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 12.11.2026: общий рекламный баннер со всеми играми (game_quests_banner.jpg)
         sendResourceBanner(user.getTelegramId(), "game_quests_banner.jpg",
-                "🎮 <b>Игровые квесты</b>" + (info.isEmpty() ? "" : "\n\n" + String.join("\n", info)) + "\n\nВыберите игру:",
+                "🎮 <b>Игровые квесты</b>\n\n🪙 Баланс: <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>"
+                        + (info.isEmpty() ? "" : "\n" + String.join("\n", info)) + "\n\nВыберите игру:",
                 keyboardFactory.rowsLayout(rows));
     }
 
