@@ -2701,7 +2701,7 @@ public class QuestSeeder implements CommandLineRunner {
 
         // ── Игровой оффер: Lineage 2 [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 240 ₽ партнёра, игроку 30% = 72 ₽, всем странам одинаково. Мобильный трафик запрещён (на афише desktopOnly), iOS исключать.
-        // Hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 оплачиваемых действий. Квест создаётся ВЫКЛЮЧЕННЫМ до подтверждения видов трафика.
+        // Hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 оплачиваемых действий. Владелец 12.12.2026 велел включать при деплое и прописать обязательный заход на следующий день.
         gameCatalogService.setDifficultyMode("Lineage 2", "FLAT", LINEAGE2_REWARD_EXC, 0);
         if (appSettingRepository.findById(LINEAGE2_CARD_KEY).isEmpty()) {
             Quest l2 = questRepository.findFirstByTitleAndGameName(LINEAGE2_TITLE, "Lineage 2").orElse(null);
@@ -2718,14 +2718,16 @@ public class QuestSeeder implements CommandLineRunner {
             l2.setDurationText("Бессрочно");
             l2.setRewardXp(0);
             l2.setRewardCoins(LINEAGE2_REWARD_EXC);
-            l2.setDescription("Классическая онлайн-игра Lineage 2 на компьютере. Зарегистрируйся, установи игру и войди в неё: награду начислим, когда партнёр подтвердит первый вход.");
+            l2.setDescription("Классическая онлайн-игра Lineage 2 на компьютере. Зарегистрируйся, установи игру, войди в неё и обязательно зайди ещё раз на следующий день: награду начислим, когда партнёр подтвердит первый вход.");
             l2.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
                     + "https://igro-afisha.online/?tg={TG_ID}#lineage2\n\n"
+                    + "Обязательно зайди в игру ещё раз на следующий день.\n\n"
                     + "Награда: 72 ₽.");
             l2.setRequirements("📎 Как получить\n"
                     + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
-                    + "3. Установи игру и войди в неё.\n\n"
+                    + "3. Установи игру и войди в неё.\n"
+                    + "4. Обязательно зайди в игру ещё раз на следующий день.\n\n"
                     + "🔞 12+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
                     + "💰 Награду начислим после подтверждения партнёром.");
             l2.setExternalAutoApprove(true);
@@ -3109,6 +3111,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
         enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
+        enableGameOfferOnce(LINEAGE2_TITLE, "Lineage 2", "quest.enable.lineage2.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
@@ -4516,7 +4519,7 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
     private static final String LINEAGE2_TITLE = "Lineage 2: зарегистрируйся и войди в игру";
     private static final long LINEAGE2_REWARD_EXC = 7_200L;
-    private static final String LINEAGE2_CARD_KEY = "lineage2.card.v1.done";
+    private static final String LINEAGE2_CARD_KEY = "lineage2.card.v2.done";
     private static final String EVOLVE_TITLE = "Evolve Role Play: зарегистрируйся";
     private static final long EVOLVE_REWARD_EXC = 3_500L;
     private static final String EVOLVE_CARD_KEY = "evolve.card.v1.done";
