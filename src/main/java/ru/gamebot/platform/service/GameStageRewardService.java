@@ -110,13 +110,25 @@ public class GameStageRewardService {
         ALLODS_STAGES.put("active", new Stage("активный игрок", 7_875L));
     }
 
+    /** Atomic Heart (12.12.2026, платная игра, CPS): игроку 30% от выплаты партнёра. */
+    public static final java.util.Map<String, Stage> ATOMICHEART_STAGES = new java.util.LinkedHashMap<>();
+    static {
+        ATOMICHEART_STAGES.put("copy", new Stage("покупка игры", 18_794L));
+        ATOMICHEART_STAGES.put("full", new Stage("покупка полного издания", 27_067L));
+        ATOMICHEART_STAGES.put("gold", new Stage("доплата за золотое издание", 24_058L));
+        ATOMICHEART_STAGES.put("dlc1", new Stage("дополнение 1", 3_001L));
+        ATOMICHEART_STAGES.put("dlc2", new Stage("дополнение 2", 3_001L));
+        ATOMICHEART_STAGES.put("dlc3", new Stage("дополнение 3", 3_001L));
+        ATOMICHEART_STAGES.put("dlc4", new Stage("дополнение 4", 3_001L));
+    }
+
     /** Игры с оплатой по шагам: ключ оффера -> шаги. */
     public static java.util.Map<String, Stage> stagesOf(String offer) {
-        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : "throne".equals(offer) ? THRONE_STAGES : "lostark".equals(offer) ? LOSTARK_STAGES : "archeage".equals(offer) ? ARCHEAGE_STAGES : "allods".equals(offer) ? ALLODS_STAGES : null;
+        return "amazing".equals(offer) ? AMAZING_STAGES : "rodina".equals(offer) ? RODINA_STAGES : "arizona".equals(offer) ? ARIZONA_STAGES : "throne".equals(offer) ? THRONE_STAGES : "lostark".equals(offer) ? LOSTARK_STAGES : "archeage".equals(offer) ? ARCHEAGE_STAGES : "allods".equals(offer) ? ALLODS_STAGES : "atomicheart".equals(offer) ? ATOMICHEART_STAGES : null;
     }
 
     private static String gameNameOf(String offer) {
-        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "throne".equals(offer) ? "Throne and Liberty" : "lostark".equals(offer) ? "Lost Ark" : "archeage".equals(offer) ? "ArcheAge" : "allods".equals(offer) ? "Аллоды Онлайн" : "Родина РП";
+        return "amazing".equals(offer) ? "Амазинг Онлайн" : "arizona".equals(offer) ? "Аризона РП" : "throne".equals(offer) ? "Throne and Liberty" : "lostark".equals(offer) ? "Lost Ark" : "archeage".equals(offer) ? "ArcheAge" : "allods".equals(offer) ? "Аллоды Онлайн" : "atomicheart".equals(offer) ? "Atomic Heart" : "Родина РП";
     }
 
     /** Две цели с одинаковой выплатой, которые сеть может не назвать: занимаем свободную из двух. */
@@ -263,7 +275,7 @@ public class GameStageRewardService {
         if (offer.startsWith("sacralium1")) {
             return new Preview(offer.endsWith("_ru") ? SACRALIUM_STAGE1_RU_EXC : SACRALIUM_STAGE1_EXC, "Sacralium");
         }
-        for (String game : new String[] {"rodina", "amazing", "arizona", "throne", "lostark", "archeage", "allods"}) {
+        for (String game : new String[] {"rodina", "amazing", "arizona", "throne", "lostark", "archeage", "allods", "atomicheart"}) {
             if (offer.startsWith(game + "_")) {
                 Stage stage = stagesOf(game).get(offer.substring(game.length() + 1));
                 return stage == null ? null : new Preview(stage.exc(), gameNameOf(game) + ": " + stage.label());

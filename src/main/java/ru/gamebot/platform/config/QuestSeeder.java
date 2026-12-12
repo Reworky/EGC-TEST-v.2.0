@@ -2699,6 +2699,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Atomic Heart [CPS] RU+CIS (Admitad, платная игра, ПК), 12.12.2026 ──
+        // Игрок покупает игру сам, мы возвращаем ему 30% выплаты партнёра рублями после подтверждения: копия 187,94 ₽, полное издание 270,67 ₽,
+        // доплата за золотое 240,58 ₽, дополнения 1-4 по 30,01 ₽. Правило партнёра: торренты запрещены. Включается при деплое по решению владельца.
+        gameCatalogService.setDifficultyMode("Atomic Heart", "FLAT", ATOMICHEART_REWARD_EXC, 0);
+        if (appSettingRepository.findById(ATOMICHEART_CARD_KEY).isEmpty()) {
+            Quest ah = questRepository.findFirstByTitleAndGameName(ATOMICHEART_TITLE, "Atomic Heart").orElse(null);
+            if (ah == null) {
+                ah = new Quest();
+                ah.setGameName("Atomic Heart");
+                ah.setTitle(ATOMICHEART_TITLE);
+                ah.setParticipantLimit(100);
+                ah.setActive(false);
+                ah.setCreatedAt(LocalDateTime.now());
+            }
+            ah.setPlatform("ПК · Россия и СНГ");
+            ah.setDurationDays(0);
+            ah.setDurationText("Бессрочно");
+            ah.setRewardXp(0);
+            ah.setRewardCoins(ATOMICHEART_REWARD_EXC);
+            ah.setDescription("Платная игра: ты покупаешь её сам, а мы возвращаем тебе часть стоимости рублями на баланс после подтверждения покупки партнёром.");
+            ah.setInstruction("Открой страницу игры и купи её по этой ссылке (покупка за свои деньги, на компьютере):\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#atomicheart\n\n"
+                    + "Вернём: за покупку игры 187,94 ₽, за полное издание 270,67 ₽, за каждое дополнение 30,01 ₽.");
+            ah.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры.\n"
+                    + "2. Купи игру по этой ссылке на свои деньги: 187,94 ₽ (полное издание: 270,67 ₽)\n"
+                    + "3. Если докупишь золотое издание: ещё 240,58 ₽\n"
+                    + "4. Каждое купленное дополнение: 30,01 ₽\n\n"
+                    + "🔞 18+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёром.");
+            ah.setExternalAutoApprove(true);
+            ah.setExternalOfferId("atomicheart");
+            ah.setExternalNetwork("landing");
+            ah.setExternalTargetType("REGISTRATION");
+            ah.setExternalMinPaymentRub(null);
+            questRepository.save(ah);
+            saveSetting(ATOMICHEART_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Atomic Heart (landing), reward {} EXC", ATOMICHEART_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Аллоды Онлайн [CPP] RU, BY (Admitad, ПК), 12.12.2026 ──
         // Две цели: первый вход 52,50 ₽ (игроку 15,75 ₽) и активный игрок 262,50 ₽ (игроку 78,75 ₽); всего 94,50 ₽. Регистрация 0 ₽.
         // Правила: запрещён любой контекст на бренд, реклама в соцсетях, таргет и форумах, контекст в Google Ads. Включается при деплое по решению владельца.
@@ -3355,6 +3395,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(POINTBLANK_TITLE, "Point Blank", "quest.enable.pointblank.v1");
         enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
+        enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         switchAfishaHostOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.afishahost.demonslayer.v1");
@@ -4761,6 +4802,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String ATOMICHEART_TITLE = "Atomic Heart: купи игру и получи часть стоимости";
+    private static final long ATOMICHEART_REWARD_EXC = 27_067L;   // максимум за одну покупку (полное издание); суммы шагов - GameStageRewardService.ATOMICHEART_STAGES
+    private static final String ATOMICHEART_CARD_KEY = "atomicheart.card.v1.done";
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
     private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
     private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
