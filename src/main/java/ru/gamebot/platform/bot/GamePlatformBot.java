@@ -33399,8 +33399,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // значок как в списке квестов: у игровых партнёров новые помечены огоньком, в остальных разделах - молнией
         boolean noGames = quests.stream().noneMatch(this::isGameOfferQuest);
         String mark = (n == 1 ? "Новый отмечен " : "Новые отмечены ") + (noGames ? "молнией ⚡️" : "огоньком 🔥");
+        // 12.12.2026 (владелец): сколько можно получить, пройдя все; считаем для России по максимуму квеста. Покупка игры (Atomic Heart) в сумму не входит
+        String totalLine = "";
+        if (games && n > 1) {
+            List<Quest> free = quests.stream().filter(q -> !"atomicheart".equals(q.getExternalOfferId())).toList();
+            long totalRub = free.stream().mapToLong(q -> gameStageRewardService.remainingMaxExc(q, null)).sum() / 100;
+            if (totalRub > 0) totalLine = "Если пройти все" + (free.size() < n ? " бесплатные игры" : "") + ", можно получить до " + fmtExc(totalRub) + " ₽.\n\n";
+        }
         return "🔥 <b>Добавили " + count + adjectives + " " + noun + "</b>\n\n"
                 + (n == 1 ? "За него платят рублями. Какой именно, загляни и посмотри." : "За них платят рублями. Какие именно, загляни и посмотри.") + "\n\n"
+                + totalLine
                 + mark + "\n\n"
                 + "Мест немного👇";
     }
