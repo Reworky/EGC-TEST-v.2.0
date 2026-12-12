@@ -340,8 +340,6 @@ export default function ProfilePage() {
         <DailyTasksCard
           refreshKey={`${coins}-${profile.completedQuests}`}
           onClaimed={() => { invalidateCache('wallet', 'profile'); reloadAll(); }}
-          onBonus={() => navigate('/wallet')}
-          onChest={() => navigate('/wallet?section=chest')}
         />
       </div>
 

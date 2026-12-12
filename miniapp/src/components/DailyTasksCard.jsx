@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getDailyTasks, claimDailyTasks } from '../api/client';
 import RewardAdButton from './RewardAdButton';
+import DayRewardSheet from './DayRewardSheet';
 
 /** «Задания дня»: бонус, квест, сундук дня → «Сундук заданий» (те же правила и сервис, что в боте). */
-export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest }) {
+export default function DailyTasksCard({ refreshKey, onClaimed }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Окно бонуса или сундука дня: null | 'bonus' | 'chest' (ссылка ?section=chest открывает сундук сразу)
+  const [sheet, setSheet] = useState(() => searchParams.get('section') === 'chest' ? 'chest' : null);
+  const [localKey, setLocalKey] = useState(0);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -16,7 +21,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest
   }
 
   // refreshKey меняется, когда игрок забрал бонус/сундук прямо на странице — отметки обновляются сразу.
-  useEffect(() => { load(); }, [refreshKey]);
+  useEffect(() => { load(); }, [refreshKey, localKey]);
 
   // Пока грузится, функция выключена или сервер недоступен — карточки просто нет.
   if (!data || !data.enabled) return null;
@@ -39,10 +44,11 @@ export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest
   }
 
   const questText = data.firstQuest ? 'Выполни первый квест' : 'Выполни 1 квест';
+  // Бонус и сундук открываются окном и когда уже получены: там реклама за награду и призы
   const rows = [
-    { done: data.bonusDone, text: 'Забери ежедневный бонус', action: !data.bonusDone && !data.claimed ? onBonus : null, actionText: 'Забрать →' },
+    { done: data.bonusDone, text: 'Забери ежедневный бонус', action: !data.claimed ? () => setSheet('bonus') : null, actionText: data.bonusDone ? 'Открыть →' : 'Забрать →' },
     { done: data.questDone, text: questText, action: !data.questDone && !data.claimed ? () => navigate('/quests') : null },
-    { done: data.chestDone, text: 'Открой сундук дня', action: !data.chestDone && !data.claimed ? onChest : null, actionText: 'Открыть →' },
+    { done: data.chestDone, text: 'Открой сундук дня', action: !data.claimed ? () => setSheet('chest') : null, actionText: 'Открыть →' },
   ];
 
   return (
@@ -71,6 +77,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed, onBonus, onChest
       {data.claimed && !message && <div className="dt-claimed">✅ Получено. Новые — завтра.</div>}
       {message && <div className={`dt-message ${messageOk ? 'ok' : ''}`}>{message}</div>}
       {messageOk && <RewardAdButton placement="dtasks" onRewarded={onClaimed} />}
+      {sheet && <DayRewardSheet kind={sheet} onClose={() => setSheet(null)} onChanged={() => { setLocalKey(k => k + 1); onClaimed?.(); }} />}
     </div>
   );
 }

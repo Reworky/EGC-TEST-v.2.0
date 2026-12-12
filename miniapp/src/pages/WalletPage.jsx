@@ -5,19 +5,13 @@ import { useTelegramBack } from '../hooks/useTelegramBack';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PhoneGate from '../components/PhoneGate';
 import CodeDayInfo from '../components/CodeDayInfo';
-import { getWallet, claimDailyBonus, openChest, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, invalidateCache, getStarsInvoiceLink, getStarsPrices, requestAdWatch, restoreStreakByAd } from '../api/client';
-import { openStarsInvoice } from '../utils/stars';
-import chestRegularImg from '../assets/chests/regular.webp';
-import chestPremiumImg from '../assets/chests/premium.webp';
+import { getWallet, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
 import BackButton from '../components/BackButton';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
-import RewardAdButton from '../components/RewardAdButton';
-import { useAdsgram } from '../hooks/useAdsgram';
 import PayoutFeedCard from '../components/PayoutFeedCard';
 import DailyTasksCard from '../components/DailyTasksCard';
-import { useParticles } from '../components/ParticlesContext';
 import { errorText } from '../utils/errorText';
 import Skeleton, { LoadFailed } from '../components/Skeleton';
 import { peekSaved, save } from '../utils/savedData';
@@ -51,53 +45,6 @@ const STATUS_LABELS = {
   REJECTED: <><i className="ti ti-circle-x"></i> Отклонено</>,
   CANCELLED: <><i className="ti ti-circle-x"></i> Отменено</>,
 };
-
-// Запасной вариант на случай недоступности /api/stars/prices — реальная цена подтягивается через
-// getStarsPrices() в BalanceView (см. chestRerollPrice), не отсюда.
-const CHEST_REROLL_STARS_PRICE = 15;
-
-const CHEST_PRIZES = [
-  { label: '🎉 250 EXC (джекпот)', chance: '2%' },
-  { label: '🎟️ Билет колеса фортуны', chance: '8%' },
-  { label: '✨ 75-125 EXC', chance: '25%' },
-  { label: '🪙 40-60 EXC', chance: '65%' },
-];
-
-const CHEST_REROLL_PRIZES = [
-  { label: '🎉 2 000 EXC (джекпот)', chance: '5%' },
-  { label: '🎟️ 2 билета колеса фортуны', chance: '15%' },
-  { label: '✨ 400-600 EXC', chance: '40%' },
-  { label: '🪙 200-350 EXC', chance: '40%' },
-];
-
-function ChestPrizesModal({ price, onClose }) {
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = prevOverflow; };
-  }, []);
-
-  return (
-    <div className="fund-modal-overlay" onClick={onClose} style={{ backdropFilter: 'none', background: 'rgba(8,8,14,0.88)', overscrollBehavior: 'contain' }}>
-      <div
-        className="fund-modal"
-        onClick={e => e.stopPropagation()}
-        style={{ maxWidth: 340, maxHeight: '80vh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}
-      >
-        <div className="fund-modal-title">📋 Призы сундука дня</div>
-        <p className="fund-modal-text" style={{ opacity: 0.6, marginTop: 0 }}>Бесплатно (раз в сутки):</p>
-        {CHEST_PRIZES.map(p => (
-          <p key={p.label} className="fund-modal-text">{p.label} — {p.chance}</p>
-        ))}
-        <p className="fund-modal-text" style={{ opacity: 0.6, marginTop: 12 }}>Реролл за {price}⭐ (можно сколько угодно раз):</p>
-        {CHEST_REROLL_PRIZES.map(p => (
-          <p key={p.label} className="fund-modal-text">{p.label} — {p.chance}</p>
-        ))}
-        <button className="fund-modal-close" onClick={onClose}>Понятно</button>
-      </div>
-    </div>
-  );
-}
 
 function RanksModal({ currentXp, onClose }) {
   const currentLevel = getLevelFromXp(currentXp);
@@ -137,77 +84,16 @@ function sponsorUiOn(wallet) {
   return !!wallet && wallet.sponsorBalanceEnabled === true && (wallet.sponsorApi || 0) >= 1;
 }
 
-// Начисление после оплаты Stars приходит на сервер отдельно от ответа Telegram: перепроверяем кошелёк несколько раз.
-async function waitForWallet(isReady) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    await new Promise(r => setTimeout(r, 1200));
-    try {
-      invalidateCache('wallet');
-      const fresh = await getWallet();
-      if (isReady(fresh)) return fresh;
-    } catch {
-      // повторим на следующем круге
-    }
-  }
-  return null;
-}
-
-// Сбой до оплаты: у ошибок запроса текст английский, у ошибок Telegram - наш русский.
-function payErrorText(e) {
-  return !e?.isAxiosError && e?.message ? e.message : errorText(e, 'Не получилось открыть оплату. Попробуй ещё раз.');
-}
-
-const BONUS_NO_ANSWER = 'Не получили ответ. Обнови баланс: бонус мог уже начислиться.';
-const CHEST_NO_ANSWER = 'Не получили ответ. Обнови баланс: сундук мог уже открыться.';
 const WITHDRAW_NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои заявки».';
 
-function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw }) {
-  const [busy, setBusy] = useState(false);
+function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
-  const [message, setMessage] = useState(null);
-  const [messageOk, setMessageOk] = useState(false);
-  const [bonusAd, setBonusAd] = useState(false);
-  const [chestBusy, setChestBusy] = useState(false);
-  const [chestMessage, setChestMessage] = useState(null);
-  const [chestMessageOk, setChestMessageOk] = useState(false);
-  const [rerollBusy, setRerollBusy] = useState(false);
-  const [rerollMessage, setRerollMessage] = useState(null);
-  const [rerollMessageOk, setRerollMessageOk] = useState(false);
   const [showRanks, setShowRanks] = useState(false);
-  const [showChestPrizes, setShowChestPrizes] = useState(false);
-  const [chestPulse, setChestPulse] = useState(false);
-  const [chestRerollPrice, setChestRerollPrice] = useState(CHEST_REROLL_STARS_PRICE);
-  const chestRef = useRef(null);
-  const bonusRef = useRef(null);
-  // Бонус, сундук и реклама свёрнуты (03.12.2026): открываются нажатием на строку
-  const [open, setOpen] = useState(() => (highlightChest ? { chest: true } : {}));
+  // Реклама свёрнута (03.12.2026): открывается нажатием на строку. Бонус и сундук дня теперь в «Заданиях дня» (12.12.2026)
+  const [open, setOpen] = useState({});
   const toggle = key => setOpen(o => ({ ...o, [key]: !o[key] }));
-  const scrollTo = (ref, key) => {
-    if (key) setOpen(o => ({ ...o, [key]: true }));
-    setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-  };
-  const playParticles = useParticles();
   const navigate = useNavigate();
-
-  // Переход из бота по ссылке "Сундук дня" (?section=chest) — скроллим к карточке и подсвечиваем
-  // её, вместо того чтобы открывать сундук прямо в чате бота (запрошено 2026-09-15).
-  useEffect(() => {
-    if (!highlightChest || !chestRef.current) return;
-    setOpen(o => ({ ...o, chest: true }));
-    chestRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setChestPulse(true);
-    const t = setTimeout(() => setChestPulse(false), 2200);
-    return () => clearTimeout(t);
-  }, [highlightChest]);
-
-  // Реальная цена — из каталога STARS_ITEMS на бэкенде (см. StarsController "/api/stars/prices"),
-  // CHEST_REROLL_STARS_PRICE ниже — только запасной вариант на случай недоступности запроса, чтобы
-  // цена в мини-аппе не могла молча разъехаться с тем, что реально спишет инвойс (найдено при аудите
-  // Stars-покупок, 2026-09-19).
-  useEffect(() => {
-    getStarsPrices().then(p => { if (p.CHEST_REROLL) setChestRerollPrice(p.CHEST_REROLL); }).catch(() => {});
-  }, []);
 
   // Ручное обновление баланса: сбрасываем кэш кошелька (TTL 60 с) и перезапрашиваем, чтобы увидеть
   // начисления, пришедшие вне мини-аппа (одобренный квест, бонус из бота), не выходя из раздела.
@@ -224,213 +110,6 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
     }
   }
 
-  async function handleClaim() {
-    setBusy(true);
-    setBonusAd(false);
-    setMessage(null);
-    setMessageOk(false);
-    try {
-      const res = await claimDailyBonus();
-      if (res.restoreOffered) {
-        // Серия прервалась — бонус ещё не начислен, показываем выбор «восстановить / начать заново».
-        invalidateCache('wallet');
-        onChanged();
-        return;
-      }
-      if (res.success) {
-        let msg = `+${res.totalExc} EXC\nСерия: ${res.streakDays} дн.`;
-        if (res.milestoneText) msg = `${res.milestoneText}\n${msg}`;
-        setMessage(msg);
-        setMessageOk(true);
-        setBonusAd(true);
-        playParticles?.('streakBonus', 3000);
-        onChanged();
-      } else {
-        setMessage(res.message);
-        onChanged();
-      }
-    } catch (e) {
-      setMessage(errorText(e, BONUS_NO_ANSWER));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Восстановление прерванной серии за Stars (как «streak:restore» в боте): после оплаты сервер
-  // сам восстанавливает серию и начисляет бонус за сегодня (successful_payment), мы лишь ждём
-  // и подтягиваем свежий кошелёк.
-  async function handleRestoreStreak() {
-    setBusy(true);
-    setBonusAd(false);
-    setMessage(null);
-    setMessageOk(false);
-    try {
-      const invoice = await getStarsInvoiceLink('STREAK_RESTORE');
-      if (!invoice.success) {
-        setMessage(invoice.message);
-        invalidateCache('wallet');
-        onChanged();
-        return;
-      }
-      const status = await openStarsInvoice(invoice.url);
-      if (status === 'failed') {
-        setMessage('Платёж не прошёл. Попробуйте ещё раз.');
-        return;
-      }
-      if (status !== 'paid') return;
-      // Сервер восстановил серию, когда сегодняшний бонус уже начислен
-      const fresh = await waitForWallet(f => !f.dailyBonusAvailable);
-      if (fresh) {
-        setMessage(`Серия восстановлена!\nСерия: ${fresh.streakDays} дн.`);
-        setMessageOk(true);
-        playParticles?.('streakBonus', 3000);
-      } else {
-        setMessage('Оплата прошла. Серия восстановится чуть позже, обнови баланс.');
-      }
-      onChanged();
-    } catch (e) {
-      setMessage(payErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Восстановление серии за просмотр рекламы (бесплатно для небольших потерь, раз в 14 дней): AdsGram подтверждает просмотр постбеком
-  // на сервер, мини-апп после показа несколько раз спрашивает «право получено?» и забирает восстановление.
-  const showRestoreAd = useAdsgram({
-    blockIds: [import.meta.env.VITE_ADSGRAM_BLOCK_ID],
-    onReward: async () => {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        await new Promise(r => setTimeout(r, 1500));
-        try {
-          const res = await restoreStreakByAd();
-          if (res.success) {
-            setMessage(`Серия восстановлена!\nСерия: ${res.streakDays} дн. · +${res.totalExc} EXC`);
-            setMessageOk(true);
-            playParticles?.('streakBonus', 3000);
-            onChanged();
-            setBusy(false);
-            return;
-          }
-        } catch {
-          // повторим на следующем круге
-        }
-      }
-      setMessage('Проверяем просмотр. Обновите через минуту.');
-      onChanged();
-      setBusy(false);
-    },
-    onError: () => {
-      setMessage('Реклама не загрузилась. Попробуйте позже.');
-      setBusy(false);
-    },
-  });
-
-  async function handleRestoreByAd() {
-    setBusy(true);
-    setBonusAd(false);
-    setMessage(null);
-    setMessageOk(false);
-    try {
-      await requestAdWatch('ADSGRAM', 'STREAK');
-      showRestoreAd();
-    } catch {
-      setMessage('Восстановить рекламой сейчас нельзя.');
-      setBusy(false);
-    }
-  }
-
-  async function handleResetStreak() {
-    setBusy(true);
-    setBonusAd(false);
-    setMessage(null);
-    setMessageOk(false);
-    try {
-      const res = await claimDailyBonus(true);
-      if (res.success) {
-        let msg = `+${res.totalExc} EXC\nСерия: ${res.streakDays} дн.`;
-        if (res.milestoneText) msg = `${res.milestoneText}\n${msg}`;
-        setMessage(msg);
-        setMessageOk(true);
-        setBonusAd(true);
-        playParticles?.('streakBonus', 3000);
-      } else {
-        setMessage(res.message);
-      }
-      onChanged();
-    } catch (e) {
-      setMessage(errorText(e, BONUS_NO_ANSWER));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleOpenChest() {
-    setChestBusy(true);
-    setChestMessage(null);
-    setChestMessageOk(false);
-    try {
-      const res = await openChest();
-      if (res.success) {
-        let msg = res.prizeLabel;
-        if (res.exc > 0) msg += `\n+${res.exc} EXC`;
-        if (res.tickets > 0) msg += `\n+${res.tickets} 🎟️`;
-        setChestMessage(msg);
-        setChestMessageOk(true);
-        playParticles?.('streakBonus', 3000);
-        onChanged();
-      } else {
-        setChestMessage(res.message);
-        onChanged();
-      }
-    } catch (e) {
-      setChestMessage(errorText(e, CHEST_NO_ANSWER));
-    } finally {
-      setChestBusy(false);
-    }
-  }
-
-  async function handleBuyReroll() {
-    setRerollBusy(true);
-    setRerollMessage(null);
-    setRerollMessageOk(false);
-    try {
-      // Баланс до оплаты берём свежий: с сохранённым в приз попали бы чужие начисления
-      invalidateCache('wallet');
-      const before = await getWallet().catch(() => wallet);
-      const invoice = await getStarsInvoiceLink('CHEST_REROLL');
-      if (!invoice.success) {
-        setRerollMessage(invoice.message);
-        return;
-      }
-      const status = await openStarsInvoice(invoice.url);
-      if (status === 'failed') {
-        setRerollMessage('Платёж не прошёл. Попробуйте ещё раз.');
-        return;
-      }
-      if (status !== 'paid') return;
-      // Приз начисляется на сервере асинхронно (successful_payment от Telegram): ждём изменения баланса или билетов
-      const fresh = await waitForWallet(f => f.coins > before.coins || f.tickets > before.tickets);
-      if (fresh) {
-        let msg = '✅ Сундук открыт!';
-        const dCoins = fresh.coins - before.coins;
-        const dTickets = fresh.tickets - before.tickets;
-        if (dCoins > 0) msg += `\n+${dCoins} EXC`;
-        if (dTickets > 0) msg += `\n+${dTickets} 🎟️`;
-        setRerollMessage(msg);
-        setRerollMessageOk(true);
-        playParticles?.('streakBonus', 3000);
-      } else {
-        setRerollMessage('Оплата прошла. Приз начислится чуть позже, обнови баланс.');
-      }
-      onChanged();
-    } catch (e) {
-      setRerollMessage(payErrorText(e));
-    } finally {
-      setRerollBusy(false);
-    }
-  }
-
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
   const showRubles = sponsorUiOn(wallet);
   // Карточка рублей видна, когда есть рубли или ожидаемое начисление (03.12.2026, «Два кошелька»)
@@ -439,7 +118,6 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
   const rubSoonSum = rubSoon ? rubSoon.reduce((sum, r) => sum + r.units, 0) : 0;
   const rublesCard = showRubles && (wallet.sponsorCoins > 0
     || (rubSoon ? rubSoonSum > 0 || wallet.rubEarnedTotal > 0 : wallet.sponsorPendingExcash > 0));
-  const restoreOffered = wallet.dailyBonusAvailable && wallet.restorableStreakDays > 0;
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
   return (
@@ -530,73 +208,9 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
         </div>
       )}
 
-      <div ref={bonusRef} className="wl-card wl-fold">
-        <FoldHead icon="🎁" title="Ежедневный бонус" open={!!open.bonus} onClick={() => toggle('bonus')}
-          badge={restoreOffered ? 'Серия прервалась' : wallet.dailyBonusAvailable ? 'Доступен' : null}
-          sub={restoreOffered
-            ? `Серия ${wallet.restorableStreakDays} дн. прервалась`
-            : wallet.dailyBonusAvailable
-              ? `Серия ${wallet.streakDays} дн. · +${wallet.nextDailyBonusExc} EXC`
-              : `Получено · завтра +${wallet.nextDailyBonusExc} EXC`} />
-        {open.bonus && (
-        <div className="wl-fold-body">
-        {wallet.dailyBonusAvailable && !restoreOffered && (
-          <button type="button" className="wl-btn" disabled={busy} onClick={handleClaim}>{busy ? 'Секунду...' : `Забрать +${wallet.nextDailyBonusExc} EXC`}</button>
-        )}
-        {!wallet.dailyBonusAvailable && !message && (
-          <div className="wl-muted">Серия {wallet.streakDays} дн. Заходи завтра, чтобы не прервать её.</div>
-        )}
-        {restoreOffered && (
-          <>
-            <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={handleRestoreStreak}>
-              {busy ? 'Секунду...' : `Восстановить за ${wallet.streakRestorePriceStars} ⭐`}
-            </button>
-            {wallet.streakAdRestoreAvailable && (
-              <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={handleRestoreByAd}>▶️ Бесплатно за рекламу</button>
-            )}
-            <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={handleResetStreak}>Начать заново</button>
-          </>
-        )}
-        {message && (
-          <div className={messageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{messageOk && '🎉 '}{message}</div>
-        )}
-        {bonusAd && <RewardAdButton placement="daily" onRewarded={onChanged} />}
-        </div>
-        )}
-      </div>
-
-      <div ref={chestRef} className={`wl-card wl-fold${chestPulse ? ' chest-pulse' : ''}`}>
-        <FoldHead img={wallet.egcPass ? chestPremiumImg : chestRegularImg} imgDim={!wallet.chestAvailable}
-          title={wallet.egcPass ? 'Улучшенный сундук дня' : 'Сундук дня'} open={!!open.chest} onClick={() => toggle('chest')}
-          badge={wallet.chestAvailable ? 'Доступен' : null}
-          sub={wallet.chestAvailable ? (wallet.egcPass ? 'Бесплатно по EGC Pass' : 'Бесплатно раз в сутки') : 'Открыт. Новый — завтра.'} />
-        {open.chest && (
-        <div className="wl-fold-body">
-        {wallet.chestAvailable && (
-          <button type="button" className="wl-btn" disabled={chestBusy} onClick={handleOpenChest}>{chestBusy ? 'Открываем...' : 'Открыть сундук'}</button>
-        )}
-        {chestMessage && (
-          <div className={chestMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{chestMessageOk && '🎉 '}{chestMessage}</div>
-        )}
-        {chestMessageOk && <RewardAdButton placement="chest" onRewarded={onChanged} />}
-        <div className="wl-row wl-split">
-          <button type="button" className="wl-link" onClick={() => setShowChestPrizes(true)}>Все призы ›</button>
-          <button type="button" className="wl-sm wl-sm-ghost" disabled={rerollBusy} onClick={handleBuyReroll}>
-            {rerollBusy ? 'Секунду...' : `${wallet.egcPass ? 'Ещё сундук' : 'Улучшенный'} · ${chestRerollPrice} ⭐`}
-          </button>
-        </div>
-        {rerollMessage && (
-          <div className={rerollMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{rerollMessageOk && '🎉 '}{rerollMessage}</div>
-        )}
-        </div>
-        )}
-      </div>
-
       <DailyTasksCard
         refreshKey={`${wallet.coins}-${wallet.dailyBonusAvailable}-${wallet.chestAvailable}`}
         onClaimed={onChanged}
-        onBonus={() => scrollTo(bonusRef, 'bonus')}
-        onChest={() => scrollTo(chestRef, 'chest')}
       />
 
       <div className="wl-card wl-fold">
@@ -611,7 +225,6 @@ function BalanceView({ wallet, onChanged, onRefresh, highlightChest, onWithdraw 
       <PayoutFeedCard />
 
       {showRanks && <RanksModal currentXp={wallet.xp} onClose={() => setShowRanks(false)} />}
-      {showChestPrizes && <ChestPrizesModal price={chestRerollPrice} onClose={() => setShowChestPrizes(false)} />}
     </>
   );
 }
@@ -1060,7 +673,10 @@ export default function WalletPage() {
   // Баланс с прошлого раза (кошелька или профиля) показываем сразу, пока идёт запрос
   const [saved] = useState(() => peekSaved('walletView') || peekSaved('profileView'));
   const [searchParams] = useSearchParams();
-  const highlightChest = searchParams.get('section') === 'chest';
+  // Сундук дня теперь в «Заданиях дня» на профиле: старые ссылки (?section=chest) ведут туда
+  const goChest = searchParams.get('section') === 'chest';
+  const navigateTo = useNavigate();
+  useEffect(() => { if (goChest) navigateTo('/profile?section=chest', { replace: true }); }, [goChest]);
 
   function reload() {
     getWallet()
@@ -1101,7 +717,7 @@ export default function WalletPage() {
         <LoadFailed text={wallet ? 'Не удалось обновить баланс.' : 'Не удалось загрузить кошелёк.'} onRetry={reload} />
       )}
       {view !== 'mine' && wallet === null && <WalletPlaceholder saved={saved} failed={!!error} />}
-      {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} highlightChest={highlightChest} onWithdraw={preferRubles => { setSponsorFirst(preferRubles); switchTab('withdraw'); }} />}
+      {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} onWithdraw={preferRubles => { setSponsorFirst(preferRubles); switchTab('withdraw'); }} />}
       {view === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
       {view === 'mine' && <MyWithdrawalsView onWalletChanged={reload} />}
     </div>
