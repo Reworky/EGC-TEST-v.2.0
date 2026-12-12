@@ -7,7 +7,6 @@ import PhoneGate from '../components/PhoneGate';
 import CodeDayInfo from '../components/CodeDayInfo';
 import { getWallet, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
-import BackButton from '../components/BackButton';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
 import PayoutFeedCard from '../components/PayoutFeedCard';
@@ -705,8 +704,6 @@ export default function WalletPage() {
 
   return (
     <div className="quests-page shop-page">
-      <div style={{ padding: '16px 16px 16px' }}><BackButton to="/profile" label="Профиль" /></div>
-
       <div className="view-toggle">
         <button className={`view-tab ${view === 'balance' ? 'active' : ''}`} onClick={() => switchTab('balance')}>Баланс</button>
         <button className={`view-tab ${view === 'withdraw' ? 'active' : ''}`} onClick={() => { setSponsorFirst(false); switchTab('withdraw'); }}>Вывод</button>
