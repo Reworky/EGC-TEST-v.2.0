@@ -60,6 +60,7 @@ public class QuestController {
     private final ru.gamebot.platform.service.PartnerQuestFunnelService partnerQuestFunnelService;
     private final ru.gamebot.platform.config.AppProperties appProperties;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
+    private final ru.gamebot.platform.service.SquadService squadService;
 
     /** Награда для списка «Мои квесты» — там вперемешку активные и уже закрытые заявки, поэтому недельное
      *  снижение (правило 3.4) сюда НЕ подмешиваем: для уже одобренного квеста цифра «как если бы брали
@@ -492,8 +493,37 @@ public class QuestController {
         return java.util.Map.of("closed", ugcPilotService.isClosed());
     }
 
+    /** Кандидаты в партнёры для квеста «бои в команде»: рефералы и участники отряда с привязанным тегом Brawl Stars (те же правила, что в боте, sendPartnerPicker). */
+    private List<AppUser> partnerCandidates(AppUser user) {
+        java.util.LinkedHashMap<Long, AppUser> candidates = new java.util.LinkedHashMap<>();
+        for (AppUser referral : userService.findReferredFriends(user.getTelegramId())) {
+            if (referral.getBrawlStarsTag() != null) candidates.put(referral.getTelegramId(), referral);
+        }
+        squadService.findByUser(user).ifPresent(squad -> {
+            for (AppUser member : squadService.getMembers(squad)) {
+                if (!member.getTelegramId().equals(user.getTelegramId()) && member.getBrawlStarsTag() != null) {
+                    candidates.put(member.getTelegramId(), member);
+                }
+            }
+        });
+        return new java.util.ArrayList<>(candidates.values());
+    }
+
+    /** Список партнёров для квеста «бои в команде»: из него игрок выбирает, с кем играть. */
+    @GetMapping("/{id}/partners")
+    public ResponseEntity<List<Map<String, Object>>> partners(@PathVariable Long id, @AuthenticationPrincipal Long telegramId) {
+        AppUser user = telegramId == null ? null : appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        for (AppUser c : partnerCandidates(user)) {
+            out.add(Map.of("telegramId", c.getTelegramId(), "nickname", c.getNickname() == null ? "Игрок" : c.getNickname()));
+        }
+        return ResponseEntity.ok(out);
+    }
+
     @PostMapping("/{id}/take")
-    public ResponseEntity<QuestActionResponseDto> takeQuest(@PathVariable Long id, @AuthenticationPrincipal Long telegramId) {
+    public ResponseEntity<QuestActionResponseDto> takeQuest(@PathVariable Long id, @AuthenticationPrincipal Long telegramId,
+            @RequestParam(value = "partner", required = false) Long partnerTelegramId) {
         ResponseEntity<QuestActionResponseDto> ugcClosed = ugcClosedResponse(id);
         if (ugcClosed != null) return ugcClosed;
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
@@ -542,7 +572,21 @@ public class QuestController {
                     .build());
         }
 
-        QuestService.QuestActionResult result = questService.takeQuestChecked(user, quest);
+        // Квест «бои в команде»: тег партнёра берём только из его настоящих кандидатов (рефералы и отряд), чужой тег подставить нельзя
+        String partnerTag = null;
+        if (partnerTelegramId != null && quest.getBrawlVerifyType() == ru.gamebot.platform.domain.enums.BrawlVerifyType.PARTNER_BATTLES) {
+            AppUser partner = partnerCandidates(user).stream()
+                    .filter(c -> partnerTelegramId.equals(c.getTelegramId())).findFirst().orElse(null);
+            if (partner == null) {
+                return ResponseEntity.ok(QuestActionResponseDto.builder()
+                        .success(false)
+                        .status(QuestActionStatus.NEEDS_BRAWL_PARTNER.name())
+                        .message("Партнёр не найден или отвязал тег Brawl Stars. Выбери другого.")
+                        .build());
+            }
+            partnerTag = partner.getBrawlStarsTag();
+        }
+        QuestService.QuestActionResult result = questService.takeQuestChecked(user, quest, partnerTag);
         if (result.status() == QuestActionStatus.OK && quest.getBrawlVerifyType() != null) {
             brawlQuestVerificationService.primeBaseline(result.submission().getId(), quest.getBrawlVerifyType(), user.getBrawlStarsTag());
         }
@@ -829,8 +873,8 @@ public class QuestController {
             case NEEDS_CS2_LINK -> "Сначала привяжи аккаунт Steam (CS2).";
             case NEEDS_PUBG_LINK -> "Сначала привяжи аккаунт PUBG PC.";
             case AUTO_VERIFIED_NO_REPORT -> "ℹ️ Этот квест подтверждается автоматически — отправлять отчёт не нужно и нельзя.";
-            case NEEDS_BRAWL_PARTNER -> "🤝 Для этого квеста нужно выбрать партнёра (реферала или отрядника) — откройте бота и возьмите этот квест там.";
-            case NEEDS_CHANNEL_SUBSCRIPTION -> "📢 Чтобы брать квесты, нужно подписаться на канал — откройте бота, там будет кнопка проверки подписки.";
+            case NEEDS_BRAWL_PARTNER -> "🤝 Для этого квеста нужно выбрать партнёра: реферала или участника отряда с привязанным тегом Brawl Stars.";
+            case NEEDS_CHANNEL_SUBSCRIPTION -> "📢 Чтобы брать квесты, нужно подписаться на канал клуба.";
             case EARLY_ACCESS_LOCKED -> "🔒 Этот квест пока недоступен. Попробуйте другой квест.";
             case PARTICIPANT_LIMIT_REACHED -> "🔒 Квест закрыт — набор участников завершён. Попробуйте другой квест.";
         };
