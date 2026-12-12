@@ -2778,6 +2778,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Аллоды Онлайн (landing), reward {} EXC", ALLODS_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Black Desert [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Одна цель «Первый логин»: 120 ₽ партнёра, игроку 30% = 36 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
+        gameCatalogService.setDifficultyMode("Black Desert", "FLAT", BLACKDESERT_REWARD_EXC, 0);
+        if (appSettingRepository.findById(BLACKDESERT_CARD_KEY).isEmpty()) {
+            Quest bd = questRepository.findFirstByTitleAndGameName(BLACKDESERT_TITLE, "Black Desert").orElse(null);
+            if (bd == null) {
+                bd = new Quest();
+                bd.setGameName("Black Desert");
+                bd.setTitle(BLACKDESERT_TITLE);
+                bd.setParticipantLimit(50);
+                bd.setActive(false);
+                bd.setCreatedAt(LocalDateTime.now());
+            }
+            bd.setPlatform("ПК · Россия и СНГ");
+            bd.setDurationDays(0);
+            bd.setDurationText("Бессрочно");
+            bd.setRewardXp(0);
+            bd.setRewardCoins(BLACKDESERT_REWARD_EXC);
+            bd.setDescription("MMORPG Black Desert на компьютере. Зарегистрируйся, установи игру, войди в неё и обязательно зайди ещё раз на следующий день: награду начислим, когда партнёр подтвердит первый вход.");
+            bd.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#blackdesert\n\n"
+                    + "Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "Награда: 36 ₽.");
+            bd.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Установи игру и войди в неё.\n"
+                    + "4. Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
+                    + "💰 Награду начислим после подтверждения партнёром.");
+            bd.setExternalAutoApprove(true);
+            bd.setExternalOfferId("blackdesert");
+            bd.setExternalNetwork("landing");
+            bd.setExternalTargetType("REGISTRATION");
+            bd.setExternalMinPaymentRub(null);
+            questRepository.save(bd);
+            saveSetting(BLACKDESERT_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Black Desert (landing), reward {} EXC", BLACKDESERT_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Blade and Soul NEO [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 320 ₽ партнёра, игроку 30% = 96 ₽. Мобильный трафик запрещён; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Blade and Soul NEO", "FLAT", BLADESOUL_REWARD_EXC, 0);
@@ -3394,6 +3434,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ARCHEAGE_TITLE, "ArcheAge", "quest.enable.archeage.v1");
         enableGameOfferOnce(POINTBLANK_TITLE, "Point Blank", "quest.enable.pointblank.v1");
         enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
+        enableGameOfferOnce(BLACKDESERT_TITLE, "Black Desert", "quest.enable.blackdesert.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -4808,6 +4849,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
     private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
     private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
+    private static final String BLACKDESERT_TITLE = "Black Desert: зарегистрируйся и войди в игру";
+    private static final long BLACKDESERT_REWARD_EXC = 3_600L;
+    private static final String BLACKDESERT_CARD_KEY = "blackdesert.card.v1.done";
     private static final String BLADESOUL_TITLE = "Blade and Soul NEO: зарегистрируйся и войди в игру";
     private static final long BLADESOUL_REWARD_EXC = 9_600L;
     private static final String BLADESOUL_CARD_KEY = "bladesoul.card.v1.done";
