@@ -2699,6 +2699,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Blade and Soul NEO [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Одна цель «Первый логин»: 320 ₽ партнёра, игроку 30% = 96 ₽. Мобильный трафик запрещён; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
+        gameCatalogService.setDifficultyMode("Blade and Soul NEO", "FLAT", BLADESOUL_REWARD_EXC, 0);
+        if (appSettingRepository.findById(BLADESOUL_CARD_KEY).isEmpty()) {
+            Quest bs = questRepository.findFirstByTitleAndGameName(BLADESOUL_TITLE, "Blade and Soul NEO").orElse(null);
+            if (bs == null) {
+                bs = new Quest();
+                bs.setGameName("Blade and Soul NEO");
+                bs.setTitle(BLADESOUL_TITLE);
+                bs.setParticipantLimit(50);
+                bs.setActive(false);
+                bs.setCreatedAt(LocalDateTime.now());
+            }
+            bs.setPlatform("ПК · Россия и СНГ");
+            bs.setDurationDays(0);
+            bs.setDurationText("Бессрочно");
+            bs.setRewardXp(0);
+            bs.setRewardCoins(BLADESOUL_REWARD_EXC);
+            bs.setDescription("MMORPG Blade and Soul NEO на компьютере. Зарегистрируйся, установи игру, войди в неё и обязательно зайди ещё раз на следующий день: награду начислим, когда партнёр подтвердит первый вход.");
+            bs.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#bladesoul\n\n"
+                    + "Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "Награда: 96 ₽.");
+            bs.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Установи игру и войди в неё.\n"
+                    + "4. Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "🔞 16+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
+                    + "💰 Награду начислим после подтверждения партнёром.");
+            bs.setExternalAutoApprove(true);
+            bs.setExternalOfferId("bladesoul");
+            bs.setExternalNetwork("landing");
+            bs.setExternalTargetType("REGISTRATION");
+            bs.setExternalMinPaymentRub(null);
+            questRepository.save(bs);
+            saveSetting(BLADESOUL_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Blade and Soul NEO (landing), reward {} EXC", BLADESOUL_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Point Blank [CPP] RU (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 160 ₽ партнёра, игроку 30% = 48 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Point Blank", "FLAT", POINTBLANK_REWARD_EXC, 0);
@@ -3274,6 +3314,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(LINEAGE2ESS_TITLE, "Lineage 2 Essence", "quest.enable.lineage2essence.v1");
         enableGameOfferOnce(ARCHEAGE_TITLE, "ArcheAge", "quest.enable.archeage.v1");
         enableGameOfferOnce(POINTBLANK_TITLE, "Point Blank", "quest.enable.pointblank.v1");
+        enableGameOfferOnce(BLADESOUL_TITLE, "Blade and Soul NEO", "quest.enable.bladesoul.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         switchAfishaHostOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.afishahost.demonslayer.v1");
@@ -4680,6 +4721,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String BLADESOUL_TITLE = "Blade and Soul NEO: зарегистрируйся и войди в игру";
+    private static final long BLADESOUL_REWARD_EXC = 9_600L;
+    private static final String BLADESOUL_CARD_KEY = "bladesoul.card.v1.done";
     private static final String POINTBLANK_TITLE = "Point Blank: зарегистрируйся и войди в игру";
     private static final long POINTBLANK_REWARD_EXC = 4_800L;
     private static final String POINTBLANK_CARD_KEY = "pointblank.card.v1.done";
