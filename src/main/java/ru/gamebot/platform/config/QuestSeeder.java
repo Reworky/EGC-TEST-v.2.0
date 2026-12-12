@@ -3235,6 +3235,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ARCHEAGE_TITLE, "ArcheAge", "quest.enable.archeage.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
+        switchAfishaHostOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.afishahost.demonslayer.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
