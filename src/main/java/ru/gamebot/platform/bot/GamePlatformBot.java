@@ -12248,6 +12248,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
+        // 12.12.2026 (владелец): условие партнёра «зайти на следующий день» (hard KPI удержания) - жирной строкой на виду, а не внутри свёрнутой цитаты
+        if (quest.getRequirements() != null && quest.getRequirements().contains("на следующий день")) {
+            sb.append("\n⚠️ <b>Обязательно зайди в игру и на следующий день</b>\n");
+        }
         // 10.12.2026 (владелец): без строки «игра · жанр», описания игры и приписки про баланс
         if (quest.getRequirements() != null && !quest.getRequirements().isBlank()) {
             // 10.12.2026 (владелец): «📎 Как получить» жирным заголовком, всё что ниже - свёрнутой цитатой
