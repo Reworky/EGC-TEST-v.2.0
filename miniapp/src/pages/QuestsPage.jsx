@@ -1405,9 +1405,6 @@ export default function QuestsPage() {
         <button className={`view-tab ${view === 'mine' ? 'active' : ''}`} onClick={() => switchView('mine')}>
           Мои квесты
         </button>
-        <button className={`view-tab ${view === 'tournament' ? 'active' : ''}`} onClick={() => switchView('tournament')}>
-          Турнир
-        </button>
       </div>
 
       {view === 'all' && <AllQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} initialSection={initialSection} onSectionChange={setAllSection} onCollapse={() => setExpanded(null)} />}
