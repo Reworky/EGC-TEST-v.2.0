@@ -7335,11 +7335,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long activePolls = pollService.findActive().size();
         String clubLabel = activePolls > 0 ? "👥 Клуб (" + activePolls + ")" : "👥 Клуб";
         profileRows.add(List.of(keyboardFactory.callback("⚔️ Отряд", "menu:squads")));
-        profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating"), keyboardFactory.callback(tournamentLabel, "menu:tournament")));
-        profileRows.add(List.of(keyboardFactory.callback(fortuneLabel, "menu:cat:fortune"), keyboardFactory.callback(clubLabel, "menu:cat:club")));
-        profileRows.add(socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()
-                ? List.of(keyboardFactory.callback("🎯 Цель клуба", "club:goal"), keyboardFactory.callback("🌐 Соцсети", "quests:section:social"))
-                : List.of(keyboardFactory.callback("🎯 Цель клуба", "club:goal")));
+        // 12.12.2026 (владелец): «Турнир», «Клуб» скрыты из профиля (код оставлен на будущее), «Цель клуба» переехала в «Задания дня»
+        profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating")));
+        profileRows.add(List.of(keyboardFactory.callback(fortuneLabel, "menu:cat:fortune")));
+        if (socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()) {
+            profileRows.add(List.of(keyboardFactory.callback("🌐 Соцсети", "quests:section:social")));
+        }
         profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks"), keyboardFactory.callback(avatarBtn, "profile:avatar")));
         profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать", "profile:edit"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help")));
         profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
@@ -8119,7 +8120,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .append(" EXC и 🎟️ ").append(UserService.DAILY_TASKS_CHEST_TICKETS).append(" билет колеса.\n");
         text.append(claimed ? "\n✅ Сундук заданий сегодня уже получен. Новые задания — завтра."
                 : "\nНовые задания — каждый день.");
-        text.append("\n").append(weeklyGoalLine(user));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (weeklyGoalClaimable(user)) {
             rows.add(List.of(keyboardFactory.callback("🎁 Забрать награду недели", "weekly:claim")));
@@ -8134,7 +8134,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!chest) taskRow.add(keyboardFactory.callback("🎁 Сундук", "dtasks:go:chest"));
             if (!taskRow.isEmpty()) rows.add(taskRow);
         }
-        rows.add(List.of(keyboardFactory.callback("📅 Цель недели", "weekly:show")));
+        rows.add(List.of(keyboardFactory.callback("🎯 Цель клуба", "club:goal")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main")));
         sendText(user.getTelegramId(), text.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -8716,8 +8716,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (weeklyGoalService.claimableWeek(user).isPresent()) {
                     claimable = true;
                 } else {
-                    Quest wq = weeklyFeaturedQuest();
-                    if (wq != null) parts.add("📅 Цель недели: " + escape(wq.getTitle()));
                 }
             }
             String gh = goldenHourService.compactLine();
@@ -9091,7 +9089,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (url != null) rows.add(0, List.of(keyboardFactory.url("📢 Открыть пост", url)));
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:profile"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", userService.dailyTasksEnabled() ? "menu:dtasks" : "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
