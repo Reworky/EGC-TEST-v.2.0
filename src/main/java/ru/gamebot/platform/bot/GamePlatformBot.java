@@ -33401,16 +33401,29 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String mark = (n == 1 ? "Новый отмечен " : "Новые отмечены ") + (noGames ? "молнией ⚡️" : "огоньком 🔥");
         // 12.12.2026 (владелец): сколько можно получить, пройдя все; считаем для России по максимуму квеста. Покупка игры (Atomic Heart) в сумму не входит
         String totalLine = "";
+        String famousLine = "";
         if (games && n > 1) {
             List<Quest> free = quests.stream().filter(q -> !"atomicheart".equals(q.getExternalOfferId())).toList();
             long totalRub = free.stream().mapToLong(q -> gameStageRewardService.remainingMaxExc(q, null)).sum() / 100;
-            if (totalRub > 0) totalLine = "Если пройти все" + (free.size() < n ? " бесплатные игры" : "") + ", можно получить до " + fmtExc(totalRub) + " ₽.\n\n";
+            if (totalRub > 0) totalLine = "Если пройти все" + (free.size() < n ? " бесплатные игры" : "") + ", можно получить <b>до " + fmtExc(totalRub) + " ₽</b>!\n\n";
+            // известные игры из этой партии (список владельца 12.12.2026)
+            java.util.LinkedHashMap<String, String> famous = new java.util.LinkedHashMap<>();
+            famous.put("atomicheart", "Atomic Heart");
+            famous.put("lineage2", "Lineage 2");
+            famous.put("blackdesert", "Black Desert");
+            famous.put("lostark", "Lost Ark");
+            famous.put("perfectworld", "Perfect World");
+            famous.put("pointblank", "Point Blank");
+            java.util.Set<String> inBatch = quests.stream().map(Quest::getExternalOfferId).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+            List<String> famousNames = famous.entrySet().stream().filter(e -> inBatch.contains(e.getKey())).map(java.util.Map.Entry::getValue).toList();
+            if (!famousNames.isEmpty()) famousLine = "Среди них известные игры: " + String.join(", ", famousNames) + ".\n\n";
         }
         return "🔥 <b>Добавили " + count + adjectives + " " + noun + "</b>\n\n"
-                + (n == 1 ? "За него платят рублями. Какой именно, загляни и посмотри." : "За них платят рублями. Какие именно, загляни и посмотри.") + "\n\n"
+                + (n == 1 ? "За него платят рублями, какой именно, загляни и посмотри!" : "За них платят рублями, какие именно, загляни и посмотри!") + "\n\n"
+                + famousLine
                 + totalLine
                 + mark + "\n\n"
-                + "Мест немного👇";
+                + "<b>Мест немного👇</b>";
     }
 
     /** Кнопка игрока: один квест - его карточка; несколько в одном разделе - раздел; иначе экран спонсорских квестов. */
