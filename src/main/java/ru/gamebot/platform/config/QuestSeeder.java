@@ -4802,7 +4802,7 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
-    private static final String ATOMICHEART_TITLE = "Atomic Heart: купи игру и верни 187,94 ₽ на баланс бота";
+    private static final String ATOMICHEART_TITLE = "Atomic Heart: купи игру и получи часть стоимости";
     private static final long ATOMICHEART_REWARD_EXC = 27_067L;   // максимум за одну покупку (полное издание); суммы шагов - GameStageRewardService.ATOMICHEART_STAGES
     private static final String ATOMICHEART_CARD_KEY = "atomicheart.card.v1.done";
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
