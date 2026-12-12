@@ -31,8 +31,6 @@ const CATEGORY_TICKETS = { 'Лёгкие': 1, 'Средние': 2, 'Сложны
 const QUEST_SECTIONS = [
   { key: 'gaming', label: 'Игровые' },
   { key: 'sponsored', label: 'Спонсоры' },
-  { key: 'ugc', label: 'UGC' },
-  { key: 'ads', label: 'Реклама' },
 ];
 
 function pluralQuests(n) {
@@ -844,7 +842,7 @@ function GameCard({ name, active, onClick }) {
 }
 
 function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange, onCollapse }) {
-  const [activeSection, setActiveSection] = useState(initialSection === 'ads' ? 'ads' : initialSection === 'sponsored' ? 'sponsored' : 'gaming');
+  const [activeSection, setActiveSection] = useState(initialSection === 'sponsored' ? 'sponsored' : 'gaming');
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [sponsorCategory, setSponsorCategory] = useState(null);
   const [pickedGame, setPickedGame] = useState(null);
