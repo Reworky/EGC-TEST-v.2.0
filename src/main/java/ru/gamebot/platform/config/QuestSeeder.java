@@ -2719,7 +2719,7 @@ public class QuestSeeder implements CommandLineRunner {
             ev.setRewardCoins(EVOLVE_REWARD_EXC);
             ev.setDescription("Ролевая онлайн-игра на основе GTA San Andreas: живые игроки вместо NPC и свобода выбора. Зарегистрируйся в игре: награду начислим, когда партнёр подтвердит регистрацию.");
             ev.setInstruction("Открой страницу игры, установи её и зарегистрируйся:\n"
-                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#evolve\n\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#evolve\n\n"
                     + "Награда: 35 ₽.");
             ev.setRequirements("📎 Как получить\n"
                     + "1. Нажми «Взять» и открой страницу игры.\n"
@@ -3071,6 +3071,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
         enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
+        switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
