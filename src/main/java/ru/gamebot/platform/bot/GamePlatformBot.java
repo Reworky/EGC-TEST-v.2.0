@@ -1558,6 +1558,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return caption.replaceAll("<[^>]+>", "").length() <= 1000;
     }
 
+    /** Правка только подписи и кнопок у сообщения-картинки: картинка остаётся на месте и не мигает. false - не получилось (отправим заново). */
+    private boolean editPhotoCaptionOnly(Long chatId, Integer messageId, String caption, InlineKeyboardMarkup keyboard) {
+        if (messageId == null || !fitsPhotoCaption(caption)) return false;
+        try {
+            org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageCaption edit =
+                    new org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageCaption();
+            edit.setChatId(chatId.toString());
+            edit.setMessageId(messageId);
+            edit.setCaption(caption);
+            edit.setParseMode("HTML");
+            edit.setReplyMarkup(keyboard);
+            execute(edit);
+            return true;
+        } catch (TelegramApiException e) {
+            if (e.getMessage() != null && e.getMessage().contains("message is not modified")) return true;
+            log.warn("Failed to edit photo caption {} in chat {}", messageId, chatId, e);
+            return false;
+        }
+    }
+
     private boolean editPhotoByFileId(Long chatId, Integer messageId, String fileId, String caption, InlineKeyboardMarkup keyboard) {
         if (messageId == null || !fitsPhotoCaption(caption)) return false;
         try {
@@ -1860,15 +1880,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             var sortData = sessionService.get(user.getTelegramId()).getData();
             sortData.put(GAME_PARTNERS_SORT_KEY, "money".equals(data.substring("quests:sponsored:sort:".length())) ? "money" : "new");
             sortData.put(GAME_PARTNERS_PAGE_KEY, "0");
+            NavCtx sortNav = navCtx.get();
+            if (sortNav != null) sortNav.captionOnly = true;
+            answerSilently(callbackQuery.getId());   // сразу гасим «часики» на кнопке, список собираем после
             sendSponsoredQuestList(user, "games");
-            answerSilently(callbackQuery.getId());
             return;
         }
         if (data.startsWith("quests:sponsored:page:")) {
             // Листание страниц «Игровых партнёров» (08.12.2026)
             sessionService.get(user.getTelegramId()).getData().put(GAME_PARTNERS_PAGE_KEY, data.substring("quests:sponsored:page:".length()));
-            sendSponsoredQuestList(user, "games");
+            NavCtx pageNav = navCtx.get();
+            if (pageNav != null) pageNav.captionOnly = true;
             answerSilently(callbackQuery.getId());
+            sendSponsoredQuestList(user, "games");
             return;
         }
         if (data.startsWith("quests:sponsored:cat:")) {
@@ -10636,15 +10660,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sortGamePartners(AppUser user, List<Quest> quests) {
         Map<Long, Boolean> done = new java.util.HashMap<>();
         Map<Long, Long> reward = new java.util.HashMap<>();
+        Map<Long, Boolean> fresh = new java.util.HashMap<>();
         for (Quest q : quests) {
-            done.put(q.getId(), "✅ ".equals(sponsoredQuestTag(user, q)));
+            String tagNow = sponsoredQuestTag(user, q);   // один раз на квест: в компараторе запросы к базе на каждое сравнение тормозили переключение
+            done.put(q.getId(), "✅ ".equals(tagNow));
+            fresh.put(q.getId(), ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q) && "🎯 ".equals(tagNow));
             reward.put(q.getId(), isGameOfferQuest(q) && sponsorBalanceService.applies(q)
                     ? gameStageRewardService.remainingMaxExc(q, user.getId())
                     : (long) q.getRewardCoins());
         }
         boolean newFirst = gamePartnersNewFirst(user);
         quests.sort(java.util.Comparator.comparing((Quest q) -> done.get(q.getId()))
-                .thenComparing((Quest q) -> newFirst && !freshForUser(user, q))   // новые (🔥), которые игрок ещё не брал, выше остальных
+                .thenComparing((Quest q) -> newFirst && !fresh.get(q.getId()))   // новые (🔥), которые игрок ещё не брал, выше остальных
                 .thenComparing((Quest q) -> reward.get(q.getId()), java.util.Comparator.reverseOrder()));
     }
 
@@ -10728,7 +10755,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored");
-        if (games && quests.stream().anyMatch(q -> freshForUser(user, q))) {
+        if (games && !freshIds.isEmpty()) {
             // Переключатель порядка: только пока есть новые, которые игрок ещё не брал
             boolean newFirstNow = gamePartnersNewFirst(user);
             List<List<InlineKeyboardButton>> sortRows = new ArrayList<>(keyboard.getKeyboard());
@@ -10768,6 +10795,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "games" -> "sponsored_games_banner.jpg";
             default -> null;
         };
+        NavCtx navNow = navCtx.get();
+        if (banner != null && navNow != null && navNow.captionOnly) {
+            // листание страниц и смена порядка: картинка та же, меняем только подпись и кнопки
+            Integer editId = takeEditableSource(chatId, true);
+            if (editId != null && editPhotoCaptionOnly(chatId, editId, text, keyboard)) {
+                navEdited();
+                return;
+            }
+        }
         if (banner != null) {
             sendResourceBanner(chatId, banner, text, keyboard);
         } else {
@@ -17327,6 +17363,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean firstSendDone;
         /** Экран-источник переписан на месте: удалять его чисткой не нужно. */
         boolean sourceUsed;
+        /** Экран-источник уже показывает ту же картинку (листание и сортировка «Игровых партнёров»): правим только подпись и кнопки, картинку не перезаливаем - без мигания. */
+        boolean captionOnly;
         NavCtx(Long chatId) { this.chatId = chatId; }
     }
 
