@@ -2699,6 +2699,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Lineage 2 [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Одна цель «Первый логин»: 240 ₽ партнёра, игроку 30% = 72 ₽, всем странам одинаково. Мобильный трафик запрещён (на афише desktopOnly), iOS исключать.
+        // Hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 оплачиваемых действий. Квест создаётся ВЫКЛЮЧЕННЫМ до подтверждения видов трафика.
+        gameCatalogService.setDifficultyMode("Lineage 2", "FLAT", LINEAGE2_REWARD_EXC, 0);
+        if (appSettingRepository.findById(LINEAGE2_CARD_KEY).isEmpty()) {
+            Quest l2 = questRepository.findFirstByTitleAndGameName(LINEAGE2_TITLE, "Lineage 2").orElse(null);
+            if (l2 == null) {
+                l2 = new Quest();
+                l2.setGameName("Lineage 2");
+                l2.setTitle(LINEAGE2_TITLE);
+                l2.setParticipantLimit(50);
+                l2.setActive(false);
+                l2.setCreatedAt(LocalDateTime.now());
+            }
+            l2.setPlatform("ПК · Россия и СНГ");
+            l2.setDurationDays(0);
+            l2.setDurationText("Бессрочно");
+            l2.setRewardXp(0);
+            l2.setRewardCoins(LINEAGE2_REWARD_EXC);
+            l2.setDescription("Классическая онлайн-игра Lineage 2 на компьютере. Зарегистрируйся, установи игру и войди в неё: награду начислим, когда партнёр подтвердит первый вход.");
+            l2.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#lineage2\n\n"
+                    + "Награда: 72 ₽.");
+            l2.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Установи игру и войди в неё.\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
+                    + "💰 Награду начислим после подтверждения партнёром.");
+            l2.setExternalAutoApprove(true);
+            l2.setExternalOfferId("lineage2");
+            l2.setExternalNetwork("landing");
+            l2.setExternalTargetType("REGISTRATION");
+            l2.setExternalMinPaymentRub(null);
+            questRepository.save(l2);
+            saveSetting(LINEAGE2_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Lineage 2 (landing), reward {} EXC", LINEAGE2_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Evolve Role Play (Admitad, CPP), 02.12.2026 ──
         // Одна цель «Регистрация»: 116,67 ₽ партнёра, игроку 30% = 35 ₽. Страны: Россия, Беларусь, Украина, Казахстан, Армения.
         gameCatalogService.setDifficultyMode("Evolve Role Play", "FLAT", EVOLVE_REWARD_EXC, 0);
@@ -4475,6 +4514,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String LINEAGE2_TITLE = "Lineage 2: зарегистрируйся и войди в игру";
+    private static final long LINEAGE2_REWARD_EXC = 7_200L;
+    private static final String LINEAGE2_CARD_KEY = "lineage2.card.v1.done";
     private static final String EVOLVE_TITLE = "Evolve Role Play: зарегистрируйся";
     private static final long EVOLVE_REWARD_EXC = 3_500L;
     private static final String EVOLVE_CARD_KEY = "evolve.card.v1.done";

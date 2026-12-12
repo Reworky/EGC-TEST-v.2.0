@@ -12198,7 +12198,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     private boolean isGameOfferQuest(Quest quest) {
@@ -12494,6 +12494,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "evolve".equals(quest.getExternalOfferId()) && getClass().getResource("/evolve_quest_banner.jpg") != null) return "evolve_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "arizona".equals(quest.getExternalOfferId()) && getClass().getResource("/arizona_quest_banner.jpg") != null) return "arizona_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "throne".equals(quest.getExternalOfferId()) && getClass().getResource("/throne_quest_banner.jpg") != null) return "throne_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "lineage2".equals(quest.getExternalOfferId()) && getClass().getResource("/lineage2_quest_banner.jpg") != null) return "lineage2_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "amazing".equals(quest.getExternalOfferId()) && getClass().getResource("/amazing_quest_banner.jpg") != null) return "amazing_quest_banner.jpg";
         ru.gamebot.platform.service.PartnerMission bannerPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         return bannerPm != null && bannerPm.bannerResource() != null && getClass().getResource("/" + bannerPm.bannerResource()) != null ? bannerPm.bannerResource() : null;
