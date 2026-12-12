@@ -2638,7 +2638,7 @@ public class QuestSeeder implements CommandLineRunner {
             az.setRewardCoins(ARIZONA_REWARD_EXC);
             az.setDescription("Ролевая онлайн-игра про Россию на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
             az.setInstruction("Открой страницу игры на компьютере, установи её и зарегистрируйся:\n"
-                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#arizona\n\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#arizona\n\n"
                     + "Дальше проходи шаги: вступление в организацию (3,60 ₽), военный билет (18 ₽), активный игрок (9,60 ₽). "
                     + "По желанию: пополнение счёта от 100 ₽ своими деньгами (36 ₽).");
             az.setRequirements("📎 Как получить\n"
@@ -3601,6 +3601,7 @@ public class QuestSeeder implements CommandLineRunner {
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         switchAfishaHostOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.afishahost.demonslayer.v1");
+        switchAfishaHostOnce(ARIZONA_TITLE, "Аризона РП", "quest.afishahost.arizona.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
