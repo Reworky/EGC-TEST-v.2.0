@@ -2699,6 +2699,46 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Throne and Liberty (landing), reward {} EXC", THRONE_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Lineage 2 Essence [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
+        // Одна цель «Первый логин»: 440 ₽ партнёра, игроку 30% = 132 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
+        gameCatalogService.setDifficultyMode("Lineage 2 Essence", "FLAT", LINEAGE2ESS_REWARD_EXC, 0);
+        if (appSettingRepository.findById(LINEAGE2ESS_CARD_KEY).isEmpty()) {
+            Quest le = questRepository.findFirstByTitleAndGameName(LINEAGE2ESS_TITLE, "Lineage 2 Essence").orElse(null);
+            if (le == null) {
+                le = new Quest();
+                le.setGameName("Lineage 2 Essence");
+                le.setTitle(LINEAGE2ESS_TITLE);
+                le.setParticipantLimit(50);
+                le.setActive(false);
+                le.setCreatedAt(LocalDateTime.now());
+            }
+            le.setPlatform("ПК · Россия и СНГ");
+            le.setDurationDays(0);
+            le.setDurationText("Бессрочно");
+            le.setRewardXp(0);
+            le.setRewardCoins(LINEAGE2ESS_REWARD_EXC);
+            le.setDescription("Lineage 2 Essence на компьютере: версия игры с комфортной прокачкой. Зарегистрируйся, установи игру, войди в неё и обязательно зайди ещё раз на следующий день: награду начислим, когда партнёр подтвердит первый вход.");
+            le.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#lineage2essence\n\n"
+                    + "Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "Награда: 132 ₽.");
+            le.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры на компьютере.\n"
+                    + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
+                    + "3. Установи игру и войди в неё.\n"
+                    + "4. Обязательно зайди в игру ещё раз на следующий день.\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 только компьютер\n"
+                    + "💰 Награду начислим после подтверждения партнёром.");
+            le.setExternalAutoApprove(true);
+            le.setExternalOfferId("lineage2essence");
+            le.setExternalNetwork("landing");
+            le.setExternalTargetType("REGISTRATION");
+            le.setExternalMinPaymentRub(null);
+            questRepository.save(le);
+            saveSetting(LINEAGE2ESS_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Lineage 2 Essence (landing), reward {} EXC", LINEAGE2ESS_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Lost Ark [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Две цели: первый вход 48 ₽ (игроку 14,40 ₽) и активный игрок 133,30 ₽ (игроку 40 ₽); всего 54,40 ₽. Регистрация 0 ₽.
         // В правилах: запрещён контекст Google/Yandex и реклама в соцсетях, кроме MyTarget. Включается при деплое по решению владельца (12.12.2026).
@@ -3152,6 +3192,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
         enableGameOfferOnce(LINEAGE2_TITLE, "Lineage 2", "quest.enable.lineage2.v1");
         enableGameOfferOnce(LOSTARK_TITLE, "Lost Ark", "quest.enable.lostark.v1");
+        enableGameOfferOnce(LINEAGE2ESS_TITLE, "Lineage 2 Essence", "quest.enable.lineage2essence.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
@@ -4557,6 +4598,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
     private static final String THRONE_CARD_KEY = "throne.card.v1.done";
+    private static final String LINEAGE2ESS_TITLE = "Lineage 2 Essence: зарегистрируйся и войди в игру";
+    private static final long LINEAGE2ESS_REWARD_EXC = 13_200L;
+    private static final String LINEAGE2ESS_CARD_KEY = "lineage2essence.card.v1.done";
     private static final String LOSTARK_TITLE = "Lost Ark: пройди шаги в игре";
     private static final long LOSTARK_REWARD_EXC = 5_440L;   // сумма шагов (GameStageRewardService.LOSTARK_STAGES)
     private static final String LOSTARK_CARD_KEY = "lostark.card.v1.done";
