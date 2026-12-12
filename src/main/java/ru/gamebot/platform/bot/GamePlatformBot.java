@@ -770,6 +770,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && text.startsWith("/weeklygoal") && isEffectiveAdmin(user)) {
+            handleWeeklyGoalAdminCommand(user, text.trim());
+            return;
+        }
         if (text != null && text.startsWith("/clubgoal") && isEffectiveAdmin(user)) {
             handleClubGoalCommand(user, text.trim());
             return;
@@ -8134,9 +8138,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!claimed && mask == UserService.DAILY_TASKS_ALL) {
             rows.add(List.of(keyboardFactory.callback("🎁 Забрать сундук заданий", "dtasks:claim")));
         } else if (!claimed) {
-            if (!bonus) rows.add(List.of(keyboardFactory.callback("📅 Ежедневный бонус", "dtasks:go:daily")));
-            if (!quest) rows.add(List.of(keyboardFactory.callback("🗺️ Квесты", "dtasks:go:quests")));
-            if (!chest) rows.add(List.of(keyboardFactory.callback("🎁 Сундук дня", "dtasks:go:chest")));
+            // 12.12.2026 (владелец): три задания одной строкой, подписи короткие, чтобы влезали в треть ширины
+            List<InlineKeyboardButton> taskRow = new ArrayList<>();
+            if (!bonus) taskRow.add(keyboardFactory.callback("📅 Бонус", "dtasks:go:daily"));
+            if (!quest) taskRow.add(keyboardFactory.callback("🗺️ Квесты", "dtasks:go:quests"));
+            if (!chest) taskRow.add(keyboardFactory.callback("🎁 Сундук", "dtasks:go:chest"));
+            if (!taskRow.isEmpty()) rows.add(taskRow);
         }
         rows.add(List.of(keyboardFactory.callback("📅 Цель недели", "weekly:show")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main")));
@@ -8720,9 +8727,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (weeklyGoalService.claimableWeek(user).isPresent()) {
                     claimable = true;
                 } else {
-                    ru.gamebot.platform.service.WeeklyGoalService.Progress p = weeklyGoalService.progress(user);
-                    parts.add("📅 Цель недели: " + weeklyDots(p.days()) + " " + Math.min(p.days(), ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS)
-                            + "/" + ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS + " дн.");
+                    Quest wq = weeklyFeaturedQuest();
+                    if (wq != null) parts.add("📅 Цель недели: " + escape(wq.getTitle()));
                 }
             }
             String gh = goldenHourService.compactLine();
@@ -8757,16 +8763,69 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             if (!user.isRegistrationCompleted()) return "";
             if (weeklyGoalService.claimableWeek(user).isPresent()) return "\n📅 Цель недели выполнена, заберите награду!";
-            ru.gamebot.platform.service.WeeklyGoalService.Progress p = weeklyGoalService.progress(user);
-            return "\n📅 Цель недели: " + weeklyDots(p.days()) + " " + Math.min(p.days(), ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS)
-                    + " из " + ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS + " дн.";
+            Quest wq = weeklyFeaturedQuest();
+            return wq == null ? "" : "\n📅 Цель недели: " + escape(wq.getTitle());
         } catch (Exception e) {
             log.warn("Weekly goal line failed for user {}", user.getTelegramId(), e);
             return "";
         }
     }
 
+    private static final String WEEKLY_QUEST_KEY = "weekly.quest.id";
+    private static final String WEEKLY_TEXT_KEY = "weekly.quest.text";
+
+    /** «Цель недели» (12.12.2026, владелец): квест особой важности, который админ ставит командой /weeklygoal; null - сейчас такого нет или квест выключен. */
+    private Quest weeklyFeaturedQuest() {
+        try {
+            Long id = parseLong(appSettingValue(WEEKLY_QUEST_KEY));
+            if (id == null) return null;
+            Quest q = questService.getQuest(id);
+            return q != null && q.isActive() ? q : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Админ: /weeklygoal status | ID_КВЕСТА текст для игроков | off. */
+    private void handleWeeklyGoalAdminCommand(AppUser admin, String text) {
+        String[] p = text.split("\\s+", 3);
+        String sub = p.length > 1 ? p[1].toLowerCase() : "status";
+        try {
+            if ("off".equals(sub)) {
+                saveAppSetting(WEEKLY_QUEST_KEY, "");
+                saveAppSetting(WEEKLY_TEXT_KEY, "");
+                sendText(admin.getTelegramId(), "✅ «Цель недели» очищена: игроки увидят, что особых заданий сейчас нет.", null);
+                return;
+            }
+            Long questId = parseLong(sub);
+            if (questId != null) {
+                Quest quest = questService.getQuest(questId);
+                String desc = p.length > 2 && !p[2].isBlank() ? p[2].trim() : "";
+                saveAppSetting(WEEKLY_QUEST_KEY, String.valueOf(questId));
+                saveAppSetting(WEEKLY_TEXT_KEY, desc);
+                sendText(admin.getTelegramId(), "✅ «Цель недели» теперь: <b>" + escape(quest.getTitle()) + "</b>" + (quest.isActive() ? "" : "\n⚠️ Квест выключен, игроки его не увидят.")
+                        + "\nУбрать: <code>/weeklygoal off</code>.", null);
+                return;
+            }
+            Quest current = weeklyFeaturedQuest();
+            sendText(admin.getTelegramId(), "📅 <b>Цель недели</b>\n\nСейчас: " + (current == null ? "особого задания нет" : "квест #" + current.getId() + " - " + escape(current.getTitle()))
+                    + "\n\nПоставить: <code>/weeklygoal ID_КВЕСТА текст для игроков</code>\nУбрать: <code>/weeklygoal off</code>", null);
+        } catch (Exception e) {
+            sendText(admin.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), null);
+        }
+    }
+
     private void handleWeeklyGoalCallback(CallbackQuery callbackQuery, AppUser user, String action) {
+        if (action.startsWith("quest:")) {
+            answerSilently(callbackQuery.getId());
+            Long questId = parseLong(action.substring("quest:".length()));
+            if (questId != null) {
+                sendQuestCard(user, questId, "weekly:show", "⬅️ Назад", null);
+            } else {
+                sendWeeklyGoalScreen(user);
+            }
+            return;
+        }
         if ("claim".equals(action)) {
             try {
                 ru.gamebot.platform.service.WeeklyGoalService.ClaimResult r = weeklyGoalService.claim(user);
@@ -8787,23 +8846,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendWeeklyGoalScreen(AppUser user) {
-        StringBuilder sb = new StringBuilder("📅 <b>Цель недели</b>\n<i>Совершай действия в "
-                + ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS + " разных дня за неделю и получи награду.</i>\n\n");
+        StringBuilder sb = new StringBuilder("📅 <b>Цель недели</b>\n\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        Quest wq = user.isRegistrationCompleted() ? weeklyFeaturedQuest() : null;
         if (!user.isRegistrationCompleted()) {
-            sb.append("Завершите регистрацию в боте, и цель недели заработает.");
+            sb.append("Завершите регистрацию в боте, и здесь появятся задания особой важности.");
+        } else if (wq != null) {
+            sb.append("<b>").append(escape(wq.getTitle())).append("</b>\n");
+            String desc = appSettingValue(WEEKLY_TEXT_KEY);
+            if (desc != null && !desc.isBlank()) sb.append(escape(desc.trim())).append("\n");
+            rows.add(List.of(keyboardFactory.callback("💼 Открыть квест", "weekly:quest:" + wq.getId())));
         } else {
-            ru.gamebot.platform.service.WeeklyGoalService.Progress p = weeklyGoalService.progress(user);
-            sb.append("Прогресс: ").append(weeklyDots(p.days())).append(" (").append(Math.min(p.days(), ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS))
-                    .append(" из ").append(ru.gamebot.platform.service.WeeklyGoalService.TARGET_DAYS).append(" дней)\n")
-                    .append(p.todayActive() ? "Сегодня уже засчитан ✅\n" : "Сегодня пока нет действия за награду.\n")
-                    .append("Награда: <b>+").append(ru.gamebot.platform.service.WeeklyGoalService.REWARD_EXC).append(" EXC и +")
-                    .append(ru.gamebot.platform.service.WeeklyGoalService.REWARD_TICKETS).append(" 🎟</b>. Неделя заканчивается в воскресенье.\n\n")
-                    .append("Что засчитывает день: засчитанный квест, ежедневный бонус или код дня. Награду за прошлую неделю можно забрать до конца вторника.");
-            if (weeklyGoalClaimable(user)) {
-                rows.add(List.of(keyboardFactory.callback("🎁 Забрать награду", "weekly:claim")));
-            }
-            rows.add(List.of(keyboardFactory.callback("🎯 Квесты", "menu:quests"), keyboardFactory.callback("🔑 Код дня", "club:code")));
+            sb.append("Здесь публикуются задания особой важности.\n\nСейчас таких заданий нет, загляни позже.");
+        }
+        // награду за прошлую «цель недели» по дням не отнимаем: если она уже заработана, кнопка остаётся
+        if (weeklyGoalClaimable(user)) {
+            sb.append("\n🎁 Есть неполученная награда прошлой недели.");
+            rows.add(List.of(keyboardFactory.callback("🎁 Забрать награду", "weekly:claim")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", userService.dailyTasksEnabled() ? "menu:dtasks" : "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -9721,6 +9780,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("dailycode", "now|on|off|hour|dow|status", "Пост «Код дня»: создать сейчас, включить, выключить, состояние"),
             new AdminCommand("redbutton", "status|on|off|now [%]|plan|cancel ID|set КЛЮЧ ЗНАЧЕНИЕ|text post|teaser ТЕКСТ", "«Красная кнопка»: редкий крупный бонус к курсу вывода (расписание, предупреждение, закрытие)"),
             new AdminCommand("course", "status|on|off|now [%]|set КЛЮЧ ЗНАЧЕНИЕ", "«Курс дня»: бонус к курсу вывода (пост с кнопкой, проценты, потолок, бюджет)"),
+            new AdminCommand("weeklygoal", "status|ID текст|off", "Цель недели: квест особой важности, который видят все игроки (в «Заданиях дня» и на главной); off - убрать"),
             new AdminCommand("clubgoal", "status|link ID текст|off", "Цель клуба: состояние, кнопка-портал в квест, выключить портал"),
             new AdminCommand("banktake", "status|on|off", "Уведомление админам, когда игрок взял банковский квест (кто, банк, источник, заявка)"),
             new AdminCommand("steps", "КОД|ID [стр]", "Шаги игроков из ссылки: что открывают и где останавливаются; по ID - весь путь игрока"),
