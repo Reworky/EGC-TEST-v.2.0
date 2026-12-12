@@ -783,12 +783,9 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
 }
 
 function QuestBoostBanner() {
-  const [boost, setBoost] = useState(null);
+  // Буст с прошлого раза показываем сразу (таймер считается от времени окончания), свежий ответ подменяет его в фоне
+  const boost = useSaved('questBoost', getQuestBoost).data;
   const [countdown, setCountdown] = useState(null);
-
-  useEffect(() => {
-    getQuestBoost().then(setBoost).catch(() => setBoost(null));
-  }, []);
 
   useEffect(() => {
     if (!boost?.active || !boost?.endsAt) { setCountdown(null); return; }

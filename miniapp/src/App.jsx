@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { authMiniApp, getProfile, invalidateCache } from './api/client';
+import { authMiniApp, getProfile, getQuestBoost, invalidateCache } from './api/client';
 import InterstitialAd from './components/InterstitialAd';
 import { useTelegram } from './hooks/useTelegram';
 import BottomNav from './components/BottomNav';
@@ -168,7 +168,10 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (ready) preloadPages();
+    if (ready) {
+      preloadPages();
+      getQuestBoost().catch(() => {});   // буст выходных запрашиваем заранее: к открытию «Квестов» ответ уже в памяти
+    }
   }, [ready]);
 
   useEffect(() => {
