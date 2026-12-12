@@ -1855,6 +1855,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
+        if (data.startsWith("quests:sponsored:sort:")) {
+            // Переключатель порядка «Игровых партнёров»: новые сверху / сначала дорогие (12.12.2026)
+            var sortData = sessionService.get(user.getTelegramId()).getData();
+            sortData.put(GAME_PARTNERS_SORT_KEY, "money".equals(data.substring("quests:sponsored:sort:".length())) ? "money" : "new");
+            sortData.put(GAME_PARTNERS_PAGE_KEY, "0");
+            sendSponsoredQuestList(user, "games");
+            answerSilently(callbackQuery.getId());
+            return;
+        }
         if (data.startsWith("quests:sponsored:page:")) {
             // Листание страниц «Игровых партнёров» (08.12.2026)
             sessionService.get(user.getTelegramId()).getData().put(GAME_PARTNERS_PAGE_KEY, data.substring("quests:sponsored:page:".length()));
@@ -10616,6 +10625,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Страницы «Игровых партнёров» (08.12.2026, макет владельца): партнёров стало много для одной ленты. */
     private static final int GAME_PARTNERS_PAGE_SIZE = 6;
     private static final String GAME_PARTNERS_PAGE_KEY = "sponsored_games_page";
+    /** Порядок «Игровых партнёров» у игрока (12.12.2026, владелец): "new" (по умолчанию) - новые сверху, "money" - сначала дорогие. */
+    private static final String GAME_PARTNERS_SORT_KEY = "sponsored_games_sort";
+
+    private boolean gamePartnersNewFirst(AppUser user) {
+        return !"money".equals(sessionService.get(user.getTelegramId()).getData().get(GAME_PARTNERS_SORT_KEY));
+    }
 
     /** Порядок «Игровых партнёров»: сначала дорогие, выполненные - в конце. Общий для списка и листания карточек. */
     private void sortGamePartners(AppUser user, List<Quest> quests) {
@@ -10627,7 +10642,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     ? gameStageRewardService.remainingMaxExc(q, user.getId())
                     : (long) q.getRewardCoins());
         }
+        boolean newFirst = gamePartnersNewFirst(user);
         quests.sort(java.util.Comparator.comparing((Quest q) -> done.get(q.getId()))
+                .thenComparing((Quest q) -> newFirst && !freshForUser(user, q))   // новые (🔥), которые игрок ещё не брал, выше остальных
                 .thenComparing((Quest q) -> reward.get(q.getId()), java.util.Comparator.reverseOrder()));
     }
 
@@ -10711,6 +10728,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored");
+        if (games && quests.stream().anyMatch(q -> freshForUser(user, q))) {
+            // Переключатель порядка: только пока есть новые, которые игрок ещё не брал
+            boolean newFirstNow = gamePartnersNewFirst(user);
+            List<List<InlineKeyboardButton>> sortRows = new ArrayList<>(keyboard.getKeyboard());
+            sortRows.add(sortRows.size() - 1, List.of(keyboardFactory.callback(newFirstNow ? "💰 Сначала дорогие" : "🔥 Сначала новые",
+                    "quests:sponsored:sort:" + (newFirstNow ? "money" : "new"))));
+            keyboard = keyboardFactory.rowsLayout(sortRows);
+        }
         if (totalPages > 1) {
             List<List<InlineKeyboardButton>> rows = new ArrayList<>(keyboard.getKeyboard());
             rows.add(rows.size() - 1, List.of(
