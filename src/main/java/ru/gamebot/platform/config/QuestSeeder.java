@@ -2197,7 +2197,7 @@ public class QuestSeeder implements CommandLineRunner {
             rodinaQuest.setRewardCoins(RODINA_REWARD_EXC);
             rodinaQuest.setDescription("Ролевая онлайн-игра с открытым миром. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
             rodinaQuest.setInstruction("Открой страницу игры, скачай её и зарегистрируйся:\n"
-                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#rodina\n\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#rodina\n\n"
                     + "Дальше проходи шаги: военный билет (5,40 ₽), вступление в организацию (5,40 ₽), активный игрок (7,20 ₽). "
                     + "По желанию: первое пополнение больше 100 ₽ своими деньгами (36 ₽).");
             rodinaQuest.setRequirements("📎 Как получить\n"
@@ -3070,6 +3070,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
         enableGameOfferOnce(THRONE_TITLE, "Throne and Liberty", "quest.enable.throne.v1");
+        switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
@@ -4392,6 +4393,17 @@ public class QuestSeeder implements CommandLineRunner {
         } catch (Exception e) {
             log.warn("[QuestSeeder] Hiding T-Bank referral quest failed", e);
         }
+    }
+
+    /** 12.12.2026: ссылка на афишу в уже созданной карточке переезжает на igro-afisha.online (новая площадка Admitad). Один раз на квест. */
+    private void switchAfishaHostOnce(String title, String gameName, String key) {
+        if (appSettingRepository.findById(key).isPresent()) return;
+        Quest q = questRepository.findFirstByTitleAndGameName(title, gameName).orElse(null);
+        if (q == null || q.getInstruction() == null) return;
+        q.setInstruction(q.getInstruction().replace("igro-afisha.pages.dev/?tg={TG_ID}", "igro-afisha.online/?tg={TG_ID}"));
+        questRepository.save(q);
+        saveSetting(key);
+        log.info("[QuestSeeder] Afisha host switched for: {}", gameName);
     }
 
     private void enableGameOfferOnce(String title, String gameName, String key) {
