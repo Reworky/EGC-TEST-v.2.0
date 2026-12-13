@@ -290,14 +290,7 @@ function ConvertSheet({ wallet, onClose, onDone }) {
   const max = Math.max(0, Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
   const amt = parseAmount(amount, false);
   const rubles = Math.floor(amt * ratio / 100 / 100);
-  // Допуски те же, что были у вывода: показываем причину сразу, а не после нажатия
-  const lock = wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0 || codesMissing(wallet);
-  const lockText = wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0
-    ? `Обмен откроется после 3 квестов и 3 дней с регистрации${wallet.withdrawalQuestsLeft > 0 ? ` (осталось квестов: ${wallet.withdrawalQuestsLeft})` : ''}${wallet.withdrawalDaysLeft > 0 ? ` · ещё ${withdrawalWaitText(wallet)}` : ''}.`
-    : `Для обмена нужны коды дня: ${wallet.withdrawalCodesHave} из ${wallet.withdrawalCodesNeed}. Код выходит в канале, вводится в боте кнопкой «Код дня».`;
-
   function problem() {
-    if (lock) return lockText;
     if (!amt) return 'Введите сумму числом.';
     if (amt < MIN_WITHDRAWAL) return 'Минимум для обмена: 5 000 EXC.';
     if (amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
@@ -326,12 +319,24 @@ function ConvertSheet({ wallet, onClose, onDone }) {
   const partnerRub = Math.floor(amt / 100);
   const showPartner = ratio < 100 && wallet.partnerCompare !== false;
   const chips = [5000, 10000].filter(v => v <= max);
+  const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
   return (
     <WalletSheet title="Обмен EXC на рубли" busy={busy} onClose={onClose}>
-      <div className="cv-stats">
-        <div><span>Баланс</span><b>{wallet.coins.toLocaleString('ru-RU')} EXC</b></div>
-        <div><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC</b></div>
+      <div className="cv-flow">
+        <div className="cv-side cv-from">
+          <span className="wl-coin">E</span>
+          <small>Отдаёшь</small>
+          <b>{amt > 0 ? amt.toLocaleString('ru-RU') : '0'}</b>
+          <em>EXC</em>
+        </div>
+        <i className="ti ti-arrow-right cv-arrow" />
+        <div className="cv-side cv-to">
+          <span className="wl-coin wl-coin-rub">₽</span>
+          <small>Получаешь</small>
+          <b>{amt > 0 ? `≈ ${rubles.toLocaleString('ru-RU')}` : '0'}</b>
+          <em>рублей</em>
+        </div>
       </div>
       <div className="wl-input">
         <input type="text" inputMode="numeric" value={amount} aria-label="Сумма" placeholder="Сколько EXC обменять"
@@ -345,16 +350,17 @@ function ConvertSheet({ wallet, onClose, onDone }) {
           ))}
         </div>
       )}
-      <div className="cv-result">
-        <div><span>Получишь</span><small>курс {ratio}% · мин. 5 000 EXC</small></div>
-        <b>{amt > 0 ? `≈ ${rubles.toLocaleString('ru-RU')} ₽` : '— ₽'}</b>
+      <div className="cv-info">
+        <div className="cv-row"><span>Баланс</span><b>{wallet.coins.toLocaleString('ru-RU')} EXC</b></div>
+        <div className="cv-row"><span>Курс</span><b>{ratio}%</b></div>
+        <div className="cv-row"><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')}</b></div>
+        <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>
       </div>
       {showPartner && (
         <div className="cv-partner">🤝 С картой банка-партнёра курс 100%{amt > 0 ? ` → ≈ ${partnerRub.toLocaleString('ru-RU')} ₽` : ''}</div>
       )}
-      {lock && <div className="cv-lock">🔓 {lockText}</div>}
-      {error && !(lock && error === lockText) && <div className="quest-message sheet-error">{error.replace(/открыть вывод/, 'открыть обмен')}</div>}
-      <button type="button" className="wl-btn wl-btn-gold" disabled={busy || lock} onClick={submit}>{busy ? 'Секунду...' : 'Обменять'}</button>
+      {error && <div className="quest-message sheet-error">{error.replace(/открыть вывод/, 'открыть обмен')}</div>}
+      <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={submit}>{busy ? 'Секунду...' : 'Обменять'}</button>
       <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={onClose}>Отмена</button>
     </WalletSheet>
   );
