@@ -669,3 +669,4 @@
 .sponsor-balance .sponsor-balance-prize { background: rgba(245,166,35,0.14); border-left: 1px solid rgba(255,214,106,0.3); }
 .sponsor-balance .sponsor-balance-prize span { color: #ffe9a8; }
 .sponsor-balance .sponsor-balance-prize b { color: #ffd76a; }
+.sponsor-balance .sponsor-balance-extra { margin-top: 2px; }

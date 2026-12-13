@@ -1054,16 +1054,20 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="category-section">
                 <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
                 <div className="sponsor-title">{cat?.title}</div>
-                {cat && (cat.prizeRub > 0 || cat.premium) && !(sponsorCategory === 'games' && walletRub != null && !cat.premium) && (
+                {cat && (cat.prizeRub > 0 || cat.premium) && walletRub == null && (
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
                   </div>
                 )}
-                {sponsorCategory === 'games' && walletRub != null && !cat?.premium && (
-                  <div className={`sponsor-balance${cat?.prizeRub > 0 ? '' : ' single'}`}>
+                {walletRub != null && (
+                  <div className={`sponsor-balance${(cat?.prizeRub > 0 || cat?.premium) ? '' : ' single'}`}>
                     <div><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
-                    {cat?.prizeRub > 0 && (
-                      <div className="sponsor-balance-prize"><span>Можно получить</span><b>до {cat.prizeRub.toLocaleString('ru-RU')} ₽</b></div>
+                    {(cat?.prizeRub > 0 || cat?.premium) && (
+                      <div className="sponsor-balance-prize">
+                        <span>Можно получить</span>
+                        <b>{cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : 'скины CS2'}</b>
+                        {cat.premium && cat.prizeRub > 0 && <span className="sponsor-balance-extra">+ скины CS2 в Steam</span>}
+                      </div>
                     )}
                   </div>
                 )}

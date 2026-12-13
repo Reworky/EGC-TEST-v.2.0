@@ -10697,13 +10697,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("debit".equals(key)) fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_DEBIT);
         else fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_OTHER);
         List<Quest> quests = activeSponsoredQuests().stream().filter(q -> key.equals(sponsoredCategory(q))).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-        String head = "💼 <b>Спонсорские квесты · " + cat[2] + "</b>\n\n";
+        String balanceLine = sponsorBalanceMiniLine(user); // 13.12.2026 (владелец): баланс в каждом спонсорском разделе, как и в мини-аппе
+        String head = "💼 <b>Спонсорские квесты · " + cat[2] + "</b>\n\n" + balanceLine;
         List<Quest> catLeft = sponsoredNotDone(user, quests);
         long catSum = sponsoredBankRub(user, catLeft);
         boolean catPremium = sponsoredHasPremium(catLeft);
         boolean games = "games".equals(key);
         if (games) {
-            head = "🎮 <b>Игровые партнёры</b>\n\n" + (catSum > 0 ? "Забери до " + fmtExc(catSum) + " ₽.\n" : "");
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "Забери до " + fmtExc(catSum) + " ₽.\n" : "");
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
