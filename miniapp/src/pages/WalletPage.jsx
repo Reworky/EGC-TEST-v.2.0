@@ -153,9 +153,6 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
               : `🔓 Вывод откроется сам через ${withdrawalWaitText(wallet)}`}
           </div>
         )}
-        {codesMissing(wallet) && (
-          <div className="wl-vio">🔑 Для вывода нужны коды дня: {wallet.withdrawalCodesHave} из {wallet.withdrawalCodesNeed}</div>
-        )}
         {wallet.coins < MIN_WITHDRAWAL ? (
           <>
             <div className="wl-pocket-row"><span>До вывода</span><span>ещё {(MIN_WITHDRAWAL - wallet.coins).toLocaleString('ru-RU')} EXC</span></div>
