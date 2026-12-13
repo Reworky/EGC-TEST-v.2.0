@@ -98,10 +98,10 @@ public class PartnerQuestNudgeService {
                     Duration age = Duration.between(s.getCreatedAt(), now);
                     boolean ok = false;
                     if ((sent & BIT_LAST) == 0 && age.toDays() >= 3 && age.toDays() <= 6) {
-                        ok = deliver(s, BIT_LAST, PartnerQuestNudgeEvent.KIND_LAST);
+                        ok = deliver(s, BIT_LAST | BIT_ASK | BIT_NO_CLICK, PartnerQuestNudgeEvent.KIND_LAST); // пропущенные ранние не догоняем
                     } else if ((sent & BIT_ASK) == 0 && age.toHours() >= 24 && age.toDays() <= 3) {
-                        ok = deliver(s, BIT_ASK, PartnerQuestNudgeEvent.KIND_ASK);
-                    } else if ((sent & BIT_NO_CLICK) == 0 && age.toHours() >= 3 && age.toDays() <= 2) {
+                        ok = deliver(s, BIT_ASK | BIT_NO_CLICK, PartnerQuestNudgeEvent.KIND_ASK);
+                    } else if ((sent & BIT_NO_CLICK) == 0 && age.toHours() >= 3 && age.toHours() < 24) {
                         ok = deliver(s, BIT_NO_CLICK, PartnerQuestNudgeEvent.KIND_NO_CLICK);
                     }
                     if (ok) budget--;
