@@ -186,7 +186,8 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
               <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
             </div>
           </div>
-          <div className="wl-vio">♾️ Вывод без лимита</div>
+          <div className="wl-pocket-row"><span>Лимит месяца</span><span>без лимита</span></div>
+          <div className="wl-bar"><i style={{ width: '100%' }} /></div>
           {rubSoon ? (
             <>
               <div className="wl-pocket-row"><span>Скоро придёт</span><span>{rub(rubSoonSum)}</span></div>
