@@ -187,7 +187,7 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
           <div className="wl-bar"><i style={{ width: '100%' }} /></div>
           {rubSoon ? (
             <>
-              <div className="wl-pocket-row"><span>Скоро придёт</span><span>{rub(rubSoonSum)}</span></div>
+              <div className="wl-pocket-row"><span>Ожидает подтверждения</span><span>{rub(rubSoonSum)}</span></div>
               {rubSoon.slice(0, 10).map((r, i) => (
                 <div key={i} className="wl-vio">⏳ {r.title}: {rub(r.units)}</div>
               ))}
