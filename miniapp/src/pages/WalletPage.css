@@ -185,9 +185,14 @@
 .wl-pocket-label { font-size: 12px; color: rgba(255,255,255,0.6); }
 .wl-pocket-sum { font-size: 27px; font-weight: 900; line-height: 1.12; }
 .wl-pocket-sum small { margin-left: 5px; font-size: 13px; font-weight: 800; color: #ffd76a; }
-.wl-pocket-side { flex-shrink: 0; text-align: right; }
-.wl-pocket-side span { display: block; font-size: 12px; color: rgba(255,255,255,0.6); }
-.wl-pocket-side b { font-size: 16px; font-weight: 800; }
+.wl-compare { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
+.wl-compare.single { grid-template-columns: 1fr; }
+.wl-compare > div { padding: 9px 12px; }
+.wl-compare span { display: block; font-size: 11px; color: rgba(255,255,255,0.6); }
+.wl-compare b { font-size: 16px; font-weight: 800; color: #ffe9a8; white-space: nowrap; }
+.wl-compare .wl-compare-partner { background: rgba(139,92,246,0.18); border-left: 1px solid rgba(196,181,253,0.25); }
+.wl-compare .wl-compare-partner span { color: #c4b5fd; }
+.wl-compare .wl-compare-partner b { color: #e9ddff; }
 .wl-pocket-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; color: rgba(255,255,255,0.6); }
 .wl-pocket-row .wl-link { padding: 0; }
 .wl-bar-gold i { background: linear-gradient(90deg, #f6c65a, #e8953f); }

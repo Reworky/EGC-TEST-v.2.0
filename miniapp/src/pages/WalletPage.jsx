@@ -138,14 +138,25 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
             <div className="wl-pocket-label">EXC</div>
             <div className="wl-pocket-sum"><AnimatedNumber value={wallet.coins} flashColor="#F5A623" /><small>EXC</small></div>
           </div>
-          <div className="wl-pocket-side">
-            <span>при выводе</span>
-            <b>≈ {estimateRub(wallet.coins, ratio)} ₽</b>
-          </div>
         </div>
-        {wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 && (
-          <div className="wl-vio">🤝 Партнёр: 100%{wallet.coins * (100 - wallet.withdrawalRatioPercent) / 100 / 100 >= 1 ? ` → ≈ ${Math.round(wallet.coins / 100).toLocaleString('ru-RU')} ₽` : ''}</div>
-        )}
+        {(() => {
+          const showPartner = wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100
+            && wallet.coins * (100 - wallet.withdrawalRatioPercent) / 100 / 100 >= 1;
+          return (
+            <div className={`wl-compare${showPartner ? '' : ' single'}`}>
+              <div>
+                <span>В рублях</span>
+                <b>≈ {estimateRub(wallet.coins, ratio)} ₽</b>
+              </div>
+              {showPartner && (
+                <div className="wl-compare-partner">
+                  <span>Партнёр · 100%</span>
+                  <b>≈ {Math.round(wallet.coins / 100).toLocaleString('ru-RU')} ₽</b>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {(wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
           <div className="wl-vio">
             {wallet.withdrawalQuestsLeft > 0
@@ -649,10 +660,10 @@ function WalletPlaceholder({ saved, failed }) {
                 <div className="wl-pocket-label">EXC</div>
                 <div className="wl-pocket-sum">{saved.coins.toLocaleString('ru-RU')}<small>EXC</small></div>
               </div>
-              {ratio != null && (
-                <div className="wl-pocket-side"><span>при выводе</span><b>≈ {estimateRub(saved.coins, ratio)} ₽</b></div>
-              )}
             </div>
+            {ratio != null && (
+              <div className="wl-compare single"><div><span>В рублях</span><b>≈ {estimateRub(saved.coins, ratio)} ₽</b></div></div>
+            )}
           </div>
         </>
       )}
