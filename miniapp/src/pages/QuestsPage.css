@@ -661,6 +661,11 @@
 .q-reward-plaque span { font-size: 12px; color: #ffe9a8; }
 .q-reward-plaque b { font-size: 20px; font-weight: 800; color: #ffd76a; white-space: nowrap; }
 
-.sponsor-balance { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 9px 14px; border-radius: 12px; background: rgba(139,92,246,0.16); border: 1px solid rgba(196,181,253,0.3); }
-.sponsor-balance span { font-size: 12px; color: #c4b5fd; }
+.sponsor-balance { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 10px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
+.sponsor-balance.single { grid-template-columns: 1fr; }
+.sponsor-balance > div { padding: 9px 14px; }
+.sponsor-balance span { display: block; font-size: 11px; color: rgba(255,255,255,0.6); }
 .sponsor-balance b { font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap; }
+.sponsor-balance .sponsor-balance-prize { background: rgba(245,166,35,0.14); border-left: 1px solid rgba(255,214,106,0.3); }
+.sponsor-balance .sponsor-balance-prize span { color: #ffe9a8; }
+.sponsor-balance .sponsor-balance-prize b { color: #ffd76a; }

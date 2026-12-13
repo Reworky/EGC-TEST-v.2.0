@@ -1054,13 +1054,18 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="category-section">
                 <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
                 <div className="sponsor-title">{cat?.title}</div>
-                {cat && (cat.prizeRub > 0 || cat.premium) && (
+                {cat && (cat.prizeRub > 0 || cat.premium) && !(sponsorCategory === 'games' && walletRub != null && !cat.premium) && (
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
                   </div>
                 )}
-                {sponsorCategory === 'games' && walletRub != null && (
-                  <div className="sponsor-balance"><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
+                {sponsorCategory === 'games' && walletRub != null && !cat?.premium && (
+                  <div className={`sponsor-balance${cat?.prizeRub > 0 ? '' : ' single'}`}>
+                    <div><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
+                    {cat?.prizeRub > 0 && (
+                      <div className="sponsor-balance-prize"><span>Можно получить</span><b>до {cat.prizeRub.toLocaleString('ru-RU')} ₽</b></div>
+                    )}
+                  </div>
                 )}
                 {sortable && list.length > 1 && (
                   <div className="reward-sort">
