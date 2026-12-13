@@ -14093,34 +14093,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         double ratio = withdrawalRatioFor(user, Math.max(avail, 1), false);
         int pct = (int) Math.round(ratio * 100);
         long rub = Math.round(Math.floor(avail * ratio / 100.0));
-        double rubPer1000 = 10.0 * ratio;
-        String per1000 = rubPer1000 == Math.floor(rubPer1000) ? String.valueOf((long) rubPer1000) : String.format("%.1f", rubPer1000).replace('.', ',');
         long monthly = Math.max(1, sinkShopService.getMonthlyLimitShown(user));
-        int filled = (int) Math.max(0, Math.min(10, Math.round(remaining * 10.0 / monthly)));
+        boolean canConvert = avail >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
         StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
-        sb.append("🪙 <b>").append(String.format("%,d", coins).replace(',', ' ')).append(" EXC</b> на балансе\n");
-        sb.append("💱 Курс <b>").append(pct).append("%</b> · 1 000 EXC = ").append(per1000).append(" ₽\n\n");
+        sb.append("1️⃣ Баланс: <b>").append(String.format("%,d", coins).replace(',', ' ')).append(" EXC</b>\n");
+        sb.append("2️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b> (лимит ранга)\n");
+        sb.append("3️⃣ Курс: <b>").append(pct).append("%</b>\n");
+        sb.append("➖➖➖➖➖➖➖➖➖➖\n");
+        sb.append("💵 Получишь: <b>").append(canConvert ? "≈ " + fmtExc(rub) + " ₽" : "0 ₽").append("</b>\n");
+        if (ratio < 1.0 && canConvert) {
+            sb.append("\n🤝 С картой банка-партнёра курс 100% → <b>≈ ").append(fmtExc(avail / 100)).append(" ₽</b>\n");
+        }
         StringBuilder facts = new StringBuilder();
-        facts.append("📤 Лимит ранга: ").append("█".repeat(filled)).append("░".repeat(10 - filled)).append("\n")
-                .append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес")
-                .append(withdrawalLevelHint(user).trim().isEmpty() ? "" : "\n" + withdrawalLevelHint(user).trim());
+        facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
+        if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
         if (gateRoom >= 0) {
             facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
         }
-        if (ratio < 1.0) {
-            facts.append("\n🤝 С картой банка-партнёра курс 100%");
-        }
-        sb.append("<blockquote>").append(facts).append("</blockquote>\n\n");
+        sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (avail >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
-            sb.append("Можно обменять сразу:\n🪙 <b>").append(String.format("%,d", avail).replace(',', ' ')).append(" EXC</b>  ➜  💵 <b>≈ ")
-                    .append(fmtExc(rub)).append(" ₽</b>\n\nМинимум 5 000 EXC. Рубли попадут на рублёвый баланс, оттуда их можно вывести.");
+        if (canConvert) {
+            sb.append("Минимум ").append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC).replace(',', ' ')).append(" EXC. Рубли попадут на рублёвый баланс, оттуда их можно вывести.");
             rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
             rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
         } else if (coins < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("Для обмена нужно минимум 5 000 EXC. Не хватает ещё <b>")
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
-        } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && coins >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+        } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
             addPartnerRow(rows, user, "wd");
         } else {
