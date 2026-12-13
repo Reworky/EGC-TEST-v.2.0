@@ -162,6 +162,16 @@ public class ExcTransactionService {
         return repo.sumSponsorEarnedByUserSince(user, java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
     }
 
+    /** EXC, обменянные на рубли за всё время. */
+    public long convertedExcTotal(AppUser user) {
+        return repo.sumConvertedExc(user);
+    }
+
+    /** Был ли обмен EXC на рубли за последние 24 часа (правило «1 обмен в сутки»). */
+    public boolean convertedInLastDay(AppUser user) {
+        return repo.countByUserAndTypeAndSponsorFalseAndCreatedAtAfter(user, CONVERT, java.time.LocalDateTime.now().minusHours(24)) > 0;
+    }
+
     public long countSponsor(AppUser user) {
         return repo.countByUserAndSponsorTrue(user);
     }

@@ -1149,6 +1149,15 @@ public class RewardService {
         return createWithdrawalRequestWithDetails(user, excAmount, rubles, fixedRubUsed, payoutDetails, false);
     }
 
+    public boolean excConvertedInLastDay(AppUser user) {
+        return excTx.convertedInLastDay(user);
+    }
+
+    /** Всего выведено и обменяно EXC (заявки на вывод и обмены на рубли): по этой сумме считается порог 10 000 EXC до карты банка-партнёра. */
+    public long totalWithdrawnAndConvertedExc(AppUser user) {
+        return totalWithdrawnExc(user) + excTx.convertedExcTotal(user);
+    }
+
     /** Обмен EXC на рубли (13.12.2026, владелец): вместо вывода токенов. Те же допуски и месячный лимит ранга, что у вывода; курс передаёт вызывающий (ratio 0..1).
      *  Списывает EXC, зачисляет целые рубли на рублёвый баланс (sponsorCoins), возвращает зачисленные единицы (100 = 1 ₽). */
     @Transactional
@@ -1156,6 +1165,9 @@ public class RewardService {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         checkWithdrawalAllowed(lockedUser);
+        if (excTx.convertedInLastDay(lockedUser)) {
+            throw new IllegalArgumentException("Лимит: 1 обмен в сутки. Следующий можно сделать через 24 часа после предыдущего.");
+        }
         if (excAmount < MIN_WITHDRAWAL_EXC) {
             throw new IllegalArgumentException("Минимальная сумма обмена — 5 000 EXC.");
         }

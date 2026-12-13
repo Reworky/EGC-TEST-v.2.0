@@ -14068,10 +14068,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.enabled")));
     }
 
+    /** Сколько EXC ещё можно обменять до порога 10 000 EXC за всё время (вывод + обмен): сверх него нужна карта банка-партнёра (одобренный партнёрский квест).
+     *  Действует, пока выключены уровни вывода (при включённых уровнях сдерживает сниженный курс у не-партнёров). -1 - порога нет. Публичный: нужен и мини-аппу. */
+    public long convertGateRoomExc(AppUser user) {
+        if (withdrawalTiersEnabled() || questService.hasApprovedPartnerQuest(user.getId()) || anyCardUnlocked(user)) return -1;
+        return Math.max(0, RUB_FREE_WITHDRAWAL_EXC - rewardService.totalWithdrawnAndConvertedExc(user));
+    }
+
+    /** Текст отказа, если обмен amount EXC выходит за порог; null - можно. */
+    public String convertGateBlock(AppUser user, long amount) {
+        long room = convertGateRoomExc(user);
+        if (room < 0 || amount <= room) return null;
+        return room > 0
+                ? "Без карты банка-партнёра можно обменять ещё не больше " + String.format("%,d", room).replace(',', ' ') + " EXC за всё время. Дальше нужна карта банка-партнёра."
+                : "Бесплатный порог в 10 000 EXC исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра: квест в «Спонсорских квестах».";
+    }
+
     private void sendExcConvertScreen(AppUser user) {
         long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
         long coins = user.getCoins();
+        long gateRoom = convertGateRoomExc(user);
         long avail = Math.min(coins, remaining);
+        if (gateRoom >= 0) avail = Math.min(avail, gateRoom);
         double ratio = withdrawalRatioFor(user, Math.max(avail, 1), false);
         int pct = (int) Math.round(ratio * 100);
         long rub = Math.round(Math.floor(avail * ratio / 100.0));
@@ -14082,6 +14100,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("💱 Курс: <b>").append(pct).append("%</b> (1 000 EXC = ").append(per1000).append(" ₽)\n");
         if (withdrawalTiersEnabled() && !healthRatioService.isPartner(user) && !questService.hasApprovedPartnerQuest(user.getId())) {
             sb.append("🤝 С картой банка-партнёра курс всегда 100%.\n");
+        }
+        if (gateRoom >= 0) {
+            sb.append("🔒 Без карты банка-партнёра: ещё <b>").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" EXC</b> из 10 000 за всё время.\n");
         }
         sb.append("📤 Доступно по рангу: <b>").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ")
                 .append(String.format("%,d", sinkShopService.getMonthlyLimitShown(user)).replace(',', ' ')).append(" EXC/мес</b>").append(withdrawalLevelHint(user)).append("\n\n");
@@ -14094,9 +14115,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (coins < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("Для обмена нужно минимум 5 000 EXC, не хватает ещё <b>")
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
+        } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && coins >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+            sb.append("Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
+            addPartnerRow(rows, user, "wd");
         } else {
             sb.append("Лимит ранга на этот месяц исчерпан. Новый лимит откроется в следующем месяце, а выше ранг - больше лимит.");
         }
+        sb.append("\n\n1 обмен в сутки.");
         rows.add(List.of(keyboardFactory.callback("📊 Лимиты по рангам", "shop:ranks"), keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -14105,6 +14130,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendExcConvertConfirm(AppUser user, long excAmount) {
         long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
         long amount = Math.min(excAmount, Math.min(user.getCoins(), remaining));
+        String gate = convertGateBlock(user, amount);
+        if (gate != null) {
+            sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard("shop:withdraw"));
+            return;
+        }
+        if (rewardService.excConvertedInLastDay(user)) {
+            sendText(user.getTelegramId(), "⚠️ Лимит: 1 обмен в сутки. Следующий можно сделать через 24 часа после предыдущего.", backMenuKeyboard("menu:balance"));
+            return;
+        }
         double ratio = withdrawalRatioFor(user, amount, false);
         long rub = (long) Math.floor(amount * ratio / 100.0);
         if (amount < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC || rub <= 0) {
@@ -14133,6 +14167,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long remaining = sinkShopService.getRemainingWithdrawalLimit(fresh);
                 if (amount <= 0 || amount > remaining || amount > fresh.getCoins()) {
                     sendText(user.getTelegramId(), "⚠️ Сумма изменилась, начните обмен заново.", backMenuKeyboard("shop:withdraw"));
+                    return;
+                }
+                String gate = convertGateBlock(fresh, amount);
+                if (gate != null) {
+                    sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard("shop:withdraw"));
                     return;
                 }
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));

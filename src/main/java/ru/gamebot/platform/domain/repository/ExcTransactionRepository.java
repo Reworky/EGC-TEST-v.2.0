@@ -74,6 +74,12 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
             + "AND (t.description IS NULL OR t.description NOT LIKE 'Админ: перенос%')")
     long sumSponsorEarnedByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
 
+    /** Сколько EXC игрок обменял на рубли за всё время (положительное число). */
+    @Query("SELECT COALESCE(-SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.type = 'CONVERT' AND t.sponsor = false")
+    long sumConvertedExc(@Param("user") AppUser user);
+
+    long countByUserAndTypeAndSponsorFalseAndCreatedAtAfter(AppUser user, String type, LocalDateTime since);
+
     /** Заработано игроком с момента since (профиль на сайте): только положительные начисления, без возвратов за покупки, переводов и возвратов вывода. */
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = false AND t.amount > 0 "
             + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'CONVERT')")

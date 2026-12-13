@@ -295,6 +295,10 @@ public class WalletController {
         if (!gamePlatformBot.excConvertMode()) {
             return errorResponse("Обмен сейчас недоступен.");
         }
+        String gate = gamePlatformBot.convertGateBlock(user, body.getAmount());
+        if (gate != null) {
+            return errorResponse(gate);
+        }
         try {
             long units = rewardService.convertExcToRubles(user, body.getAmount(), gamePlatformBot.withdrawalRatioFor(user, body.getAmount(), false));
             return ResponseEntity.ok(ShopActionResponseDto.builder().success(true)
