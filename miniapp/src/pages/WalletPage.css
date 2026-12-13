@@ -227,3 +227,17 @@
 .wl-codeinfo-ask { display: block; margin: 4px 0 0; padding: 4px 0; }
 .wl-codeinfo { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.8); }
 .wl-codeinfo p { margin: 0 0 8px; }
+
+/* Окно обмена EXC на рубли (13.12.2026) */
+.cv-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.cv-stats > div { padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); }
+.cv-stats span { display: block; font-size: 11px; color: rgba(255,255,255,0.55); }
+.cv-stats b { font-size: 15px; font-weight: 800; color: #ffe9a8; white-space: nowrap; }
+.cv-chips { display: flex; gap: 8px; margin: 0 0 10px; }
+.cv-chip { padding: 5px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cv-result { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(110,231,160,0.16), rgba(110,231,160,0.05)); border: 1px solid rgba(110,231,160,0.3); }
+.cv-result span { display: block; font-size: 13px; font-weight: 700; color: #fff; }
+.cv-result small { display: block; margin-top: 2px; font-size: 11px; color: rgba(255,255,255,0.55); }
+.cv-result b { font-size: 26px; font-weight: 800; color: #6ee7a0; white-space: nowrap; }
+.cv-partner { margin-bottom: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(139,92,246,0.18); border: 1px solid rgba(196,181,253,0.25); font-size: 12px; line-height: 1.4; color: #e9ddff; }
+.cv-lock { margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(245,166,35,0.12); border: 1px solid rgba(245,166,35,0.35); font-size: 12px; line-height: 1.45; color: #ffd98a; }

@@ -323,18 +323,36 @@ function ConvertSheet({ wallet, onClose, onDone }) {
     }
   }
 
+  const partnerRub = Math.floor(amt / 100);
+  const showPartner = ratio < 100 && wallet.partnerCompare !== false;
+  const chips = [5000, 10000].filter(v => v <= max);
+
   return (
     <WalletSheet title="Обмен EXC на рубли" busy={busy} onClose={onClose}>
+      <div className="cv-stats">
+        <div><span>Баланс</span><b>{wallet.coins.toLocaleString('ru-RU')} EXC</b></div>
+        <div><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC</b></div>
+      </div>
       <div className="wl-input">
         <input type="text" inputMode="numeric" value={amount} aria-label="Сумма" placeholder="Сколько EXC обменять"
           onChange={e => { setAmount(e.target.value); setError(null); }} />
         <button type="button" className="wl-all" disabled={!max} onClick={() => { setAmount(String(max)); setError(null); }}>Всё</button>
       </div>
-      {amt > 0 && (
-        <div className="wl-get"><span>Получишь</span><b>≈ {rubles.toLocaleString('ru-RU')} ₽</b></div>
+      {chips.length > 0 && (
+        <div className="cv-chips">
+          {chips.map(v => (
+            <button key={v} type="button" className="cv-chip" onClick={() => { setAmount(String(v)); setError(null); }}>{v.toLocaleString('ru-RU')}</button>
+          ))}
+        </div>
       )}
-      <div className="wl-hint">курс {ratio}% · мин. 5 000 EXC · доступно по рангу {wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC</div>
-      {lock && <div className="quest-message">🔓 {lockText}</div>}
+      <div className="cv-result">
+        <div><span>Получишь</span><small>курс {ratio}% · мин. 5 000 EXC</small></div>
+        <b>{amt > 0 ? `≈ ${rubles.toLocaleString('ru-RU')} ₽` : '— ₽'}</b>
+      </div>
+      {showPartner && (
+        <div className="cv-partner">🤝 С картой банка-партнёра курс 100%{amt > 0 ? ` → ≈ ${partnerRub.toLocaleString('ru-RU')} ₽` : ''}</div>
+      )}
+      {lock && <div className="cv-lock">🔓 {lockText}</div>}
       {error && !(lock && error === lockText) && <div className="quest-message sheet-error">{error.replace(/открыть вывод/, 'открыть обмен')}</div>}
       <button type="button" className="wl-btn wl-btn-gold" disabled={busy || lock} onClick={submit}>{busy ? 'Секунду...' : 'Обменять'}</button>
       <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={onClose}>Отмена</button>
