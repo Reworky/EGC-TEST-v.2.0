@@ -8299,7 +8299,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             QuestSubmission sub = questService.getSubmission(event.getSubmissionId());
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(sub.getQuest());
             if (pm == null || sub.getStatus() != SubmissionStatus.DRAFT || !isManagerFlowMission(sub)) return;
-            String reward = (pm.bankRewardRub() > 0 ? "+" + pm.bankRewardRub() + " ₽ и " : "") + bonusText(pm, sub);
+            String clubReward = bonusText(pm, sub);
+            boolean noClubReward = clubReward == null || clubReward.isBlank() || clubReward.startsWith("0 EXC");
+            String reward = pm.bankRewardRub() > 0 ? "+" + pm.bankRewardRub() + " ₽" + (noClubReward ? "" : " и " + clubReward) : clubReward;
             String head = "Хочу выполнить квест «Миссия: " + pm.missionTitle() + "»";
             String need = "расскажите, что делать, пришлите ссылку для оформления карты";
             boolean otpNudge = pm.applyLink() != null;
@@ -8310,16 +8312,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String text;
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             if (otpNudge) {
-                // 15.11.2026: у ОТП в каждом напоминании - ссылка на оформление и вопрос менеджеру
-                text = switch (event.getKind()) {
-                    case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> "Как дела с картой? 💳\nОформи заявку по ссылке, если ещё не сделал(а). Если что-то не получается, напиши менеджеру, он подскажет.";
-                    case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> "Квест на карту ещё ждёт тебя: " + reward + ". Оформим заявку?";
-                    default -> "💳 <b>Ты взял квест на " + reward + "</b>\nОстался один шаг: оформи заявку на карту по ссылке" + ("otp".equals(pm.key()) ? " и выбери доставку курьером." : ".");
-                };
-                rows.add(List.of(keyboardFactory.url("💳 Оформить карту", ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
-                rows.add(List.of(partnerManagerButton(pm, sub, "💬 Вопрос менеджеру", head, need)));
-                if (event.getKind() == ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST) {
-                    rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+                // 13.12.2026 (владелец): этапов нет, только ссылка на лендинг; три напоминания без менеджера, награда жирной строкой
+                String applyUrl = ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId());
+                String rewardLine = "Награда: <b>" + reward + "</b>";
+                switch (event.getKind()) {
+                    case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> {
+                        text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ.\n\n" + rewardLine;
+                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                        rows.add(List.of(keyboardFactory.callback("📂 Мои квесты", "menu:myquests")));
+                    }
+                    case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
+                        text = "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n" + rewardLine;
+                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                        rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+                    }
+                    default -> {
+                        text = "💳 <b>Карта ждёт оформления</b>\n\nТы взял квест «" + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
+                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                    }
                 }
                 sendText(event.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
                 return;

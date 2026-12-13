@@ -22,7 +22,7 @@ import ru.gamebot.platform.domain.repository.QuestSubmissionRepository;
 import ru.gamebot.platform.event.PartnerQuestDigestEvent;
 import ru.gamebot.platform.event.PartnerQuestNudgeEvent;
 
-/** Напоминания по партнёрскому квесту банка, который ведёт менеджер (10.11.2026, владелец).
+/** Напоминания после «Взять» по картам со ссылкой на лендинг: все дебетовые и кредитные миссии (13.12.2026: раньше только ОТП; этапов в боте нет, менеджер не упоминается; тексты - onPartnerQuestNudge в боте, до 30 сообщений за проход). Прежнее описание (10.11.2026, владелец):
  *  Игроку (до трёх, только 10:00-22:00 по Москве, общий лимит уведомлений): 1) взял, но не нажал «Начать» - через 3 часа; 2) нажал «Начать», первая часть не проверена - через сутки после нажатия;
  *  3) последнее - через 3 суток после взятия. Окна узкие нарочно (бэклог): заявка, у которой окно уже прошло, напоминание не получит.
  *  Менеджерам: сводка в 11:00 по Москве (мгновенное уведомление при нажатии «Начать» - в боте). Флаги в app_settings: pq.nudge.player.enabled, pq.nudge.mgr.enabled (по умолчанию включены). */
@@ -41,6 +41,7 @@ public class PartnerQuestNudgeService {
     private static final int SEND_FROM_HOUR_MSK = 10;
     private static final int SEND_UNTIL_HOUR_MSK = 22;
     private static final int DIGEST_HOUR_MSK = 11;
+    private static final int MAX_PER_TICK = 30;
 
     private final QuestSubmissionRepository submissionRepository;
     private final PartnerQuestEventRepository eventRepository;
@@ -79,30 +80,44 @@ public class PartnerQuestNudgeService {
         int hour = ZonedDateTime.now(MSK).getHour();
         if (hour < SEND_FROM_HOUR_MSK || hour >= SEND_UNTIL_HOUR_MSK || !playerEnabled()) return;
         LocalDateTime now = LocalDateTime.now();
-        for (QuestSubmission s : submissionRepository.findPartnerMissionOpen(PartnerMissions.OTP.gameName(), now.minusDays(8))) {
-            try {
-                if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null) continue;
-                int sent = s.getMissionRemindersSent();
-                Duration age = Duration.between(s.getCreatedAt(), now);
-                LocalDateTime click = eventRepository.findFirstClickAt(s.getUser().getTelegramId(), s.getCreatedAt());
-                if ((sent & BIT_LAST) == 0 && age.toDays() >= 3 && age.toDays() <= 6) {
-                    deliver(s, BIT_LAST, PartnerQuestNudgeEvent.KIND_LAST);
-                } else if (click != null && (sent & BIT_ASK) == 0 && Duration.between(click, now).toHours() >= 24 && Duration.between(click, now).toDays() <= 3) {
-                    deliver(s, BIT_ASK, PartnerQuestNudgeEvent.KIND_ASK);
-                } else if (click == null && (sent & BIT_NO_CLICK) == 0 && age.toHours() >= 3 && age.toDays() <= 2) {
-                    deliver(s, BIT_NO_CLICK, PartnerQuestNudgeEvent.KIND_NO_CLICK);
+        // 13.12.2026 (владелец): этапов в боте нет, только ссылка на лендинг; три напоминания после «Взять» по всем картам со ссылкой (дебетовые и кредитные).
+        // Не больше MAX_PER_TICK за проход: на первом запуске у части банков уже есть открытые заявки, залпа быть не должно.
+        java.util.Set<String> games = new java.util.LinkedHashSet<>();
+        for (PartnerMission pm : PartnerMissions.ALL) {
+            if (pm.applyLink() != null) games.add(pm.gameName());
+        }
+        int budget = MAX_PER_TICK;
+        for (String game : games) {
+            for (QuestSubmission s : submissionRepository.findPartnerMissionOpen(game, now.minusDays(8))) {
+                if (budget <= 0) return;
+                try {
+                    if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null) continue;
+                    PartnerMission pm = PartnerMissions.forQuest(s.getQuest());
+                    if (pm == null || pm.applyLink() == null) continue;
+                    int sent = s.getMissionRemindersSent();
+                    Duration age = Duration.between(s.getCreatedAt(), now);
+                    boolean ok = false;
+                    if ((sent & BIT_LAST) == 0 && age.toDays() >= 3 && age.toDays() <= 6) {
+                        ok = deliver(s, BIT_LAST, PartnerQuestNudgeEvent.KIND_LAST);
+                    } else if ((sent & BIT_ASK) == 0 && age.toHours() >= 24 && age.toDays() <= 3) {
+                        ok = deliver(s, BIT_ASK, PartnerQuestNudgeEvent.KIND_ASK);
+                    } else if ((sent & BIT_NO_CLICK) == 0 && age.toHours() >= 3 && age.toDays() <= 2) {
+                        ok = deliver(s, BIT_NO_CLICK, PartnerQuestNudgeEvent.KIND_NO_CLICK);
+                    }
+                    if (ok) budget--;
+                } catch (Exception e) {
+                    log.warn("Failed to process partner quest nudge for submission {}", s.getId(), e);
                 }
-            } catch (Exception e) {
-                log.warn("Failed to process partner quest nudge for submission {}", s.getId(), e);
             }
         }
     }
 
-    private void deliver(QuestSubmission s, int bit, int kind) {
-        if (!notificationGate.tryAcquire(s.getUser(), NudgeType.OTP_MISSION)) return; // до отметки заявки: повтор на следующем тике
+    private boolean deliver(QuestSubmission s, int bit, int kind) {
+        if (!notificationGate.tryAcquire(s.getUser(), NudgeType.OTP_MISSION)) return false; // до отметки заявки: повтор на следующем тике
         s.setMissionRemindersSent(s.getMissionRemindersSent() | bit);
         submissionRepository.save(s);
         eventPublisher.publishEvent(new PartnerQuestNudgeEvent(this, s.getUser().getTelegramId(), s.getId(), kind));
+        return true;
     }
 
     @Scheduled(fixedDelay = 900_000, initialDelay = 300_000)
