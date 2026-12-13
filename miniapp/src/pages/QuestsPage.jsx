@@ -143,6 +143,14 @@ const SKIN_CARDS = {
 };
 const TERM_ICONS = { 'Карта бесплатная': '🎁', '18+ · РФ': '👤', 'РФ': '👤', 'Заявка из РФ': '👤' };
 
+// Главная награда спонсорского квеста одной строкой: «132 ₽» / «до 400 ₽». Скины и банковские награды показываются своей шапкой - для них null
+function mainRewardLabel(q) {
+  if (!q || !q.sponsored || (q.bonusItem && q.bonusItem.includes('скин '))) return null;
+  if (q.gameOfferReward) return q.gameOfferReward;
+  if (q.sponsorReward && q.rewardCoins > 0) return rub(q.rewardCoins);
+  return null;
+}
+
 function skinPrizeLines(q, bonusItem, card) {
   // «400 ₽ или скин X» (с выбором) и прежнее «скин X в Steam» (пока бэкенд не обновлён)
   const withMoney = bonusItem.includes('или скин');
@@ -282,6 +290,7 @@ function QuestActions({ quest, detail, onChanged }) {
   const playParticles = useParticles();
   const prevStatus = useRef(quest.submissionStatus);
   const status = detail?.submissionStatus;
+  const takeReward = mainRewardLabel({ ...quest, ...(detail || {}), sponsored: quest.sponsored || detail?.sponsored });
 
   useEffect(() => {
     if (prevStatus.current !== 'APPROVED' && status === 'APPROVED') {
@@ -585,7 +594,7 @@ function QuestActions({ quest, detail, onChanged }) {
         <ChannelGate onDone={handleTake} />
       ) : (
         <button className="quest-btn" disabled={busy} onClick={handleTake}>
-          {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : 'Взять квест'}
+          {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : (takeReward ? `Взять · ${takeReward}` : 'Взять квест')}
         </button>
       )}
       {message && (
@@ -624,6 +633,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
 
   const status = submissionStatus ? { label: statusLabel, color: STATUS_COLORS[submissionStatus] || '#a0a4c0' } : null;
   const isUgc = q.gameName === 'UGC';
+  const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
         <div className="q3-reward">
           {q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
@@ -704,8 +714,11 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
               {!skinCard && !partnerKey && GAME_BANNERS[q.gameName] && (
                 <img className="sponsor-banner" src={GAME_BANNERS[q.gameName]} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               )}
+              {plaqueReward && (
+                <div className="q-reward-plaque"><span>Награда за квест</span><b>{plaqueReward}</b></div>
+              )}
               <SponsorDescription
-                text={details[q.id]?.description ?? q.description}
+                text={plaqueReward ? String(details[q.id]?.description ?? q.description ?? '').replace(/^[ \t]*Награда:.*\n?/gm, '') : (details[q.id]?.description ?? q.description)}
                 mission={!!details[q.id]?.missionQuest}
                 instruction={details[q.id]?.instruction}
                 requirements={details[q.id]?.requirements}
