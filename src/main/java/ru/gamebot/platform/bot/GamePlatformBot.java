@@ -30174,7 +30174,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             log.warn("Failed to read ruble summary for {}", user.getTelegramId(), e);
         }
         String text = "💵 <b>Мои рубли</b>\n\n"
-                + "Скоро придёт: <b>" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n"
+                + "Ожидает подтверждения: <b>" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n"
                 + pendingLines + "\n"
                 + "Доступно для вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n\n"
                 + "Заработано за всё время: <b>" + ru.gamebot.platform.service.RubleText.rub(earned) + "</b>";
