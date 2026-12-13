@@ -430,8 +430,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
     <div className="wl-form">
       <div className="wl-label">Откуда</div>
       <div className="wl-pick">
-        <Option active={source === 'game'} title="EXC" sub={wallet.coins.toLocaleString('ru-RU')} onClick={() => { setSource('game'); setDone(null); }} />
-        <Option active={source === 'sponsor'} title="Рубли" sub={rub(wallet.sponsorCoins)} onClick={() => { setSource('sponsor'); setDone(null); }} />
+        <SourceOption kind="exc" active={source === 'game'} title="EXC" amount={wallet.coins.toLocaleString('ru-RU')} onClick={() => { setSource('game'); setDone(null); }} />
+        <SourceOption kind="rub" active={source === 'sponsor'} title="Рубли" amount={rub(wallet.sponsorCoins)} onClick={() => { setSource('sponsor'); setDone(null); }} />
       </div>
     </div>
   );
@@ -498,8 +498,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
           <>
             <div className="wl-label">Откуда</div>
             <div className="wl-pick">
-              <Option active={source === 'game'} title="EXC" sub={wallet.coins.toLocaleString('ru-RU')} onClick={() => { setSource('game'); setDone(null); }} />
-              <Option active={source === 'sponsor'} title="Рубли" sub={rub(wallet.sponsorCoins)} onClick={() => { setSource('sponsor'); setDone(null); }} />
+              <SourceOption kind="exc" active={source === 'game'} title="EXC" amount={wallet.coins.toLocaleString('ru-RU')} onClick={() => { setSource('game'); setDone(null); }} />
+              <SourceOption kind="rub" active={source === 'sponsor'} title="Рубли" amount={rub(wallet.sponsorCoins)} onClick={() => { setSource('sponsor'); setDone(null); }} />
             </div>
           </>
         )}
@@ -525,6 +525,16 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {sponsorUpsell}
       <PayoutFeedCard />
     </>
+  );
+}
+
+// «Откуда»: монета кошелька, подпись и сумма крупно (EXC - золото, рубли - фиолет)
+function SourceOption({ kind, active, title, amount, onClick }) {
+  return (
+    <button type="button" className={`wl-opt wl-opt-src wl-opt-${kind}${active ? ' active' : ''}`} aria-pressed={active} onClick={onClick}>
+      <span className={`wl-coin${kind === 'rub' ? ' wl-coin-rub' : ''}`}>{kind === 'rub' ? '₽' : 'E'}</span>
+      <span className="wl-opt-txt"><span className="wl-opt-label">{title}</span><b>{amount}</b></span>
+    </button>
   );
 }
 

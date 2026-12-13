@@ -151,6 +151,15 @@
 .wl-opt b { display: block; font-size: 14px; }
 .wl-opt span { display: block; font-size: 12px; color: rgba(255,255,255,0.55); }
 .wl-opt.active { border-color: #8b7cf0; background: rgba(124,58,237,0.24); }
+.wl-opt-src { display: flex; align-items: center; gap: 9px; padding: 10px 10px; text-align: left; }
+.wl-opt-src .wl-coin { display: flex; flex-shrink: 0; width: 30px; height: 30px; font-size: 13px; color: #6b3b00; }
+.wl-opt-src .wl-coin-rub { color: #fff; }
+.wl-opt-src .wl-opt-txt { min-width: 0; }
+.wl-opt-src .wl-opt-label { font-size: 11px; color: rgba(255,255,255,0.6); }
+.wl-opt-src b { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.wl-opt-src.wl-opt-exc.active { border-color: rgba(255,214,106,0.65); background: linear-gradient(135deg, rgba(245,166,35,0.26), rgba(245,166,35,0.08)); }
+.wl-opt-src.wl-opt-exc.active b { color: #ffe9a8; }
+.wl-opt-src.wl-opt-rub.active { border-color: rgba(196,181,253,0.7); background: linear-gradient(135deg, rgba(139,92,246,0.32), rgba(139,92,246,0.1)); }
 .wl-input { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 0 12px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13); }
 .wl-input:focus-within { border-color: #8b7cf0; }
 .wl-input input { flex: 1; min-width: 0; padding: 13px 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 16px; }
