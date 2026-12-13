@@ -34,6 +34,7 @@ public class PartnerQuestNudgeService {
     public static final String PLAYER_KEY = "pq.nudge.player.enabled";
     public static final String MGR_KEY = "pq.nudge.mgr.enabled";
     private static final String DIGEST_LAST_KEY = "pq.digest.last";
+    private static final String SINCE_KEY = "pq.nudge.since";
     static final int BIT_NO_CLICK = 16;
     static final int BIT_ASK = 32;
     static final int BIT_LAST = 64;
@@ -86,12 +87,14 @@ public class PartnerQuestNudgeService {
         for (PartnerMission pm : PartnerMissions.ALL) {
             if (pm.applyLink() != null) games.add(pm.gameName());
         }
+        // Только заявки, взятые после первого запуска этой версии: за прошлые (упущенные) напоминания не шлём (владелец, 13.12.2026)
+        LocalDateTime since = nudgesSince(now);
         int budget = MAX_PER_TICK;
         for (String game : games) {
             for (QuestSubmission s : submissionRepository.findPartnerMissionOpen(game, now.minusDays(8))) {
                 if (budget <= 0) return;
                 try {
-                    if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null) continue;
+                    if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null || s.getCreatedAt().isBefore(since)) continue;
                     PartnerMission pm = PartnerMissions.forQuest(s.getQuest());
                     if (pm == null || pm.applyLink() == null) continue;
                     int sent = s.getMissionRemindersSent();
@@ -110,6 +113,23 @@ public class PartnerQuestNudgeService {
                 }
             }
         }
+    }
+
+    /** Момент первого запуска напоминаний по всем картам; хранится в app_settings, чтобы переживать перезапуски. */
+    private LocalDateTime nudgesSince(LocalDateTime now) {
+        AppSetting st = settingRepository.findById(SINCE_KEY).orElse(null);
+        if (st != null) {
+            try {
+                return LocalDateTime.parse(st.getValue().trim());
+            } catch (Exception ignored) {
+                // повреждённое значение - ставим заново ниже
+            }
+        }
+        AppSetting n = st != null ? st : new AppSetting();
+        n.setKey(SINCE_KEY);
+        n.setValue(now.toString());
+        settingRepository.save(n);
+        return now;
     }
 
     private boolean deliver(QuestSubmission s, int bit, int kind) {
