@@ -79,7 +79,7 @@ public class PromoReminderService {
             int hour = ZonedDateTime.now(MSK).getHour();
             if (hour < 10 || hour >= 21) return;
             int[] budget = {MAX_PER_RUN};
-            takenQuests(start, budget, true);
+            // Карты: с 13.12.2026 напоминания шлёт PartnerQuestNudgeService (3 ч / сутки / 3 суток для всех карт со ссылкой); здесь банковская ветка выключена, чтобы не дублировать
             takenQuests(start, budget, false);
             viewed(start, budget);
             vpn(start, budget);
@@ -114,8 +114,12 @@ public class PromoReminderService {
                     if (pm == null || PartnerMissions.OTP.key().equals(pm.key()) || s.getMissionStep() > 1 || s.getCardActivatedOn() != null
                             || s.getPurchaseReportedOn() != null || leadgidRepository.existsBySubmissionId(s.getId())) continue;
                 } else {
-                    if (pm != null || !q.isExternalAutoApprove() || !"landing".equals(q.getExternalNetwork())
-                            || hasGameStagePaid(s.getUser().getId(), q.getExternalOfferId())) continue;
+                    if (pm != null || !q.isExternalAutoApprove() || !"landing".equals(q.getExternalNetwork())) continue;
+                    // Многоэтапная игра, один этап уже засчитан (заявка ещё не закрыта): одно сообщение «есть ещё награда» вместо двух обычных, на 4-7 день (окно второго напоминания)
+                    if (hasGameStagePaid(s.getUser().getId(), q.getExternalOfferId())) {
+                        if (age < 48) continue;
+                        step = 3;
+                    }
                 }
                 String mark = "promo." + (bank ? "b" : "g") + step + "." + s.getId();
                 if (get(mark) != null || !gate.canSend(s.getUser())) continue;

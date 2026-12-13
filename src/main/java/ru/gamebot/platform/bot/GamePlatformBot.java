@@ -31386,16 +31386,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 partnerManagerButton(pm, sub, "💬 Вопрос менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»", "помогите с оформлением карты")));
     }
 
+    /** Напоминания по игровому квесту партнёра (тексты одобрены владельцем 13.12.2026): step 1 - через сутки, 2 - на 4-7 день, 3 - у многоэтапных после засчитанного этапа. */
     public void sendGameQuestReminder(QuestSubmission sub, int step) {
         AppUser user = sub.getUser();
-        String game = escape(sub.getQuest().getGameName());
         String reward = escape(promoRewardText(user, sub.getQuest()));
-        String text = step == 1
-                ? "🎮 <b>" + game + ": квест взят</b>\n\nЗа него можно получить " + reward + ".\n\n"
-                        + "Если уже играешь, продолжай: засчитанная награда начислится в боте, если ещё не начал, открой квест и посмотри шаги."
-                : "🎮 <b>" + game + ": проверь шаги</b>\n\nНаграда: " + reward + ". Засчитывается только то, что выполнено по условиям квеста. "
-                        + "Загляни в них, если играешь или собираешься начать.";
-        sendPromo(user.getTelegramId(), text, List.of(keyboardFactory.callback("▶️ Открыть квест", "myquest:view:" + sub.getId())));
+        String text;
+        List<InlineKeyboardButton> buttons = new ArrayList<>();
+        buttons.add(keyboardFactory.callback("▶️ Открыть квест", "myquest:view:" + sub.getId()));
+        if (step == 3) {
+            text = "🚀 <b>Первый этап засчитан, есть ещё награда</b>\n\nУсловия следующего этапа в карточке квеста.\n\nНаграда: <b>" + reward + "</b>";
+        } else if (step == 2) {
+            text = "🎮 <b>Квест всё ещё ждёт тебя</b>\n\nПродолжим? Если квест не нужен, его можно отменить.";
+            buttons.add(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId()));
+        } else {
+            text = "🔔 <b>Квест ещё не выполнен</b>\n\nОткрой карточку: там условия и ссылка. Прогресс засчитается сам, когда партнёр подтвердит.\n\nНаграда: <b>" + reward + "</b>";
+            buttons.add(keyboardFactory.callback("📂 Мои квесты", "menu:myquests"));
+        }
+        sendPromo(user.getTelegramId(), text, buttons);
     }
 
     public void sendViewedQuestReminder(AppUser user, Quest quest) {
