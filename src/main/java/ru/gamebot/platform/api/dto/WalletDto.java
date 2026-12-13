@@ -12,6 +12,8 @@ public class WalletDto {
     /** Сколько EXCASH ждёт подтверждения банка (банковские квесты с клубной наградой в EXCASH; в баланс не входит). */
     private long sponsorPendingExcash;
     private boolean sponsorBalanceEnabled;
+    /** true - вывод EXC заменён обменом на рубли (13.12.2026): мини-апп показывает «Обменять» вместо вывода EXC. Со старым сервером поля нет. */
+    private boolean excConvert;
     /** «Скоро придёт»: только суммы, о которых партнёр прислал постбек (11.12.2026, как экран «Мои рубли» в боте). */
     private java.util.List<RubSoon> rubSoon;
     /** Заработано рублями за всё время (100 = 1 ₽). */

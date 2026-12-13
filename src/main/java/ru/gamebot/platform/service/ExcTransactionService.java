@@ -39,6 +39,8 @@ public class ExcTransactionService {
     public static final String SEASON     = "SEASON";
     public static final String COUNCIL    = "COUNCIL";
     public static final String WITHDRAWAL = "WITHDRAWAL";
+    /** Обмен EXC на рубли (13.12.2026): списание EXC и зачисление на рублёвый баланс; в «заработано рублями» не входит. */
+    public static final String CONVERT = "CONVERT";
     public static final String TRANSFER       = "TRANSFER";
     public static final String WELCOME_BONUS  = "WELCOME_BONUS";
     public static final String CONFISCATE     = "CONFISCATE";

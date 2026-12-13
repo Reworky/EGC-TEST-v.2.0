@@ -1149,6 +1149,33 @@ public class RewardService {
         return createWithdrawalRequestWithDetails(user, excAmount, rubles, fixedRubUsed, payoutDetails, false);
     }
 
+    /** Обмен EXC на рубли (13.12.2026, владелец): вместо вывода токенов. Те же допуски и месячный лимит ранга, что у вывода; курс передаёт вызывающий (ratio 0..1).
+     *  Списывает EXC, зачисляет целые рубли на рублёвый баланс (sponsorCoins), возвращает зачисленные единицы (100 = 1 ₽). */
+    @Transactional
+    public long convertExcToRubles(AppUser user, long excAmount, double ratio) {
+        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        checkWithdrawalAllowed(lockedUser);
+        if (excAmount < MIN_WITHDRAWAL_EXC) {
+            throw new IllegalArgumentException("Минимальная сумма обмена — 5 000 EXC.");
+        }
+        long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
+        if (excAmount > remaining) {
+            throw new IllegalArgumentException("Превышен месячный лимит ранга. Доступно ещё: " + remaining + " EXC.");
+        }
+        if (excAmount > lockedUser.getCoins()) {
+            throw new IllegalArgumentException("Недостаточно EXC. Ваш баланс: " + lockedUser.getCoins() + " EXC.");
+        }
+        long units = (long) Math.floor(excAmount * ratio / UNITS_PER_RUB) * UNITS_PER_RUB;
+        if (units <= 0) {
+            throw new IllegalArgumentException("Сумма слишком мала для обмена.");
+        }
+        sinkShopService.recordWithdrawal(lockedUser, excAmount);
+        excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.CONVERT, "Обмен на рубли → " + (units / UNITS_PER_RUB) + " ₽");
+        excTx.creditSponsor(lockedUser, units, ExcTransactionService.CONVERT, "Обмен " + excAmount + " EXC на рубли");
+        return units;
+    }
+
     /** fromSponsor: оплата со спонсорского баланса (18.11.2026), см. createTonWithdrawalRequest. */
     @Transactional
     public RewardRequest createWithdrawalRequestWithDetails(AppUser user, long excAmount, long rubles, long fixedRubUsed, String payoutDetails, boolean fromSponsor) {

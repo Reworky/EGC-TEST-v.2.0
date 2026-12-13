@@ -5,7 +5,7 @@ import { useTelegramBack } from '../hooks/useTelegramBack';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PhoneGate from '../components/PhoneGate';
 import CodeDayInfo from '../components/CodeDayInfo';
-import { getWallet, getTonQuote, withdrawRub, withdrawTon, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
+import { getWallet, getTonQuote, withdrawRub, withdrawTon, convertExc, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
@@ -89,6 +89,8 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [showRanks, setShowRanks] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertDone, setConvertDone] = useState(null);
   // Реклама свёрнута (03.12.2026): открывается нажатием на строку. Бонус и сундук дня теперь в «Заданиях дня» (12.12.2026)
   const [open, setOpen] = useState({});
   const toggle = key => setOpen(o => ({ ...o, [key]: !o[key] }));
@@ -179,7 +181,7 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
           </>
         )}
         <div className="wl-pocket-btns">
-          <button type="button" className="wl-btn wl-btn-gold" onClick={() => onWithdraw(false)}>Вывести</button>
+          <button type="button" className="wl-btn wl-btn-gold" onClick={() => (wallet.excConvert ? setConvertOpen(true) : onWithdraw(false))}>{wallet.excConvert ? 'Обменять' : 'Вывести'}</button>
           <button type="button" className="wl-btn wl-btn-ghost" onClick={() => navigate('/quests')}>Заработать</button>
         </div>
       </div>
@@ -234,6 +236,9 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
       <PayoutFeedCard />
 
       {showRanks && <RanksModal currentXp={wallet.xp} onClose={() => setShowRanks(false)} />}
+      {convertOpen && <ConvertSheet wallet={wallet} onClose={() => setConvertOpen(false)}
+        onDone={text => { setConvertOpen(false); setConvertDone(text); onChanged(); }} />}
+      {convertDone && <div className="quest-message" onClick={() => setConvertDone(null)}>✅ {convertDone}</div>}
     </>
   );
 }
@@ -272,6 +277,61 @@ function WalletSheet({ title, busy = false, onClose, children }) {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Обмен EXC на рубли (13.12.2026): вместо вывода EXC. Курс и месячный лимит ранга те же, что были у вывода. */
+function ConvertSheet({ wallet, onClose, onDone }) {
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const sending = useRef(false);
+  const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
+  const max = Math.max(0, Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
+  const amt = parseAmount(amount, false);
+  const rubles = Math.floor(amt * ratio / 100 / 100);
+
+  function problem() {
+    if (!amt) return 'Введите сумму числом.';
+    if (amt < MIN_WITHDRAWAL) return 'Минимум для обмена: 5 000 EXC.';
+    if (amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
+    if (amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
+    return null;
+  }
+
+  async function submit() {
+    if (sending.current) return;
+    const text = problem();
+    if (text) { setError(text); return; }
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await convertExc(amt);
+      if (res.success) onDone(res.message); else setError(res.message);
+    } catch (e) {
+      setError(errorText(e, 'Не получили ответ. Проверь баланс, прежде чем повторять.'));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <WalletSheet title="Обмен EXC на рубли" busy={busy} onClose={onClose}>
+      <div className="wl-input">
+        <input type="text" inputMode="numeric" value={amount} aria-label="Сумма" placeholder="Сколько EXC обменять"
+          onChange={e => { setAmount(e.target.value); setError(null); }} />
+        <button type="button" className="wl-all" disabled={!max} onClick={() => { setAmount(String(max)); setError(null); }}>Всё</button>
+      </div>
+      {amt > 0 && (
+        <div className="wl-get"><span>Получишь</span><b>≈ {rubles.toLocaleString('ru-RU')} ₽</b></div>
+      )}
+      <div className="wl-hint">курс {ratio}% · мин. 5 000 EXC · доступно по рангу {wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC</div>
+      {error && <div className="quest-message sheet-error">{error}</div>}
+      <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={submit}>{busy ? 'Секунду...' : 'Обменять'}</button>
+      <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={onClose}>Отмена</button>
+    </WalletSheet>
   );
 }
 
@@ -411,7 +471,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
   const [method, setMethod] = useState('rub');
   const uiOn = sponsorUiOn(wallet);
   const canSponsor = uiOn && wallet.sponsorCoins > 0;
-  const [source, setSource] = useState(initialSponsor && canSponsor ? 'sponsor' : 'game');
+  const convertMode = !!wallet.excConvert; // вывод EXC заменён обменом: здесь только рубли
+  const [source, setSource] = useState((initialSponsor || convertMode) && canSponsor ? 'sponsor' : 'game');
   const sponsor = canSponsor && source === 'sponsor';
   const sponsorEmpty = uiOn && !canSponsor && source === 'sponsor';
   const [phoneConfirmed, setPhoneConfirmed] = useState(wallet.phoneConfirmed);
@@ -426,7 +487,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
 
   // 06.12.2026 (владелец): рубли выводятся без телефона, 3 дней, квестов и кодов дня (остаются минимум и подписка на канал) - закрыт только вывод EXC.
   // Если у игрока есть рубли, выбор «Откуда» показываем и на закрытом экране, чтобы можно было перейти к рублям.
-  const sourcePicker = uiOn && canSponsor && (
+  const sourcePicker = uiOn && canSponsor && !convertMode && (
     <div className="wl-form">
       <div className="wl-label">Откуда</div>
       <div className="wl-pick">
@@ -435,6 +496,15 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       </div>
     </div>
   );
+
+  if (convertMode && !canSponsor) {
+    return (
+      <div className="wl-card">
+        <div className="wl-label">Вывод рублей</div>
+        <p className="sheet-hint">Рублей на балансе пока нет. Обменяй EXC на рубли на вкладке «Баланс» или выполни спонсорский квест.</p>
+      </div>
+    );
+  }
 
   if (!phoneConfirmed && !sponsor) {
     return (

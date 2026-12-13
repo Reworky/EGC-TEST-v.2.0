@@ -70,23 +70,23 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
 
     /** Заработано рублями с момента since (единицы 100 = 1 ₽): без возвратов и переноса админом из EXC. */
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = true AND t.amount > 0 "
-            + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL') "
+            + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'CONVERT') "
             + "AND (t.description IS NULL OR t.description NOT LIKE 'Админ: перенос%')")
     long sumSponsorEarnedByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
 
     /** Заработано игроком с момента since (профиль на сайте): только положительные начисления, без возвратов за покупки, переводов и возвратов вывода. */
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.user = :user AND t.sponsor = false AND t.amount > 0 "
-            + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL')")
+            + "AND t.createdAt >= :since AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'CONVERT')")
     long sumEarnedByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
 
     /** Сумма отрицательных операций EXC внутри платформы с момента since (магазин, предметы, взносы и т.п.; результат ≤ 0): выводы,
      *  списания админом и конфискации не считаются. Для «потрачено» берите модуль. */
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.amount < 0 AND t.sponsor = false AND t.createdAt >= :since "
-            + "AND t.type NOT IN ('WITHDRAWAL', 'DEBIT', 'CONFISCATE')")
+            + "AND t.type NOT IN ('WITHDRAWAL', 'DEBIT', 'CONFISCATE', 'CONVERT')")
     long sumNegativeSince(@Param("since") LocalDateTime since);
 
     /** Начислено на спонсорские балансы в окне [from, to) (положительные операции, токены). */
-    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.sponsor = true AND t.amount > 0 AND t.createdAt >= :from AND t.createdAt < :to")
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.sponsor = true AND t.amount > 0 AND t.type <> 'CONVERT' AND t.createdAt >= :from AND t.createdAt < :to")
     long sumSponsorEarnedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Потрачено токенов спонсорского баланса в магазине наград в окне [from, to) (результат ≤ 0). */

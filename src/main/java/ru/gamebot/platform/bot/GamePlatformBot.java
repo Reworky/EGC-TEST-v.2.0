@@ -942,6 +942,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.reset(); // игрок написал что-то другое: чек не ждём, сообщение обрабатываем как обычно
         }
 
+        if (session.getState() == SessionState.CONVERT_INPUT) {
+            session.reset();
+            if (text != null && (text.startsWith("/start") || text.equals("/menu"))) {
+                sendMainMenu(user, roleWelcomeText(user, null));
+                return;
+            }
+            if (text != null && !text.startsWith("/")) {
+                long wanted = parseLongSafe(text.replaceAll("[^0-9]", ""));
+                if (wanted <= 0) {
+                    sendText(user.getTelegramId(), "⚠️ Введите число, например 5000.", backMenuKeyboard("menu:balance"));
+                } else {
+                    sendExcConvertConfirm(user, wanted);
+                }
+                return;
+            }
+        }
+
         if (session.getState() == SessionState.WITHDRAWAL_RECEIPT) {
             // Команды переключения роли и навигации сбрасывают состояние
             if (text != null && (text.startsWith("/start") || text.equals("/moder") || text.equals("/admin") || text.equals("/user") || text.equals("/menu"))) {
@@ -2291,6 +2308,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             return;
         }
+        if (data.startsWith("conv:")) {
+            handleExcConvertCallback(callbackQuery, user, session, data.substring("conv:".length()));
+            return;
+        }
         if (data.equals("shop:withdraw") || data.equals("shop:withdraw:feed")) {
             answerSilently(callbackQuery.getId());
             session.getData().remove(SPONSOR_WD_KEY);
@@ -2303,7 +2324,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendWithdrawalLocked(user, withdrawalBlock, lockedBack);
                 return;
             }
-            if (rewardService.hasWithdrawalTodayOrPending(user)) {
+            if (!excConvertMode() && rewardService.hasWithdrawalTodayOrPending(user)) {
                 sendText(user.getTelegramId(),
                     "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
                         + "Следующую заявку можно создать через 24 часа после предыдущей.",
@@ -7168,7 +7189,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "1️⃣ <b>Возьми квест</b>: «🎯 Играть» → «🗺️ Все квесты» → выбери игру → «Взять».\n"
                         + "2️⃣ <b>Играй как обычно</b>: прогресс считается автоматически.\n"
                         + "3️⃣ <b>Получи EXC</b>: награда приходит сама.\n"
-                        + "4️⃣ <b>Выведи деньги</b>: «💰 Кошелёк» → «🪙 Вывести EXC», минимум <b>5 000 EXC</b>.\n\n"
+                        + "4️⃣ <b>Выведи деньги</b>: «💰 Кошелёк» → «🔄 Обменять EXC» на рубли, минимум <b>5 000 EXC</b>.\n\n"
                         + "<blockquote expandable>Один раз привяжи игровой тег или ID (бот сам попросит) — дальше ничего отправлять не нужно.\n"
                         + "Если у квеста нужен отчёт (например PUBG Mobile) — отправь скриншот через «📂 Мои квесты», проверит модератор до 24 часов.\n"
                         + "Награда обычно приходит через несколько минут после выполнения условия.\n"
@@ -8617,12 +8638,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> balanceRows = new ArrayList<>();
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
-                    keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
+                    keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw"),
                     keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")));   // 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
-                    keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw"),
+                    keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw"),
                     keyboardFactory.callback("📜 История операций", "myexc:0")));
         }
         if (!userService.dailyTasksEnabled()) {
@@ -10069,12 +10090,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "🔓 <b>Вывод у тебя уже открыт!</b>\n"
                 + "У тебя <b>" + fmtExc(user.getCoins()) + " EXC</b> ≈ " + fmtExc(rub) + " ₽. Минимум для вывода "
                 + fmtExc(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + " EXC.\n"
-                + "Заявка занимает пару минут: <b>Баланс → 🪙 Вывести EXC</b>.";
+                + "Заявка занимает пару минут: <b>Баланс → 🔄 Обменять EXC</b>.";
     }
 
     private InlineKeyboardMarkup withdrawalOpenKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw")),
+                List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
     }
 
@@ -14039,6 +14060,101 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    // ───────────────────────── Обмен EXC на рубли (13.12.2026, владелец) ─────────────────────────
+    // Вывод токенов отключён: игрок меняет EXC на рубли (курс и месячный лимит ранга - как были у вывода), а выводит уже рублёвый баланс («Вывести рубли»).
+
+    /** Режим обмена включён по умолчанию; app_settings 'exc.convert.enabled' = false возвращает прежний вывод EXC. */
+    public boolean excConvertMode() {
+        return !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.enabled")));
+    }
+
+    private void sendExcConvertScreen(AppUser user) {
+        long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
+        long coins = user.getCoins();
+        long avail = Math.min(coins, remaining);
+        double ratio = withdrawalRatioFor(user, Math.max(avail, 1), false);
+        int pct = (int) Math.round(ratio * 100);
+        long rub = Math.round(Math.floor(avail * ratio / 100.0));
+        StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
+        sb.append("🪙 Баланс: <b>").append(String.format("%,d", coins).replace(',', ' ')).append(" EXC</b>\n");
+        double rubPer1000 = 10.0 * ratio;
+        String per1000 = rubPer1000 == Math.floor(rubPer1000) ? String.valueOf((long) rubPer1000) : String.format("%.1f", rubPer1000).replace('.', ',');
+        sb.append("💱 Курс: <b>").append(pct).append("%</b> (1 000 EXC = ").append(per1000).append(" ₽)\n");
+        if (withdrawalTiersEnabled() && !healthRatioService.isPartner(user) && !questService.hasApprovedPartnerQuest(user.getId())) {
+            sb.append("🤝 С картой банка-партнёра курс всегда 100%.\n");
+        }
+        sb.append("📤 Доступно по рангу: <b>").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ")
+                .append(String.format("%,d", sinkShopService.getMonthlyLimitShown(user)).replace(',', ' ')).append(" EXC/мес</b>").append(withdrawalLevelHint(user)).append("\n\n");
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (avail >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+            sb.append("Можно обменять до <b>").append(String.format("%,d", avail).replace(',', ' ')).append(" EXC</b> ≈ <b>")
+                    .append(fmtExc(rub)).append(" ₽</b>. Минимум 5 000 EXC.\n\nРубли попадут на рублёвый баланс, оттуда их можно вывести.");
+            rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
+            rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
+        } else if (coins < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+            sb.append("Для обмена нужно минимум 5 000 EXC, не хватает ещё <b>")
+                    .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
+        } else {
+            sb.append("Лимит ранга на этот месяц исчерпан. Новый лимит откроется в следующем месяце, а выше ранг - больше лимит.");
+        }
+        rows.add(List.of(keyboardFactory.callback("📊 Лимиты по рангам", "shop:ranks"), keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    private void sendExcConvertConfirm(AppUser user, long excAmount) {
+        long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
+        long amount = Math.min(excAmount, Math.min(user.getCoins(), remaining));
+        double ratio = withdrawalRatioFor(user, amount, false);
+        long rub = (long) Math.floor(amount * ratio / 100.0);
+        if (amount < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC || rub <= 0) {
+            sendText(user.getTelegramId(), "⚠️ Минимум для обмена - 5 000 EXC, и не больше, чем доступно по рангу и на балансе.", backMenuKeyboard("shop:withdraw"));
+            return;
+        }
+        sendText(user.getTelegramId(),
+                "🔄 <b>Обменять?</b>\n\n<b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b> → <b>" + fmtExc(rub) + " ₽</b>\n(курс " + Math.round(ratio * 100) + "%)",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
+                        List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+    }
+
+    private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
+        answerSilently(callbackQuery.getId());
+        session.reset();
+        if ("max".equals(action)) {
+            sendExcConvertConfirm(user, Math.min(user.getCoins(), sinkShopService.getRemainingWithdrawalLimit(user)));
+        } else if ("custom".equals(action)) {
+            session.setState(SessionState.CONVERT_INPUT);
+            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять? Минимум 5 000. Напишите число.", backMenuKeyboard("shop:withdraw"));
+        } else if (action.startsWith("do:")) {
+            long amount = parseLongSafe(action.substring(3));
+            try {
+                AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+                long remaining = sinkShopService.getRemainingWithdrawalLimit(fresh);
+                if (amount <= 0 || amount > remaining || amount > fresh.getCoins()) {
+                    sendText(user.getTelegramId(), "⚠️ Сумма изменилась, начните обмен заново.", backMenuKeyboard("shop:withdraw"));
+                    return;
+                }
+                long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
+                AppUser after = userService.findByTelegramId(user.getTelegramId()).orElse(fresh);
+                sendText(user.getTelegramId(),
+                        "✅ <b>Обмен выполнен</b>\n\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC\n+" + ru.gamebot.platform.service.RubleText.rub(units)
+                                + "\n\n💵 Рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(after.getSponsorCoins()) + "</b>",
+                        keyboardFactory.rowsLayout(List.of(
+                                List.of(keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")),
+                                List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+            } catch (IllegalArgumentException e) {
+                sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard("shop:withdraw"));
+            } catch (Exception e) {
+                log.error("EXC convert failed for user {}", user.getTelegramId(), e);
+                alertAdminsPlain("⚠️ Ошибка обмена EXC на рубли: игрок " + user.getTelegramId() + ": " + escape(String.valueOf(e.getMessage())));
+                sendText(user.getTelegramId(), "⚠️ Не вышло, попробуйте позже.", backMenuKeyboard("menu:balance"));
+            }
+        } else {
+            sendExcConvertScreen(user);
+        }
+    }
+
     private void sendWithdrawalMethodChoice(AppUser user) {
         boolean noCountry = !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user);
         boolean noAge = user.getAge() == null;
@@ -14064,6 +14180,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + (noCountry ? "\n\n🌍 Страна определяется по номеру телефона. Подтверди номер кнопкой ниже." : "")
                     + (noAge ? "\n\n🎂 Возраст укажи в профиле: «✏️ Редактировать профиль»." : ""),
                     keyboardFactory.rowsLayout(missingRows));
+            return;
+        }
+        if (excConvertMode()) {
+            sendExcConvertScreen(user);
             return;
         }
         long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
@@ -17194,7 +17314,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("menu:shop") || data.equals("menu:sink") || data.equals("menu:payouts")
                 || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("gem") || data.startsWith("case:")
                 || data.startsWith("skin:") || data.startsWith("wdquick:") || data.startsWith("rwquick:") || data.startsWith("spwd:")
-                || data.startsWith("wdc:") || data.startsWith("myexc:") || data.equals("menu:myrub")) {
+                || data.startsWith("wdc:") || data.startsWith("myexc:") || data.startsWith("conv:") || data.equals("menu:myrub")) {
             return TopicSection.SHOP;
         }
         if (data.equals("menu:support") || data.startsWith("support:")) {
@@ -24356,7 +24476,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                     + "Из-за технического сбоя мы не смогли её обработать.\n\nEXC уже снова на балансе.\n\n"
                                     + "Создай заявку заново: актуальный курс будет на экране вывода.\n\nИзвини за неудобства.",
                             keyboardFactory.rowsLayout(List.of(
-                                    List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw")),
+                                    List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")),
                                     List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
                     Thread.sleep(50);
                 } catch (Exception e) {
@@ -37154,7 +37274,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("🔄 Обновить", "payouts:refresh")),
                 List.of(keyboardFactory.url("⭐ Отзывы игроков", "https://t.me/egc_payouts")),
-                List.of(keyboardFactory.callback("🪙 Вывести EXC", "shop:withdraw:feed")),
+                List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:feed")),
                 backRow("menu:main")));
     }
 

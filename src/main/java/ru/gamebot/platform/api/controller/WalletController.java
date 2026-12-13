@@ -30,6 +30,7 @@ import ru.gamebot.platform.service.RewardService;
 import ru.gamebot.platform.service.SinkShopService;
 import ru.gamebot.platform.service.UserService;
 
+@lombok.extern.slf4j.Slf4j
 @RestController
 @RequestMapping("/api/wallet")
 @RequiredArgsConstructor
@@ -87,6 +88,11 @@ public class WalletController {
     }
 
     @Data
+    public static class ConvertRequest {
+        private long amount;
+    }
+
+    @Data
     public static class WithdrawTonRequest {
         private long amount;
         private String walletAddress;
@@ -130,6 +136,7 @@ public class WalletController {
                 .sponsorPendingExcash(safePendingClubExcash(user))
                 .sponsorBalanceEnabled(sponsorBalanceService.enabled())
                 .sponsorApi(1)
+                .excConvert(gamePlatformBot.excConvertMode())
                 .rubSoon(safeRubSoon(user))
                 .rubEarnedTotal(safeRubEarnedTotal(user))
                 .excBonusPercent(userService.getExcBonusPercent(user.getXp()))
@@ -277,12 +284,38 @@ public class WalletController {
                 .build());
     }
 
+    /** Обмен EXC на рубли (13.12.2026): вместо вывода токенов. Курс и месячный лимит ранга те же, что были у вывода. */
+    @PostMapping("/convert")
+    public ResponseEntity<ShopActionResponseDto> convert(
+            @AuthenticationPrincipal Long telegramId, @RequestBody ConvertRequest body) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        if (!gamePlatformBot.excConvertMode()) {
+            return errorResponse("Обмен сейчас недоступен.");
+        }
+        try {
+            long units = rewardService.convertExcToRubles(user, body.getAmount(), gamePlatformBot.withdrawalRatioFor(user, body.getAmount(), false));
+            return ResponseEntity.ok(ShopActionResponseDto.builder().success(true)
+                    .message("Обмен выполнен: +" + ru.gamebot.platform.service.RubleText.rub(units)).build());
+        } catch (IllegalArgumentException e) {
+            return errorResponse(e.getMessage());
+        } catch (Exception e) {
+            log.error("EXC convert failed for user {}", telegramId, e);
+            return errorResponse("Не вышло, попробуйте позже.");
+        }
+    }
+
     @PostMapping("/withdraw/rub")
     public ResponseEntity<ShopActionResponseDto> withdrawRub(
             @AuthenticationPrincipal Long telegramId, @RequestBody WithdrawRubRequest body) {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        if (!body.isSponsor() && gamePlatformBot.excConvertMode()) {
+            return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         if (body.isSponsor()) {
             // 06.12.2026 (владелец): рубли без телефона, возраста и лимита «1 в сутки»; остаются минимум и подписка на канал
@@ -328,6 +361,9 @@ public class WalletController {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        if (!body.isSponsor() && gamePlatformBot.excConvertMode()) {
+            return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         if (body.isSponsor()) {
             // 06.12.2026 (владелец): рубли без телефона, возраста и лимита «1 в сутки»; остаются минимум и подписка на канал
