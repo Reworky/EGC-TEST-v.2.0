@@ -1,7 +1,7 @@
 import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getFlyerStatus, getQuests, getUgcStatus, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
+import { getFlyerStatus, getQuests, getUgcStatus, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getWallet, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
 import AdRewardCard from '../components/AdRewardCard';
@@ -893,6 +893,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const overviewState = useSaved('sponsorOverview', getSponsoredOverview, activeSection === 'sponsored');
   // «Задания партнёров»: статус грузим вместе с разделами и помним на телефоне - карточка появляется сразу со всеми
   const flyerStatus = useSaved('flyerStatus', getFlyerStatus, activeSection === 'sponsored').data;
+  const walletRub = useSaved('questsWallet', getWallet, activeSection === 'sponsored').data?.sponsorCoins;
   const sponsorOverview = overviewState.data;
 
   const loading = gameState.data === null && !gameState.failed;
@@ -1057,6 +1058,9 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
                   </div>
+                )}
+                {sponsorCategory === 'games' && walletRub != null && (
+                  <div className="sponsor-balance"><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
                 )}
                 {sortable && list.length > 1 && (
                   <div className="reward-sort">
