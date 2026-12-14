@@ -1551,21 +1551,17 @@ public class ChannelContentService {
             sb.append("\n");
         }
         if (leagues != null) {
-            List<String> rows = new java.util.ArrayList<>();
-            for (LeagueWeekEvent.LeagueRow r : leagues.getRows()) {
-                if (r.players() > 0) rows.add(esc(r.displayName()) + " <b>" + r.players() + "</b>");
-            }
             sb.append("Опыт набрали <b>").append(leagues.getActivePlayers()).append("</b> ")
-              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков"));
-            if (!rows.isEmpty()) sb.append(": ").append(String.join(", ", rows));
-            sb.append(".");
-            if (leagues.getTotalPrize() > 0) sb.append(" Лиги выплатили <b>").append(num(leagues.getTotalPrize())).append(" EXC</b> 🔥");
-            sb.append("\n\n");
+              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков")).append(":\n\n");
+            for (LeagueWeekEvent.LeagueRow r : leagues.getRows()) {
+                if (r.players() > 0) sb.append(esc(r.displayName())).append(" <b>").append(r.players()).append("</b>\n");
+            }
+            sb.append("\n");
+            if (leagues.getTotalPrize() > 0) sb.append("Лиги выплатили <b>").append(num(leagues.getTotalPrize())).append(" EXC</b> 🔥\n\n");
         }
-        sb.append("XP дают за квесты в CS2, PUBG PC, Brawl Stars, Clash Royale и других играх: играешь как обычно, бот засчитывает сам.\n\n");
-        sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону.");
+        sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(esc(publicNick(champion.nickname()))).append("</b>!");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n🤩 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a>");
+            sb.append("\n\n🤩 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">ВЗЯТЬ КВЕСТ</a>");
         }
         return sb.toString();
     }
