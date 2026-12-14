@@ -59,6 +59,29 @@ public class VpnCashbackService {
     private final AppUserRepository appUserRepository;
     private final ExcTransactionService excTx;
     private final SponsorBalanceService sponsorBalanceService;
+    private final ru.gamebot.platform.domain.repository.Vpn2UserRepository vpn2Users;
+    private final ru.gamebot.platform.domain.repository.Vpn2AccountRepository vpn2Accounts;
+    private final ru.gamebot.platform.domain.repository.VpnBroadcastLogRepository broadcastLog;
+
+    public static final String BROADCAST_CAMPAIGN = "vpnref";
+
+    /** Кому слать рассылку «VPN с кэшбэком»: открывали VPN-бота, есть в основном боте, не заблокированы, не отключили напоминания,
+     *  нет действующего ключа нашего VPN и рассылка им ещё не доходила. */
+    public List<AppUser> broadcastAudience() {
+        java.util.Set<Long> done = broadcastLog.findDeliveredTelegramIds(BROADCAST_CAMPAIGN);
+        List<AppUser> result = new java.util.ArrayList<>();
+        for (ru.gamebot.platform.domain.model.Vpn2User v : vpn2Users.findAll()) {
+            Long tg = v.getTelegramId();
+            if (tg == null || v.isRemindOff() || done.contains(tg)) continue;
+            boolean running = vpn2Accounts.findByTelegramId(tg)
+                    .map(a -> ru.gamebot.platform.domain.model.Vpn2Account.STATUS_ACTIVE.equals(a.getStatus())
+                            && a.getExpiresAt() != null && a.getExpiresAt().isAfter(LocalDateTime.now()))
+                    .orElse(false);
+            if (running) continue;
+            appUserRepository.findByTelegramId(tg).filter(u -> !u.isBlocked()).ifPresent(result::add);
+        }
+        return result;
+    }
 
     public boolean enabled() {
         return "true".equalsIgnoreCase(setting(ENABLED_KEY, "false")) && sponsorBalanceService.enabled();

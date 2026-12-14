@@ -819,6 +819,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && (text.equals("/vpnrefbc") || text.startsWith("/vpnrefbc ")) && isEffectiveAdmin(user)) {
+            handleVpnRefBroadcastCommand(user, text.trim());
+            return;
+        }
+
         if (text != null && (text.equals("/vpncashback") || text.startsWith("/vpncashback ")) && isEffectiveAdmin(user)) {
             handleVpnCashbackCommand(user, text.trim());
             return;
@@ -7567,6 +7572,110 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    private final java.util.concurrent.atomic.AtomicBoolean vpnRefBroadcastRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    private static final String VPNREF_BC_TEXT = "🔐 <b>Экси: VPN с возвратом денег</b>\n\n"
+            + "Ты интересовался VPN, и у меня для тебя вариант: LiteVPN.\n\n"
+            + "Купи любой тариф, пришли мне чек, и я обменяю твои EXC на рубли: от 50 ₽ за месяц до 400 ₽ за год.\n\n"
+            + "Подробности по кнопке ниже.";
+
+    /** Одна карточка рассылки: баннер, текст Экси и кнопка, открывающая экран VPN с кэшбэком (без ссылок в тексте). null - доставлено, иначе причина сбоя. */
+    private String sendVpnRefBroadcastPhoto(Long chatId) {
+        String resource = "vpn_banner.jpg";
+        try {
+            String cached = resourceBannerFileIds.get(resource);
+            SendPhoto photo = new SendPhoto();
+            photo.setChatId(chatId.toString());
+            if (cached != null) {
+                photo.setPhoto(new InputFile(cached));
+            } else {
+                try (java.io.InputStream is = getClass().getResourceAsStream("/" + resource)) {
+                    if (is == null) throw new java.io.IOException(resource + " not found");
+                    photo.setPhoto(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), resource));
+                }
+            }
+            photo.setCaption(VPNREF_BC_TEXT);
+            photo.setParseMode("HTML");
+            photo.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🔐 Узнать подробнее", "vpnref:open")))));
+            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(photo));
+            if (cached == null && sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
+                resourceBannerFileIds.put(resource, sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId());
+            }
+            return null;
+        } catch (Exception e) {
+            String msg = String.valueOf(e.getMessage());
+            return msg.length() > 190 ? msg.substring(0, 190) : msg;
+        }
+    }
+
+    private void handleVpnRefBroadcastCommand(AppUser admin, String text) {
+        Long chatId = admin.getTelegramId();
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "";
+        if (!sub.equals("test") && !sub.equals("send")) {
+            sendText(chatId, "Формат: <code>/vpnrefbc test</code> - пример себе и число получателей, <code>/vpnrefbc send</code> - запуск.", null);
+            return;
+        }
+        List<AppUser> audience = vpnCashbackService.broadcastAudience();
+        if (sub.equals("test")) {
+            String error = sendVpnRefBroadcastPhoto(chatId);
+            sendText(chatId, error != null ? "❌ Не показалось: " + escape(error)
+                    : "👆 Так увидит игрок.\n📊 Получателей: <b>" + audience.size() + "</b>\n"
+                    + (vpnCashbackService.enabled() ? "Кэшбэк включён, можно запускать: <code>/vpnrefbc send</code>." : "⚠️ Кэшбэк выключен: сначала <code>/vpncashback on</code>."), null);
+            return;
+        }
+        if (!vpnCashbackService.enabled()) {
+            sendText(chatId, "⛔ Кэшбэк выключен: игроки нажмут кнопку и увидят «выключен». Сначала <code>/vpncashback on</code>.", null);
+            return;
+        }
+        boolean confirmed = parts.length > 2 && parts[2].equalsIgnoreCase("go");
+        if (!confirmed) {
+            sendText(chatId, "⚠️ Рассылка уйдёт <b>" + audience.size() + "</b> игрокам, остановить её нельзя. Подтверди: <code>/vpnrefbc send go</code>", null);
+            return;
+        }
+        if (!vpnRefBroadcastRunning.compareAndSet(false, true)) {
+            sendText(chatId, "Рассылка уже идёт, дождись итога.", null);
+            return;
+        }
+        sendText(chatId, "📤 Рассылка запущена: получателей " + audience.size() + ". Пришлю итог.", null);
+        Thread worker = new Thread(() -> {
+            int delivered = 0;
+            int failed = 0;
+            try {
+                for (AppUser player : audience) {
+                    String error = sendVpnRefBroadcastPhoto(player.getTelegramId());
+                    if (error == null) delivered++; else failed++;
+                    try {
+                        ru.gamebot.platform.domain.model.VpnBroadcastLog row = new ru.gamebot.platform.domain.model.VpnBroadcastLog();
+                        row.setTelegramId(player.getTelegramId());
+                        row.setCampaign(ru.gamebot.platform.service.VpnCashbackService.BROADCAST_CAMPAIGN);
+                        row.setVariant("-");
+                        row.setDelivered(error == null);
+                        row.setError(error);
+                        row.setSentAt(java.time.LocalDateTime.now());
+                        vpnBroadcastLogRepository.save(row);
+                    } catch (Exception logError) {
+                        log.warn("[VpnRefBroadcast] failed to write log for {}", player.getTelegramId(), logError);
+                    }
+                    try {
+                        Thread.sleep(50);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+                sendText(chatId, "✅ Рассылка завершена. Доставлено: <b>" + delivered + "</b>, не доставлено: " + failed + " (бот заблокирован и т.п.).", null);
+            } catch (Exception e) {
+                log.error("[VpnRefBroadcast] failed after {} sent", delivered, e);
+                sendText(chatId, "🚨 Рассылка прервалась после " + delivered + " сообщений, смотри лог. Повторный запуск не пошлёт тем, кому уже дошло.", null);
+            } finally {
+                vpnRefBroadcastRunning.set(false);
+            }
+        }, "vpnref-broadcast");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     private void handleVpnCashbackCommand(AppUser admin, String text) {
         String[] parts = text.split("\\s+");
         String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
@@ -9749,6 +9858,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("keys", "[off]", "Горячие клавиши: показать нижнюю клавиатуру (админ: Админ-панель; модератор: Центр модерации) или убрать её"),
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
+            new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
             new AdminCommand("push", "status|on NAME|off NAME", "Короткие рассылки игрокам: буст выходных, новые квесты по игре, гонка отрядов, гонка за Зал славы"),
