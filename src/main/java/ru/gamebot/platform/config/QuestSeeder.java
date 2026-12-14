@@ -3607,6 +3607,7 @@ public class QuestSeeder implements CommandLineRunner {
         switchAfishaHostOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.afishahost.pathofdoom.v1");
         switchAfishaHostOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.afishahost.eldenquest.v1");
         switchAfishaHostOnce(DEMONSEAL_TITLE, "Печать демонов", "quest.afishahost.demonseal.v1");
+        switchAfishaHostOnce(DEMONSEALANDROID_TITLE, "Печать демонов на Android", "quest.afishahost.demonsealandroid.v1");
         switchAfishaHostOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.afishahost.pathofdoompc.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
