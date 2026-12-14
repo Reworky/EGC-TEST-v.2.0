@@ -31522,6 +31522,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendPromo(user.getTelegramId(), text, List.of(keyboardFactory.callback("Посмотреть квест", "quest:view:sponsored:all:" + quest.getId())));
     }
 
+    /** Есть ли активные квесты игровых партнёров (для напоминания «есть игровые квесты»). */
+    public boolean hasGamePartnerQuests() {
+        return activeSponsoredQuests().stream().anyMatch(this::isGameOfferQuest);
+    }
+
+    /** «Есть квесты игровых партнёров» (текст владельца 14.12.2026): число игр - актуальное, строка про огонёк - только если есть новые. */
+    public void sendGamePartnersReminder(AppUser user) {
+        List<Quest> games = activeSponsoredQuests().stream().filter(this::isGameOfferQuest).toList();
+        if (games.isEmpty()) return;
+        boolean anyFresh = games.stream().anyMatch(ru.gamebot.platform.service.SponsoredQuestsService::isFresh);
+        int n = games.size();
+        String word = n % 10 == 1 && n % 100 != 11 ? "игра" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "игры" : "игр");
+        String text = "🔥 <b>Есть квесты от игровых партнёров</b>\n\n"
+                + "Зарегистрируйся или зайди в игру и получи рубли на баланс.\n\n"
+                + "Сейчас доступно " + n + " " + word + "!" + (anyFresh ? "\n\n<b>Новые отмечены огоньком 🔥</b>" : "");
+        sendPromo(user.getTelegramId(), text, List.of(keyboardFactory.callback("🎮 Открыть игровые квесты", "quests:sponsored:cat:games")));
+    }
+
     public void sendVpnReminder(AppUser user, int step) {
         String days = ru.gamebot.platform.service.Vpn2Service.daysText(vpn2Service.getTrialDays());
         String text = step == 1

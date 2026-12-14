@@ -83,6 +83,7 @@ public class PromoReminderService {
             takenQuests(start, budget, false);
             viewed(start, budget);
             vpn(start, budget);
+            gamesIntro(budget);
         } catch (Exception e) {
             log.warn("Promo reminders run failed", e);
         }
@@ -176,6 +177,48 @@ public class PromoReminderService {
                 return;
             } catch (Exception ex) {
                 log.warn("Promo viewed reminder failed for {}", e.getTelegramId(), ex);
+            }
+        }
+    }
+
+    /** Напоминание «есть квесты игровых партнёров» (владелец, 14.12.2026): раз в 2 недели, не больше 3 раз на игрока, пока он не взял ни одного игрового квеста.
+     *  Днём по Москве 12-19, раз в час (в первую половину часа), порциями по 100: накопленная аудитория расходится за несколько дней, а не залпом.
+     *  Только активным за последние 30 дней (давно молчащих возвращает «Возвращение»). Выключатель: app_settings promo.games.enabled = false. */
+    private void gamesIntro(int[] budget) {
+        if ("false".equalsIgnoreCase(get("promo.games.enabled")) || budget[0] <= 0) return;
+        ZonedDateTime msk = ZonedDateTime.now(MSK);
+        if (msk.getHour() < 12 || msk.getHour() >= 19 || msk.getMinute() >= 30) return;
+        if (!bot.hasGamePartnerQuests()) return;
+        LocalDateTime now = LocalDateTime.now();
+        int sent = 0;
+        for (AppUser user : appUserRepository.findAll()) {
+            if (sent >= MAX_PER_RUN || budget[0] <= 0) return;
+            try {
+                if (!user.isRegistrationCompleted() || user.isBlocked()) continue;
+                boolean active = (user.getLastBotActivityAt() != null && user.getLastBotActivityAt().isAfter(now.minusDays(30)))
+                        || (user.getLastActivityDate() != null && user.getLastActivityDate().isAfter(now.toLocalDate().minusDays(30)));
+                if (!active) continue;
+                String mark = "promo.games." + user.getId();   // «число|время последней отправки»
+                int count = 0;
+                String v = get(mark);
+                if (v != null) {
+                    String[] parts = v.split("\\|");
+                    count = Integer.parseInt(parts[0]);
+                    if (count >= 3 || LocalDateTime.parse(parts[1]).isAfter(now.minusDays(14))) continue;
+                }
+                boolean tookGame = submissionRepository.findAllByUserOrderByCreatedAtDesc(user).stream()
+                        .anyMatch(sub -> sub.getQuest() != null && sub.getQuest().isExternalAutoApprove() && "landing".equals(sub.getQuest().getExternalNetwork()));
+                if (tookGame || !gate.canSend(user) || !gate.record(user, NudgeType.PROMO_GAMES)) continue;
+                put(mark, (count + 1) + "|" + now);   // сначала отметка: при сбое отправки лучше пропустить, чем прислать дважды
+                bot.sendGamePartnersReminder(user);
+                sent++;
+                budget[0]--;
+                Thread.sleep(60);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception e) {
+                log.warn("Promo games reminder failed for {}", user.getTelegramId(), e);
             }
         }
     }
