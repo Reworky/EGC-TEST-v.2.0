@@ -3612,6 +3612,7 @@ public class QuestSeeder implements CommandLineRunner {
         switchAfishaHostOnce(DARKGENESIS2_TITLE, "Тёмный Исток 2", "quest.afishahost.darkgenesis2.v1");
         switchAfishaHostOnce(SIGILFLAME_TITLE, "Сигил пламени", "quest.afishahost.sigilflame.v1");
         switchAfishaHostOnce(SIGILFLAMEPC_TITLE, "Сигил пламени на ПК", "quest.afishahost.sigilflamepc.v1");
+        switchAfishaHostOnce(AKMAIRA_TITLE, "Акмайра", "quest.afishahost.akmaira.v1");
         switchAfishaHostOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.afishahost.pathofdoompc.v1");
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
