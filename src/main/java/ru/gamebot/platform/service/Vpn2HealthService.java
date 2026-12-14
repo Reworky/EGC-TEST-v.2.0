@@ -42,6 +42,8 @@ public class Vpn2HealthService {
     private final String secret;
     private final Path backupDir;
     private final boolean expectHeartbeat;
+    /** Алерты о состоянии VPN админам (12.12.2026, владелец: убрать, пока кэшбэк-партнёрка заменяет свой VPN). Включить: VPN2_HEALTH_ALERTS=true. Проверки и журнал остаются. */
+    private final boolean alertsEnabled;
 
     // после перезапуска бота даём скрипту 15 минут прислать сигнал, а не поднимаем ложную тревогу
     private volatile long lastBeatMs = System.currentTimeMillis();
@@ -60,12 +62,14 @@ public class Vpn2HealthService {
     public Vpn2HealthService(Vpn2Service vpn, ApplicationEventPublisher eventPublisher, Vpn2TrafficSnapshotRepository snapshots,
                              @Value("${app.vpn2-health-secret:}") String secret,
                              @Value("${app.vpn2-backup-dir:/data/vpn2-panel-backups}") String backupDir,
-                             @Value("${app.vpn2-health-expect-heartbeat:true}") boolean expectHeartbeat) {
+                             @Value("${app.vpn2-health-expect-heartbeat:true}") boolean expectHeartbeat,
+                             @Value("${app.vpn2-health-alerts:false}") boolean alertsEnabled) {
         this.vpn = vpn;
         this.eventPublisher = eventPublisher;
         this.snapshots = snapshots;
         this.secret = secret == null ? "" : secret.trim();
         this.expectHeartbeat = expectHeartbeat;
+        this.alertsEnabled = alertsEnabled;
         this.backupDir = Path.of(backupDir == null || backupDir.isBlank() ? "/data/vpn2-panel-backups" : backupDir.trim());
         if (this.secret.isBlank()) {
             log.warn("Vpn2HealthService: VPN2_HEALTH_SECRET not set, monitoring endpoints are disabled");
@@ -227,6 +231,10 @@ public class Vpn2HealthService {
     }
 
     private void publish(String html) {
+        if (!alertsEnabled) {
+            log.info("VPN2 health alert muted: {}", html.replaceAll("<[^>]+>", "").replace("\n", " "));
+            return;
+        }
         try {
             eventPublisher.publishEvent(new AnalyticsAlertEvent(this, html));
             eventPublisher.publishEvent(new Vpn2TechAlertEvent(this, html));
