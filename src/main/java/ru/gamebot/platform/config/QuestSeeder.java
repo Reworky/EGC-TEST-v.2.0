@@ -3604,6 +3604,8 @@ public class QuestSeeder implements CommandLineRunner {
         switchAfishaHostOnce(ARIZONA_TITLE, "Аризона РП", "quest.afishahost.arizona.v1");
         switchAfishaHostOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.afishahost.dragonegg.v1");
         switchAfishaHostOnce(JADE_TITLE, "Нефритовое Царство", "quest.afishahost.jade.v1");
+        switchAfishaHostOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.afishahost.pathofdoom.v1");
+        replaceInQuestOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.erid.pathofdoom.v1", "2bL9aMPo2e49hMef4rqU6rRVjD", "2bL9aMPo2e49hMef4rqU6rRVex");   // новая партнёрка [CPP]: другой erid
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
         enableGameOfferOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.enable.dragonegg.v1");   // с 26.11.2026 новые игровые квесты включаются сразу (решение владельца)
@@ -4937,6 +4939,18 @@ public class QuestSeeder implements CommandLineRunner {
         questRepository.save(q);
         saveSetting(key);
         log.info("[QuestSeeder] Afisha host switched for: {}", gameName);
+    }
+
+    /** Разовая замена текста в условиях и инструкции существующего квеста (например, erid новой ссылки партнёра). */
+    private void replaceInQuestOnce(String title, String gameName, String key, String from, String to) {
+        if (appSettingRepository.findById(key).isPresent()) return;
+        Quest q = questRepository.findFirstByTitleAndGameName(title, gameName).orElse(null);
+        if (q == null) return;
+        if (q.getRequirements() != null) q.setRequirements(q.getRequirements().replace(from, to));
+        if (q.getInstruction() != null) q.setInstruction(q.getInstruction().replace(from, to));
+        questRepository.save(q);
+        saveSetting(key);
+        log.info("[QuestSeeder] Text replaced for: {}", gameName);
     }
 
     private void enableGameOfferOnce(String title, String gameName, String key) {
