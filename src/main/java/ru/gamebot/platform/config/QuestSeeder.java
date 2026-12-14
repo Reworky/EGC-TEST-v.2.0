@@ -3568,6 +3568,8 @@ public class QuestSeeder implements CommandLineRunner {
         // 26.11.2026 (владелец: «включи квесты вместе с деплоем»): «Родина РП» и Sacralium включаются один раз; выключенный потом вручную квест сидер обратно не включает
         enableGameOfferOnce(RODINA_TITLE, "Родина РП", "quest.enable.rodina.v1");
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
+        // 14.12.2026 (владелец: «Sacralium удали вообще везде»): квест скрыт у игроков; код оплаты и история остаются, чтобы начатые этапы и поздние подтверждения партнёра обрабатывались
+        disableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.disable.sacralium.v1");
         enableGameOfferOnce(JADE_TITLE, "Нефритовое Царство", "quest.enable.jade.v1");
         enableGameOfferOnce(ARMORED_TITLE, "Armored Warfare", "quest.enable.armored.v1");
         enableGameOfferOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.enable.pathofdoompc.v1");
@@ -4959,6 +4961,16 @@ public class QuestSeeder implements CommandLineRunner {
         questRepository.save(q);
         saveSetting(key);
         log.info("[QuestSeeder] Text replaced for: {}", gameName);
+    }
+
+    private void disableGameOfferOnce(String title, String gameName, String key) {
+        if (appSettingRepository.findById(key).isPresent()) return;
+        Quest q = questRepository.findFirstByTitleAndGameName(title, gameName).orElse(null);
+        if (q == null) return;
+        q.setActive(false);
+        questRepository.save(q);
+        saveSetting(key);
+        log.info("[QuestSeeder] Game offer quest disabled: {}", gameName);
     }
 
     private void enableGameOfferOnce(String title, String gameName, String key) {
