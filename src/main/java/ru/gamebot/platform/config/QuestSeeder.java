@@ -3605,6 +3605,7 @@ public class QuestSeeder implements CommandLineRunner {
         switchAfishaHostOnce(DRAGONEGG_TITLE, "Яйцо Дракона", "quest.afishahost.dragonegg.v1");
         switchAfishaHostOnce(JADE_TITLE, "Нефритовое Царство", "quest.afishahost.jade.v1");
         switchAfishaHostOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.afishahost.pathofdoom.v1");
+        switchAfishaHostOnce(ELDENQUEST_TITLE, "Вызов Древних", "quest.afishahost.eldenquest.v1");
         replaceInQuestOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.erid.pathofdoom.v1", "2bL9aMPo2e49hMef4rqU6rRVjD", "2bL9aMPo2e49hMef4rqU6rRVex");   // новая партнёрка [CPP]: другой erid
         enableGameOfferOnce(DEMONSLAYER_TITLE, "Охотник на Демонов", "quest.enable.demonslayer.v1");
         enableGameOfferOnce(PATHOFDOOM_TITLE, "Путь Судьбы", "quest.enable.pathofdoom.v1");
