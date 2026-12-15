@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
 import ru.gamebot.platform.service.UserService;
+import ru.gamebot.platform.service.WebLoginService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -27,6 +30,7 @@ public class AuthController {
     private final JwtService jwtService;
     private final AppUserRepository appUserRepository;
     private final UserService userService;
+    private final WebLoginService webLoginService;
 
     /**
      * POST /api/auth/telegram
@@ -90,5 +94,40 @@ public class AuthController {
                 "registered", registered,
                 "telegramId", telegramId
         ));
+    }
+
+    /**
+     * POST /api/auth/web-login/start
+     * Вход на сайт через бота: сайт получает одноразовый код, ведёт человека в бота по ссылке ?start=wl_КОД
+     * и опрашивает GET /web-login/{code}. Returns: { code }
+     */
+    @PostMapping("/web-login/start")
+    public ResponseEntity<?> webLoginStart() {
+        try {
+            return ResponseEntity.ok(Map.of("code", webLoginService.create()));
+        } catch (Exception e) {
+            return ResponseEntity.status(503).body(Map.of("error", "Try again later"));
+        }
+    }
+
+    /**
+     * GET /api/auth/web-login/{code}
+     * Returns: { status: "pending" } пока человек не подтвердил вход в боте,
+     * { status: "ok", token, registered } после подтверждения (код одноразовый), { status: "expired" } если код не найден или просрочен.
+     */
+    @GetMapping("/web-login/{code}")
+    public ResponseEntity<?> webLoginPoll(@PathVariable String code) {
+        Long telegramId = webLoginService.consumeConfirmed(code);
+        if (telegramId != null) {
+            boolean registered = appUserRepository.findByTelegramId(telegramId)
+                    .map(AppUser::isRegistrationCompleted)
+                    .orElse(false);
+            return ResponseEntity.ok(Map.of(
+                    "status", "ok",
+                    "token", jwtService.generate(telegramId),
+                    "registered", registered
+            ));
+        }
+        return ResponseEntity.ok(Map.of("status", webLoginService.isGone(code) ? "expired" : "pending"));
     }
 }

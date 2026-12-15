@@ -150,6 +150,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.HealthRatioService healthRatioService;
     private final ru.gamebot.platform.service.StreamerDealService streamerDealService;
     private final ru.gamebot.platform.service.StreamerPartnerService streamerPartnerService;
+    private final ru.gamebot.platform.service.WebLoginService webLoginService;
     private final ru.gamebot.platform.service.GrowthReportService growthReportService;
     private final ru.gamebot.platform.service.FlyerService flyerService;
     private final ru.gamebot.platform.service.ExchangeRateService exchangeRateService;
@@ -1174,7 +1175,65 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Вход на сайт: проверяем, что игрок зарегистрирован, и просим подтвердить вход кнопкой (защита от чужой ссылки). */
+    private void handleWebLoginStart(Message message, String code) {
+        try {
+            Long chatId = message.getFrom().getId();
+            AppUser player = userService.findByTelegramId(chatId).orElse(null);
+            if (player == null || !player.isRegistrationCompleted()) {
+                sendText(chatId, "👋 <b>Сначала регистрация</b>\n\nАккаунта в клубе пока нет. Нажми /start, пройди регистрацию, "
+                        + "потом вернись на сайт и нажми «Войти» ещё раз.", null);
+                return;
+            }
+            if (player.isBlocked() && !adminService.isAdmin(chatId)) {
+                sendBlockedNotice(player);
+                return;
+            }
+            if (!webLoginService.isPending(code)) {
+                sendText(chatId, "⌛ <b>Ссылка устарела</b>\n\nВернись на сайт и нажми «Войти через Telegram» ещё раз.", null);
+                return;
+            }
+            sendText(chatId, "🔐 <b>Войти на сайт egc-club.online?</b>\n\n"
+                            + "Подтверди, что ты сам открыл сайт и нажал «Войти». Если это был не ты, нажми «Отмена».",
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("✅ Войти на сайт", "wl:ok:" + code)),
+                            List.of(keyboardFactory.callback("❌ Отмена", "wl:no:" + code)))));
+        } catch (Exception e) {
+            log.warn("[WebLogin] start failed: {}", e.getMessage());
+        }
+    }
+
+    /** Кнопки подтверждения входа на сайт (wl:ok:КОД / wl:no:КОД). */
+    private void handleWebLoginCallback(CallbackQuery callbackQuery, String data) {
+        String[] parts = data.split(":", 3);
+        String code = parts.length > 2 ? parts[2] : null;
+        Long telegramId = callbackQuery.getFrom().getId();
+        try {
+            if ("ok".equals(parts[1])) {
+                if (webLoginService.confirm(code, telegramId)) {
+                    answer(callbackQuery.getId(), "Готово");
+                    sendText(telegramId, "✅ <b>Вход подтверждён</b>\n\nВозвращайся на сайт: он откроется сам.", null);
+                } else {
+                    answer(callbackQuery.getId(), "Ссылка устарела");
+                    sendText(telegramId, "⌛ <b>Ссылка устарела</b>\n\nВернись на сайт и нажми «Войти через Telegram» ещё раз.", null);
+                }
+            } else {
+                webLoginService.cancel(code);
+                answer(callbackQuery.getId(), "Вход отменён");
+                sendText(telegramId, "Вход на сайт отменён.", null);
+            }
+        } catch (Exception e) {
+            log.warn("[WebLogin] callback failed: {}", e.getMessage());
+        }
+    }
+
     private void handleStart(Message message) {
+        // Вход на сайт через бота (?start=wl_КОД): без кодов подтверждения от Telegram, человек просто подтверждает кнопкой
+        String webLoginPayload = startPayloadOf(message.getText());
+        if (webLoginPayload != null && webLoginPayload.startsWith("wl_")) {
+            handleWebLoginStart(message, webLoginPayload.substring(3));
+            return;
+        }
         String srcCode = parseStartTrafficSource(message.getText());
         // Ссылка стримера-партнёра s_<ник> (стрим-пакет, 03.12.2026): зритель становится рефералом стримера
         ru.gamebot.platform.domain.model.StreamerPartner streamerPartner = null;
@@ -1663,6 +1722,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (data.startsWith("wl:")) {
+            handleWebLoginCallback(callbackQuery, data);
+            return;
+        }
         if ("activation:check".equals(data)) {
             handleActivationCheck(callbackQuery, user);
             return;
