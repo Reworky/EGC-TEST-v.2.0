@@ -538,7 +538,7 @@ function QuestActions({ quest, detail, onChanged }) {
   if (detail.externalAutoApprove && status === 'DRAFT') {
     return (
       <>
-        {detail.sponsored && <GoLink detail={detail} />}
+        {(detail.sponsored || detail.externalAutoApprove) && <GoLink detail={detail} />}
         <div className="quest-status quest-status-pending"><i className="ti ti-clock"></i> Ждём подтверждения партнёра</div>
       </>
     );
@@ -668,7 +668,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
 
   const status = submissionStatus ? { label: statusLabel, color: STATUS_COLORS[submissionStatus] || '#a0a4c0' } : null;
   const isUgc = q.gameName === 'UGC';
-  const lockUrls = !!(q.sponsored || detail?.sponsored) && !submissionStatus;
+  const lockUrls = !!(q.sponsored || detail?.sponsored || detail?.externalAutoApprove || q.externalAutoApprove) && !submissionStatus;
   const cut = (t) => (lockUrls ? stripUrls(t) : t);
   const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
