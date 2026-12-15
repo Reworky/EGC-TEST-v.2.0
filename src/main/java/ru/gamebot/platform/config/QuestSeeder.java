@@ -3407,6 +3407,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Акмайра (landing), reward {} EXC", AKMAIRA_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Nextrp [CPP] RU + CIS (Admitad), 15.12.2026 ──
+        // Одна цель «Эффективная регистрация»: Россия 240 ₽, остальные страны 37,50 ₽. Игроку 30%: 11,25 ₽ - награда квеста, за Россию ещё 60,75 ₽ доплатой (GameStageRewardService). Цель «Активный игрок» (172,50 ₽) не оплачиваем. Тестовый лимит рекламодателя - 100 эффективных регистраций.
+        // Правила: гео РФ и СНГ, таргет мужчины от 25 лет, превышение теста без согласования не оплачивается.
+        gameCatalogService.setDifficultyMode("Nextrp", "FLAT", NEXTRP_REWARD_EXC, 0);
+        if (appSettingRepository.findById(NEXTRP_CARD_KEY).isEmpty()) {
+            Quest nx = questRepository.findFirstByTitleAndGameName(NEXTRP_TITLE, "Nextrp").orElse(null);
+            if (nx == null) {
+                nx = new Quest();
+                nx.setGameName("Nextrp");
+                nx.setTitle(NEXTRP_TITLE);
+                nx.setParticipantLimit(100);
+                nx.setActive(false);
+                nx.setCreatedAt(LocalDateTime.now());
+            }
+            nx.setPlatform("Онлайн");
+            nx.setDurationDays(0);
+            nx.setDurationText("Бессрочно");
+            nx.setRewardXp(0);
+            nx.setRewardCoins(NEXTRP_REWARD_EXC);
+            nx.setDescription("RolePlay на карте России: мир в духе ГТА с российскими городами. Зарегистрируйся и зайди в игру: награду начислим, когда партнёр подтвердит регистрацию.");
+            nx.setInstruction("Открой страницу игры и зарегистрируйся:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#nextrp\n\n"
+                    + "Зайди в игру после регистрации: без входа партнёр действие не подтвердит. Награда: 72 ₽ из России, 11,25 ₽ из других стран.");
+            nx.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять» и открой страницу игры.\n"
+                    + "2. Зарегистрируйся на этой странице.\n"
+                    + "3. Открой игру и войди в неё.\n\n"
+                    + "12+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
+                    + "💰 Рубли начислим в EXCASH, они выводятся без лимитов.");
+            nx.setExternalAutoApprove(true);
+            nx.setExternalOfferId("nextrp");
+            nx.setExternalNetwork("landing");
+            nx.setExternalTargetType("REGISTRATION");
+            nx.setExternalMinPaymentRub(null);
+            questRepository.save(nx);
+            saveSetting(NEXTRP_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Nextrp (landing), reward {} EXC", NEXTRP_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Звероморф [SOI] в браузере (Admitad), 12.12.2026 ──
         // Одна цель «Подтверждённая регистрация»: Россия 72 ₽, остальные страны 48 ₽ (по диапазону 48-72 ₽ в кабинете). Игроку 30%: 14,40 ₽ - награда квеста, за Россию ещё 7,20 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100 регистраций.
         // Правила те же, что у версии для Android: креативы согласовывать, таргет мужчины от 25 лет, Kadam и Teasernet запрещены, мобильный трафик запрещён.
@@ -3598,6 +3637,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
         enableGameOfferOnce(ZVEROMORF_TITLE, "Звероморф", "quest.enable.zveromorf.v1");
         enableGameOfferOnce(ZVEROMORFWEB_TITLE, "Звероморф в браузере", "quest.enable.zveromorfweb.v1");
+        enableGameOfferOnce(NEXTRP_TITLE, "Nextrp", "quest.enable.nextrp.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
@@ -5030,6 +5070,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final long SIGILFLAME_REWARD_EXC = 1_800L;
     private static final String SIGILFLAME_CARD_KEY = "sigilflame.card.v1.done";
 
+    private static final String NEXTRP_TITLE = "Nextrp: зарегистрируйся и зайди в игру";
+    private static final long NEXTRP_REWARD_EXC = 1_125L;
+    private static final String NEXTRP_CARD_KEY = "nextrp.card.v1.done";
     private static final String ZVEROMORFWEB_TITLE = "Звероморф в браузере: зарегистрируйся и зайди в игру";
     private static final long ZVEROMORFWEB_REWARD_EXC = 1_440L;
     private static final String ZVEROMORFWEB_CARD_KEY = "zveromorfweb.card.v1.done";

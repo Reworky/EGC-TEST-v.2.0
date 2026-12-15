@@ -36,4 +36,5 @@ export const GAME_BANNERS = {
   'World of Warships': '/sponsored/games/wows.webp',
   'Звероморф': '/sponsored/games/zveromorf.webp',
   'Звероморф в браузере': '/sponsored/games/zveromorfweb.webp',
+  'Nextrp': '/sponsored/games/nextrp.webp',
 };
