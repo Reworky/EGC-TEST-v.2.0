@@ -1194,7 +1194,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             sendText(chatId, "🔐 <b>Войти на сайт egc-club.online?</b>\n\n"
-                            + "Подтверди, что ты сам открыл сайт и нажал «Войти». Если это был не ты, нажми «Отмена».",
+                            + "Подтверди, что ты сам открыл сайт и нажал «Войти».\n\n"
+                            + "Если это был не ты, нажми «Отмена».",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("✅ Войти на сайт", "wl:ok:" + code)),
                             List.of(keyboardFactory.callback("❌ Отмена", "wl:no:" + code)))));
