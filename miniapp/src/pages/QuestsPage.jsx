@@ -208,6 +208,33 @@ function renderTextWithLinks(text) {
 }
 
 /** Подсказка после взятия квеста: человек должен сразу пойти в игру (в карточке она держится, пока квест в работе). */
+const URL_RE = /https?:\/\/[^\s<>"')]+/g;
+function firstUrl(text) {
+  const m = String(text || '').match(URL_RE);
+  return m ? m[0].replace(/[.,;:!?]+$/, '') : null;
+}
+// Спонсорский квест: ссылка на выполнение открывается только после взятия, до этого в тексте её нет
+function stripUrls(text) {
+  return String(text || '').replace(URL_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function GoLink({ detail }) {
+  const url = firstUrl(detail.instruction) || firstUrl(detail.requirements);
+  if (!url) return null;
+  function open() {
+    const tg = window.Telegram?.WebApp;
+    if (tg) { url.includes('t.me/') ? tg.openTelegramLink(url) : tg.openLink(url); }
+    else window.open(url, '_blank', 'noopener');
+  }
+  return (
+    <div className="quest-go-hint">
+      <div className="quest-go-hint-title">Квест взят: переходи к выполнению</div>
+      <div className="quest-go-hint-text">Выполни задание по шагам, награду начислим после подтверждения.</div>
+      <button className="quest-btn" style={{ marginTop: 8 }} onClick={open}>Перейти к выполнению</button>
+    </div>
+  );
+}
+
 function GoPlayHint({ gameName, auto }) {
   return (
     <div className="quest-go-hint">
@@ -507,7 +534,12 @@ function QuestActions({ quest, detail, onChanged }) {
   }
 
   if (detail.externalAutoApprove && status === 'DRAFT') {
-    return <div className="quest-status quest-status-pending"><i className="ti ti-clock"></i> Ждём партнёра, отчёт не нужен</div>;
+    return (
+      <>
+        {detail.sponsored && <GoLink detail={detail} />}
+        <div className="quest-status quest-status-pending"><i className="ti ti-clock"></i> Ждём подтверждения партнёра</div>
+      </>
+    );
   }
 
   if (detail.brawlAutoVerify && status === 'DRAFT') {
@@ -551,6 +583,7 @@ function QuestActions({ quest, detail, onChanged }) {
   if (status === 'DRAFT' || status === 'REJECTED' || status === 'NEEDS_INFO') {
     return (
       <div className="quest-submit-form">
+        {status === 'DRAFT' && detail.sponsored && <GoLink detail={detail} />}
         {status === 'DRAFT' && <GoPlayHint gameName={detail.gameName} />}
         {(status === 'REJECTED' || status === 'NEEDS_INFO') && detail.moderatorComment && (
           <div className="quest-mod-comment">
@@ -633,6 +666,8 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
 
   const status = submissionStatus ? { label: statusLabel, color: STATUS_COLORS[submissionStatus] || '#a0a4c0' } : null;
   const isUgc = q.gameName === 'UGC';
+  const lockUrls = !!(q.sponsored || detail?.sponsored) && !submissionStatus;
+  const cut = (t) => (lockUrls ? stripUrls(t) : t);
   const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
         <div className="q3-reward">
@@ -718,10 +753,10 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
                 <div className="q-reward-plaque"><span>Награда за квест</span><b>{plaqueReward}</b></div>
               )}
               <SponsorDescription
-                text={plaqueReward ? String(details[q.id]?.description ?? q.description ?? '').replace(/^[ \t]*Награда:.*\n?/gm, '') : (details[q.id]?.description ?? q.description)}
+                text={cut(plaqueReward ? String(details[q.id]?.description ?? q.description ?? '').replace(/^[ \t]*Награда:.*\n?/gm, '') : (details[q.id]?.description ?? q.description))}
                 mission={!!details[q.id]?.missionQuest}
-                instruction={details[q.id]?.instruction}
-                requirements={details[q.id]?.requirements}
+                instruction={cut(details[q.id]?.instruction)}
+                requirements={cut(details[q.id]?.requirements)}
               />
             </>
           ) : (
@@ -729,13 +764,13 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
               {q.gameName === 'UGC' && UGC_BANNERS[String(q.platform || '').toLowerCase()] && (
                 <img className="sponsor-banner" src={UGC_BANNERS[String(q.platform).toLowerCase()]} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               )}
-              <p className="quest-desc">{renderTextWithLinks(details[q.id]?.description ?? q.description)}</p>
+              <p className="quest-desc">{renderTextWithLinks(cut(details[q.id]?.description ?? q.description))}</p>
             </>
           )}
-          {!(brawlAutoVerify && !externalAutoApprove) && !details[q.id]?.missionQuest && details[q.id]?.instruction && (
+          {!(brawlAutoVerify && !externalAutoApprove) && !details[q.id]?.missionQuest && cut(details[q.id]?.instruction) && (
             <>
               <div className="quest-section-title">Как выполнить</div>
-              <p className="quest-instruction">{renderTextWithLinks(details[q.id].instruction)}</p>
+              <p className="quest-instruction">{renderTextWithLinks(cut(details[q.id].instruction))}</p>
             </>
           )}
           {q.gameName === 'UGC' && (
@@ -761,12 +796,12 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
               </p>
             </>
           )}
-          {!(brawlAutoVerify && !externalAutoApprove) && !details[q.id]?.missionQuest && details[q.id]?.requirements && (
+          {!(brawlAutoVerify && !externalAutoApprove) && !details[q.id]?.missionQuest && cut(details[q.id]?.requirements) && (
             <>
               <div className="quest-section-title">
                 {(details[q.id]?.brawlAutoVerify || details[q.id]?.externalAutoApprove) ? 'ℹ️ Информация' : 'Требования'}
               </div>
-              <p className="quest-requirements">{renderTextWithLinks(details[q.id].requirements)}</p>
+              <p className="quest-requirements">{renderTextWithLinks(cut(details[q.id].requirements))}</p>
             </>
           )}
           {(details[q.id]?.rewardDiminished ?? q.rewardDiminished) && (

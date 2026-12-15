@@ -11638,6 +11638,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // Игровой оффер: персональная ссылка кнопкой (после «Взять»)
             String gameLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
             if (gameLink != null) buttons.add(keyboardFactory.url("🔗 Открыть страницу игры", gameLink));
+        } else if (hasActiveSubmission && !questClosed && sponsoredGoLinkApplies(quest)) {
+            // Спонсорский квест: ссылка на выполнение - кнопкой и только после «Взять»
+            String goLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
+            if (goLink != null) buttons.add(keyboardFactory.url("🔗 Перейти к выполнению", goLink));
         }
         if (hasActiveSubmission && !questClosed) {
             buttons.add(quest.isExternalAutoApprove()
@@ -11678,6 +11682,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String personalizedInstruction = questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId());
         if (quest.getChannelCheckChatId() != null && !hasActiveSubmission) {
             personalizedInstruction = ""; // ссылка на канал показывается только после «Взять»
+        }
+        if (sponsoredGoLinkApplies(quest) && !hasActiveSubmission && personalizedInstruction != null) {
+            // Спонсорский квест: ссылка на выполнение открывается только после «Взять»
+            personalizedInstruction = personalizedInstruction.replaceAll("https?://\\S+", "").replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         }
         // Упрощённая карточка (05.10.2026, вариант 1 владельца): заголовок, «игра · платформа · срок», награда одной строкой, описание.
         boolean autoVerified = isAutoVerifiedQuest(quest);
@@ -12393,6 +12401,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage", "pointblank", "bladesoul", "allods", "atomicheart", "blackdesert", "ragnarok", "perfectworld", "zveromorf", "zveromorfweb");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
+    /** Спонсорский квест со ссылкой в инструкции, которую показываем кнопкой после «Взять» (игровые офферы, подписка на канал и квесты банка с менеджером имеют свои кнопки). */
+    private boolean sponsoredGoLinkApplies(Quest quest) {
+        return quest != null && quest.isSponsored() && quest.getChannelCheckChatId() == null
+                && !isGameOfferQuest(quest) && !isManualPartnerSponsored(quest);
+    }
+
     private boolean isGameOfferQuest(Quest quest) {
         return quest != null && quest.isExternalAutoApprove() && "landing".equals(quest.getExternalNetwork())
                 && quest.getExternalOfferId() != null && GAME_OFFER_IDS.contains(quest.getExternalOfferId());
@@ -13172,7 +13186,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String notice = isGameOfferQuest(quest)
                 ? "🚀 Квест активен! Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра."
                 : quest.isExternalAutoApprove()
-                ? "🚀 Квест активен! Перейди по своей ссылке ниже — отчёт отправлять не нужно, EXC начислится автоматически."
+                ? "🚀 Квест активен! Перейди по своей ссылке ниже — EXC начислится автоматически."
                 : "";
         // Предупреждение о недельном снижении награды теперь живёт в самой карточке (строка награды ниже,
         // см. weeklyLimitNote) — и в списке/карточке ДО взятия квеста тоже, а не одноразово после него.
@@ -13184,6 +13198,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // Игровой оффер: сразу после «Взять» - персональная ссылка кнопкой первой строкой
             String gameLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
             if (gameLink != null) buttons.add(keyboardFactory.url("🔗 Открыть страницу игры", gameLink));
+        } else if (sponsoredGoLinkApplies(freshQuest)) {
+            String goLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
+            if (goLink != null) buttons.add(keyboardFactory.url("🔗 Перейти к выполнению", goLink));
         }
         boolean freshQuestAutoVerified = freshQuest.getBrawlVerifyType() != null || freshQuest.getClashVerifyType() != null || freshQuest.getClashRoyaleVerifyType() != null || freshQuest.getDotaVerifyType() != null || freshQuest.getCs2VerifyType() != null || freshQuest.getPubgVerifyType() != null;
         buttons.add(freshQuest.isExternalAutoApprove() || freshQuestAutoVerified
