@@ -590,6 +590,10 @@ public class QuestController {
         if (result.status() == QuestActionStatus.OK && quest.getBrawlVerifyType() != null) {
             brawlQuestVerificationService.primeBaseline(result.submission().getId(), quest.getBrawlVerifyType(), user.getBrawlStarsTag());
         }
+        if (result.status() == QuestActionStatus.OK && (quest.isSponsored() || ru.gamebot.platform.service.PartnerMissions.forQuest(quest) != null)) {
+            // Как в боте: админам - сигнал о каждом взятии спонсорского/банковского квеста (мини-апп и сайт)
+            gamePlatformBot.notifyAdminsSponsoredQuestTaken(user, quest, result.submission(), "мини-апп или сайт");
+        }
         if (result.status() == QuestActionStatus.OK) {
             // Как в боте: у квеста ОТП ссылка на оформление показывается сразу, поэтому «начал» в воронке = взял квест
             ru.gamebot.platform.service.PartnerMission takenPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);

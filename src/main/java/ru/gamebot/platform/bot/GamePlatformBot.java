@@ -6980,18 +6980,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Админам: игрок взял банковский (партнёрский) квест - кто, какой банк, источник трафика. Выключатель /banktake. Любая ошибка глотается: взятие квеста не должно из-за этого ломаться. */
     private void notifyAdminsBankQuestTaken(AppUser player, Quest quest, QuestSubmission submission) {
+        notifyAdminsSponsoredQuestTaken(player, quest, submission, "бот");
+    }
+
+    /** Админам: игрок взял спонсорский/партнёрский квест (бот, мини-апп или сайт). Выключатель общий - /banktake. */
+    public void notifyAdminsSponsoredQuestTaken(AppUser player, Quest quest, QuestSubmission submission, String via) {
         try {
             if (!bankTakeAlertEnabled()) return;
             String src = player.getTrafficSourceCode() == null || player.getTrafficSourceCode().isBlank() ? "органика" : player.getTrafficSourceCode();
             String who = "<a href=\"tg://user?id=" + player.getTelegramId() + "\">" + escape(String.valueOf(player.getNickname())) + "</a>"
                     + (player.getTelegramUsername() != null && !player.getTelegramUsername().isBlank() ? " (@" + escape(player.getTelegramUsername()) + ")" : "")
                     + ", ID " + player.getTelegramId();
-            String text = "🆕 <b>Взят банковский квест</b>\n"
+            boolean bank = ru.gamebot.platform.service.PartnerMissions.forQuest(quest) != null;
+            String text = "🆕 <b>" + (bank ? "Взят банковский квест" : "Взят спонсорский квест") + "</b>\n"
                     + "🎯 " + escape(quest.getTitle()) + "\n"
+                    + "📲 Где взят: " + escape(via) + "\n"
                     + "👤 " + who + "\n"
                     + "📍 Источник: " + escape(src) + "\n"
                     + "📋 Заявка №" + submission.getId() + "\n\n"
-                    + "<i>Следующий сигнал - «Конверсия LeadGid», когда игрок оформит карту. Отключить: /banktake off</i>";
+                    + (bank ? "<i>Следующий сигнал - «Конверсия LeadGid», когда игрок оформит карту. Отключить: /banktake off</i>"
+                            : "<i>Следующий сигнал - постбек партнёра о выполнении. Отключить: /banktake off</i>");
             InlineKeyboardMarkup markup = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("📥 Карточка заявки", "mod:view:" + submission.getId()))));
             for (Long adminId : adminService.allAdminIds()) {
                 try {
@@ -7015,8 +7023,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             s.setValue("on".equals(sub) ? "true" : "false");
             appSettingRepository.save(s);
         }
-        sendText(admin.getTelegramId(), "🆕 <b>Уведомление о взятии банковского квеста</b>\n\nСейчас: " + (bankTakeAlertEnabled() ? "🔔 включено" : "🔕 выключено")
-                + "\nПриходит админам, когда игрок взял банковский квест (кто, какой банк, источник, номер заявки).\n\n"
+        sendText(admin.getTelegramId(), "🆕 <b>Уведомление о взятии банковского и спонсорского квеста</b>\n\nСейчас: " + (bankTakeAlertEnabled() ? "🔔 включено" : "🔕 выключено")
+                + "\nПриходит админам, когда игрок взял банковский или спонсорский квест в боте, мини-аппе или на сайте (кто, какой квест, где взят, источник, номер заявки).\n\n"
                 + "<code>/banktake on</code> / <code>/banktake off</code>", null);
     }
 
@@ -13179,7 +13187,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 15.11.2026: у квеста ОТП ссылка на оформление показывается сразу при взятии (URL-кнопка о нажатии не сообщает), поэтому «начал» в воронке и в напоминаниях = взял квест
         ru.gamebot.platform.service.PartnerMission takenPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         if (takenPm != null && "otp".equals(takenPm.key())) partnerQuestFunnelService.startClicked(user.getTelegramId());
-        if (takenPm != null) notifyAdminsBankQuestTaken(user, quest, result.submission());
+        if (takenPm != null || quest.isSponsored()) notifyAdminsSponsoredQuestTaken(user, quest, result.submission(), "бот");
 
         // Заголовок «Квест активен! Теперь заходите в игру...» собирается ниже (nextStep) одной строкой для всех обычных квестов;
         // здесь остаётся только текст партнёрских квестов со своей ссылкой.
