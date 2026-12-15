@@ -756,6 +756,9 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
         <div className="quest-detail">
           {simple ? (
             <div className="q-simple">
+              {!partnerKey && GAME_BANNERS[q.gameName] && (
+                <img className="sponsor-banner" src={GAME_BANNERS[q.gameName]} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              )}
               {q.gameName && <div className="q-simple-game">{q.gameName}</div>}
               {plaqueReward && <div className="q-simple-reward"><span>Ты получишь</span><b>{plaqueReward}</b></div>}
               {simpleTask && <div className="q-simple-row"><i className="ti ti-list-check"></i><div><span>Что нужно сделать</span><p>{simpleTask}</p></div></div>}
