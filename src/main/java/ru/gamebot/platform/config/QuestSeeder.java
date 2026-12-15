@@ -3659,7 +3659,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "https://apartssa.com/click/6a8f20ce2bfa81327b132c34/186462/360227/{TG_ID}\n\n"
                     + "Важно: нужно реально пройти вводный урок, а не просто оставить заявку — иначе партнёр не подтвердит выполнение.");
             skyengQuest.setRequirements("Подтверждение приходит от партнёра автоматически — обычно за несколько дней, иногда до 50. "
-                    + "EXC начислится сам, как только придёт подтверждение.");
+                    + "Награда начислится сама, как только придёт подтверждение.");
             skyengQuest.setParticipantLimit(1000);
             skyengQuest.setActive(true);
             skyengQuest.setExternalAutoApprove(true);
@@ -3704,7 +3704,7 @@ public class QuestSeeder implements CommandLineRunner {
             puzzleMoviesQuest.setInstruction("🔗 Перейди по своей персональной ссылке и оформи подписку на любой срок (от 1 месяца):\n"
                     + "https://dhwnh.com/g/ae4zpznc0ie999950e9542f9f2178b/?erid=2bL9aMPo2e49hMef4peznT3Qvi&subid={TG_ID}\n\n"
                     + "Это реальная трата твоих денег — мы возвращаем процент как кэшбэк, а не выдаём бесплатную награду.");
-            puzzleMoviesQuest.setRequirements("Подтверждение приходит от партнёра автоматически, обычно за несколько дней (~42 дня). EXC начислится сам.");
+            puzzleMoviesQuest.setRequirements("Подтверждение приходит от партнёра автоматически, обычно за несколько дней (~42 дня). Награда начислится сама.");
             puzzleMoviesQuest.setParticipantLimit(1000);
             puzzleMoviesQuest.setActive(true);
             puzzleMoviesQuest.setExternalAutoApprove(true);
@@ -3738,7 +3738,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "https://www.frictionstrange.wiki/click?offer_id=37030&pub_id=295948&pub_click_id={TG_ID}&site=egc_bot&pub_sub_id=37030\n\n"
                     + "⚠️ Только Android и только Россия: на iPhone, при VPN или из другой страны установка не засчитается.");
             mobideaInstall.setRequirements("Подтверждение приходит от партнёра автоматически, обычно в течение нескольких часов или дней. "
-                    + "EXC начислится сам.");
+                    + "Награда начислится сама.");
             mobideaInstall.setParticipantLimit(500);
             mobideaInstall.setActive(false);
             mobideaInstall.setExternalAutoApprove(true);
@@ -4572,7 +4572,7 @@ public class QuestSeeder implements CommandLineRunner {
             mobidea37863.setDescription(MOBIDEA_37863_DESCRIPTION);
             mobidea37863.setInstruction(MOBIDEA_37863_INSTRUCTION);
             mobidea37863.setRequirements("Подтверждение приходит от партнёра автоматически, обычно в течение нескольких часов или дней. "
-                    + "EXC начислится сам.");
+                    + "Награда начислится сама.");
             mobidea37863.setParticipantLimit(250);
             mobidea37863.setActive(false);
             mobidea37863.setExternalAutoApprove(true);
@@ -4605,7 +4605,7 @@ public class QuestSeeder implements CommandLineRunner {
             mobidea37909.setDescription(MOBIDEA_37909_DESCRIPTION);
             mobidea37909.setInstruction(MOBIDEA_37909_INSTRUCTION);
             mobidea37909.setRequirements("Подтверждение приходит от партнёра автоматически, обычно в течение нескольких часов или дней. "
-                    + "EXC начислится сам.");
+                    + "Награда начислится сама.");
             mobidea37909.setParticipantLimit(250);
             mobidea37909.setActive(false);
             mobidea37909.setExternalAutoApprove(true);
@@ -4630,7 +4630,7 @@ public class QuestSeeder implements CommandLineRunner {
             mobidea37862.setDescription(MOBIDEA_37862_DESCRIPTION);
             mobidea37862.setInstruction(MOBIDEA_37862_INSTRUCTION);
             mobidea37862.setRequirements("Подтверждение приходит от партнёра автоматически, обычно в течение нескольких часов или дней. "
-                    + "EXC начислится сам.");
+                    + "Награда начислится сама.");
             mobidea37862.setParticipantLimit(250);
             mobidea37862.setActive(false);
             mobidea37862.setExternalAutoApprove(true);
