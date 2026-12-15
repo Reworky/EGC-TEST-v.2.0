@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { authMiniApp, getProfile, getQuestBoost, invalidateCache } from './api/client';
+import { authMiniApp, getProfile, getQuestBoost, getWallet, getGames, getShopItems, getMyQuests, getSponsoredOverview, getSponsoredQuests, invalidateCache, tokenUsable } from './api/client';
+import { save } from './utils/savedData';
 import InterstitialAd from './components/InterstitialAd';
 import { useTelegram } from './hooks/useTelegram';
 import BottomNav from './components/BottomNav';
@@ -47,6 +48,27 @@ function preloadPages() {
     PRELOAD_ORDER[i++]().catch(() => {}).finally(() => idle(next));
   };
   idle(next);
+}
+
+// Данные главных разделов подтягиваем в фоне после запуска и кладём в сохранённые копии: первое открытие раздела не ждёт сети.
+// Имена те же, что у useSaved в разделах; в паузах между запросами, чтобы не мешать первому экрану.
+const WARM = [
+  ['wallet', getWallet],
+  ['shopItems', getShopItems],
+  ['questGames', getGames],
+  ['sponsorOverview', getSponsoredOverview],
+  ['questsSponsored', getSponsoredQuests],
+  ['myQuests', getMyQuests],
+];
+function warmData() {
+  const idle = window.requestIdleCallback || (cb => setTimeout(cb, 600));
+  let i = 0;
+  const next = () => {
+    if (i >= WARM.length) return;
+    const [name, load] = WARM[i++];
+    load().then(data => save(name, data)).catch(() => {}).finally(() => idle(next, { timeout: 3000 }));
+  };
+  setTimeout(() => idle(next, { timeout: 3000 }), 1200);
 }
 
 /** Пока раздел догружается (редко, после предзагрузки): те же заготовки, что и внутри разделов, без пустого экрана и скачка. */
@@ -150,6 +172,8 @@ export default function App() {
       }
       return;
     }
+    // Вход ещё действует - показываем экран сразу, а новый вход идёт параллельно (раньше все ждали ответ сервера на вход)
+    if (tokenUsable()) setReady(true);
     doAuth(initData);
   }, [initData]);
 
@@ -170,6 +194,7 @@ export default function App() {
   useEffect(() => {
     if (ready) {
       preloadPages();
+      warmData();
       getQuestBoost().catch(() => {});   // буст выходных запрашиваем заранее: к открытию «Квестов» ответ уже в памяти
     }
   }, [ready]);

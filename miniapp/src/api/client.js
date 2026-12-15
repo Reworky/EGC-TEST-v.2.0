@@ -17,6 +17,15 @@ api.interceptors.response.use(
     if (!err.response && !err.config?.skipOfflineDetection) {
       window.dispatchEvent(new CustomEvent('egc:offline'));
     }
+    // Экран открылся по сохранённому входу, а сервер его не принял (ключ сменился): ждём новый вход и повторяем запрос один раз
+    const st = err.response?.status;
+    if ((st === 401 || st === 403) && authInflight && err.config && !err.config._retried && !String(err.config.url).includes('/api/auth/')) {
+      err.config._retried = true;
+      return authInflight.then(() => {
+        err.config.headers.Authorization = `Bearer ${localStorage.getItem('egc_token')}`;
+        return api.request(err.config);
+      }, () => Promise.reject(err));
+    }
     return Promise.reject(err);
   }
 );
@@ -35,10 +44,25 @@ export function invalidateCache(...keys) {
   else keys.forEach(k => cache.delete(k));
 }
 
+/** Сохранённый вход ещё действует (срок из самого токена, с запасом в 2 минуты): тогда экран можно показывать, не дожидаясь нового входа. */
+export function tokenUsable() {
+  try {
+    const t = localStorage.getItem('egc_token');
+    if (!t) return false;
+    const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now() + 120_000;
+  } catch { return false; }
+}
+
+let authInflight = null;
+
 export async function authMiniApp(initData) {
-  const { data } = await api.post('/api/auth/miniapp', { initData });
-  localStorage.setItem('egc_token', data.token);
-  return data;
+  const run = api.post('/api/auth/miniapp', { initData }).then(({ data }) => {
+    localStorage.setItem('egc_token', data.token);
+    return data;
+  });
+  authInflight = run.catch(() => {});
+  return run;
 }
 
 export async function getProfile() {
