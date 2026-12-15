@@ -670,3 +670,15 @@
 .sponsor-balance .sponsor-balance-prize span { color: #ffe9a8; }
 .sponsor-balance .sponsor-balance-prize b { color: #ffd76a; }
 .sponsor-balance .sponsor-balance-extra { margin-top: 2px; }
+
+/* Простая карточка до взятия */
+.q-simple { display: flex; flex-direction: column; gap: 14px; margin-bottom: 12px; }
+.q-simple-game { font-size: 13px; color: #9aa0c0; }
+.q-simple-reward { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: rgba(255,215,106,.08); border: 1px solid rgba(255,215,106,.25); }
+.q-simple-reward span { font-size: 12px; color: #ffe9a8; }
+.q-simple-reward b { font-size: 26px; line-height: 1.1; font-weight: 800; color: #ffd76a; }
+.q-simple-row { display: flex; gap: 12px; align-items: flex-start; }
+.q-simple-row > i { font-size: 20px; color: #9aa0c0; margin-top: 1px; }
+.q-simple-row span { display: block; font-size: 12px; color: #9aa0c0; }
+.q-simple-row p { margin: 1px 0 0; font-size: 15px; line-height: 1.4; color: #fff; }
+.q-simple-hint { text-align: center; font-size: 12px; color: #9aa0c0; }

@@ -215,6 +215,19 @@ function firstUrl(text) {
   const u = m[0].replace(/[.,;:!?]+$/, '');
   return /^https?:/i.test(u) ? u : `https://${u}`;
 }
+/** Простая карточка до взятия: одна строка «что сделать» из первой строки инструкции (без нумерации и ссылок), иначе из описания. */
+function shortTask(instruction, description) {
+  const clean = (t) => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/^\d+[.)]\s*/, '').replace(/[:;,\s]+$/, '').replace(/\.$/, '').trim();
+  const firstLine = (t) => String(t || '').split('\n').map(clean).find(l => l.length > 3) || '';
+  let t = firstLine(instruction);
+  if (!t) t = clean((String(description || '').split(/(?<=[.!?])\s/)[0]) || '');
+  return t.length > 140 ? t.slice(0, 137).trimEnd() + '...' : t;
+}
+/** «Кому доступно»: платформа и география плюс возраст из условий, если указан. */
+function audienceLine(platform, text) {
+  const age = String(text || '').match(/(\d{1,2})\+/);
+  return [String(platform || '').trim(), age ? `от ${age[1]} лет` : ''].filter(Boolean).join(' · ');
+}
 // Спонсорский квест: ссылка на выполнение открывается только после взятия, до этого в тексте её нет
 function stripUrls(text) {
   return String(text || '').replace(URL_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -670,6 +683,10 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
   const isUgc = q.gameName === 'UGC';
   const lockUrls = !!(q.sponsored || detail?.sponsored || detail?.externalAutoApprove || q.externalAutoApprove) && !submissionStatus;
   const cut = (t) => (lockUrls ? stripUrls(t) : t);
+  // До взятия: только главное (название, награда, что сделать, кому доступно); подробности и ссылка после «Взять»
+  const simple = lockUrls && !skinCard && !partnerKey && !details[q.id]?.missionQuest && !(brawlAutoVerify && !externalAutoApprove);
+  const simpleTask = simple ? shortTask(cut(details[q.id]?.instruction), cut(details[q.id]?.description ?? q.description)) : '';
+  const simpleWho = simple ? audienceLine(q.platform, `${cut(details[q.id]?.requirements)}\n${cut(details[q.id]?.description ?? q.description)}`) : '';
   const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
         <div className="q3-reward">
@@ -737,6 +754,15 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
             </div>
           )}
         <div className="quest-detail">
+          {simple ? (
+            <div className="q-simple">
+              {q.gameName && <div className="q-simple-game">{q.gameName}</div>}
+              {plaqueReward && <div className="q-simple-reward"><span>Ты получишь</span><b>{plaqueReward}</b></div>}
+              {simpleTask && <div className="q-simple-row"><i className="ti ti-list-check"></i><div><span>Что нужно сделать</span><p>{simpleTask}</p></div></div>}
+              {simpleWho && <div className="q-simple-row"><i className="ti ti-users"></i><div><span>Кому доступно</span><p>{simpleWho}</p></div></div>}
+              <div className="q-simple-hint">Подробные шаги и ссылка откроются после «Взять»</div>
+            </div>
+          ) : (<>
           {brawlAutoVerify && !externalAutoApprove ? (
             <p className="quest-desc">
               {(details[q.id]?.description ?? q.description)
@@ -820,6 +846,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
           {details[q.id]?.egcPassBoostExhausted && (
             <div className="quest-egc-note">⭐ EGC Pass: бонус +10% за этот месяц исчерпан — вернётся 1-го числа</div>
           )}
+          </>)}
           <QuestActions
             quest={q}
             detail={details[q.id]}
