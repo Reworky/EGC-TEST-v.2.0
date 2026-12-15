@@ -208,10 +208,12 @@ function renderTextWithLinks(text) {
 }
 
 /** Подсказка после взятия квеста: человек должен сразу пойти в игру (в карточке она держится, пока квест в работе). */
-const URL_RE = /https?:\/\/[^\s<>"')]+/g;
+const URL_RE = /https?:\/\/[^\s<>\"')]+|\b(?:[a-z0-9-]+\.)+(?:online|ru|com|net|org|io|me|club|app|site|link|su|gg|pro|xyz|top|co|tv|cc|ly|games|game|store|shop|world|fun|click|website|space|live|tech|info|biz|ink|one)\b(?:[\/?#][^\s<>\"')]*)?/gi;
 function firstUrl(text) {
   const m = String(text || '').match(URL_RE);
-  return m ? m[0].replace(/[.,;:!?]+$/, '') : null;
+  if (!m) return null;
+  const u = m[0].replace(/[.,;:!?]+$/, '');
+  return /^https?:/i.test(u) ? u : `https://${u}`;
 }
 // Спонсорский квест: ссылка на выполнение открывается только после взятия, до этого в тексте её нет
 function stripUrls(text) {

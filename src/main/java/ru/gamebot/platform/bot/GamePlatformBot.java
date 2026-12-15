@@ -11693,7 +11693,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (sponsoredGoLinkApplies(quest) && !hasActiveSubmission && personalizedInstruction != null) {
             // Спонсорский квест: ссылка на выполнение открывается только после «Взять»
-            personalizedInstruction = personalizedInstruction.replaceAll("https?://\\S+", "").replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").trim();
+            personalizedInstruction = ANY_LINK_PATTERN.matcher(personalizedInstruction).replaceAll("").replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").trim();
         }
         // Упрощённая карточка (05.10.2026, вариант 1 владельца): заголовок, «игра · платформа · срок», награда одной строкой, описание.
         boolean autoVerified = isAutoVerifiedQuest(quest);
@@ -12423,9 +12423,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Первая ссылка http(s) из текста (персональная ссылка игрока из инструкции) или null. */
     private static String firstUrl(String text) {
         if (text == null) return null;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(text);
-        return m.find() ? m.group() : null;
+        java.util.regex.Matcher m = ANY_LINK_PATTERN.matcher(text);
+        if (!m.find()) return null;
+        String g = m.group().replaceAll("[.,;:!?]+$", "");
+        return g.regionMatches(true, 0, "http", 0, 4) ? g : "https://" + g;
     }
+
+    /** Ссылка в тексте квеста: с http(s):// или голый адрес вида site.online/?r=1 (в инструкциях партнёров схемы часто нет). */
+    private static final java.util.regex.Pattern ANY_LINK_PATTERN = java.util.regex.Pattern.compile(
+            "https?://\\S+|\\b(?:[a-z0-9-]+\\.)+(?:online|ru|com|net|org|io|me|club|app|site|link|su|gg|pro|xyz|top|co|tv|cc|ly|games|game|store|shop|world|fun|click|website|space|live|tech|info|biz|ink|one)\\b(?:[/?#]\\S*)?", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** Текст карточки игрового оффера (под баннером, подпись фото до 1024 символов): заголовок, «игра · платформа · география», награда без XP, суть и шаги из условий квеста. */
     private String gameOfferCardText(AppUser user, Quest quest, String notice, String activeDeadline, String statusLine) {
