@@ -11715,23 +11715,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 personalizedInstruction = personalizedInstruction.substring(0, rewardAt).trim();
             }
         }
+        // Спонсорский квест до «Взять»: ссылки скрыты и в описании
+        String questDescription = (sponsoredGoLinkApplies(quest) && !hasActiveSubmission && quest.getDescription() != null)
+                ? ANY_LINK_PATTERN.matcher(quest.getDescription()).replaceAll("").replaceAll("[ \\t]+\\n", "\n").trim()
+                : quest.getDescription();
         String body;
         if (autoVerified) {
             // Описание и инструкция у автоквестов почти всегда пересказывают друг друга: показываем одно описание,
             // инструкцию - только если описания нет.
-            String description = quest.getDescription() == null ? "" : quest.getDescription().trim();
+            String description = questDescription == null ? "" : questDescription.trim();
             String text = description.isBlank() ? simplifyAutoInstruction(personalizedInstruction) : description;
             String lowText = text.toLowerCase(java.util.Locale.ROOT);
             boolean saysAuto = lowText.contains("автоматическ") || lowText.contains("засчитывается сам") || lowText.contains("ничего отправлять");
             body = escape(text) + (saysAuto ? "" : (text.isBlank() ? "" : " ") + "Прогресс засчитывается сам, ничего отправлять не нужно.");
         } else if (quest.isSponsored() && !isManualPartnerSponsored(quest)) {
             // Спонсорские: ссылки - само действие, остаются на виду
-            body = escape(quest.getDescription())
+            body = escape(questDescription)
                     + (personalizedInstruction != null && !personalizedInstruction.isBlank() ? "\n\n📎 <b>Ссылки:</b>\n" + escape(personalizedInstruction) : "");
         } else {
             // Макет карточки (26.10.2026, утверждён владельцем): на виду суть, «Подробнее» - инструкция, условия приёма и детали награды.
             // Сама ссылка партнёрского оффера снова показывается обычным текстом в сообщении после «Взять».
-            body = escape(quest.getDescription());
+            body = escape(questDescription);
             StringBuilder d = new StringBuilder();
             boolean stepsOpen = isManualPartnerSponsored(quest);
             if (personalizedInstruction != null && !personalizedInstruction.isBlank()) {
