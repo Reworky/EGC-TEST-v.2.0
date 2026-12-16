@@ -5902,9 +5902,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.url("📢 Подписаться на канал", channelUrl)));
         rows.add(List.of(keyboardFactory.callback("✅ Я подписался", "activation:check")));
 
-        String bonusLine = isTrafficSourced
-                ? "Заявку на вступление проверит админ, обычно недолго."
-                : "Это займёт 10 секунд, и откроются все квесты клуба.";
+        // 16.12.2026: канал закрытый, ссылка бота в нём одобряется сразу, так что «заявку проверит админ» больше не говорим никому.
+        String bonusLine = "Это займёт 10 секунд, и откроются все квесты клуба.";
         String text = (notice == null || notice.isBlank() ? "" : notice + "\n\n")
                 + "🔐 <b>Нужна подписка на канал</b>\n\n"
                 + "Подпишись по кнопке ниже и прими правила клуба.\n\n"
