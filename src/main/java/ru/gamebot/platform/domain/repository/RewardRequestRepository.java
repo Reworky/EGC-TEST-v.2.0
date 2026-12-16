@@ -17,6 +17,9 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
 
     void deleteAllByUser(AppUser user);
 
+    /** Заявки игрока, оплаченные рублями, по порядку создания: разовый пересчёт состава (ExchangedRubBackfillRunner, 16.12.2026). */
+    List<RewardRequest> findByUserAndFromSponsorTrueOrderByCreatedAtAsc(AppUser user);
+
     @EntityGraph(attributePaths = {"user", "rewardItem"})
     List<RewardRequest> findAllByStatusOrderByCreatedAtAsc(RewardRequestStatus status);
 
@@ -188,6 +191,13 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
 
     @Query("SELECT COALESCE(SUM(r.sponsorPart), 0) FROM RewardRequest r WHERE r.sponsorPart > 0 AND r.status IN ('PENDING', 'IN_PROGRESS')")
     long sumPendingMixedSponsorPart();
+
+    /** Какая часть выплаченных в окне [from, to) и ждущих выплаты заявок вывода рублями получена обменом EXC (RewardRequest.exchangedPart, 16.12.2026). */
+    @Query("SELECT COALESCE(SUM(r.exchangedPart), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.fromSponsor = true AND r.status = 'APPROVED' AND r.createdAt >= :from AND r.createdAt < :to")
+    long sumApprovedSponsorExchangedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("SELECT COALESCE(SUM(r.exchangedPart), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.fromSponsor = true AND r.status IN ('PENDING', 'IN_PROGRESS')")
+    long sumPendingSponsorExchanged();
 
     /** Заявки вывода со спонсорского баланса, ждущие выплаты. */
     @Query("SELECT r FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.fromSponsor = true AND r.status IN ('PENDING', 'IN_PROGRESS')")

@@ -113,7 +113,16 @@ public class ExcTransactionService {
         appUserRepository.findByIdForUpdate(user.getId()).ifPresent(fresh -> {
             user.setCoins(fresh.getCoins());
             user.setSponsorCoins(fresh.getSponsorCoins());
+            user.setExchangedRub(fresh.getExchangedRub());
         });
+    }
+
+    /** Сколько из списываемой суммы рублёвого баланса (100 = 1 ₽) пришлось бы на рубли, полученные обменом EXC: сначала тратятся они (16.12.2026, правило владельца для модератора).
+     *  Вызывать ДО creditSponsor со знаком минус; результат кладётся в RewardRequest.exchangedPart. */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public long exchangedShareOf(AppUser user, long debitUnits) {
+        refreshCoins(user);
+        return Math.max(0, Math.min(user.getExchangedRub(), debitUnits));
     }
 
     /** Единая точка изменения баланса EXC (ТЗ "Единая точка начисления EXC и XP", 2026-10-01) -
@@ -136,8 +145,25 @@ public class ExcTransactionService {
      *  balanceAfter - спонсорский баланс после операции. Проверка «хватает ли токенов» остаётся на вызывающем коде. */
     @Transactional(propagation = Propagation.REQUIRED)
     public void creditSponsor(AppUser user, long amount, String type, String description) {
+        creditSponsor(user, amount, type, description, 0);
+    }
+
+    /** Происхождение рублей (16.12.2026): обмен EXC (тип CONVERT) увеличивает счётчик «обменянных» рублей, любое списание сначала уменьшает его,
+     *  возврат по отменённой или отклонённой заявке возвращает в него returnedExchanged (RewardRequest.exchangedPart), остальные начисления (деньги партнёров) его не трогают. */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void creditSponsor(AppUser user, long amount, String type, String description, long returnedExchanged) {
         refreshCoins(user);
-        user.setSponsorCoins(user.getSponsorCoins() + amount);
+        long balance = user.getSponsorCoins() + amount;
+        user.setSponsorCoins(balance);
+        long exchanged = user.getExchangedRub();
+        if (amount < 0) {
+            exchanged -= Math.min(exchanged, -amount);
+        } else if (CONVERT.equals(type)) {
+            exchanged += amount;
+        } else if (returnedExchanged > 0) {
+            exchanged += Math.min(returnedExchanged, amount);
+        }
+        user.setExchangedRub(Math.max(0, Math.min(exchanged, balance)));
         appUserRepository.save(user);
         ExcTransaction tx = new ExcTransaction();
         tx.setUser(user);

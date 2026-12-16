@@ -463,6 +463,7 @@ public class RewardService {
             }
         }
 
+        long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
         if (fromSponsor) {
             excTx.creditSponsor(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка за рубли: " + rewardItem.getTitle());
         } else {
@@ -483,6 +484,7 @@ public class RewardService {
 
         RewardRequest request = new RewardRequest();
         request.setFromSponsor(fromSponsor);
+        request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);
         request.setRewardItem(rewardItem);
         request.setCreatedAt(LocalDateTime.now());
@@ -826,6 +828,16 @@ public class RewardService {
                 pending.stream().mapToLong(this::actualPaidPrice).sum() + rewardRequestRepository.sumPendingMixedSponsorPart());
     }
 
+    /** Сколько из выплаченных за окно [from, to) выводов рублями получено обменом EXC (единицы, 100 = 1 ₽): эта часть - расход фонда, остальное оплатили партнёры. */
+    public long sponsorWithdrawalExchangedPaid(java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        return rewardRequestRepository.sumApprovedSponsorExchangedBetween(from, to);
+    }
+
+    /** То же для заявок, ждущих выплаты. */
+    public long sponsorWithdrawalExchangedPending() {
+        return rewardRequestRepository.sumPendingSponsorExchanged();
+    }
+
     public RewardRequest getRequest(Long requestId) {
         return rewardRequestRepository.findWithUserAndRewardItemById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Заявка не найдена."));
@@ -921,7 +933,7 @@ public class RewardService {
         long price = actualPaidPrice(req);
         if (req.isFromSponsor()) {
             // Заявка со спонсорского баланса: токены возвращаются туда же, месячные счётчики вывода и трат не затрагиваются (их при создании не трогали)
-            excTx.creditSponsor(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle());
+            excTx.creditSponsor(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle(), req.getExchangedPart());
             return rewardRequestRepository.save(req);
         }
         excTx.creditExc(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle());
@@ -975,7 +987,7 @@ public class RewardService {
         boolean isWithdrawal = "Вывод".equals(req.getRewardItem().getCategory());
         long price = actualPaidPrice(req);
         if (req.isFromSponsor()) {
-            excTx.creditSponsor(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle());
+            excTx.creditSponsor(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle(), req.getExchangedPart());
             return rewardRequestRepository.save(req);
         }
         excTx.creditExc(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle());
@@ -1093,6 +1105,7 @@ public class RewardService {
         withdrawItem.setCreatedAt(LocalDateTime.now());
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
+        long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, excAmount) : 0;
         if (fromSponsor) {
             excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → TON");
         } else {
@@ -1105,6 +1118,7 @@ public class RewardService {
 
         RewardRequest request = new RewardRequest();
         request.setFromSponsor(fromSponsor);
+        request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);
         request.setRewardItem(saved);
         request.setStatus(RewardRequestStatus.PENDING);
@@ -1241,6 +1255,7 @@ public class RewardService {
         withdrawItem.setCreatedAt(LocalDateTime.now());
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
+        long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, excAmount) : 0;
         if (fromSponsor) {
             excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → " + rubles + " ₽");
         } else {
@@ -1253,6 +1268,7 @@ public class RewardService {
 
         RewardRequest request = new RewardRequest();
         request.setFromSponsor(fromSponsor);
+        request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);
         request.setRewardItem(saved);
         request.setStatus(RewardRequestStatus.PENDING);

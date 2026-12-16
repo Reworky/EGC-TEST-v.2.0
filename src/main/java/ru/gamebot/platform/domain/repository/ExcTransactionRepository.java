@@ -20,6 +20,11 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
 
     long countByUserAndSponsorTrue(AppUser user);
 
+    /** Вся рублёвая история игроков, хотя бы раз менявших EXC на рубли, по порядку операций: разовый пересчёт «обменянных» рублей (ExchangedRubBackfillRunner, 16.12.2026). */
+    @Query("SELECT t FROM ExcTransaction t WHERE t.sponsor = true AND t.user IN "
+            + "(SELECT c.user FROM ExcTransaction c WHERE c.sponsor = true AND c.type = 'CONVERT') ORDER BY t.user.id ASC, t.id ASC")
+    List<ExcTransaction> findSponsorHistoryOfConverters();
+
     boolean existsByUserAndDescription(AppUser user, String description);
 
     /** Получал ли игрок начисление этого типа с таким окончанием описания (разовые награды, например за размер отряда). */

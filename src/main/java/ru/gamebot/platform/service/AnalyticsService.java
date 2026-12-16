@@ -763,11 +763,14 @@ public class AnalyticsService {
         RewardService.SponsorWithdrawalStats prev = rewardService.sponsorWithdrawalStats(pv.from(), pv.to());
         out.add(L("sp_paid_cnt", "Выплачено заявок за период", "", (double) cur.paid().count(), (double) prev.paid().count()));
         out.add(L("sp_paid_exc", "  EXCASH выведено", "EXCASH", (double) cur.paid().totalExc(), (double) prev.paid().totalExc()));
+        out.add(L("sp_paid_exch", "  из них получено обменом EXC", "EXCASH", (double) rewardService.sponsorWithdrawalExchangedPaid(p.from(), p.to()),
+                (double) rewardService.sponsorWithdrawalExchangedPaid(pv.from(), pv.to()), "это расход фонда, остальное оплатили партнёры", true));
         out.add(L("sp_paid_rub", "  рублями", "₽", (double) cur.paid().totalRub(), (double) prev.paid().totalRub()));
         out.add(L("sp_paid_ton", "  GRAM/TON (эквивалент)", "₽", (double) cur.paid().totalTonRub(), (double) prev.paid().totalTonRub()));
         out.add(L("sp_paid_stars", "  звёздами Telegram", "⭐", (double) cur.paid().totalStars(), (double) prev.paid().totalStars()));
         out.add(L("sp_queue", "Заявок в очереди (вывод EXCASH)", "", (double) cur.pendingCount(), null, "ждут выплаты", true));
         out.add(L("sp_queue_exc", "  EXCASH в очереди", "EXCASH", (double) cur.pendingExc(), null, null, true));
+        out.add(L("sp_queue_exch", "  из них получено обменом EXC", "EXCASH", (double) rewardService.sponsorWithdrawalExchangedPending(), null, null, true));
         extras.add("💎 EXCASH оплачен спонсорами (банки, партнёрские офферы): вывод по курсу 100% без лимитов, "
                 + "поэтому он не входит в фонд и в «EXC на счетах». Накопленный EXCASH ≈ " + (balances / 100) + " ₽ к выплате в будущем.");
     }

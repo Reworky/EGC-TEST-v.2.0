@@ -82,4 +82,9 @@ public class RewardRequest {
      *  оно и возврат этой части при отмене и отклонении оставлены для смешанных заявок, созданных во время проверки. */
     @Column(columnDefinition = "bigint default 0")
     private long sponsorPart;
+
+    /** Сколько из суммы заявки, оплаченной рублями (fromSponsor), было получено обменом EXC (16.12.2026, 100 = 1 ₽); остальное - деньги партнёров. Показывается модератору;
+     *  при отмене и отклонении эта часть возвращается в счётчик обменянных рублей игрока. */
+    @Column(columnDefinition = "bigint default 0")
+    private long exchangedPart;
 }

@@ -22494,6 +22494,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🪙 Баланс сейчас: <b>" + fmtExc(requester.getCoins()) + " EXC</b>\n\n"
                 + "🎁 Награда: <b>" + escape(req.getRewardItem().getTitle()) + "</b> (" + escape(req.getRewardItem().getCategory() == null ? "—" : req.getRewardItem().getCategory()) + ")\n"
                 + "🪙 Цена: <b>" + fmtExc(rewardService.actualPaidPrice(req)) + " EXC</b>"
+                + withdrawalSourceLine(req)
                 + dataLine + "\n"
                 + "🛍 Траты в магазине: <b>" + fmtExc(shopSpent) + " / " + fmtExc(shopLimit) + " EXC</b> в этом месяце\n"
                 + "📦 Выдано наград раньше: <b>" + rewardService.countIssuedShopRewards(requester) + "</b>\n"
@@ -23643,6 +23644,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + playerHeader(requester) + "\n"
                         + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
+                        + withdrawalSourceLine(req)
                         + detailsLine + "\n"
                         + monthlyLimitLine(requester)
                         + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
@@ -23928,6 +23930,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Сумма для игрока: спонсорский баланс - рублями, игровой - в EXC. */
     private static String amountText(long amount, boolean fromSponsor) {
         return fromSponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : amount + " EXC";
+    }
+
+    /** Состав заявки, оплаченной рублями, для модератора и админа (16.12.2026): сколько из суммы - деньги партнёров и спонсоров, сколько - рубли, полученные обменом EXC.
+     *  Игрок этого не видит. Для заявки с игрового баланса (EXC) возвращает пустую строку; строка начинается с переноса. */
+    private String withdrawalSourceLine(RewardRequest req) {
+        if (!req.isFromSponsor()) return "";
+        long total = rewardService.actualPaidPrice(req);
+        long exchanged = Math.max(0, Math.min(req.getExchangedPart(), total));
+        String line = "\n💎 Спонсорские: <b>" + ru.gamebot.platform.service.RubleText.rub(total - exchanged) + "</b> · 🔄 Из обмена EXC: <b>"
+                + ru.gamebot.platform.service.RubleText.rub(exchanged) + "</b>";
+        if (exchanged > 0) line += "\n⚠️ Часть суммы получена обменом EXC: проверьте историю игрока.";
+        return line;
     }
 
     /** Приглашение в чат игроков и в VPN под сообщениями о выплате и выдаче (владелец, 01.12.2026). Про VPN - только когда VPN-бот игроку виден. */
@@ -35014,7 +35028,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + playerHeader(user) + "\n"
                 + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
                 + "📦 Тип: <b>" + escape(req.getRewardItem().getTitle()) + "</b>"
-                + (req.isFromSponsor() ? "\n💎 <b>Вывод EXCASH</b> (курс 100%, без лимитов)" : "")
+                + withdrawalSourceLine(req)
                 + (req.getBonusAmountRub() > 0
                     ? "\n🎁 Бонус курса дня: <b>+" + req.getBonusAmountRub() + " ₽</b> (+" + req.getBonusPercent() + "%), итого к выплате <b>"
                         + fixedOrCurrentRub(req) + " ₽</b>"
@@ -36578,6 +36592,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + playerHeader(requester) + "\n"
                         + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
+                        + withdrawalSourceLine(req)
                         + detailsLine + "\n"
                         + monthlyLimitLine(requester)
                         + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
@@ -36663,7 +36678,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(writeToPlayerButton(user))
         ));
         String rich = "🛍️ <b>Новая заявка на выдачу награды</b>\n\n" + rewardRequestInfo(req, user)
-                + (req.isFromSponsor() ? "\n\n💎 <b>Оплачено EXCASH</b>" : "");
+                + (req.isFromSponsor() ? "\n\n💎 <b>Оплачено рублями</b>" + withdrawalSourceLine(req) : "");
         for (Long adminId : adminService.allModeratorIds()) {
             sendText(adminId, rich, richMarkup);
         }

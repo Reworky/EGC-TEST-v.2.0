@@ -58,6 +58,11 @@ public class AppUser {
      *  (SponsorBalanceService). Отдельно от игрового баланса coins. */
     @Column(columnDefinition = "bigint default 0")
     private long sponsorCoins;
+
+    /** Какая часть рублёвого баланса (sponsorCoins, 100 = 1 ₽) получена обменом EXC (16.12.2026): остальное - деньги партнёров и спонсоров. Игроку не показывается,
+     *  нужна модератору в заявке на вывод. Меняется только в ExcTransactionService.creditSponsor; всегда в пределах 0..sponsorCoins. */
+    @Column(columnDefinition = "bigint default 0")
+    private long exchangedRub;
     private long tickets;
     private int completedQuests;
     private int invitedFriends;
