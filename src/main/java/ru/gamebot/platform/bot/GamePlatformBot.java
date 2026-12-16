@@ -69,6 +69,7 @@ import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.model.VpnAccount;
 import ru.gamebot.platform.domain.model.QuestPack;
 import ru.gamebot.platform.domain.model.BotReview;
+import ru.gamebot.platform.domain.model.ChannelEntryLead;
 import ru.gamebot.platform.domain.model.ChannelJoinRequest;
 import ru.gamebot.platform.domain.model.GemPurchaseRequest;
 import ru.gamebot.platform.domain.model.NewsPost;
@@ -234,6 +235,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.SponsorQuestPromoService sponsorPromoService;
     private final GemPurchaseService gemPurchaseService;
     private final ru.gamebot.platform.domain.repository.ChannelJoinRequestRepository channelJoinRequestRepository;
+    private final ru.gamebot.platform.domain.repository.ChannelEntryLeadRepository channelEntryLeadRepository;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final ru.gamebot.platform.domain.repository.ShopRubleOrderRepository shopRubleOrderRepository;
     private final ru.gamebot.platform.domain.repository.TournamentEntryRepository tournamentEntryRepository;
@@ -822,6 +824,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/vpnrefbc") || text.startsWith("/vpnrefbc ")) && isEffectiveAdmin(user)) {
             handleVpnRefBroadcastCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/entrylink") || text.startsWith("/entrylink ")) && isEffectiveAdmin(user)) {
+            handleEntryLinkCommand(user, text.trim());
             return;
         }
 
@@ -9930,6 +9937,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("keys", "[off]", "Горячие клавиши: показать нижнюю клавиатуру (админ: Админ-панель; модератор: Центр модерации) или убрать её"),
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
+            new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
@@ -28776,6 +28784,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long activated = userService.countActivatedByTrafficSource(ts.getCode());
             String conv = clicks > 0 ? String.format("%.1f%%", activated * 100.0 / clicks) : "—";
             sb.append("👆 Кликов по ссылке: <b>").append(clicks).append("</b>\n");
+            long channelLeads = channelEntryLeadRepository.countDistinctUsersBySource(ts.getCode());
+            if (channelLeads > 0) {
+                sb.append("📨 Заявок в канал: <b>").append(channelLeads).append("</b> (написали в личку: <b>")
+                        .append(channelEntryLeadRepository.countDistinctDmSentBySource(ts.getCode())).append("</b>)\n");
+            }
             sb.append("🚀 Зашли в бот: <b>").append(started).append("</b>\n");
             sb.append("📝 Прошли онбординг (выбрали путь): <b>").append(registered).append("</b>\n");
             sb.append("✅ Активировали аккаунт: <b>").append(activated).append("</b>\n");
@@ -38508,6 +38521,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             return;
         }
+        // Рекламная ссылка с одобрением (/entrylink): имя ссылки src_<код источника> - пишем человеку в личку, пока заявка висит, и одобряем.
+        String adSourceCode = adSourceCodeOf(request);
+        if (adSourceCode != null) {
+            handleAdEntryJoinRequest(request, adSourceCode);
+            return;
+        }
         // Заявка уже ждёт решения (повторный апдейт от Telegram/двойной клик пользователя "Отправить заявку") — не дублировать карточку.
         if (channelJoinRequestRepository.findFirstByTelegramUserIdAndChatIdAndStatus(
                 telegramUserId, chatId, ChannelJoinRequest.PENDING).isPresent()) {
@@ -38523,6 +38542,100 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         channelJoinRequestRepository.save(record);
         // С 22.10.2026 админам больше не уходит карточка на каждую заявку (владелец: заявок много, это шум): число ожидающих видно в
         // Админка → Коммуникации → «📥 Заявки на канал (N)» и в сводном напоминании раз в 2 часа (remindPendingChannelJoinRequests)
+    }
+
+    // ───────────────────────── Реклама на закрытый канал: заявка → личка от бота (16.12.2026) ─────────────────────────
+    // Реклама ведёт на именную ссылку канала с одобрением (name = src_<код источника>, создаёт /entrylink). Когда человек подаёт заявку,
+    // Telegram даёт боту около 5 минут писать ему первым - пока заявка не обработана. Шлём сообщение с кнопкой в бота
+    // (t.me/<бот>?start=src_<код>__g: источник пишется как обычно, после слайдов сразу выбор игры) и одобряем заявку сразу.
+    // Канал должен быть ЗАКРЫТЫМ (без публичного имени): в открытом Telegram не даёт включить одобрение для ссылки.
+    private static final String ENTRY_LINK_PREFIX = "src_";
+    private static final String ENTRY_LINK_SETTING_PREFIX = "entry.link.";
+    private static final java.util.regex.Pattern ENTRY_SOURCE_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,28}");
+
+    /** Код источника из имени ссылки, по которой пришла заявка; null - ссылка не рекламная. */
+    private static String adSourceCodeOf(ChatJoinRequest request) {
+        if (request.getInviteLink() == null) return null;
+        String name = request.getInviteLink().getName();
+        if (name == null || !name.startsWith(ENTRY_LINK_PREFIX)) return null;
+        String code = name.substring(ENTRY_LINK_PREFIX.length());
+        return ENTRY_SOURCE_CODE.matcher(code).matches() ? code : null;
+    }
+
+    private void handleAdEntryJoinRequest(ChatJoinRequest request, String sourceCode) {
+        Long telegramUserId = request.getUser().getId();
+        Long chatId = request.getChat().getId();
+        ChannelEntryLead lead = new ChannelEntryLead();
+        lead.setTelegramUserId(telegramUserId);
+        lead.setSourceCode(sourceCode);
+        try {
+            String url = "https://t.me/" + appProperties.getBotUsername() + "?start=src_" + sourceCode + GAMES_LINK_SUFFIX;
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            rows.add(List.of(keyboardFactory.url("🎮 Выбрать игру", url)));
+            // Напрямую через SendMessage, не sendText: тот глотает ошибки и может отредактировать прежнее сообщение игрока вместо нового.
+            SendMessage dm = new SendMessage();
+            dm.setChatId(telegramUserId.toString());
+            dm.setParseMode("HTML");
+            dm.setText("<b>Ты в клубе</b>\n\n"
+                    + "Здесь квесты по играм: выполняешь задание и получаешь награду.\n\n"
+                    + "Нажми кнопку, выбери игру и возьми первый квест.");
+            dm.setReplyMarkup(keyboardFactory.rowsLayout(rows));
+            execute(dm);
+            lead.setDmSent(true);
+        } catch (Exception exception) {
+            log.warn("Failed to DM channel join request author {} (source {})", telegramUserId, sourceCode, exception);
+        }
+        try {
+            ApproveChatJoinRequest approve = new ApproveChatJoinRequest();
+            approve.setChatId(chatId);
+            approve.setUserId(telegramUserId);
+            execute(approve);
+            lead.setApproved(true);
+        } catch (TelegramApiException exception) {
+            log.error("Failed to approve ad channel join request from {} (source {})", telegramUserId, sourceCode, exception);
+        }
+        try {
+            channelEntryLeadRepository.save(lead);
+        } catch (Exception exception) {
+            log.warn("Failed to save channel entry lead {} / {}", telegramUserId, sourceCode, exception);
+        }
+    }
+
+    /** /entrylink КОД [new] - рекламная ссылка на канал с одобрением заявок для источника КОД (имя ссылки src_КОД). Без new - уже созданная. */
+    private void handleEntryLinkCommand(AppUser admin, String text) {
+        String[] parts = text.trim().split("\\s+");
+        if (parts.length < 2 || !ENTRY_SOURCE_CODE.matcher(parts[1]).matches()) {
+            sendText(admin.getTelegramId(), "Формат: <code>/entrylink КОД</code> (латиница, цифры, - и _, до 28 знаков).\n\n"
+                    + "Создаёт ссылку на клубный канал с одобрением заявок: бот пишет человеку в личку, пока заявка висит, и сразу одобряет её. "
+                    + "КОД - код источника в «Трафике». Канал должен быть закрытым (без публичного имени).\n"
+                    + "<code>/entrylink КОД new</code> - создать новую ссылку вместо старой.", null);
+            return;
+        }
+        String code = parts[1];
+        boolean forceNew = parts.length > 2 && "new".equalsIgnoreCase(parts[2]);
+        String key = ENTRY_LINK_SETTING_PREFIX + code;
+        String existing = forceNew ? null : appSettingRepository.findById(key).map(AppSetting::getValue).orElse(null);
+        String url = existing;
+        if (url == null || url.isBlank()) {
+            try {
+                CreateChatInviteLink create = new CreateChatInviteLink();
+                create.setChatId(requiredChannelChatId());
+                create.setName(ENTRY_LINK_PREFIX + code);
+                create.setCreatesJoinRequest(true);
+                url = execute(create).getInviteLink();
+                saveSetting(key, url);
+            } catch (TelegramApiException exception) {
+                log.warn("Failed to create ad entry invite link for {}", code, exception);
+                sendText(admin.getTelegramId(), "❌ Не получилось создать ссылку. Канал должен быть закрытым (без публичного имени), "
+                        + "а бот - админом канала с правом «Добавление участников».\n\n<code>" + escape(String.valueOf(exception.getMessage())) + "</code>", null);
+                return;
+            }
+        }
+        boolean known = trafficSourceService.findByCode(code).isPresent();
+        sendText(admin.getTelegramId(), "🔗 <b>Ссылка на канал для источника " + escape(code) + "</b>\n\n<code>" + url + "</code>\n\n"
+                + (known ? "Источник найден в «Трафике»: заявки и старты будут считаться там."
+                : "⚠️ Источника с таким кодом нет в «Трафике»: старты запишутся, но без расхода и воронки. Создайте источник с этим кодом.")
+                + "\n\nЧеловек подаёт заявку → бот пишет ему кнопку «Выбрать игру» → заявка одобряется сразу.", null);
     }
 
     /** Ссылка-приглашение на канал ТОЛЬКО для кнопки "📢 Подписаться на канал" в боте — создаётся один
