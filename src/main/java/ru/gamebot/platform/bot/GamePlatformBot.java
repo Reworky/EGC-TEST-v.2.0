@@ -6419,6 +6419,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
+                + "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n" // 16.12.2026 (владелец): рублёвый баланс и на выборе игры
                 + "<b>Для какой игры хочешь взять квест?👇</b>";
         // 15.11.2026 (владелец): у приветствия после регистрации - свой баннер «Добро пожаловать в EGC» (Экси у входа в игровую комнату).
         // С 17.11.2026 баннер и при возврате (не только fresh): экран выбора пути <-> выбор игры правятся на месте
