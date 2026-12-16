@@ -1991,7 +1991,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (data.startsWith("quests:partners:")) {
-            // Кнопка «🎮 Игровые партнёры» на экранах с играми (16.12.2026): «Назад» из раздела возвращает на тот экран, откуда игрок пришёл
+            // Кнопка «Игровые партнёры» на экранах с играми (16.12.2026): «Назад» из раздела возвращает на тот экран, откуда игрок пришёл
             var partnersData = sessionService.get(user.getTelegramId()).getData();
             partnersData.put(GAME_PARTNERS_BACK_KEY, "picker".equals(data.substring("quests:partners:".length())) ? "onboarding:games" : "quests:section:gaming");
             partnersData.remove(GAME_PARTNERS_PAGE_KEY);
@@ -10894,7 +10894,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Куда ведёт «Назад» из «Игровых партнёров»: если раздел открыт кнопкой с экрана игр (16.12.2026), сюда пишется этот экран; пусто - из спонсорских разделов. */
     private static final String GAME_PARTNERS_BACK_KEY = "sponsored_games_back";
 
-    /** Строка «🎮 Игровые партнёры · до N ₽» на экранах с играми (16.12.2026, владелец). origin: "picker" - экран выбора игры после слайдов, "hub" - «Игровые квесты».
+    /** Строка «Игровые партнёры · до N ₽» на экранах с играми (16.12.2026, владелец). origin: "picker" - экран выбора игры после слайдов, "hub" - «Игровые квесты».
      *  null - раздела нет или всё уже выполнено; ошибка здесь не должна ломать экран с играми. */
     private InlineKeyboardButton gamePartnersEntryButton(AppUser user, String origin) {
         try {
@@ -10904,7 +10904,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             List<Quest> left = sponsoredNotDone(user, partnerQuests);
             if (left.isEmpty()) return null;
             long sum = sponsoredBankRub(user, left);
-            return keyboardFactory.callback("🎮 Игровые партнёры" + (sum > 0 ? " · до " + fmtExc(sum) + " ₽" : ""), "quests:partners:" + origin);
+            return keyboardFactory.callback("Игровые партнёры" + (sum > 0 ? " · до " + fmtExc(sum) + " ₽" : ""), "quests:partners:" + origin);
         } catch (Exception exception) {
             log.warn("Game partners entry button failed", exception);
             return null;
