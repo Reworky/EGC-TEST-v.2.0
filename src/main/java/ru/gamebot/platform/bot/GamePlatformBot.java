@@ -38576,9 +38576,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             SendMessage dm = new SendMessage();
             dm.setChatId(telegramUserId.toString());
             dm.setParseMode("HTML");
-            dm.setText("<b>Ты в клубе</b>\n\n"
-                    + "Здесь квесты по играм: выполняешь задание и получаешь награду.\n\n"
-                    + "Нажми кнопку, выбери игру и возьми первый квест.");
+            dm.setText("✅ <b>Заявка принята, Геймер</b>\n\n"
+                    + "💰 Играй в игры и получай за это награды: выполняй квесты, зарабатывай EXC и рубли, трать в магазине клуба или выводи.\n\n"
+                    + "👇 Выбери игру и возьми первый квест.");
             dm.setReplyMarkup(keyboardFactory.rowsLayout(rows));
             execute(dm);
             lead.setDmSent(true);
