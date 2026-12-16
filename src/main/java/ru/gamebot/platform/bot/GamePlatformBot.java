@@ -1549,7 +1549,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "tournament" -> sendTournament(user);
                 case "vpn" -> sendVpnScreen(user);
                 case "ugc" -> sendUgcQuestList(user);
-                case "games" -> sendSponsoredQuestList(user, "games");   // спонсорские квесты, раздел «Игровые партнёры» (02.12.2026)
+                case "games" -> { session.getData().remove(GAME_PARTNERS_BACK_KEY); sendSponsoredQuestList(user, "games"); }   // спонсорские квесты, раздел «Игровые партнёры» (02.12.2026)
                 default -> { return false; }
             }
             session.reset();
@@ -1985,6 +1985,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sessionService.get(user.getTelegramId()).getData().put(GAME_PARTNERS_PAGE_KEY, data.substring("quests:sponsored:page:".length()));
             NavCtx pageNav = navCtx.get();
             if (pageNav != null) pageNav.captionOnly = true;
+            answerSilently(callbackQuery.getId());
+            sendSponsoredQuestList(user, "games");
+            return;
+        }
+        if (data.startsWith("quests:partners:")) {
+            // Кнопка «🎮 Игровые партнёры» на экранах с играми (16.12.2026): «Назад» из раздела возвращает на тот экран, откуда игрок пришёл
+            var partnersData = sessionService.get(user.getTelegramId()).getData();
+            partnersData.put(GAME_PARTNERS_BACK_KEY, "picker".equals(data.substring("quests:partners:".length())) ? "onboarding:games" : "quests:section:gaming");
+            partnersData.remove(GAME_PARTNERS_PAGE_KEY);
             answerSilently(callbackQuery.getId());
             sendSponsoredQuestList(user, "games");
             return;
@@ -6399,6 +6408,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (data.length() > 64) data = "quests:game:" + encodeGameToken(game);
             rows.add(List.of(keyboardFactory.callback(trim(game, 28), data)));
         }
+        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "picker");
+        if (partnersEntry != null) rows.add(List.of(partnersEntry));
         rows.add(List.of(keyboardFactory.callback("❓ Как это работает", "onboarding:guide")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = fresh
@@ -10418,6 +10429,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (String game : games) {
             rows.add(List.of(keyboardFactory.callback(trim(game, 28), "quests:game:" + encodeGameToken(game))));
         }
+        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "hub");
+        if (partnersEntry != null) rows.add(List.of(partnersEntry));
         rows.add(List.of(keyboardFactory.callback(myQuestsLabel(user, "game"), "myquests:list:game")));
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", back),
@@ -10827,6 +10840,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendSponsoredCategories(AppUser user) {
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_SECTION);
         sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_PAGE_KEY); // из разделов список открывается с первой страницы
+        sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_BACK_KEY); // из разделов «Назад» из партнёров ведёт обратно в разделы
         List<InlineKeyboardButton> rows = new ArrayList<>();
         // На кнопке разделов - число активных квестов внутри (15.11.2026, просьба владельца)
         List<Quest> activeNow = activeSponsoredQuests();
@@ -10873,6 +10887,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Страницы «Игровых партнёров» (08.12.2026, макет владельца): партнёров стало много для одной ленты. */
     private static final int GAME_PARTNERS_PAGE_SIZE = 6;
     private static final String GAME_PARTNERS_PAGE_KEY = "sponsored_games_page";
+    /** Куда ведёт «Назад» из «Игровых партнёров»: если раздел открыт кнопкой с экрана игр (16.12.2026), сюда пишется этот экран; пусто - из спонсорских разделов. */
+    private static final String GAME_PARTNERS_BACK_KEY = "sponsored_games_back";
+
+    /** Строка «🎮 Игровые партнёры · до N ₽» на экранах с играми (16.12.2026, владелец). origin: "picker" - экран выбора игры после слайдов, "hub" - «Игровые квесты».
+     *  null - раздела нет или всё уже выполнено; ошибка здесь не должна ломать экран с играми. */
+    private InlineKeyboardButton gamePartnersEntryButton(AppUser user, String origin) {
+        try {
+            List<Quest> partnerQuests = activeSponsoredQuests().stream()
+                    .filter(q -> "games".equals(sponsoredCategory(q)))
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            List<Quest> left = sponsoredNotDone(user, partnerQuests);
+            if (left.isEmpty()) return null;
+            long sum = sponsoredBankRub(user, left);
+            return keyboardFactory.callback("🎮 Игровые партнёры" + (sum > 0 ? " · до " + fmtExc(sum) + " ₽" : ""), "quests:partners:" + origin);
+        } catch (Exception exception) {
+            log.warn("Game partners entry button failed", exception);
+            return null;
+        }
+    }
     /** Порядок «Игровых партнёров» у игрока (12.12.2026, владелец): "new" (по умолчанию) - новые сверху, "money" - сначала дорогие. */
     private static final String GAME_PARTNERS_SORT_KEY = "sponsored_games_sort";
 
@@ -10930,10 +10963,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
+        String listBack = "quests:section:sponsored";
+        if (games) {
+            String gamesBack = sessionService.get(user.getTelegramId()).getData().get(GAME_PARTNERS_BACK_KEY);
+            if (gamesBack != null && !gamesBack.isBlank()) listBack = gamesBack;
+        }
         if (quests.isEmpty()) {
             sendSponsorCategoryScreen(user.getTelegramId(), key,
                     head + "👀 Скоро здесь появятся новые задания.",
-                    backMenuKeyboard("quests:section:sponsored"));
+                    backMenuKeyboard(listBack));
             return;
         }
         // 02.12.2026 (владелец): новые квесты, которые игрок ещё не брал, - с молнией ⚡️ и первыми (в «Игровых партнёрах» с 08.12 порядок по награде)
@@ -10979,7 +11017,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String legend = (anyInProgress || anyDone)
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
-        InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", "quests:section:sponsored");
+        InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", listBack);
         if (games && !freshIds.isEmpty()) {
             // Переключатель порядка: первой строкой над списком, только пока есть новые, которые игрок ещё не брал
             boolean newFirstNow = gamePartnersNewFirst(user);
