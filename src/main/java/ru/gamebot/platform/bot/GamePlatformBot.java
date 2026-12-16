@@ -38571,7 +38571,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             String url = "https://t.me/" + appProperties.getBotUsername() + "?start=src_" + sourceCode + GAMES_LINK_SUFFIX;
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-            rows.add(List.of(keyboardFactory.url("🎁 Получить награды", url)));
+            rows.add(List.of(keyboardFactory.url("💰 Начать зарабатывать", url)));
             // Напрямую через SendMessage, не sendText: тот глотает ошибки и может отредактировать прежнее сообщение игрока вместо нового.
             SendMessage dm = new SendMessage();
             dm.setChatId(telegramUserId.toString());
