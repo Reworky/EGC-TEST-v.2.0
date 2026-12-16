@@ -6403,13 +6403,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (ordered.isEmpty()) {
             for (StarterGame g : STARTER_GAMES) ordered.add(g.game());
         }
+        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "picker");
+        if (partnersEntry != null) rows.add(List.of(partnersEntry)); // 16.12.2026 (владелец): «Игровые партнёры» - самая верхняя кнопка, выше всех игр
         for (String game : ordered) {
             String data = "onboarding:pick:" + encodeGameToken(game);
             if (data.length() > 64) data = "quests:game:" + encodeGameToken(game);
             rows.add(List.of(keyboardFactory.callback(trim(game, 28), data)));
         }
-        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "picker");
-        if (partnersEntry != null) rows.add(List.of(partnersEntry));
         rows.add(List.of(keyboardFactory.callback("❓ Как это работает", "onboarding:guide")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = fresh
@@ -10426,11 +10426,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         games = questService.sortGamesByInterest(user, games);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "hub");
+        if (partnersEntry != null) rows.add(List.of(partnersEntry)); // 16.12.2026 (владелец): «Игровые партнёры» - самая верхняя кнопка, выше всех игр
         for (String game : games) {
             rows.add(List.of(keyboardFactory.callback(trim(game, 28), "quests:game:" + encodeGameToken(game))));
         }
-        InlineKeyboardButton partnersEntry = gamePartnersEntryButton(user, "hub");
-        if (partnersEntry != null) rows.add(List.of(partnersEntry));
         rows.add(List.of(keyboardFactory.callback(myQuestsLabel(user, "game"), "myquests:list:game")));
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", back),
@@ -10843,8 +10843,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_BACK_KEY); // из разделов «Назад» из партнёров ведёт обратно в разделы
         List<InlineKeyboardButton> rows = new ArrayList<>();
         // На кнопке разделов - число активных квестов внутри (15.11.2026, просьба владельца)
-        List<Quest> activeNow = activeSponsoredQuests();
+        // 16.12.2026 (владелец): «Игровые партнёры» в боте живут только в «Игровых квестах»; из «Спонсорских» убраны (в мини-аппе остались)
+        List<Quest> activeNow = activeSponsoredQuests().stream().filter(q -> !"games".equals(sponsoredCategory(q))).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         for (String[] c : SPONSOR_CATEGORIES) {
+            if ("games".equals(c[0])) continue;
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
             // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал (у «Игровых партнёров» с 08.12 - огонь 🔥)
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
@@ -10963,7 +10965,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
-        String listBack = "quests:section:sponsored";
+        String listBack = games ? "quests:section:gaming" : "quests:section:sponsored";
         if (games) {
             String gamesBack = sessionService.get(user.getTelegramId()).getData().get(GAME_PARTNERS_BACK_KEY);
             if (gamesBack != null && !gamesBack.isBlank()) listBack = gamesBack;
