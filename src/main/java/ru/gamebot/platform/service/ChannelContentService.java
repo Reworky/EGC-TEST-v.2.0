@@ -1143,11 +1143,11 @@ public class ChannelContentService {
         LocalDateTime nowUtc = LocalDateTime.now(java.time.ZoneOffset.UTC);
         long daysLeft = Duration.between(nowUtc, nowUtc.toLocalDate().with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.MONDAY)).atStartOfDay()).toDays();
         sb.append("🤩 ").append(daysLeft >= 1 ? "До финала ещё " + daysLeft + " " + plural((int) daysLeft, "день", "дня", "дней") : "До финала меньше суток")
-          .append(": приз лучшему отряду <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>, финиш в понедельник в 03:00 по Москве. Всё ещё может поменяться.");
+          .append(": приз лучшему отряду <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>, финиш в понедельник в 03:00 по Москве.");
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n📲 Отряды в нашем боте ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_squads\">Отряды EGC</a>");
         }
-        String vpnLine = vpnLine();
+        String vpnLine = vpnLine("ОБМЕНЯТЬ");
         if (!vpnLine.isEmpty()) sb.append("\n\n").append(vpnLine);
         return Optional.of(saveDraft(SQUAD_MIDWEEK, sb.toString(), null, SQUAD_MIDWEEK_BANNER));
     }
@@ -1864,9 +1864,14 @@ public class ChannelContentService {
     /** 22.11.2026 (текст одобрен владельцем): строка про VPN в конце поста «На что потратить EXC» и «Гонки недели». Только два типа, строка стоит
      *  отдельным абзацем; выключатель cc.vpnline.enabled=false в app_settings убирает её без деплоя. Пустая строка, если имя VPN-бота не задано. */
     private String vpnLine() {
+        return vpnLine("@" + vpnBotUsername);
+    }
+
+    /** Та же строка, но с другим текстом ссылки (для «Гонки недели»: «ОБМЕНЯТЬ», 16.12.2026). */
+    private String vpnLine(String linkText) {
         if (vpnBotUsername == null || vpnBotUsername.isBlank()) return "";
         if ("false".equalsIgnoreCase(get(VPN_LINE_KEY))) return "";
-        return "<b>🔐 Обменивай токены на VPN:</b> <a href=\"https://t.me/" + vpnBotUsername + "\">@" + vpnBotUsername + "</a>";
+        return "<b>🔐 Обменивай токены на VPN:</b> <a href=\"https://t.me/" + vpnBotUsername + "\">" + linkText + "</a>";
     }
 
     private static String num(long v) {
