@@ -1524,7 +1524,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendMainMenu(user, intro);
     }
 
-    /** Ссылки на разделы бота для постов канала (12.11.2026): <code>t.me/&lt;бот&gt;?start=go_&lt;раздел&gt;</code>. Разделы: quests, shop, squads,
+    /** Ссылки на разделы бота для постов канала (12.11.2026): <code>t.me/&lt;бот&gt;?start=go_&lt;раздел&gt;</code>. Разделы: vpncash (VPN с кэшбэком), quests, shop, squads,
      *  referrals, goal, picks, fortune, pass, rating, tournament, vpn, ugc (видео-квесты, 19.11.2026). Неизвестный раздел или другая ссылка - false (дальше обычный путь /start).
      *  Новым игрокам (регистрация или онбординг не пройдены) раздел не открывается: они идут обычным путём, ссылка просто приводит в бота. */
     private boolean openSectionFromDeepLink(AppUser user, UserSession session, String text) {
@@ -1548,6 +1548,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "rating" -> sendRatingMenu(user);
                 case "tournament" -> sendTournament(user);
                 case "vpn" -> sendVpnScreen(user);
+                case "vpncash" -> handleVpnCashbackAction(user, session, "open");   // 16.12.2026: экран «VPN с кэшбэком» (LiteVPN)
                 case "ugc" -> sendUgcQuestList(user);
                 case "games" -> { session.getData().remove(GAME_PARTNERS_BACK_KEY); sendSponsoredQuestList(user, "games"); }   // спонсорские квесты, раздел «Игровые партнёры» (02.12.2026)
                 default -> { return false; }
