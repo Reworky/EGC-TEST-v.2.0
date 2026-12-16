@@ -40,7 +40,6 @@ export default function ChannelGate({ onDone }) {
       <div className="glink-title">Подпишись на канал клуба</div>
       <div className="glink-hint">
         Подписываясь, ты принимаешь правила клуба.
-        {prompt?.manualApproval && ' Заявку на вступление проверит админ, обычно недолго.'}
       </div>
       <button className="quest-btn" disabled={!prompt?.url} onClick={openChannel}>📢 Открыть канал</button>
       <button className="quest-btn glink-alt" disabled={busy} onClick={check}>{busy ? 'Проверяем...' : '✅ Я подписался'}</button>
