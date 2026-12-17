@@ -14340,7 +14340,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
                 "🛍️ <b>Магазин наград</b>\n\n"
                         + unifiedBalanceBlock(user) + "\n\n"
-                        + "Покупки за рубли - на сайте egc-club.online. Вывести рубли можно здесь, в боте.\n\n"
+                        + "Покупки за рубли - на нашем сайте, вывести рубли можно здесь, в боте.\n\n"
                         + "EXC можно обменять на рубли в кошельке.",
                 keyboardFactory.rowsLayout(rows));
     }
