@@ -406,6 +406,13 @@ public class RewardService {
             throw new IllegalArgumentException("Неверная ссылка обмена Steam. Нужна ссылка вида steamcommunity.com/tradeoffer/new/?partner=…&token=… "
                     + "(Steam → Инвентарь → Предложения обмена → «Кто может отправлять мне предложения обмена?»).");
         }
+        // 17.12.2026 (владелец): покупки за EXC в магазине (кейсы, скины, подарочные карты и т.д.) - тоже способ вывести накопленные токены,
+        // поэтому открываются тем же условием, что обмен на рубли. Кастомизация (бесплатна для проекта) и оплата спонсорским балансом не затрагиваются.
+        if (!fromSponsor && partnerOnlyWithdrawal() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory())
+                && !"Кастомизация".equals(rewardItem.getCategory()) && !partnerUnlockService.isUnlocked(lockedUser.getId())) {
+            throw new IllegalArgumentException("Покупки за EXC в магазине открываются после квестов от партнёров: " + partnerUnlockService.progressText(lockedUser.getId())
+                    + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.");
+        }
         if (WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory())) {
             // Вывод через каталог — только Telegram Stars; рубли и TON идут своими методами. «1 заявка в сутки» проверяем
             // здесь, под блокировкой игрока: раньше она стояла только на входе в меню и обходилась старыми кнопками и параллельными запросами.

@@ -2625,6 +2625,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             if (showShopRequirementsIfBlocked(user, "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1], true)) return;
+            // 17.12.2026 (владелец): донат за EXC + звёзды - тоже трата накопленных токенов, открывается тем же условием, что обмен на рубли
+            if (convertPartnerOnly() && !partnerUnlockService.isUnlocked(user.getId())) {
+                sendText(user.getTelegramId(), "⚠️ Донат за EXC открывается после квестов от партнёров: " + partnerUnlockService.progressText(user.getId())
+                        + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.",
+                        backMenuKeyboard("shop:donate:" + hybParts[0]));
+                return;
+            }
             String hybBlock = rewardService.hybridPurchaseBlock(user, hybQuote.item(), hybQuote.exc());
             if (hybBlock != null && hybBlock.startsWith("Недостаточно EXC")) {
                 sendNotEnoughExc(user, hybQuote.exc(), "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1]);
