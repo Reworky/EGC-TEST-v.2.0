@@ -13556,8 +13556,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                         + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
                         + deadlineLine
-                        + "\n📎 <b>Что нужно сделать:</b>\n<blockquote>" + escape(gameSteps) + "</blockquote>\n\n"
-                        + TAKEN_MAX_NOTE;
+                        // 17.12.2026 (владелец): шаги и пояснение про максимальную награду - раскрывающимися цитатами; «Награда: N ₽» из шагов убрана (сумма уже в заголовке)
+                        + "\n📎 <b>Что нужно сделать:</b>\n<blockquote expandable>"
+                        + escape(gameSteps.replaceAll("(?m)^\\s*Награда:.*$", "").replaceAll("\\n{3,}", "\n\n").trim()) + "</blockquote>\n\n"
+                        + "<blockquote expandable>" + TAKEN_MAX_NOTE + "</blockquote>";
             }
             String gameBanner = questCardBanner(freshQuest);
             if (gameBanner != null) {
