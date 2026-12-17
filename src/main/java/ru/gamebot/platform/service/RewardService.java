@@ -12,7 +12,9 @@ import ru.gamebot.platform.domain.enums.RewardRequestStatus;
 import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.model.RewardItem;
 import ru.gamebot.platform.domain.model.RewardRequest;
+import ru.gamebot.platform.domain.repository.AppSettingRepository;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
+import ru.gamebot.platform.domain.repository.QuestSubmissionRepository;
 import ru.gamebot.platform.domain.repository.RewardItemRepository;
 import ru.gamebot.platform.domain.repository.RewardRequestRepository;
 
@@ -28,6 +30,8 @@ public class RewardService {
     public static final String WHOLE_RUBLES_ONLY = "Выводим только целые рубли. Копейки останутся на балансе.";
 
     private final RewardItemRepository rewardItemRepository;
+    private final AppSettingRepository appSettingRepository;
+    private final QuestSubmissionRepository questSubmissionRepository;
     private final RewardRequestRepository rewardRequestRepository;
     private final UserService userService;
     private final SinkShopService sinkShopService;
@@ -381,6 +385,21 @@ public class RewardService {
     /** userData - то, что игрок ввёл при покупке (для вывода в Stars это юзернейм получателя): проверяется ДО списания EXC.
      *  fromSponsor: оплата токенами спонсорского баланса (18.11.2026): без месячных лимитов трат и вывода и проверок ценовых слоёв магазина; блок CS2, возраст, пауза, регион (checkProtectionBlocks) и «1 заявка вывода в сутки» остаются. */
     @Transactional
+    private boolean partnerOnlyWithdrawal() {
+        return !appSettingRepository.findById("exc.convert.partner.only")
+                .map(ru.gamebot.platform.domain.model.AppSetting::getValue)
+                .map(v -> "false".equalsIgnoreCase(v.trim()))
+                .orElse(false);
+    }
+
+    /** Карта банка-партнёра оформлена и бонус банка выплачен (та же проверка, что QuestService.hasApprovedPartnerQuest). */
+    private boolean hasBankPartnerBonusPaid(Long userId) {
+        for (WithdrawalPartners.Bank bank : WithdrawalPartners.ALL) {
+            if (questSubmissionRepository.countBonusPaid(userId, bank.mission().gameName()) > 0) return true;
+        }
+        return false;
+    }
+
     public RewardRequest createRewardRequest(AppUser user, RewardItem rewardItem, String userData, boolean fromSponsor) {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
@@ -401,6 +420,12 @@ public class RewardService {
             // здесь, под блокировкой игрока: раньше она стояла только на входе в меню и обходилась старыми кнопками и параллельными запросами.
             if (!"telegram_stars".equals(rewardItem.getPurchaseGroup())) {
                 throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
+            }
+            // 17.12.2026 (владелец): звёзды за EXC - тоже вывод накопленных токенов, как и обмен на рубли: только после карты банка-партнёра.
+            // Оплата токенами спонсорского баланса (fromSponsor) не затрагивается. Выключатель: app_settings 'exc.convert.partner.only' = false.
+            if (!fromSponsor && partnerOnlyWithdrawal() && !hasBankPartnerBonusPaid(lockedUser.getId())) {
+                throw new IllegalArgumentException("Вывод в звёзды открывается после оформления карты банка-партнёра: квест в «Спонсорских квестах». "
+                        + "Накопленные EXC остаются у тебя, их можно тратить в магазине.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
             if (!lockedUser.isPhoneTelegramVerified()) {

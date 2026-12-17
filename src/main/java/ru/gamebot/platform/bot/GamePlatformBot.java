@@ -14392,7 +14392,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long room = convertGateRoomExc(user);
         if (room < 0 || amount <= room) return null;
         if (convertPartnerOnly()) {
-            return "Обмен EXC на рубли открывается после первого партнёрского квеста. Выполни любой квест в «Спонсорских квестах», и обмен заработает. Накопленные EXC остаются у тебя, их можно тратить в магазине.";
+            return "Обмен EXC на рубли открывается после оформления карты банка-партнёра: квест в «Спонсорских квестах». Накопленные EXC остаются у тебя, их можно тратить в магазине.";
         }
         return room > 0
                 ? "Без карты банка-партнёра можно обменять ещё не больше " + String.format("%,d", room).replace(',', ' ') + " EXC за всё время. Дальше нужна карта банка-партнёра."
@@ -14423,7 +14423,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
         if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
         if (gateRoom >= 0) {
-            if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после первого партнёрского квеста");
+            if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после карты банка-партнёра");
             else facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
         }
         sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
@@ -14437,7 +14437,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
         } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append(convertPartnerOnly()
-                    ? "Обмен откроется после первого партнёрского квеста. Накопленные EXC остаются у тебя, их можно тратить в магазине."
+                    ? "Обмен откроется после оформления карты банка-партнёра. Накопленные EXC остаются у тебя, их можно тратить в магазине."
                     : "Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
             addPartnerRow(rows, user, "wd");
         } else {
