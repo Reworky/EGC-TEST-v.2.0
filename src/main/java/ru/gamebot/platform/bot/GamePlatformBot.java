@@ -13946,12 +13946,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Подходит ли квест под раздел «Мои квесты»: null - любой, "ugc" - UGC-квесты (ролики), "sponsored" - спонсорские, иначе игровые (без UGC). */
-    private static boolean matchesMyQuestsKind(String kind, Quest q) {
+    private boolean matchesMyQuestsKind(String kind, Quest q) {
         if (kind == null) return true;
         boolean ugc = QuestService.isUgcQuest(q) && !q.isSponsored();
+        // 17.12.2026 (владелец): игровые партнёры живут в «Игровых квестах», значит и в «Моих» они игровые, а не спонсорские
+        boolean sponsoredList = isSponsoredKind(q) && !isGameOfferQuest(q);
         if ("ugc".equals(kind)) return ugc;
-        if ("sponsored".equals(kind)) return isSponsoredKind(q);
-        return !isSponsoredKind(q) && !ugc;
+        if ("sponsored".equals(kind)) return sponsoredList;
+        return !sponsoredList && !ugc;
     }
 
     /** «Мои квесты»: kind = null - все, "game" - только игровые, "sponsored" - только спонсорские (15.11.2026, владелец), "ugc" - только UGC (19.11.2026). */
@@ -13991,7 +13993,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Куда ведёт «📂 Мои квесты» с экрана конкретного квеста: у спонсорского - список спонсорских (без слотов), у остальных - общий. */
     private String myQuestsCallbackFor(Quest quest) {
-        return quest != null && isSponsoredKind(quest) ? "myquests:list:sponsored"
+        return quest != null && isGameOfferQuest(quest) ? "myquests:list:game"
+                : quest != null && isSponsoredKind(quest) ? "myquests:list:sponsored"
                 : quest != null && QuestService.isUgcQuest(quest) ? "myquests:list:ugc" : "menu:myquests";
     }
 
