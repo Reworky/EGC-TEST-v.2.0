@@ -331,6 +331,11 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT COUNT(s) FROM QuestSubmission s WHERE s.user.id = :userId AND s.quest.gameName = :gameName AND s.bonusPaidAt IS NOT NULL")
     long countBonusPaid(@Param("userId") Long userId, @Param("gameName") String gameName);
 
+    /** Сколько РАЗНЫХ квестов от партнёров игрок выполнил (спонсорские и офферы партнёрских сетей; без подписок на каналы): условие открытия вывода EXC (17.12.2026). */
+    @Query("SELECT COUNT(DISTINCT s.quest.id) FROM QuestSubmission s WHERE s.user.id = :userId AND s.status = 'APPROVED' "
+            + "AND s.quest.channelCheckChatId IS NULL AND (s.quest.sponsored = true OR s.quest.externalOfferId IS NOT NULL)")
+    long countApprovedPartnerQuests(@Param("userId") Long userId);
+
     /** Одобренные заявки игрока по партнёрской миссии игры gameName, новые первыми (для отметки «бонус выплачен»). */
     @EntityGraph(attributePaths = {"user", "quest"})
     @Query("SELECT s FROM QuestSubmission s WHERE s.user.id = :userId AND s.quest.gameName = :gameName AND s.status = 'APPROVED' ORDER BY s.updatedAt DESC")

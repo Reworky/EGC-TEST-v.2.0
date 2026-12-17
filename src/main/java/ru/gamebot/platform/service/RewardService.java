@@ -14,7 +14,6 @@ import ru.gamebot.platform.domain.model.RewardItem;
 import ru.gamebot.platform.domain.model.RewardRequest;
 import ru.gamebot.platform.domain.repository.AppSettingRepository;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
-import ru.gamebot.platform.domain.repository.QuestSubmissionRepository;
 import ru.gamebot.platform.domain.repository.RewardItemRepository;
 import ru.gamebot.platform.domain.repository.RewardRequestRepository;
 
@@ -31,7 +30,7 @@ public class RewardService {
 
     private final RewardItemRepository rewardItemRepository;
     private final AppSettingRepository appSettingRepository;
-    private final QuestSubmissionRepository questSubmissionRepository;
+    private final PartnerUnlockService partnerUnlockService;
     private final RewardRequestRepository rewardRequestRepository;
     private final UserService userService;
     private final SinkShopService sinkShopService;
@@ -392,14 +391,6 @@ public class RewardService {
                 .orElse(false);
     }
 
-    /** Карта банка-партнёра оформлена и бонус банка выплачен (та же проверка, что QuestService.hasApprovedPartnerQuest). */
-    private boolean hasBankPartnerBonusPaid(Long userId) {
-        for (WithdrawalPartners.Bank bank : WithdrawalPartners.ALL) {
-            if (questSubmissionRepository.countBonusPaid(userId, bank.mission().gameName()) > 0) return true;
-        }
-        return false;
-    }
-
     public RewardRequest createRewardRequest(AppUser user, RewardItem rewardItem, String userData, boolean fromSponsor) {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
@@ -423,9 +414,9 @@ public class RewardService {
             }
             // 17.12.2026 (владелец): звёзды за EXC - тоже вывод накопленных токенов, как и обмен на рубли: только после карты банка-партнёра.
             // Оплата токенами спонсорского баланса (fromSponsor) не затрагивается. Выключатель: app_settings 'exc.convert.partner.only' = false.
-            if (!fromSponsor && partnerOnlyWithdrawal() && !hasBankPartnerBonusPaid(lockedUser.getId())) {
-                throw new IllegalArgumentException("Вывод в звёзды открывается после оформления карты банка-партнёра: квест в «Спонсорских квестах». "
-                        + "Накопленные EXC остаются у тебя, их можно тратить в магазине.");
+            if (!fromSponsor && partnerOnlyWithdrawal() && !partnerUnlockService.isUnlocked(lockedUser.getId())) {
+                throw new IllegalArgumentException("Вывод в звёзды открывается после квестов от партнёров: " + partnerUnlockService.progressText(lockedUser.getId())
+                        + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя, их можно тратить в магазине.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
             if (!lockedUser.isPhoneTelegramVerified()) {

@@ -134,6 +134,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final AppProperties appProperties;
     private final UserService userService;
     private final QuestService questService;
+    private final ru.gamebot.platform.service.PartnerUnlockService partnerUnlockService;
     private final ru.gamebot.platform.service.AbandonedQuestService abandonedQuestService;
     private final ru.gamebot.platform.service.ProofStatsService proofStatsService;
     private final QuestPackService questPackService;
@@ -14410,7 +14411,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 17.12.2026 (владелец): обмен EXC на рубли открыт только после одобренного партнёрского квеста (порог 10 000 EXC без карты убран).
         // Выключатель: app_settings 'exc.convert.partner.only' = false возвращает прежний порог.
         if (convertPartnerOnly()) {
-            return (questService.hasApprovedPartnerQuest(user.getId()) || anyCardUnlocked(user)) ? -1 : 0;
+            return (partnerUnlockService.isUnlocked(user.getId()) || anyCardUnlocked(user)) ? -1 : 0;
         }
         if (withdrawalTiersEnabled() || questService.hasApprovedPartnerQuest(user.getId()) || anyCardUnlocked(user)) return -1;
         return Math.max(0, RUB_FREE_WITHDRAWAL_EXC - rewardService.totalWithdrawnAndConvertedExc(user));
@@ -14426,7 +14427,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long room = convertGateRoomExc(user);
         if (room < 0 || amount <= room) return null;
         if (convertPartnerOnly()) {
-            return "Обмен EXC на рубли открывается после оформления карты банка-партнёра: квест в «Спонсорских квестах». Накопленные EXC остаются у тебя, их можно тратить в магазине.";
+            return "Обмен EXC на рубли открывается после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя, их можно тратить в магазине.";
         }
         return room > 0
                 ? "Без карты банка-партнёра можно обменять ещё не больше " + String.format("%,d", room).replace(',', ' ') + " EXC за всё время. Дальше нужна карта банка-партнёра."
@@ -14457,7 +14458,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
         if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
         if (gateRoom >= 0) {
-            if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после карты банка-партнёра");
+            if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после квестов от партнёров: ").append(partnerUnlockService.progressText(user.getId()));
             else facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
         }
         sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
@@ -14471,7 +14472,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
         } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append(convertPartnerOnly()
-                    ? "Обмен откроется после оформления карты банка-партнёра. Накопленные EXC остаются у тебя, их можно тратить в магазине."
+                    ? "Обмен откроется после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ". Накопленные EXC остаются у тебя, их можно тратить в магазине."
                     : "Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
             addPartnerRow(rows, user, "wd");
         } else {
