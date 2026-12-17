@@ -13356,29 +13356,38 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Общий рендер карточки после попытки взять квест — переиспользуется обычным взятием и взятием с партнёром. */
     private void renderTakeQuestResult(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
-        renderTakeQuestResultInner(user, questId, quest, result);
-        // 17.12.2026 (владелец): взял спонсорский квест - максимум сразу виден в «В обработке» (на лету, без начисления)
+        // 17.12.2026 (владелец): взял спонсорский квест - максимум сразу виден в «В обработке» (на лету, без начисления);
+        // 17.12.2026: строка встроена в карточку взятого квеста, отдельным сообщением идёт только у партнёрских шагов (sendMissionStep)
+        String takenNote = "";
         try {
             if (result.status() == QuestActionStatus.OK && sponsorBalanceService.applies(quest)) {
                 long units = sponsoredQuestsService.bankRub(user, List.of(quest)) * 100L;
                 if (units > 0) {
-                    sendText(user.getTelegramId(),
-                            "✅ <b>Квест взят!</b>\n<b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> добавлены в «В обработке».\n\n"
-                                    + "Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.\n"
-                                    + "У игр награда зависит от страны: для игроков из России она выше.",
-                            keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                    takenNote = "✅ <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> добавлены в «В обработке».\n"
+                            + "Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр. "
+                            + "У игр награда зависит от страны: для игроков из России она выше.";
                 }
             }
         } catch (Exception e) {
             log.warn("take quest processing note failed", e);
         }
+        boolean merged = renderTakeQuestResultInner(user, questId, quest, result, takenNote);
+        if (!merged && !takenNote.isEmpty()) {
+            try {
+                sendText(user.getTelegramId(), takenNote.replace("✅ <b>+", "✅ <b>Квест взят!</b>\n<b>+"),
+                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+            } catch (Exception e) {
+                log.warn("take quest processing note failed", e);
+            }
+        }
     }
 
-    private void renderTakeQuestResultInner(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
+    /** @return true, если строка takenNote уже вошла в карточку (отдельное сообщение не нужно) */
+    private boolean renderTakeQuestResultInner(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result, String takenNote) {
         if (result.status() != QuestActionStatus.OK) {
             sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад", takeQuestErrorMessage(user, quest, result));
             offerPassForSlots(user, result);
-            return;
+            return false;
         }
         if (quest.getBrawlVerifyType() != null) {
             brawlQuestVerificationService.primeBaseline(result.submission().getId(), quest.getBrawlVerifyType(), user.getBrawlStarsTag());
@@ -13475,7 +13484,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isManualPartnerSponsored(freshQuest) && freshQuest.getInstruction() != null && !freshQuest.getInstruction().isBlank()) {
             // Партнёрский квест (ОТП Карта): вместо общего «заходите в игру» - подробные шаги, каждый отдельной цитатой
             sendMissionStep(user, freshQuest, submission, 1, "🚀 <b>Квест взят!</b>");
-            return;
+            return false;
         }
         if (isGameOfferQuest(freshQuest)) {
             // Игровой оффер (шаблон владельца 18.11.2026): баннер, платформа без названия игры, ссылка только кнопкой (из текста убрана)
@@ -13487,14 +13496,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + deadlineLine
                     + "\n"
                     + questRewardLine(user, freshQuest)
-                    + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps);
+                    + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps)
+                    + (takenNote.isEmpty() ? "" : "\n\n" + takenNote);
             String gameBanner = questCardBanner(freshQuest);
             if (gameBanner != null) {
                 sendResourceBanner(user.getTelegramId(), gameBanner, gameText, keyboardFactory.smartLayout(buttons));
             } else {
                 sendText(user.getTelegramId(), gameText, keyboardFactory.smartLayout(buttons));
             }
-            return;
+            return true;
         }
         sendText(user.getTelegramId(),
                 (notice.isEmpty() ? "" : notice + "\n\n")
@@ -13512,8 +13522,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + (!freshQuest.isExternalAutoApprove() && !freshQuestAutoVerified && !freshQuest.isSponsored()
                                 && freshQuest.getRequirements() != null && !freshQuest.getRequirements().isBlank()
                             ? "\n\n✅ <b>Что примет модерация:</b>\n" + escape(freshQuest.getRequirements())
-                            : ""),
+                            : "")
+                        + (takenNote.isEmpty() ? "" : "\n\n" + takenNote),
                 keyboardFactory.smartLayout(buttons));
+        return true;
     }
 
     private String takeQuestErrorMessage(AppUser user, Quest quest, QuestService.QuestActionResult result) {
