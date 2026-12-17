@@ -32269,6 +32269,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Давно не было активности, поэтому место освободили. Вернуться можно в любой момент: найди отряд в каталоге или попроси капитана о приглашении.";
                 keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⚔️ Отряды", "menu:squads"))));
             }
+            case WARNING_CAPTAIN -> {
+                msg = "⚔️ <b>Отряд «" + squad + "» ждёт капитана</b>\n\n"
+                        + "Ты почти месяц не заглядывал в клуб. Через 3 дня ты выйдешь из отряда, а капитанство перейдёт самому активному участнику.\n\n"
+                        + "Чтобы остаться капитаном, возьми любой квест или зайди в клуб.";
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🗺️ К квестам", "menu:quests"))));
+            }
+            case CAPTAIN_REMOVED -> {
+                msg = "⚔️ <b>Ты вышел из отряда «" + squad + "»</b>\n\n"
+                        + "Давно не было активности. "
+                        + (event.getNames().isEmpty()
+                            ? "Других участников не осталось, поэтому отряд расформирован."
+                            : "Капитанство перешло к " + escape(event.getNames().get(0)) + ".")
+                        + " Вступить в отряд снова можно в любой момент.";
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⚔️ Отряды", "menu:squads"))));
+            }
+            case NEW_CAPTAIN -> {
+                msg = "⚔️ <b>Ты теперь капитан отряда «" + squad + "»</b>\n\n"
+                        + "Прежний капитан давно не заходил, и ты самый активный в отряде. Принимай заявки, исключай афк и веди отряд к цели недели.";
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⚔️ Мой отряд", "menu:squads"))));
+            }
             default -> {
                 msg = "⚔️ <b>Отряд «" + squad + "»: освободились места</b>\n\n"
                         + "Не заходили больше 30 дней, исключены:\n" + event.getNames().stream().map(this::escape).collect(java.util.stream.Collectors.joining(", "));

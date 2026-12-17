@@ -6,7 +6,7 @@ import org.springframework.context.ApplicationEvent;
 /** Автокик афк из отряда (SquadInactivityService): WARNING - предупреждение игроку, KICKED - игрок исключён, CAPTAIN_SUMMARY - капитану список исключённых. */
 public class SquadInactivityEvent extends ApplicationEvent {
 
-    public enum Kind { WARNING, KICKED, CAPTAIN_SUMMARY }
+    public enum Kind { WARNING, KICKED, CAPTAIN_SUMMARY, WARNING_CAPTAIN, CAPTAIN_REMOVED, NEW_CAPTAIN }
 
     private final Kind kind;
     private final Long telegramId;
