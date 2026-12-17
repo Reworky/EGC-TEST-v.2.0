@@ -12281,10 +12281,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (pm.managerProofText() != null && pm.managerProofText().contains(", пришли менеджеру")) {
                     clause = pm.managerProofText().substring(0, pm.managerProofText().indexOf(", пришли менеджеру"));
                 }
-                sb.append("🚀 <b>Квест взят!</b>\n\n🎮 Миссия: ").append(pm.missionTitle()).append("\n\n")
-                        .append("<b>Что нужно сделать:</b>\n")
+                sb.append(takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
+                        .append("\n\n🎯 <b>").append(pm.missionTitle()).append("</b>\n\n")
+                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
                         .append("1️⃣ Нажми «💳 Оформить карту»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
-                        .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("\n\n")
+                        .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>\n\n")
                         .append("Если что-то непонятно, напиши менеджеру @").append(manager);
                 rows.add(List.of(keyboardFactory.url("💳 Оформить карту", ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.APPLY_SHOWN);
@@ -12295,15 +12296,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (pm.managerProofText() != null && pm.managerProofText().contains(", пришли менеджеру")) {
                     startClause = pm.managerProofText().substring(0, pm.managerProofText().indexOf(", пришли менеджеру"));
                 }
-                sb.append("🚀 <b>Квест взят!</b>\n\n🎮 Миссия: ").append(pm.missionTitle()).append("\n\n")
-                        .append("<b>Что нужно сделать:</b>\n")
+                sb.append(takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
+                        .append("\n\n🎯 <b>").append(pm.missionTitle()).append("</b>\n\n")
+                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
                         .append("1️⃣ Нажми «💬 Начать выполнять квест»: менеджер @").append(manager).append(" пришлёт ссылку для ").append(tomobile ? "заказа SIM" : "оформления карты").append("\n\n")
-                        .append("2️⃣ ").append(escape(startClause)).append(", останется только ждать, награда придёт автоматически после одобрения банком");
+                        .append("2️⃣ ").append(escape(startClause)).append(", останется только ждать, награда придёт автоматически после одобрения банком</blockquote>");
                 // Нажатие считаем в воронке (URL-кнопка Telegram о нажатии не сообщает): сначала callback с записью, затем сообщение с кнопкой в чат менеджера
                 rows.add(List.of(keyboardFactory.callback("💬 Начать выполнять квест", "partner:go:" + sub.getId())));
             }
             banner = pm.stage1Banner();
-            if (takenRub != null && !takenRub.isEmpty()) sb.append("\n\n").append(takenNotePlain(takenRub));
+            if (takenRub != null && !takenRub.isEmpty()) sb.append("\n\n").append(TAKEN_MAX_NOTE_PLAIN);
         }
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING || st == SubmissionStatus.NEEDS_INFO) {
             rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
