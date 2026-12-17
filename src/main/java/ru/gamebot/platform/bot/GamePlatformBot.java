@@ -12214,6 +12214,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Экран партнёрской миссии, где всё идёт через менеджера: взят (что получишь и в рублях), первая часть проверена (ждём банк), финал, отказ. */
     private void sendPartnerManagerMission(AppUser user, ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
+        sendPartnerManagerMission(user, pm, sub, "");
+    }
+
+    private void sendPartnerManagerMission(AppUser user, ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub, String takenRub) {
         SubmissionStatus st = sub.getStatus();
         boolean bonusPaid = st == SubmissionStatus.APPROVED && sub.getBonusPaidAt() != null;
         long reward = pm.rewardExc();
@@ -12299,6 +12303,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("💬 Начать выполнять квест", "partner:go:" + sub.getId())));
             }
             banner = pm.stage1Banner();
+            if (takenRub != null && !takenRub.isEmpty()) sb.append("\n\n").append(takenNotePlain(takenRub));
         }
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING || st == SubmissionStatus.NEEDS_INFO) {
             rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
@@ -12316,10 +12321,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  Этапы: 1 карта/SIM, 2 первый платёж (сначала дата активации/заявки, потом таймер), 3 отчёт (на проверке - ожидание), 4 банк платит (после одобрения отчёта),
      *  5 финал (после начисления бонуса админом). Дата выплаты банка - по правилу партнёра от нажатия «Я заплатил(а)». Картинки по этапам - из конфига (нет файла - только текст). */
     private void sendOtpMission(AppUser user, Quest quest, QuestSubmission sub, String notice) {
+        sendOtpMission(user, quest, sub, notice, "");
+    }
+
+    private void sendOtpMission(AppUser user, Quest quest, QuestSubmission sub, String notice, String takenRub) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         if (pm == null) return;
         if (isManagerFlowMission(sub)) {
-            sendPartnerManagerMission(user, pm, sub);
+            sendPartnerManagerMission(user, pm, sub, takenRub);
             return;
         }
         List<String[]> steps = splitQuestBlocks(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
@@ -12504,8 +12513,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendMissionStep(AppUser user, Quest quest, QuestSubmission sub, Integer viewStep, String notice) {
+        sendMissionStep(user, quest, sub, viewStep, notice, "");
+    }
+
+    private void sendMissionStep(AppUser user, Quest quest, QuestSubmission sub, Integer viewStep, String notice, String takenRub) {
         if (isOtpMissionQuest(quest)) {
-            sendOtpMission(user, quest, sub, notice);
+            sendOtpMission(user, quest, sub, notice, takenRub);
             return;
         }
         List<String[]> steps = splitQuestBlocks(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
@@ -13370,12 +13383,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean merged = renderTakeQuestResultInner(user, questId, quest, result, takenRub);
         if (!merged && !takenRub.isEmpty()) {
             try {
-                sendText(user.getTelegramId(), "✅ <b>Квест взят!</b>\n<b>+" + takenRub + "</b> добавлены в «В обработке».\n\n" + TAKEN_MAX_NOTE,
+                sendText(user.getTelegramId(), "✅ <b>Квест взят!</b>\n\n" + takenNotePlain(takenRub),
                         keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (Exception e) {
                 log.warn("take quest processing note failed", e);
             }
         }
+    }
+
+    /** Строка «В обработке» для карточек не-игр (банки, подписки): без фразы про страну, она только про игры. */
+    private static String takenNotePlain(String takenRub) {
+        return "✅ <b>+" + takenRub + "</b> добавлены в «В обработке».\n"
+                + "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.";
     }
 
     private static final String TAKEN_MAX_NOTE = "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.\n"
@@ -13482,8 +13501,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (isManualPartnerSponsored(freshQuest) && freshQuest.getInstruction() != null && !freshQuest.getInstruction().isBlank()) {
             // Партнёрский квест (ОТП Карта): вместо общего «заходите в игру» - подробные шаги, каждый отдельной цитатой
-            sendMissionStep(user, freshQuest, submission, 1, "🚀 <b>Квест взят!</b>");
-            return false;
+            sendMissionStep(user, freshQuest, submission, 1, "🚀 <b>Квест взят!</b>", takenRub);
+            return isOtpMissionQuest(freshQuest) && isManagerFlowMission(submission); // только эта ветка выводит строку «В обработке»
         }
         if (isGameOfferQuest(freshQuest)) {
             // Игровой оффер (шаблон владельца 18.11.2026): баннер, платформа без названия игры, ссылка только кнопкой (из текста убрана)
@@ -13533,7 +13552,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 && freshQuest.getRequirements() != null && !freshQuest.getRequirements().isBlank()
                             ? "\n\n✅ <b>Что примет модерация:</b>\n" + escape(freshQuest.getRequirements())
                             : "")
-                        + (takenRub.isEmpty() ? "" : "\n\n✅ <b>+" + takenRub + "</b> добавлены в «В обработке».\n" + TAKEN_MAX_NOTE),
+                        + (takenRub.isEmpty() ? "" : "\n\n" + takenNotePlain(takenRub)),
                 keyboardFactory.smartLayout(buttons));
         return true;
     }
