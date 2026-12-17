@@ -372,10 +372,9 @@ public class RewardService {
     /** Цена позиции в токенах СПОНСОРСКОГО баланса (18.11.2026, решение владельца): обычная цена магазина (sponsorShopPrice, без партнёрского коэффициента - выгоднее клубу);
      *  звёзды - по цене партнёра (курс 100%, как у вывода спонсорского баланса). */
     public long sponsorPriceFor(AppUser user, RewardItem item) {
-        long price = "telegram_stars".equals(item.getPurchaseGroup())
+        return "telegram_stars".equals(item.getPurchaseGroup())
                 ? healthRatioService.starsPriceFor(user, item, true)
-                : healthRatioService.sponsorShopPrice(item);
-        return price < 5_000 ? item.getPriceCoins() : price;   // как у игрового баланса: мелкие позиции - по номиналу каталога
+                : healthRatioService.sponsorShopPrice(item); // с 17.12.2026 - закупка x 1,18 в целых рублях, без «номинала каталога» для мелочи
     }
 
     /** С этой даты следующий скин нельзя купить, пока нет отзыва о прошлом выданном (25.11.2026, решение владельца). */
@@ -452,9 +451,9 @@ public class RewardService {
 
         boolean isAvatarFrame = "avatar_frame".equals(rewardItem.getPurchaseGroup());
 
-        // Донат-игры (гемы, UC, G-Coin, Steam): только гибридная оплата «EXC + звёзды» (06.11.2026), 100% EXC закрыты
-        if (rewardItem.getPurchaseGroup() != null && !GemPurchaseService.packagesFor(rewardItem.getPurchaseGroup()).isEmpty()) {
-            throw new IllegalArgumentException("Этот товар оплачивается частично EXC, частично звёздами: откройте раздел игры в боте и выберите «🪙+⭐».");
+        // Донат-игры (гемы, UC, G-Coin, Steam): за EXC только скидка в звёздах (06.11.2026), 100% EXC закрыты; целиком рублями с баланса можно (17.12.2026)
+        if (!fromSponsor && rewardItem.getPurchaseGroup() != null && !GemPurchaseService.packagesFor(rewardItem.getPurchaseGroup()).isEmpty()) {
+            throw new IllegalArgumentException("Этот товар оплачивается рублями с баланса или звёздами: откройте раздел игры в боте.");
         }
 
         if (isAvatarFrame && isFrameOwned(lockedUser, rewardItem.getAvatarFrameImage())) {
@@ -464,7 +463,7 @@ public class RewardService {
         long price = fromSponsor ? sponsorPriceFor(lockedUser, rewardItem) : healthRatioService.effectivePriceFor(lockedUser, rewardItem);
 
         // 3.3 Withdrawal limit check (min 5000 EXC per model)
-        if (price < 5_000) {
+        if (!fromSponsor && price < 5_000) {
             price = rewardItem.getPriceCoins(); // small items bypass withdrawal tracking
         }
 
@@ -604,6 +603,34 @@ public class RewardService {
             return "Достигнут лимит трат в магазине: осталось " + remaining + " EXC в этом месяце.";
         }
         return null;
+    }
+
+    /** Скидка за рубли при донате: можно ли списать units (100 = 1 ₽) с рублёвого баланса за позицию item (ранг, допуск к покупкам, возраст, баланс); null - можно, иначе текст отказа. Лимит трат EXC сюда не относится. */
+    public String hybridSponsorBlock(AppUser user, RewardItem item, long units) {
+        try {
+            shopLimitService.checkLevelAccess(user, item);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        String eligibility = shopLimitService.shopEligibilityBlock(user);
+        if (eligibility != null) return eligibility;
+        String ageBlock = shopLimitService.realValueAgeBlock(user, item);
+        if (ageBlock != null) return ageBlock;
+        if (user.getSponsorCoins() < units) {
+            return "Недостаточно рублей: нужно " + RubleText.rub(units) + ", у вас " + RubleText.rub(user.getSponsorCoins()) + ".";
+        }
+        return null;
+    }
+
+    /** Списывает рублёвую часть скидки за рубли (после успешной оплаты звёзд): баланс проверяется под блокировкой игрока. */
+    @Transactional
+    public void chargeHybridSponsor(AppUser user, long units, String description) {
+        AppUser locked = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        if (locked.getSponsorCoins() < units) {
+            throw new IllegalArgumentException("Недостаточно рублей для оплаты.");
+        }
+        excTx.creditSponsor(locked, -units, ExcTransactionService.SHOP_BUY, description);
     }
 
     /** Списывает EXC-часть гибридной оплаты (после успешной оплаты звёзд): баланс и лимит проверяются под блокировкой игрока. */

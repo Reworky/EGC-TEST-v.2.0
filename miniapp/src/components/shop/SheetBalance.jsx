@@ -31,7 +31,7 @@ function Row({ label, value, rest, rubles }) {
  * cost/sponsorPrice без значения или больше баланса - правую часть «Останется» не показываем.
  * withRubles - этим товаром можно заплатить рублями, тогда есть и строка рублей.
  */
-export default function SheetBalance({ cost, sponsorPrice = 0, withRubles = false, fallback = null, done = false }) {
+export default function SheetBalance({ cost, sponsorPrice = 0, withRubles = false, rublesOnly = false, fallback = null, done = false }) {
   // after: после покупки старый ответ показывать нельзя, ждём новый
   const [loaded, setLoaded] = useState({ wallet: null, after: false });
 
@@ -43,6 +43,16 @@ export default function SheetBalance({ cost, sponsorPrice = 0, withRubles = fals
   }, [done]);
 
   const wallet = loaded.after === done ? loaded.wallet : null;
+  if (rublesOnly) {
+    // магазин в рублях (17.12.2026): cost и fallback - рубли в единицах сервера, EXC в окне покупки не показываем
+    const rubOnly = wallet ? wallet.sponsorCoins : done ? null : fallback;
+    if (rubOnly == null) return null;
+    return (
+      <div className="sheet-balance">
+        <Row rubles label={done ? 'Остаток' : 'Твой баланс'} value={rub(rubOnly)} rest={!done && cost > 0 && rubOnly >= cost ? rub(rubOnly - cost) : null} />
+      </div>
+    );
+  }
   const coins = wallet ? wallet.coins : done ? null : fallback;
   if (coins == null) return null;
   const rubles = withRubles && wallet ? wallet.sponsorCoins : null;

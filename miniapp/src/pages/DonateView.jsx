@@ -16,8 +16,8 @@ import GameLinkForm, { DONATE_LINK } from '../components/quests/GameLinkForm';
 import './QuestsPage.css';
 import './ShopPage.css';
 
-// Донат по играм (Купикод). Способы оплаты как в боте (29.11.2026): звёзды и покупка целиком за EXC прямо здесь,
-// скидка за EXC и рубли через менеджера - в карточке товара в боте. Цен в рублях нет.
+// Донат по играм (Купикод). Способы оплаты как в боте (17.12.2026): звёзды и покупка целиком рублями с баланса прямо здесь,
+// скидка за рубли и менеджер - в карточке товара в боте.
 // Тег игры и логин Steam вводятся прямо здесь (GameLinkForm).
 
 const STEAM_COUNTRIES = 'RU, BY, KZ, UZ, AM, KG, MD, TJ, TM';
@@ -36,7 +36,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
   const [userData, setUserData] = useState('');
   const [boughtExc, setBoughtExc] = useState(false);
 
-  // 29.11.2026 (владелец): цен в рублях нет. Скидка за EXC и оплата рублями оформляются в карточке товара в боте.
+  // скидка за рубли и менеджер оформляются в карточке товара в боте
   const discount = pkg.excStars > 0 && pkg.starsPrice > 0 ? Math.round(100 * (pkg.starsPrice - pkg.excStars) / pkg.starsPrice) : 0;
   const openInBot = () => openBotForTag(`buy_${pkg.gameKey}-${pkg.key}`);
 
@@ -70,7 +70,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
     }
   }
 
-  async function buyExc(sponsor) {
+  async function buyRub() {
     if (excItem.userDataPrompt && !userData.trim()) {
       setMessage('Заполните поле выше.');
       setMessageOk(false);
@@ -82,7 +82,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
     setMessage(null);
     setMessageOk(false);
     try {
-      const res = await purchaseItem(excItem.id, userData.trim() || null, sponsor);
+      const res = await purchaseItem(excItem.id, userData.trim() || null, true);
       setMessage(res.message);
       setMessageOk(res.success);
       if (res.success) {
@@ -101,7 +101,9 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
 
   const kind = pkg.pass ? (pkg.key.toLowerCase().includes('plus') ? '_passplus' : '_pass') : '';
   const image = asset(`donate/${pkg.gameKey}${kind}.jpg`);
-  const excShort = excItem && shopFresh && !pending && balance != null && excItem.effectivePrice > balance;
+  // магазин в рублях (17.12.2026): balance - рубли с баланса (единицы сервера), цена - sponsorPrice
+  const rubItem = excItem && excItem.rubleShop && excItem.sponsorPrice > 0 ? excItem : null;
+  const rubShort = rubItem && shopFresh && !pending && balance != null && rubItem.sponsorPrice > balance;
 
   return (
     <>
@@ -121,24 +123,23 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
                 ⚠️ Зачисляем вручную, не мгновенно.<br />
                 {warning}
               </div>
-              {excItem && (
-                <SheetBalance cost={excItem.effectivePrice} sponsorPrice={excItem.sponsorPrice || 0}
-                  withRubles={!!excItem.sponsorPrice} fallback={balance ?? null} done={messageOk && !excConfirm && boughtExc} />
+              {rubItem && (
+                <SheetBalance rublesOnly cost={rubItem.sponsorPrice} fallback={balance ?? null} done={messageOk && !excConfirm && boughtExc} />
               )}
               <button className="quest-btn" disabled={busy || !!pending} onClick={buyStars}>
                 {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>
-              {discount > 0 && (
-                <button className="quest-btn shop-btn-alt" onClick={openInBot}>Со скидкой {discount}% за EXC (в боте)</button>
+              {rubItem && pkg.sponsorPart > 0 && discount > 0 && (
+                <button className="quest-btn shop-btn-alt" onClick={openInBot}>Со скидкой {discount}% за рубли (в боте)</button>
               )}
-              {excItem && shopFresh && !pending && !excConfirm && (
-                <button className="quest-btn shop-btn-alt" disabled={busy || excShort}
+              {rubItem && shopFresh && !pending && !excConfirm && (
+                <button className="quest-btn shop-btn-alt" disabled={busy || rubShort}
                   onClick={() => { setExcConfirm(true); setMessage(null); }}>
-                  Оплатить {excItem.effectivePrice.toLocaleString('ru-RU')} EXC
+                  Оплатить {rub(rubItem.sponsorPrice)}
                 </button>
               )}
-              {excShort && <Shortfall balance={balance} cost={excItem.effectivePrice} />}
-              {excItem && shopFresh && !pending && excConfirm && (
+              {rubShort && <Shortfall rubles balance={balance} cost={rubItem.sponsorPrice} />}
+              {rubItem && shopFresh && !pending && excConfirm && (
                 <div style={{ marginTop: 12 }}>
                   {excItem.statusNote && <p className="shop-desc">{excItem.statusNote}</p>}
                   {excItem.userDataPrompt && (
@@ -148,17 +149,12 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
                         onChange={e => setUserData(e.target.value)} placeholder="Введите данные" />
                     </>
                   )}
-                  <button className="quest-btn" disabled={busy || excItem.locked} onClick={() => buyExc(false)}>
-                    {busy ? 'Секунду...' : excItem.locked ? 'Недоступно' : `Подтвердить: ${excItem.effectivePrice.toLocaleString('ru-RU')} EXC`}
+                  <button className="quest-btn" disabled={busy || excItem.locked} onClick={buyRub}>
+                    {busy ? 'Секунду...' : excItem.locked ? 'Недоступно' : `Подтвердить: ${rub(rubItem.sponsorPrice)}`}
                   </button>
-                  {excItem.sponsorPrice > 0 && (
-                    <button className="quest-btn shop-btn-alt" disabled={busy} onClick={() => buyExc(true)}>
-                      Оплатить рублями: {rub(excItem.sponsorPrice)}
-                    </button>
-                  )}
                 </div>
               )}
-              <button className="quest-btn shop-btn-alt" onClick={openInBot}>Рублями: менеджер (в боте)</button>
+              <button className="quest-btn shop-btn-alt" onClick={openInBot}>Написать менеджеру (в боте)</button>
             </>
           )}
           {message && <div className={messageOk ? 'sheet-success' : 'quest-message sheet-error'}>{messageOk && '🎉 '}{message}</div>}

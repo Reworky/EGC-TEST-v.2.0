@@ -114,9 +114,15 @@ public class HealthRatioService {
         return priceWithParity(item, SHOP_PARITY_FACTOR);
     }
 
-    /** Цена товара при покупке за спонсорский (рублёвый) баланс. */
+    /** Базовая цена каталога = закупка x 1,18 x 1,2 (в единицах, 100 = 1 ₽), поэтому розничная цена в рублях = базовая / 1,2. */
+    public static final double RUB_PRICE_DIVISOR = 1.2;
+
+    /** Цена товара при оплате рублями с баланса (17.12.2026, владелец): закупка x 1,18 - та же, что платит человек со стороны. Целые рубли; не зависит от курса фонда, ранга и партнёрства игрока. */
     public long sponsorShopPrice(ru.gamebot.platform.domain.model.RewardItem item) {
-        return priceWithParity(item, SPONSOR_SHOP_PARITY_FACTOR);
+        if ("avatar_frame".equals(item.getPurchaseGroup())) {
+            return item.getPriceCoins();
+        }
+        return Math.round(item.getPriceCoins() / RUB_PRICE_DIVISOR / 100.0) * 100;
     }
 
     private long priceWithParity(ru.gamebot.platform.domain.model.RewardItem item, double parityFactor) {
@@ -150,7 +156,6 @@ public class HealthRatioService {
     /** NONPARTNER_RATE_REF дублирует GamePlatformBot. Коэффициент паритета магазина - 1,416 x курс не-партнёра (25% с 11.12.2026, менять вместе с NONPARTNER_RATE). Покупки за спонсорские рубли остались на прежнем коэффициенте: награды партнёров не урезаются. */
     public static final double NONPARTNER_RATE_REF = 0.9;
     public static final double SHOP_PARITY_FACTOR = 1.416 * 0.25;
-    private static final double SPONSOR_SHOP_PARITY_FACTOR = 1.416 * 0.45;
     // 07.11.2026 (владелец): 0,8 вместо 1,0 - товары магазина на 25% дороже в токенах (игрок получает ~75% стоимости против 100% при выводе через партнёров), чтобы магазин оставался менее выгодным, чем вывод на карту банка-партнёра или биржу.
 
     /** Наценка на вывод звёздами для игроков без активного EGC Pass (05.11.2026): с Pass звёзды по обычной цене, то есть скидка Pass = отмена наценки (на 20% дешевле). */

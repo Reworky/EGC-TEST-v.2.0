@@ -16,7 +16,7 @@ const fmt = n => n.toLocaleString('ru-RU');
  */
 export default function PurchaseSheet({
   image, title, subtitle, priceText, input, warning, note, sponsorPrice = 0, buyLabel,
-  disabledLabel, pending = false, balance, cost, noAnswerText, onBuy, onSuccess, onClose, children, footer,
+  disabledLabel, pending = false, balance, cost, noAnswerText, onBuy, onSuccess, onClose, children, footer, rubleMode = false,
 }) {
   const [value, setValue] = useState(input?.initial || '');
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,8 @@ export default function PurchaseSheet({
   const close = () => { if (!busy) onClose(); };
   // не хватает EXC: судим только по свежим данным. Поле и предупреждение нужны, лишь если остаётся оплата EXCASH
   const short = !pending && !disabledLabel && balance != null && cost > balance;
-  const canPay = !disabledLabel && (!short || sponsorPrice > 0);
+  // rubleMode (17.12.2026): цена, cost и balance в рублях, платим всегда с рублёвого баланса, EXC в окне нет
+  const canPay = !disabledLabel && (!short || (!rubleMode && sponsorPrice > 0));
   useTelegramBack(true, close);
 
   async function buy(sponsor) {
@@ -63,7 +64,7 @@ export default function PurchaseSheet({
         {done ? (
           <>
             <div className="sheet-success">✅ {result.message}</div>
-            {cost > 0 && <SheetBalance withRubles={sponsorPrice > 0} done />}
+            {cost > 0 && <SheetBalance withRubles={sponsorPrice > 0} rublesOnly={rubleMode} done />}
           </>
         ) : (
           <>
@@ -82,7 +83,7 @@ export default function PurchaseSheet({
             {/* окна без цены в EXC (отмена, звёзды) баланс не показывают */}
             {cost > 0 && (
               // при выключенной покупке и устаревшей цене (balance === null) «Останется» не считаем
-              <SheetBalance cost={disabledLabel || balance === null ? null : cost} sponsorPrice={sponsorPrice}
+              <SheetBalance cost={disabledLabel || balance === null ? null : cost} sponsorPrice={sponsorPrice} rublesOnly={rubleMode}
                 withRubles={!disabledLabel && sponsorPrice > 0} fallback={balance ?? null} />
             )}
             {disabledLabel ? (
@@ -93,14 +94,14 @@ export default function PurchaseSheet({
                   <>
                     {/* цена только в кнопке: когда не хватает EXC, кнопка остаётся на месте выключенной, иначе цену не увидеть */}
                     {!priceText && <button type="button" className="quest-btn" disabled>{buyLabel}</button>}
-                    <Shortfall balance={balance} cost={cost} />
+                    <Shortfall balance={balance} cost={cost} rubles={rubleMode} />
                   </>
                 ) : (
-                  <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(false)}>
+                  <button className="quest-btn" disabled={busy || !!pending} onClick={() => buy(rubleMode)}>
                     {busy ? 'Секунду...' : pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : buyLabel}
                   </button>
                 )}
-                {sponsorPrice > 0 && (
+                {sponsorPrice > 0 && !rubleMode && (
                   <button className="quest-btn shop-btn-alt" disabled={busy || !!pending} onClick={() => buy(true)}>
                     {busy ? 'Секунду...' : `Оплатить рублями: ${rub(sponsorPrice)}`}
                   </button>

@@ -97,12 +97,16 @@ const STATUS_COLORS = {
 
 const FRAME_IMAGES = { fire: fireFrame, ice: iceFrame, purple: purpleFrame, gold: goldFrame, egc: egcFrame };
 
-function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame, pending, balance }) {
+function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, activeFrame, pending, balance, rubBalance = null }) {
   const frameKey = item.avatarFrameImage;
   const isFrame = !!frameKey;
   const isOwned = isFrame && ownedFrames?.includes(frameKey);
   const isActive = isFrame && activeFrame === frameKey;
-  const price = `${item.effectivePrice.toLocaleString('ru-RU')} EXC`;
+  // магазин в рублях (17.12.2026): у обычных товаров цена и баланс в рублях, оплата с рублёвого баланса; звёзды и рамки остаются в EXC
+  const rubleMode = !!item.rubleShop && item.sponsorPrice > 0;
+  const shownCost = rubleMode ? item.sponsorPrice : item.effectivePrice;
+  const shownBalance = rubleMode ? rubBalance : balance;
+  const price = rubleMode ? rub(item.sponsorPrice) : `${item.effectivePrice.toLocaleString('ru-RU')} EXC`;
 
   async function equip() {
     await equipFrame(frameKey);
@@ -116,16 +120,17 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
         image={isFrame ? FRAME_IMAGES[frameKey] : itemImage(item.title)}
         emoji="🎁"
         title={isFrame ? item.title.replace(/^\S+\s/, '').replace(/ рамка аватара$/, '') : item.tileTitle || item.title}
-        price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : item.effectivePrice}
+        price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : rubleMode ? price : item.effectivePrice}
         dim={item.locked && !isOwned}
-        progress={!isOwned && balance != null && item.effectivePrice > balance ? balance / item.effectivePrice : null}
+        progress={!isOwned && shownBalance != null && shownCost > shownBalance ? shownBalance / shownCost : null}
         onClick={() => onToggle(item.id)}
       />
       {expanded && (
         <PurchaseSheet
           image={isFrame ? FRAME_IMAGES[frameKey] : null}
-          balance={isOwned ? null : balance}
-          cost={isOwned ? 0 : item.effectivePrice}
+          balance={isOwned ? null : shownBalance}
+          cost={isOwned ? 0 : shownCost}
+          rubleMode={rubleMode}
           title={item.title}
           subtitle={item.description}
           priceText={isOwned ? null : price}
@@ -136,7 +141,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
           disabledLabel={isActive ? 'Уже надета' : !isOwned && item.locked ? 'Недоступно' : null}
           note={item.statusNote}
           onBuy={isOwned ? equip : async (userData, sponsor) => {
-            const res = await purchaseItem(item.id, userData, sponsor);
+            const res = await purchaseItem(item.id, userData, rubleMode || sponsor);
             if (res.success) onPurchased();
             return res;
           }}
@@ -215,6 +220,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const { data: coins, reload: reloadCoins } = coinsState;
   // «не хватает» и «хватает EXC» считаем только по свежему балансу
   const balance = coinsState.fresh ? coins : null;
+  const rubBalance = coinsState.fresh ? lastShopRub : null; // рубли с баланса, в единицах сервера (null - выключатель или данные устарели)
   const skinState = useSaved('cs2Skins', getCs2Skins);
   const [donateGame, setDonateGame] = useState(null);
   const [starsOpen, setStarsOpen] = useState(false);
@@ -270,7 +276,7 @@ function ShopItemsView({ expanded, onToggle }) {
 
   if (donateGame) {
     return (
-      <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={balance} onPurchased={reload}
+      <DonateView gameKey={donateGame} shopItems={items} shopFresh={itemsState.fresh} balance={rubBalance} onPurchased={reload}
         onBack={() => setDonateGame(null)} header={<BalanceHeader coins={coins} rubles={coinsState.fresh ? lastShopRub : null} />} />
     );
   }
@@ -328,7 +334,7 @@ function ShopItemsView({ expanded, onToggle }) {
   const isCs2 = activeGame === 'CS2';
   const shownTab = cs2Tab === 'skins' && !hasSkins && (skinCatalog || skinState.failed) ? 'cases' : cs2Tab;
   const itemsList = gameItems.map(item => (
-    <ShopItemCard key={item.id} item={item} balance={balance} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} pending={pendingLabel(itemsState)} />
+    <ShopItemCard key={item.id} item={item} balance={balance} rubBalance={rubBalance} expanded={expanded === item.id} onToggle={onToggle} onPurchased={reload} pending={pendingLabel(itemsState)} />
   ));
 
   return (
@@ -345,13 +351,13 @@ function ShopItemsView({ expanded, onToggle }) {
             ))}
           </div>
           {shownTab === 'capsules' ? (
-            <Cs2Capsules shopItems={items} itemsState={itemsState} balance={balance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+            <Cs2Capsules shopItems={items} itemsState={itemsState} balance={balance} rubBalance={rubBalance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           ) : shownTab === 'cases' ? (
-            <Cs2Cases shopItems={items} itemsState={itemsState} balance={balance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
+            <Cs2Cases shopItems={items} itemsState={itemsState} balance={balance} rubBalance={rubBalance} lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           ) : !skinCatalog ? (
             <div className="category-section"><Skeleton tiles /></div>
           ) : (
-            <Cs2Skins catalog={skinCatalog} shopItems={items} pending={pendingLabel(itemsState, skinState)} balance={balance}
+            <Cs2Skins catalog={skinCatalog} shopItems={items} pending={pendingLabel(itemsState, skinState)} balance={balance} rubBalance={rubBalance}
               lastTradeUrl={lastTradeUrl} onPurchased={onCs2Purchased} />
           )}
         </>

@@ -68,6 +68,8 @@ public class DonateController {
         private int excStars;
         /** id EXC-позиции магазина для покупки пакета целиком за EXC; 0 - такой позиции нет. */
         private long excItemId;
+        /** Рублёвая часть (в единицах, 100 = 1 ₽) при скидке за рубли вместо звёзд; 0 - скидки нет (17.12.2026). */
+        private long sponsorPart;
     }
 
     @Data
@@ -158,6 +160,7 @@ public class DonateController {
                     p.setExcRub(hybrid[1]);
                     p.setExcStars((int) hybrid[2]);
                     p.setExcItemId(hybrid[3]);
+                    if (hybrid.length > 4) p.setSponsorPart(hybrid[4]);
                 }
                 game.getPackages().add(p);
             }

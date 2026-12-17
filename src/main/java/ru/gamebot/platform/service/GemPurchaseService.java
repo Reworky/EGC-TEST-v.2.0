@@ -377,6 +377,9 @@ public class GemPurchaseService {
             excTx.creditExc(req.getUser(), req.getExcPaid(), ExcTransactionService.SHOP_REFUND, "Возврат EXC (отклонение доната Д-" + req.getDisplayId() + ")");
             sinkShopService.reverseShopSpend(req.getUser(), req.getExcPaid());
         }
+        if (!alreadyRejected && req.getSponsorPaid() > 0) {
+            excTx.creditSponsor(req.getUser(), req.getSponsorPaid(), ExcTransactionService.SHOP_REFUND, "Возврат рублей (отклонение доната Д-" + req.getDisplayId() + ")");
+        }
         return repository.save(req);
     }
 
@@ -426,6 +429,14 @@ public class GemPurchaseService {
         req.setExcPaid(excPaid);
         req.setStatus(GemPurchaseStatus.PENDING);
         req.setCreatedAt(LocalDateTime.now());
+        req.setUpdatedAt(LocalDateTime.now());
+        return repository.save(req);
+    }
+
+    /** Фиксирует рублёвую часть (с баланса) скидки за рубли в заявке на донат. */
+    @Transactional
+    public GemPurchaseRequest markSponsorPaid(GemPurchaseRequest req, long sponsorPaid) {
+        req.setSponsorPaid(sponsorPaid);
         req.setUpdatedAt(LocalDateTime.now());
         return repository.save(req);
     }

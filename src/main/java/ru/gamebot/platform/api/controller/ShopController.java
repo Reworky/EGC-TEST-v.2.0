@@ -108,14 +108,21 @@ public class ShopController {
 
     /** Оплата токенами спонсорского баланса доступна: выключатель включён, у игрока есть токены, позиция обычная или звёзды (донат-игры «токены + звёзды» нет). */
     private boolean sponsorPayAvailable(AppUser user, RewardItem item) {
-        if (user == null || !sponsorBalanceService.enabled() || user.getSponsorCoins() <= 0) return false;
-        return item.getPurchaseGroup() == null || ru.gamebot.platform.service.GemPurchaseService.packagesFor(item.getPurchaseGroup()).isEmpty();
+        // 17.12.2026: товары магазина в рублях - цену показываем всегда (даже при нулевом балансе), хватает ли рублей, проверяет покупка; донат-игры тоже можно целиком рублями.
+        // Звёзды и рамки: рублями только при ненулевом балансе, как раньше
+        return user != null && sponsorBalanceService.enabled() && (rubleShopItem(item) || user.getSponsorCoins() > 0);
+    }
+
+    /** Товар магазина, который теперь стоит рублей (всё, кроме звёзд Telegram, рамок аватара и вывода). */
+    private boolean rubleShopItem(RewardItem item) {
+        return sponsorBalanceService.enabled() && !"telegram_stars".equals(item.getPurchaseGroup())
+                && !"avatar_frame".equals(item.getPurchaseGroup()) && !"Вывод".equals(item.getCategory());
     }
 
     /** Текст «прежде чем платить EXC, нужно…» с отметками выполненного (то же, что экран бота showShopRequirementsIfBlocked). */
     private String requirementsMessage(AppUser user, String eligibility) {
         if (user.isBlocked() || user.isWithdrawalFrozen()) return eligibility;
-        StringBuilder sb = new StringBuilder("Прежде чем платить EXC, нужно:");
+        StringBuilder sb = new StringBuilder("Прежде чем покупать, нужно:");
         for (ShopLimitService.Requirement step : shopLimitService.shopRequirements(user)) {
             sb.append('\n').append(step.done() ? "✅ " : "⬜ ").append(step.text());
         }
@@ -136,6 +143,7 @@ public class ShopController {
                 .priceCoins(item.getPriceCoins())
                 .effectivePrice(healthRatioService.effectivePriceFor(user, item))
                 .sponsorPrice(sponsorPayAvailable(user, item) ? rewardService.sponsorPriceFor(user, item) : 0)
+                .rubleShop(rubleShopItem(item))
                 .statusNote(statusNote)
                 .locked(locked)
                 .userDataPrompt(item.getUserDataPrompt())
