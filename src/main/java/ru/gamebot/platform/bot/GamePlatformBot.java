@@ -5499,7 +5499,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback(passLabel, "menu:battlepass")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
-                + "🪙 Баланс: <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>\n\n"
+                + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
                 + "<blockquote expandable>"
                 + "🛍️ <b>Награды</b> — донат в игры, Steam, звёзды Telegram и многое другое\n"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
@@ -8795,6 +8795,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Блок рублей для экрана «Баланс» (макет владельца 01.12.2026): сумма и пояснение цитатой; пусто, если выключатель выключен. */
+    /** «⏳ Ждёт подтверждения партнёра» под единым блоком баланса в кошельке (с переносом в конце); пусто, если ждать нечего. */
+    private String walletPendingLine(AppUser user) {
+        if (!sponsorBalanceService.enabled()) return "";
+        try {
+            long pending = questService.pendingClubExcash(user);
+            return pending > 0 ? "⏳ Ждёт подтверждения партнёра: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "\n" : "";
+        } catch (Exception e) {
+            log.warn("pendingClubExcash failed", e);
+            return "";
+        }
+    }
+
     private String sponsorBalanceBlock(AppUser user) {
         if (!sponsorBalanceService.enabled()) return "";
         long sp = Math.max(0, user.getSponsorCoins());
@@ -8842,7 +8854,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 10.12.2026 (владелец): без цитаты, коротко - «≈ 1 108 ₽ по твоему курсу» и «≈ 3 182 ₽ с партнёрским»
             boolean showPartner = tiers && ownRatio < 1.0 && partnerCompareApplies(user) && partnerRub - ownRub >= 1;
             // одной строкой: «🪙 EXC: 318 176 (≈ 1 108 ₽, партнёрам 3 182 ₽)»
-            equivalent = " (≈ " + fmtExc(ownRub) + " ₽" + (showPartner ? ", партнёрам " + fmtExc(partnerRub) + " ₽" : "") + ")";
+            equivalent = showPartner ? "\n🤝 Партнёрам эти EXC дали бы ≈ " + fmtExc(partnerRub) + " ₽" : ""; // 17.12.2026: основной эквивалент теперь в едином блоке баланса
         }
         // Ежедневный бонус забирается в «Заданиях дня»; на балансе он появляется лишь пока задания выключены (app_settings).
         List<List<InlineKeyboardButton>> balanceRows = new ArrayList<>();
@@ -8864,12 +8876,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
-                "👛 <b>Твой баланс</b>\n\n"
-                        // 06.12.2026 (владелец): сверху EXC (с курсом и фондом), рубли ниже
-                        + "🪙 <b>EXC: " + fmtExc(user.getCoins()) + "</b>" + equivalent
-                        + (sponsorBalanceService.enabled() ? "\n\n" + sponsorBalanceBlock(user) : "\n")
-                        + "\n<b>Курс и фонд</b>\n<blockquote expandable>"
-                        + balanceRatesLines(ratioPercent, effectiveQuestReward) + "\n"
+                "👛 <b>Кошелёк</b>\n\n"
+                        // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
+                        + unifiedBalanceBlock(user) + "\n"
+                        + walletPendingLine(user) + "\n"
+                        + "<b>Курс и фонд</b>\n<blockquote expandable>"
+                        + balanceRatesLines(ratioPercent, effectiveQuestReward) + equivalent + "\n"
                         + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
                         + "<blockquote expandable>" + balanceStatusPrefix(user)
                         + " к EXC <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
@@ -10449,8 +10461,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 12.11.2026: общий рекламный баннер со всеми играми (game_quests_banner.jpg)
         sendResourceBanner(user.getTelegramId(), "game_quests_banner.jpg",
-                "🎮 <b>Игровые квесты</b>\n\n🪙 Баланс: <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>\n"
-                        + "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>" // 16.12.2026 (владелец): рублёвый баланс и в «Игровых квестах»
+                "🎮 <b>Игровые квесты</b>\n\n" + unifiedBalanceBlock(user) // 17.12.2026 (владелец): единый вид баланса
                         + (info.isEmpty() ? "" : "\n\n" + String.join("\n", info)) + "\n\nВыберите игру:",
                 keyboardFactory.rowsLayout(rows));
     }
@@ -10553,7 +10564,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
-        return "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
+        return unifiedBalanceBlock(user) + "\n" // 17.12.2026 (владелец): единый вид баланса
                 + (pending > 0 ? "⏳ Ждёт подтверждения партнёра: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" : "")
                 + "\n";
     }
@@ -10576,6 +10587,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 06.12.2026: баннер раздела (тот же Экси и комната, что у «Спонсорских квестов», одобрен владельцем)
         sendResourceBanner(user.getTelegramId(), "partner_tasks_banner.jpg",
                 "🎯 <b>Задания партнёров</b>\n\n"
+                        + unifiedBalanceBlock(user) + "\n\n"
                         + "Подписки на каналы и запуск ботов: за каждое выполненное задание деньги на рублёвый баланс.\n\n"
                         + "Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.",
                 flyerKeyboard());
@@ -14230,7 +14242,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String limitHint = shopLimitHintLine(user);
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
                 "🛍️ <b>Магазин наград</b>\n\n"
-                        + "🪙 <b>" + String.format("%,d", balance).replace(',', ' ') + " EXC</b>\n\n"
+                        + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
                         + "Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n"
                         + goal
                         + "<blockquote expandable>"
@@ -38268,6 +38280,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Единый вид баланса во всех разделах бота (17.12.2026, макет владельца): «Твой баланс:», строка EXC с примерным рублёвым эквивалентом и строка рублей.
+     *  Без завершающего переноса: вызывающий экран ставит свои отступы. Строка рублей - только при включённом рублёвом балансе. */
+    private String unifiedBalanceBlock(AppUser user) {
+        return "Твой баланс:\n\n🪙 " + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC" + approxRubExc(user)
+                + (sponsorBalanceService.enabled() ? "\n💵 " + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) : "");
+    }
+
     private String mainMenuText(AppUser user) {
         String role = resolveMenuRole(user, sessionService.get(user.getTelegramId()));
         if (ROLE_USER.equals(role)) {
@@ -38275,9 +38294,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // остальное («Сегодня») в раскрывающейся цитате; «Забери награду недели» остаётся на виду, это действие.
             return "<b>" + escape(user.getNickname()) + "</b> · Ур. " + userService.getLevelNumber(user.getXp())
                     + " «" + escape(userService.getLevelName(user.getXp())) + "»\n\n"
-                    + "🪙 <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>" + approxRubExc(user) // 06.12.2026 (владелец): 🪙 у EXC, 💵 у рублей
+                    + unifiedBalanceBlock(user) // 17.12.2026 (владелец): единый вид баланса во всех разделах
                     + firstWithdrawalProgressLine(user)
-                    + (sponsorBalanceService.enabled() ? "\n\n💵 <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>" : "")
                     + mainMenuStatusLines(user);
         }
         String title = switch (role) {
