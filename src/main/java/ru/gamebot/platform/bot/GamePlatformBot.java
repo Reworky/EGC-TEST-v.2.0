@@ -13506,7 +13506,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + "2️⃣ Нажмите «📤 Отчёт» и отправьте скриншот\n"
                             + "3️⃣ Модератор проверит отчёт, награда придёт сообщением\n")
                     + (freshQuestAutoVerified ? "3️⃣ " : "")
-                    + (freshQuestAutoVerified ? "EXC и XP появятся на балансе: EXC можно потратить в магазине наград или вывести\n" : "")
+                    + (freshQuestAutoVerified ? "EXC и XP появятся на балансе: EXC можно обменять на рубли, потратить их на сайте или вывести\n" : "")
                     + "\n";
         }
         // Название игры в подсказке (для спонсорских и UGC-квестов «игра» - канал или ролик, поэтому там без названия)
@@ -14492,7 +14492,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💳 На карту по СБП", "spwd:rub")));
         rows.add(List.of(keyboardFactory.callback("💎 В GRAM (TON)", "spwd:ton")));
-        rows.add(List.of(keyboardFactory.callback("🛍️ Потратить в магазине", "menu:shop")));
+        rows.add(List.of(keyboardFactory.url("🛍️ Потратить на сайте", SITE_SHOP_URL)));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
         sendText(user.getTelegramId(),
@@ -14655,6 +14655,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         "✅ <b>Обмен выполнен</b>\n\n🪙 −" + String.format("%,d", amount).replace(',', ' ') + " EXC\n💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(units)
                                 + "</b>\n\n<blockquote>Рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(after.getSponsorCoins()) + "</b></blockquote>",
                         keyboardFactory.rowsLayout(List.of(
+                                List.of(keyboardFactory.url("🛍️ Потратить на сайте", SITE_SHOP_URL)),
                                 List.of(keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (IllegalArgumentException e) {
@@ -30883,6 +30884,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Заработано за всё время: <b>" + ru.gamebot.platform.service.RubleText.rub(earned) + "</b>";
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback(available > 0 ? "💵 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) : "💵 Вывести рубли", "spwd:start")),
+                List.of(keyboardFactory.url("🛍️ Потратить на сайте", SITE_SHOP_URL)),
                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))));
     }
 
