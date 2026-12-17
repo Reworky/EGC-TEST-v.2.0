@@ -6419,7 +6419,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
-                + "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n" // 16.12.2026 (владелец): рублёвый баланс и на выборе игры
+                + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса; 16.12 рублёвый баланс и на выборе игры
                 + "<b>Для какой игры хочешь взять квест?👇</b>";
         // 15.11.2026 (владелец): у приветствия после регистрации - свой баннер «Добро пожаловать в EGC» (Экси у входа в игровую комнату).
         // С 17.11.2026 баннер и при возврате (не только fresh): экран выбора пути <-> выбор игры правятся на месте
@@ -8016,7 +8016,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             msg.append("\n⭐ XP: <b>+").append(result.xpBonus()).append(" XP</b>");
         }
         long nextBonus = UserService.dailyBonusFor(result.streakDays() + 1);
-        msg.append("\n\n💰 Баланс: <b>").append(user.getCoins()).append(" EXC</b>");
+        msg.append("\n\n").append(unifiedBalanceBlock(user));
         msg.append("\n\nВозвращайся завтра — тебя ждёт <b>+").append(nextBonus).append(" EXC</b>.");
         answer(callbackQuery.getId(), "+" + result.totalExc() + " EXC получено!");
         InlineKeyboardButton streakNudge = (result.streakDays() == 3 || result.streakDays() == 7)
@@ -8104,7 +8104,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         Long chatId = user.getTelegramId();
         String resultText = (egcPass ? "⭐ <i>Улучшенный сундук — бесплатно по подписке EGC Pass</i>\n\n" : "")
-                + buildChestResultMessage(result, user.getCoins());
+                + buildChestResultMessage(result, user, user.getCoins());
         Integer messageId = callbackQuery.getMessage() != null ? callbackQuery.getMessage().getMessageId() : null;
         if (messageId == null || !editHtmlMessage(chatId, messageId, "🎁 <b>Открываем сундук…</b>\n\n🔒", null)) {
             sendText(chatId, resultText, chestResultKeyboard(user));
@@ -8128,7 +8128,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }, 1700, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
-    private String buildChestResultMessage(ru.gamebot.platform.service.UserService.ChestResult result, long newBalance) {
+    private String buildChestResultMessage(ru.gamebot.platform.service.UserService.ChestResult result, AppUser user, long newBalance) {
         StringBuilder msg = new StringBuilder();
         msg.append(result.prizeLabel()).append("\n\n");
         if (result.exc() > 0) {
@@ -8137,7 +8137,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (result.tickets() > 0) {
             msg.append("🎟️ Билетов колеса фортуны: <b>+").append(result.tickets()).append("</b>\n");
         }
-        msg.append("\n💰 Баланс: <b>").append(newBalance).append(" EXC</b>");
+        msg.append("\n").append(unifiedBalanceBlock(user, newBalance));
         msg.append("\n\nВозвращайся завтра за новым призом.");
         return msg.toString();
     }
@@ -8754,9 +8754,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String minLine = coins >= min ? "" : " Минимум для вывода - " + fmtExc(min) + " EXC, осталось " + fmtExc(min - coins) + " EXC.";
         long spCoins = Math.max(0, user.getSponsorCoins());
         String balanceLine = sponsor
-                ? "💵 <b>Твой баланс</b>\n" + ru.gamebot.platform.service.RubleText.rub(spCoins) + " (вывод 1 к 1)."
+                ? unifiedBalanceBlock(user) + "\n\nРубли выводятся 1 к 1."   // 17.12.2026 (владелец): единый вид баланса
                         + (spCoins >= min ? "" : " Минимум для вывода - " + ru.gamebot.platform.service.RubleText.rub(min) + ", осталось " + ru.gamebot.platform.service.RubleText.rub(min - spCoins) + ".")
-                : "💰 <b>Твой баланс</b>\n" + fmtExc(coins) + " EXC ≈ " + fmtExc(rub) + " ₽ (курс фонда " + ratioPercent + "%)." + minLine;
+                : unifiedBalanceBlock(user) + "\n\nКурс фонда: " + ratioPercent + "%." + minLine;
         List<List<InlineKeyboardButton>> lockedRows = new ArrayList<>();
         addSponsoredPrizeRow(lockedRows, user);
         if (dailyCodeGate.block(user) != null) {
@@ -14393,9 +14393,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long monthly = Math.max(1, sinkShopService.getMonthlyLimitShown(user));
         boolean canConvert = avail >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
         StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
-        sb.append("1️⃣ Баланс: <b>").append(String.format("%,d", coins).replace(',', ' ')).append(" EXC</b>\n");
-        sb.append("2️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b> (лимит ранга)\n");
-        sb.append("3️⃣ Курс: <b>").append(pct).append("%</b>\n");
+        sb.append(unifiedBalanceBlock(user)).append("\n\n");
+        sb.append("1️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b> (лимит ранга)\n");
+        sb.append("2️⃣ Курс: <b>").append(pct).append("%</b>\n");
         sb.append("➖➖➖➖➖➖➖➖➖➖\n");
         sb.append("💵 Получишь: <b>").append(canConvert ? "≈ " + fmtExc(rub) + " ₽" : "0 ₽").append("</b>\n");
         if (ratio < 1.0 && canConvert) {
@@ -15386,7 +15386,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:sink")));
         sendText(user.getTelegramId(),
-                "🎭 <b>Кастомизация</b>\n\n🪙 Баланс: <b>" + user.getCoins() + " EXC</b>",
+                "🎭 <b>Кастомизация</b>\n\n" + unifiedBalanceBlock(user),
                 keyboardFactory.rowsLayout(rows));
     }
 
@@ -15396,7 +15396,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.time.format.DateTimeFormatter dtFmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
         StringBuilder info = new StringBuilder();
         info.append("⚡ <b>Бусты</b>\n\n");
-        info.append("🪙 Баланс: <b>").append(user.getCoins()).append(" EXC</b>\n");
+        info.append(unifiedBalanceBlock(user)).append("\n\n");
         if (xpBoostActive) info.append("⚡ XP-буст активен до: <b>").append(user.getXpBoostActiveUntil().format(dtFmt)).append("</b>\n");
         if (excBoostActive) info.append("⚡ EXC-буст активен до: <b>").append(user.getExcBoostActiveUntil().format(dtFmt)).append("</b>\n");
         boolean passUser = sinkShopService.isEgcPassActive(user);
@@ -15437,7 +15437,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.time.format.DateTimeFormatter dtFmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
         StringBuilder info = new StringBuilder();
         info.append("🎯 <b>Квесты</b>\n\n");
-        info.append("🪙 Баланс: <b>").append(user.getCoins()).append(" EXC</b>\n");
+        info.append(unifiedBalanceBlock(user)).append("\n\n");
         if (slotFromPass) info.append("📂 Доп. слот квеста: <b>включён в EGC Pass</b>\n");
         else if (slotActive) info.append("📂 Доп. слот активен до: <b>").append(user.getQuestSlotExtraUntil().format(dtFmt)).append("</b>\n");
         info.append("ℹ️ Слот позволяет вести два квеста одновременно. Между взятием квестов всегда действует пауза в 1 час: слот и снятие кулдауна её не отменяют.\n");
@@ -15482,7 +15482,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("📢 🔒 Место в ТОП-посте — Скоро", "sink:soon")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:sink")));
         sendText(user.getTelegramId(),
-                "🤝 <b>Социальные</b>\n\n🪙 Баланс: <b>" + user.getCoins() + " EXC</b>",
+                "🤝 <b>Социальные</b>\n\n" + unifiedBalanceBlock(user),
                 keyboardFactory.rowsLayout(rows));
     }
 
@@ -16402,7 +16402,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     backMenuKeyboard("menu:profile"));
         } else if ("starsitem:CHEST_REROLL".equals(payload)) {
             ru.gamebot.platform.service.UserService.ChestResult result = userService.openChestPaidReroll(user);
-            sendText(telegramId, buildChestResultMessage(result, user.getCoins()), chestResultKeyboard(user));
+            sendText(telegramId, buildChestResultMessage(result, user, user.getCoins()), chestResultKeyboard(user));
         } else if ("starsitem:PATRON_TITLE".equals(payload)) {
             userService.grantPatronTitle(user);
             sendText(telegramId,
@@ -18763,7 +18763,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String block = excWheelService.blockReason(user);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         StringBuilder sb = new StringBuilder("🎰 <b>Колесо за EXC</b>\n\n");
-        sb.append("🪙 Баланс: <b>").append(fmtExc(user.getCoins())).append(" EXC</b>\n\n")
+        sb.append(unifiedBalanceBlock(user)).append("\n\n")
                 .append("Цена спина: <b>").append(fmtExc(ru.gamebot.platform.service.ExcWheelService.PRICE)).append(" EXC</b>. Число спинов не ограничено.\n\n");
         if (block != null) {
             sb.append("⚠️ ").append(escape(block));
@@ -19043,7 +19043,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String[] sym = ru.gamebot.platform.service.ExcWheelService.SLOT_SYMBOLS;
         int[] w = ru.gamebot.platform.service.ExcWheelService.SLOT_WEIGHTS;
         StringBuilder sb = new StringBuilder("🎰 <b>Слот</b>\n\n");
-        sb.append("🪙 Баланс: <b>").append(fmtExc(user.getCoins())).append(" EXC</b>\n")
+        sb.append(unifiedBalanceBlock(user)).append("\n\n")
                 .append("Цена спина: <b>").append(fmtExc(ru.gamebot.platform.service.ExcWheelService.SLOT_PRICE)).append(" EXC</b>. Число спинов не ограничено.\n\n");
         if (block != null) {
             sb.append("⚠️ ").append(escape(block));
@@ -19095,7 +19095,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (result.note() != null) fin.append(escape(result.note())).append("\n");
                 fin.append("<b>").append(escape(result.prize().label())).append("</b>\n").append(escape(result.prize().description())).append("\n");
             }
-            fin.append("\n🪙 Баланс: <b>").append(fmtExc(result.balanceAfter())).append(" EXC</b>");
+            fin.append("\n").append(unifiedBalanceBlock(user, result.balanceAfter()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             if (result.balanceAfter() >= ru.gamebot.platform.service.ExcWheelService.SLOT_PRICE) {
                 rows.add(List.of(keyboardFactory.callback("🎰 Ещё раз (−" + fmtExc(ru.gamebot.platform.service.ExcWheelService.SLOT_PRICE) + " EXC)", "slot:spin")));
@@ -19187,7 +19187,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             for (ru.gamebot.platform.service.ExcWheelService.Prize prize : result.prizes()) {
                 sb.append("<b>").append(escape(prize.label())).append("</b>\n").append(escape(prize.description())).append("\n\n");
             }
-            sb.append("🪙 Баланс: <b>").append(fmtExc(result.balanceAfter())).append(" EXC</b>");
+            sb.append(unifiedBalanceBlock(user, result.balanceAfter()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             if (result.balanceAfter() >= ru.gamebot.platform.service.ExcWheelService.PRICE) {
                 rows.add(List.of(keyboardFactory.callback("🎰 Ещё раз (−" + fmtExc(ru.gamebot.platform.service.ExcWheelService.PRICE) + " EXC)", "exwheel:spin")));
@@ -27316,7 +27316,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<b>Всего:</b> " + st.clicks() + " переходов · " + st.joined() + " пришли · " + st.active() + " активных\n\n"
                 + "💵 Заработано: <b>" + ru.gamebot.platform.service.RubleText.rub(st.earnedRub() * 100) + "</b>"
                 + (st.earnedExc() > 0 ? " и <b>" + fmtExc(st.earnedExc()) + " EXC</b>" : "") + "\n"
-                + (sponsorBalanceService.enabled() ? "💰 На балансе: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n" : "") + "\n"
+                + "\n" + unifiedBalanceBlock(user) + "\n\n"
                 + "<blockquote expandable>"
                 + "Ты зарабатываешь " + ru.gamebot.platform.service.RubleText.rub(rub * 100) + " за каждого активного зрителя: на рублёвый баланс, вывод кнопкой ниже. "
                 + "Плюс 10% от EXC, которые он заработает, пока играет.\n"
@@ -38269,8 +38269,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** « (~1 164 ₽)» рядом с балансом EXC в главном меню (19.11.2026, макет владельца): по текущему курсу вывода игрока (как на экране «Баланс»). */
     private String approxRubExc(AppUser user) {
+        return approxRubExc(user, user.getCoins());
+    }
+
+    private String approxRubExc(AppUser user, long coinsNow) {
         try {
-            long coins = Math.max(0, user.getCoins());
+            long coins = Math.max(0, coinsNow);
             double ratio = withdrawalTiersEnabled() ? withdrawalRatioFor(user, Math.max(1, coins), false) : healthRatioService.getCurrentRatio();
             double rub = coins * ratio / 100.0;
             return " (~" + (rub <= 0 ? "0" : rubCompare(rub)) + " ₽)";
@@ -38283,7 +38287,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Единый вид баланса во всех разделах бота (17.12.2026, макет владельца): «Твой баланс:», строка EXC с примерным рублёвым эквивалентом и строка рублей.
      *  Без завершающего переноса: вызывающий экран ставит свои отступы. Строка рублей - только при включённом рублёвом балансе. */
     private String unifiedBalanceBlock(AppUser user) {
-        return "Твой баланс:\n\n🪙 " + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC" + approxRubExc(user)
+        return unifiedBalanceBlock(user, user.getCoins());
+    }
+
+    /** То же, но с явным числом EXC (экран после операции, где объект игрока мог не обновиться). */
+    private String unifiedBalanceBlock(AppUser user, long coinsNow) {
+        return "Твой баланс:\n\n🪙 " + String.format("%,d", coinsNow).replace(',', ' ') + " EXC" + approxRubExc(user, coinsNow)
                 + (sponsorBalanceService.enabled() ? "\n💵 " + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) : "");
     }
 
