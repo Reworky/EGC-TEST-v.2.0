@@ -10683,6 +10683,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void notifyFlyerReward(Long telegramId, ru.gamebot.platform.service.FlyerService.Credit credit) {
         int credited = credit.count();
         if (credited <= 0) return;
+        log.info("[Flyer] credited {} task(s), {} units to {}, sending notification", credited, credit.units(), telegramId);
         notifyUser(telegramId, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
                 + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
         flyerService.markNotified(credit.signatures());
