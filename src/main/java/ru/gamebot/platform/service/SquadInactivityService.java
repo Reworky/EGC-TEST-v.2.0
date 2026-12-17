@@ -127,10 +127,9 @@ public class SquadInactivityService {
                     List<AppUser> rest = members.stream()
                             .filter(m -> squad.getId().equals(m.getSquadId()) && !m.getId().equals(captain.getId()) && !kickedIds.contains(m.getId()))
                             .toList();
-                    // преемник: самый активный в отряде (сначала те, кто сам не афк, затем по XP за неделю и общему XP)
+                    // преемник: участник с наибольшим общим XP (решение владельца 17.12.2026; недельный XP не учитываем)
                     AppUser successor = rest.stream().filter(m -> !m.isBlocked())
-                            .max(Comparator.<AppUser, Boolean>comparing(m -> isRecentlyActive(m, lastQuestAt.get(m.getId()), now))
-                                    .thenComparingLong(AppUser::getWeeklyXp).thenComparingLong(AppUser::getXp))
+                            .max(Comparator.comparingLong(AppUser::getXp))
                             .orElse(null);
                     captain.setSquadId(null);
                     captain.setSquadJoinedAt(null);
@@ -165,12 +164,6 @@ public class SquadInactivityService {
             eventPublisher.publishEvent(new SquadInactivityEvent(this, SquadInactivityEvent.Kind.CAPTAIN_SUMMARY, squad.getCaptainTelegramId(), squad.getName(), e.getValue()));
         }
         if (warned > 0 || kicked > 0) log.info("[SquadInactivity] warned {}, kicked {} (members checked: {})", warned, kicked, members.size());
-    }
-
-    /** Заходил за последние INACTIVE_DAYS - WARN_BEFORE_DAYS дней (не подпадает под предупреждение). */
-    private static boolean isRecentlyActive(AppUser user, LocalDateTime lastQuest, LocalDateTime now) {
-        LocalDateTime last = lastActivity(user, lastQuest);
-        return last != null && !last.plusDays(INACTIVE_DAYS - WARN_BEFORE_DAYS).isBefore(now);
     }
 
     private static LocalDateTime lastActivity(AppUser user, LocalDateTime lastQuest) {
