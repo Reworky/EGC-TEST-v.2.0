@@ -151,7 +151,12 @@ public class FlyerService {
             JsonNode root = objectMapper.readTree(resp.body());
             JsonNode error = root.path("error");
             if (!error.isMissingNode() && !error.isNull() && !error.asText().isBlank()) {
-                log.warn("[Flyer] get_completed_tasks error for {}: {}", telegramId, error.asText());
+                // «У игрока нет заданий» - обычный ответ для большинства игроков (сотни строк за проход): не засоряем лог предупреждениями
+                if (error.asText().toLowerCase().contains("does not have any tasks")) {
+                    log.debug("[Flyer] no tasks for {}", telegramId);
+                } else {
+                    log.warn("[Flyer] get_completed_tasks error for {}: {}", telegramId, error.asText());
+                }
                 return out;
             }
             for (JsonNode t : root.path("result").path("completed_tasks")) {
