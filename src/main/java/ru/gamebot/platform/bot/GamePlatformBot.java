@@ -11008,7 +11008,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean catPremium = sponsoredHasPremium(catLeft);
         boolean games = "games".equals(key);
         if (games) {
-            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "Забери до " + fmtExc(catSum) + " ₽.\n" : "");
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "Забери до <b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n" : "");
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
@@ -38553,7 +38553,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** То же, но с явным числом EXC (экран после операции, где объект игрока мог не обновиться). */
     private String unifiedBalanceBlock(AppUser user, long coinsNow) {
-        return "Твой баланс:\n\n🪙 " + String.format("%,d", coinsNow).replace(',', ' ') + " EXC" + approxRubExc(user, coinsNow)
+        return "<b>Твой баланс:</b>\n\n🪙 " + String.format("%,d", coinsNow).replace(',', ' ') + " EXC" + approxRubExc(user, coinsNow)
                 + (sponsorBalanceService.enabled() ? "\n💵 " + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + pendingInBrackets(user) : "");
     }
 
