@@ -115,7 +115,7 @@ public class ShopController {
     private boolean sponsorPayAvailable(AppUser user, RewardItem item) {
         // 17.12.2026: товары магазина в рублях - цену показываем всегда (даже при нулевом балансе), хватает ли рублей, проверяет покупка; донат-игры тоже можно целиком рублями.
         // Звёзды и рамки: рублями только при ненулевом балансе, как раньше
-        return user != null && sponsorBalanceService.enabled() && rubleShopItem(item);
+        return user != null && sponsorBalanceService.enabled() && (rubleShopItem(item) || user.getSponsorCoins() > 0); // звёзды и рамки: рублями только при ненулевом балансе (с токеном сайта)
     }
 
     /** Товар магазина, который теперь стоит рублей (всё, кроме звёзд Telegram, рамок аватара и вывода). */
