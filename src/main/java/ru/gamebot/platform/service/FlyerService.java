@@ -190,8 +190,11 @@ public class FlyerService {
         }
     }
 
+    private volatile boolean checkTaskForbidden = false;
+
     /** Статус одного задания по signature (check_task): complete / waiting / abort / incomplete / unavailable; null - ошибка запроса. */
     public String checkTaskStatus(String signature) {
+        if (checkTaskForbidden) return null;
         try {
             String body = objectMapper.writeValueAsString(Map.of("key", key, "signature", signature));
             HttpRequest req = HttpRequest.newBuilder(URI.create(CHECK_API))
@@ -203,6 +206,12 @@ public class FlyerService {
             JsonNode root = objectMapper.readTree(resp.body());
             JsonNode err = root.path("error");
             if (!err.isMissingNode() && !err.isNull() && !err.asText().isBlank()) {
+                if (err.asText().toLowerCase(java.util.Locale.ROOT).contains("prohibited method")) {
+                    // 18.12.2026: для нашего типа ключа (webapp) Flyer запрещает check_task; больше не стучимся (оплаченные подписки приходят через get_completed_tasks)
+                    checkTaskForbidden = true;
+                    log.info("[Flyer] check_task is prohibited for this key type, pending checks via check_task disabled: {}", err.asText());
+                    return null;
+                }
                 log.warn("[Flyer] check_task error for {}: {}", signature, err.asText());
                 return null;
             }
@@ -231,7 +240,7 @@ public class FlyerService {
      *  старше 4 суток - убираем. Сеть вне транзакции, начисление - creditNew. */
     public List<ReadyTask> resolvePending() {
         List<ReadyTask> done = new ArrayList<>();
-        if (!enabled()) return done;
+        if (!enabled() || checkTaskForbidden) return done;
         LocalDateTime now = LocalDateTime.now();
         try {
             pendingRepository.deleteAll(pendingRepository.findByFirstSeenAtLessThan(now.minusDays(4)));
