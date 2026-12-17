@@ -1221,7 +1221,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if ("ok".equals(parts[1])) {
                 if (webLoginService.confirm(code, telegramId)) {
                     answer(callbackQuery.getId(), "Готово");
-                    sendText(telegramId, "✅ <b>Вход подтверждён</b>\n\nВозвращайся на сайт: он откроется сам.", null);
+                    // 17.12.2026: если страница входа закрылась (встроенный браузер Telegram), кнопка открывает сайт уже со входом
+                    String backUrl;
+                    try {
+                        backUrl = "https://egc-club.online/?login=" + webLoginService.createConfirmed(telegramId);
+                    } catch (Exception ex) {
+                        backUrl = "https://egc-club.online/";
+                    }
+                    sendText(telegramId, "✅ <b>Вход подтверждён</b>\n\nВозвращайся на сайт: он откроется сам. Если страница не открылась, нажми кнопку ниже.",
+                            keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.url("🌐 Вернуться на сайт", backUrl)))));
                 } else {
                     answer(callbackQuery.getId(), "Ссылка устарела");
                     sendText(telegramId, "⌛ <b>Ссылка устарела</b>\n\nВернись на сайт и нажми «Войти через Telegram» ещё раз.", null);
