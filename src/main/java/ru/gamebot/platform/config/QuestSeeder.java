@@ -4745,6 +4745,7 @@ public class QuestSeeder implements CommandLineRunner {
         applyClubExcashTexts();
         applyManagerProofTexts();
         applyManagerProofHeaders();
+        removeManagerStepsOnce();
         applyStepsTemplate();
         applyPsbSkinCard();
         applyDebitSkinCards();
@@ -6039,6 +6040,43 @@ public class QuestSeeder implements CommandLineRunner {
                 log.warn("[QuestSeeder] Manager proof headers failed for {}", pm.key(), e);
             }
         }
+    }
+
+    /** 17.12.2026 (владелец: «игрок ничего не отправляет менеджеру, всё по постбекам»): из инструкций банковских миссий убирается шаг, где игрок
+     *  должен слать менеджеру скриншоты или подтверждение; остальные шаги перенумеровываются. Один раз на квест (ключ в app_settings). */
+    private void removeManagerStepsOnce() {
+        for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+            try {
+                String key = "quest.nomanagerstep.v1." + pm.key();
+                if (appSettingRepository.findById(key).isPresent()) continue;
+                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                if (q == null || q.getInstruction() == null) continue;
+                String stripped = stripManagerSteps(q.getInstruction());
+                if (stripped != null && !stripped.equals(q.getInstruction())) {
+                    q.setInstruction(stripped);
+                    questRepository.save(q);
+                    log.info("[QuestSeeder] Manager steps removed: '{}'", pm.questTitle());
+                }
+                saveSetting(key);
+            } catch (Exception e) {
+                log.warn("[QuestSeeder] Manager steps removal failed for {}", pm.key(), e);
+            }
+        }
+    }
+
+    /** Шаги «1️⃣ …», у которых в заголовке «менеджер», убираются, остальные нумеруются заново. Текст не из пронумерованных шагов не трогается (null). */
+    static String stripManagerSteps(String instruction) {
+        if (instruction == null || !instruction.trim().matches("(?s)^\\d\\uFE0F?\\u20E3.*")) return null;
+        StringBuilder out = new StringBuilder();
+        int n = 0;
+        for (String block : instruction.trim().split("\\n\\s*\\n(?=\\d\\uFE0F?\\u20E3)")) {
+            String firstLine = block.split("\n", 2)[0];
+            if (firstLine.toLowerCase(java.util.Locale.ROOT).contains("менеджер")) continue;
+            n++;
+            if (out.length() > 0) out.append("\n\n");
+            out.append((char) ('0' + n)).append("\uFE0F\u20E3").append(block.replaceFirst("^\\d\\uFE0F?\\u20E3", ""));
+        }
+        return n == 0 ? null : out.toString();
     }
 
     /** Шаги квестов со скином-наградой: сначала проверка банком, скин - последним (так, как это происходит на самом деле). */

@@ -31603,7 +31603,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 skinStarted = skin.started();
                 if (skin.adminNote() != null) sb.append("\n\n").append(skin.adminNote());
             }
-            final boolean manualPayoutOffered = "APPROVED".equals(norm) && pm != null && !skinStarted;
+            boolean manualPayoutOffered = "APPROVED".equals(norm) && pm != null && !skinStarted;
+            // 17.12.2026 (владелец: «игрок ничего не отправляет админу, всё по постбекам»): подтверждённая банком награда начисляется сама,
+            // игроку уходит то же сообщение «Миссия выполнена», что и при выплате кнопкой. Выключатель: app_settings 'leadgid.autopay' = false.
+            if (manualPayoutOffered && sub != null && leadgidAutoPayable(pm, sub)) {
+                if (autoPayBankBonus(sub, pm)) {
+                    sb.append("\n\n✅ Награда начислена игроку автоматически.");
+                    manualPayoutOffered = false;
+                }
+            }
             if (manualPayoutOffered) sb.append("\n\nМожно начислить награду игроку кнопкой ниже.");
             if ("PENDING".equals(norm)) sb.append("\n\nБанк ещё проверяет: награду начислять рано.");
             if ("REJECTED".equals(norm) && pm != null) sb.append("\n\nНаграду не начислять. Игроку об отказе можно сообщить командой /").append(pm.bonusCommand()).append(" ").append(sub.getUser().getTelegramId()).append(" отказ");
@@ -31617,6 +31625,45 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             postbackFeed(sb.toString(), markup, manualPayoutOffered || sub == null || "UNKNOWN".equals(norm));
         } catch (Exception e) {
             log.error("[LeadGid] Failed to notify about conversion {}", event.getConversionId(), e);
+        }
+    }
+
+    /** Награду по постбеку банка можно начислять самой: деньги (рубли/EXCASH клуба), без подарка руками менеджера. */
+    private boolean leadgidAutoPayable(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
+        if (pm == null || sub == null) return false;
+        if ("false".equalsIgnoreCase(String.valueOf(appSettingValue("leadgid.autopay")))) return false;
+        boolean clubMoney = pm.clubExcash() && pm.clubRewardRub() > 0 && sponsorBalanceService.enabled();
+        return !bonusIsItem(pm, sub) || clubMoney;
+    }
+
+    /** Начисление награды по подтверждённому постбеку: тот же путь, что кнопка «💎 Начислить награду» (защита от двойной выплаты внутри).
+     *  Любой сбой - алерт админам, кнопка остаётся. @return true, если награда начислена (или уже была начислена ранее). */
+    private boolean autoPayBankBonus(QuestSubmission sub, ru.gamebot.platform.service.PartnerMission pm) {
+        try {
+            AppUser player = sub.getUser();
+            if (questService.isPartnerBonusPaid(player.getId(), pm.gameName())) return true;
+            AppUser admin = null;
+            for (Long adminId : adminService.resolvedAdminIds()) {
+                admin = userService.findByTelegramId(adminId).orElse(null);
+                if (admin != null) break;
+            }
+            if (admin == null) {
+                log.warn("[LeadGid] autopay: no admin user to report to, submission {}", sub.getId());
+                return false;
+            }
+            handleOtpBonusCommand(admin, "/" + pm.bonusCommand() + " " + player.getTelegramId() + " " + bonusFor(pm, sub), pm);
+            boolean paid = questService.isPartnerBonusPaid(player.getId(), pm.gameName());
+            if (!paid) alertAdminsPlain("⚠️ Автоначисление по постбеку LeadGid не прошло: заявка №" + sub.getId() + ", игрок " + player.getTelegramId()
+                    + ", «" + escape(pm.shortTitle()) + "». Начислите кнопкой в карточке заявки.");
+            return paid;
+        } catch (Exception e) {
+            log.error("[LeadGid] autopay failed for submission {}", sub.getId(), e);
+            try {
+                alertAdminsPlain("⚠️ Автоначисление по постбеку LeadGid упало: заявка №" + sub.getId() + ". Начислите кнопкой в карточке заявки.");
+            } catch (Exception ignored) {
+                // алерт не должен ронять обработку постбека
+            }
+            return false;
         }
     }
 
