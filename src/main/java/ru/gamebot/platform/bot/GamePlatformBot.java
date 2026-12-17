@@ -13397,6 +13397,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.";
     }
 
+    private static final String TAKEN_MAX_NOTE_PLAIN = "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.";
+
     private static final String TAKEN_MAX_NOTE = "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.\n"
             + "У игр награда зависит от страны: для игроков из России она выше.";
 
@@ -13533,6 +13535,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 sendText(user.getTelegramId(), gameText, keyboardFactory.smartLayout(buttons));
             }
+            return true;
+        }
+        if (!takenRub.isEmpty() && sponsoredGoLinkApplies(freshQuest)) {
+            // 17.12.2026 (владелец: «такая же карточка, как у игрового партнёра»): банковские/спонсорские квесты витрины - сумма в заголовке, условия цитатой
+            String bankSteps = questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId());
+            bankSteps = (bankSteps == null ? "" : bankSteps).replaceAll("https?://\\S+", "").replaceAll("\\n{3,}", "\n\n").trim();
+            if (bankSteps.isEmpty() && freshQuest.getRequirements() != null) bankSteps = freshQuest.getRequirements().trim();
+            String bankText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
+                    + "Перейди по ссылке кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n"
+                    + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
+                    + (freshQuest.getGameName() == null || freshQuest.getGameName().isBlank() ? "" : escape(freshQuest.getGameName()) + "\n")
+                    + deadlineLine
+                    + (bankSteps.isEmpty() ? "" : "\n📎 <b>Что нужно сделать:</b>\n<blockquote>" + escape(bankSteps) + "</blockquote>\n")
+                    + "\n" + TAKEN_MAX_NOTE_PLAIN;
+            String bankBanner = questCardBanner(freshQuest);
+            if (bankBanner != null) sendResourceBanner(user.getTelegramId(), bankBanner, bankText, keyboardFactory.smartLayout(buttons));
+            else sendText(user.getTelegramId(), bankText, keyboardFactory.smartLayout(buttons));
             return true;
         }
         sendText(user.getTelegramId(),
