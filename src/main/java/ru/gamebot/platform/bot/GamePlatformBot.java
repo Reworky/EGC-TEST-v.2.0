@@ -32251,6 +32251,37 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Автокик афк из отряда (SquadInactivityService): предупреждение игроку за 3 дня, уведомление об исключении, сводка капитану. */
+    @org.springframework.context.event.EventListener
+    public void onSquadInactivity(ru.gamebot.platform.event.SquadInactivityEvent event) {
+        String squad = escape(event.getSquadName());
+        String msg;
+        InlineKeyboardMarkup keyboard;
+        switch (event.getKind()) {
+            case WARNING -> {
+                msg = "⚔️ <b>Отряд «" + squad + "» скучает</b>\n\n"
+                        + "Ты почти месяц не заглядывал в клуб. Через 3 дня отряд исключит тебя из состава.\n\n"
+                        + "Чтобы остаться, возьми любой квест или зайди в клуб.";
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🗺️ К квестам", "menu:quests"))));
+            }
+            case KICKED -> {
+                msg = "⚔️ <b>Ты вышел из отряда «" + squad + "»</b>\n\n"
+                        + "Давно не было активности, поэтому место освободили. Вернуться можно в любой момент: найди отряд в каталоге или попроси капитана о приглашении.";
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⚔️ Отряды", "menu:squads"))));
+            }
+            default -> {
+                msg = "⚔️ <b>Отряд «" + squad + "»: освободились места</b>\n\n"
+                        + "Не заходили больше 30 дней, исключены:\n" + event.getNames().stream().map(this::escape).collect(java.util.stream.Collectors.joining(", "));
+                keyboard = keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⚔️ Мой отряд", "menu:squads"))));
+            }
+        }
+        try {
+            sendText(event.getTelegramId(), msg, keyboard);
+        } catch (Exception e) {
+            log.warn("Failed to send squad inactivity {} notice to {}", event.getKind(), event.getTelegramId(), e);
+        }
+    }
+
     @org.springframework.context.event.EventListener
     public void onQuestGapNudge(ru.gamebot.platform.event.QuestGapNudgeEvent event) {
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(

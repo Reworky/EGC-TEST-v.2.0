@@ -14,6 +14,10 @@ import ru.gamebot.platform.domain.model.QuestSubmission;
 
 public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission, Long> {
 
+    /** Последнее действие по квестам у каждого из игроков: [id игрока, MAX(updatedAt)] (автокик афк из отряда, SquadInactivityService). */
+    @Query("SELECT s.user.id, MAX(s.updatedAt) FROM QuestSubmission s WHERE s.user.id IN :userIds GROUP BY s.user.id")
+    List<Object[]> findLastActivityByUserIds(@Param("userIds") java.util.Collection<Long> userIds);
+
     /** Заявки на банковские квесты: [telegramId игрока, статус]. */
     @Query("SELECT s.user.telegramId, s.status FROM QuestSubmission s WHERE s.quest.id IN :questIds")
     List<Object[]> findUserStatusesByQuestIds(@Param("questIds") java.util.Collection<Long> questIds);
