@@ -1,4 +1,5 @@
 import { rub } from '../utils/rub';
+import { openSiteShop } from '../utils/siteShop';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getDonateCatalog, donatePurchase, purchaseItem } from '../api/client';
@@ -23,11 +24,6 @@ import './ShopPage.css';
 const STEAM_COUNTRIES = 'RU, BY, KZ, UZ, AM, KG, MD, TJ, TM';
 
 // Рубли тратятся только на сайте (17.12.2026, владелец): в Telegram платёж за цифровые товары - звёздами
-function openSiteShop() {
-  const tg = window.Telegram?.WebApp;
-  const url = 'https://egc-club.online/shop';
-  if (tg?.openLink) tg.openLink(url); else window.open(url, '_blank', 'noopener');
-}
 
 function openBotForTag(startParam) {
   const tg = window.Telegram?.WebApp;
@@ -114,7 +110,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
 
   return (
     <>
-      <Tile cover image={image} title={pkg.label} sub={`+${pkg.xpBonus.toLocaleString('ru-RU')} XP`} onClick={() => onToggle(pkg.key)} />
+      <Tile cover image={image} title={pkg.label} sub={`+${pkg.xpBonus.toLocaleString('ru-RU')} XP`} onClick={() => openSiteShop()} />
       {expanded && (
         <DonateSheet busy={busy} onClose={() => onToggle(pkg.key)}>
           <img className="sheet-image sheet-image-cover" src={image} alt="" />

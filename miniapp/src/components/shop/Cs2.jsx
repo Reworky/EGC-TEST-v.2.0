@@ -6,6 +6,7 @@ import { asset, itemImage, shortTitle } from '../../utils/shopImages';
 import PurchaseSheet from '../PurchaseSheet';
 import Skeleton, { LoadFailed } from '../Skeleton';
 import Tile from './Tile';
+import { openSiteShop } from '../../utils/siteShop';
 
 const fmt = n => n.toLocaleString('ru-RU');
 
@@ -65,8 +66,7 @@ function Cs2Grid({ entries, balance: excBalance, rubBalance = null, pending, las
       {shown.length === 0 && <div className="shop-empty">Пока ни на что не хватает.</div>}
       <div className="cs2-grid">
         {shown.map(e => (
-          <Tile key={e.key} image={e.image} title={e.title} sub={e.sub} price={rubleMode ? rub(e.price) : e.price}
-            progress={balance != null && !affordable(e) ? balance / e.price : null} onClick={() => setSelectedKey(e.key)} />
+          <Tile key={e.key} image={e.image} title={e.title} sub={e.sub} onClick={() => openSiteShop()} />
         ))}
       </div>
 

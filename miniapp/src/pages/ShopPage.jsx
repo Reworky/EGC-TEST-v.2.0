@@ -20,6 +20,7 @@ import { peekSaved, save } from '../utils/savedData';
 import { useTelegramBack } from '../hooks/useTelegramBack';
 import { errorText } from '../utils/errorText';
 import DonateView from './DonateView';
+import { openSiteShop } from '../utils/siteShop';
 import './QuestsPage.css';
 import PassUpsell from '../components/PassUpsell';
 import './ShopPage.css';
@@ -120,10 +121,10 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
         image={isFrame ? FRAME_IMAGES[frameKey] : itemImage(item.title)}
         emoji="🎁"
         title={isFrame ? item.title.replace(/^\S+\s/, '').replace(/ рамка аватара$/, '') : item.tileTitle || item.title}
-        price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : rubleMode ? price : item.effectivePrice}
+        price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : isFrame ? item.effectivePrice : undefined}
         dim={item.locked && !isOwned}
-        progress={!isOwned && shownBalance != null && shownCost > shownBalance ? shownBalance / shownCost : null}
-        onClick={() => onToggle(item.id)}
+        progress={isFrame && !isOwned && shownBalance != null && shownCost > shownBalance ? shownBalance / shownCost : null}
+        onClick={() => (isFrame ? onToggle(item.id) : openSiteShop())}
       />
       {expanded && (
         <PurchaseSheet
@@ -318,7 +319,7 @@ function ShopItemsView({ expanded, onToggle }) {
         <div className="category-section">
           <div className="tile-grid">
             {grouped.CS2 && <Tile cover image={cover('cs2')} title="CS2" onClick={() => openGame('CS2')} />}
-            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={() => { setStarsOpen(true); window.scrollTo(0, 0); }} />
+            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={() => openSiteShop()} />
             {others.map(cat => {
               const img = GAME_META[cat]?.img;
               return <Tile key={cat} cover image={img ? cover(img) : null} emoji="🎁" title={cat} onClick={() => openGame(cat)} />;
