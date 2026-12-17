@@ -39,6 +39,19 @@ public class ShopController {
     private final Cs2CaseCatalog cs2CaseCatalog;
     private final Cs2SkinCatalog cs2SkinCatalog;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
+    private final ru.gamebot.platform.service.WebLoginService webLoginService;
+
+    /** Ссылка на магазин сайта со входом (17.12.2026): мини-апп открывает её вместо своего магазина. Код одноразовый, 10 минут. */
+    @GetMapping("/site-link")
+    public Map<String, String> siteLink(@AuthenticationPrincipal Long telegramId) {
+        String base = "https://egc-club.online/shop";
+        if (telegramId == null) return Map.of("url", base);
+        try {
+            return Map.of("url", base + "?login=" + webLoginService.createConfirmed(telegramId));
+        } catch (Exception e) {
+            return Map.of("url", base);
+        }
+    }
 
     @GetMapping("/items")
     public List<RewardItemDto> items(@AuthenticationPrincipal Long telegramId, jakarta.servlet.http.HttpServletRequest request) {

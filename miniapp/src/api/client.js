@@ -239,6 +239,12 @@ export async function cancelMyQuest(submissionId) {
   return data;
 }
 
+// Ссылка на магазин сайта со входом (17.12.2026): магазин в мини-аппе скрыт
+export async function getSiteShopLink() {
+  const { data } = await api.get('/api/shop/site-link');
+  return data;
+}
+
 export async function getShopItems() {
   return cached('shopItems', async () => { const { data } = await api.get('/api/shop/items'); return save('shopItems', data); });
 }

@@ -14328,77 +14328,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  Звёзды Telegram - вход в тот же экран выбора номинала, что и в выводе (shop:stars помнит, что игрок пришёл из магазина). */
     private void sendShop(AppUser user) {
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
-        List<RewardItem> rewards = rewardService.findAvailableRewards();
-        int ratioPercent = (int) Math.round(healthRatioService.getCurrentRatio() * 100);
-        long remaining = sinkShopService.getRemainingShopLimit(user); // остаток трат в магазине: разовый запас за коды дня (только для вывода) сюда не входит - жалоба 07.12.2026
-        boolean rubMode = sponsorBalanceService.enabled(); // 17.12.2026 (владелец): цены магазина и цель - в рублях, баланс - рублёвый
-        long balance = rubMode ? Math.max(0, user.getSponsorCoins()) : user.getCoins();
-
-        List<RewardItem> starsItems = rewardService.findByPurchaseGroup("telegram_stars");
-        List<RewardItem> donateItems = rewards.stream().filter(this::isDonateShopItem).toList();
-        List<RewardItem> steamItems = rewards.stream().filter(this::isCs2ShopItem).toList();
-        long starsMin = minShopPrice(user, starsItems);
-        long donateMin = minShopPrice(user, donateItems);
-        long steamMin = minShopPrice(user, steamItems);
-
-        // 29.11.2026 (владелец): без групп «Донат в игры» и «Steam и CS2» и без пометок «доступно / не хватает» (они про EXC, а покупать можно и за деньги):
-        // одна кнопка - одна игра или направление. Порядок: звёзды Telegram, CS2, пополнение Steam, PUBG, Supercell, остальное.
+        // 17.12.2026 (владелец): магазин в боте скрыт. Покупки только за рубли и только на сайте; звёзды и оплата EXC убраны. Здесь - ссылка на сайт, вывод рублей и заявки.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (rubMode) rows.add(List.of(keyboardFactory.url("🌐 Магазин на сайте (рубли)", siteShopUrl(user))));
-        if (starsMin >= 0) {
-            rows.add(List.of(keyboardFactory.callback("Telegram Stars", "shop:stars")));
-        }
-        // Кейсы CS2 видны всем даже при выключенном обмене (items неактивны), поэтому кнопка CS2 есть всегда
-        rows.add(List.of(keyboardFactory.callback("CS2", "shop:cs2")));
-        if (!rewardService.findByPurchaseGroup("steam_topup").isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("Пополнение Steam", "shop:group:steam_topup")));
-        }
-        for (InlineKeyboardButton gameButton : shopGameButtons(donateItems)) {
-            rows.add(List.of(gameButton));
-        }
-        rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
-        addPartnerRow(rows, user, "sh");
+        rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
+        rows.add(List.of(keyboardFactory.callback("💵 Мои рубли и вывод", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", "menu:cat:shop"),
                 keyboardFactory.callback("🏠 Меню", "menu:main")
         ));
-
-        // Цель: самая дешёвая награда из разделов, на которую игроку ещё не хватает
-        long[] prices = {starsMin, donateMin, steamMin};
-        String[] names = {"Telegram Stars", "донат в игру", "награда CS2"};
-        long best = -1;
-        String bestName = null;
-        for (int i = 0; i < prices.length; i++) {
-            if (prices[i] > balance && (best < 0 || prices[i] < best)) {
-                best = prices[i];
-                bestName = names[i];
-            }
-        }
-        StringBuilder goal = new StringBuilder();
-        if (best >= 0) {
-            int pct = (int) Math.min(100, Math.round(100.0 * Math.max(balance, 0) / best));
-            int filled = Math.min(10, pct / 10);
-            goal.append("🎯 Ближайшая награда: <b>").append(bestName).append("</b>\n")
-                    .append("▰".repeat(filled)).append("▱".repeat(10 - filled)).append(" ").append(pct).append("%\n")
-                    .append("Осталось <b>").append(rubMode ? ru.gamebot.platform.service.RubleText.rub(best - balance) : fmtExc(best - balance) + " EXC").append("</b> из ").append(rubMode ? ru.gamebot.platform.service.RubleText.rub(best) : fmtExc(best)).append("\n\n");
-        } else if (starsMin >= 0 || donateMin >= 0 || steamMin >= 0) {
-            goal.append("🎯 Баланса хватает на все ближайшие цели. Выбирай награду ниже.\n\n");
-        }
-
-        // 23.11.2026 (владелец): в цитате магазина нет состояния фонда и курса вывода - лимит трат и вывода, подсказка про уровень и строка «Партнёрам проекта награды стоят дешевле» (только не-партнёрам)
-        String limitHint = shopLimitHintLine(user);
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
                 "🛍️ <b>Магазин наград</b>\n\n"
-                        + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
-                        + (rubMode ? "Рублями платят на сайте, звёздами Telegram можно прямо здесь. EXC обменивается на рубли в кошельке.\n\n"
-                                : "Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n")
-                        + goal
-                        + (rubMode ? "" : "<blockquote expandable>"
-                        + "📤 Лимит трат: <b>" + fmtExc(sinkShopService.getShopSpendLimit(user)) + " EXC/мес</b> (осталось: " + fmtExc(remaining) + ")"
-                        + (limitHint.isEmpty() ? "" : "\n\n" + limitHint)
-                        + (partnerCompareApplies(user) ? "\n\n🤝 <b>Партнёрам проекта награды стоят дешевле.</b> Цену для партнёра видно на карточке каждой награды." : "")
-                        + "</blockquote>"),
+                        + unifiedBalanceBlock(user) + "\n\n"
+                        + "Покупки за рубли - на сайте egc-club.online. Вывести рубли можно здесь, в боте.\n\n"
+                        + "EXC можно обменять на рубли в кошельке.",
                 keyboardFactory.rowsLayout(rows));
     }
 

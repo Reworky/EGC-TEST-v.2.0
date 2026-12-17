@@ -16,7 +16,7 @@ import './App.css';
 // Загрузчики разделов: после запуска все они подгружаются в фоне, поэтому переход между разделами не ждёт сети
 const loadProfile     = () => import('./pages/ProfilePage');
 const loadQuests      = () => import('./pages/QuestsPage');
-const loadShop        = () => import('./pages/ShopPage');
+const loadShop        = () => import('./pages/ShopSitePage');
 const loadLeaderboard = () => import('./pages/LeaderboardPage');
 const loadReferrals   = () => import('./pages/ReferralsPage');
 const loadWallet      = () => import('./pages/WalletPage');
