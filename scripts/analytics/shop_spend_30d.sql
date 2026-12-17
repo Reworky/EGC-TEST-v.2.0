@@ -8,7 +8,7 @@ SELECT COALESCE(i.category, 'без категории') AS category,
        COALESCE(SUM(COALESCE(r.paid_price_coins, i.price_coins)), 0) AS exc_spent,
        SUM(CASE WHEN r.status = 'APPROVED' THEN 1 ELSE 0 END) AS approved
 FROM reward_requests r
-JOIN reward_items i ON i.id = r.reward_item_id
+JOIN reward_items i ON i.id = r.reward_id
 WHERE r.created_at >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)
   AND r.status NOT IN ('REJECTED', 'CANCELLED')
 GROUP BY COALESCE(i.category, 'без категории')
@@ -19,7 +19,7 @@ SELECT i.title,
        COUNT(*) AS requests,
        COALESCE(SUM(COALESCE(r.paid_price_coins, i.price_coins)), 0) AS exc_spent
 FROM reward_requests r
-JOIN reward_items i ON i.id = r.reward_item_id
+JOIN reward_items i ON i.id = r.reward_id
 WHERE r.created_at >= DATEADD('DAY', -30, CURRENT_TIMESTAMP)
   AND r.status NOT IN ('REJECTED', 'CANCELLED')
 GROUP BY i.title
