@@ -13358,23 +13358,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void renderTakeQuestResult(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
         // 17.12.2026 (владелец): взял спонсорский квест - максимум сразу виден в «В обработке» (на лету, без начисления);
         // 17.12.2026: строка встроена в карточку взятого квеста, отдельным сообщением идёт только у партнёрских шагов (sendMissionStep)
-        String takenNote = "";
+        String takenRub = "";
         try {
             if (result.status() == QuestActionStatus.OK && sponsorBalanceService.applies(quest)) {
                 long units = sponsoredQuestsService.bankRub(user, List.of(quest)) * 100L;
-                if (units > 0) {
-                    takenNote = "✅ <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> добавлены в «В обработке».\n"
-                            + "Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр. "
-                            + "У игр награда зависит от страны: для игроков из России она выше.";
-                }
+                if (units > 0) takenRub = ru.gamebot.platform.service.RubleText.rub(units);
             }
         } catch (Exception e) {
             log.warn("take quest processing note failed", e);
         }
-        boolean merged = renderTakeQuestResultInner(user, questId, quest, result, takenNote);
-        if (!merged && !takenNote.isEmpty()) {
+        boolean merged = renderTakeQuestResultInner(user, questId, quest, result, takenRub);
+        if (!merged && !takenRub.isEmpty()) {
             try {
-                sendText(user.getTelegramId(), takenNote.replace("✅ <b>+", "✅ <b>Квест взят!</b>\n<b>+"),
+                sendText(user.getTelegramId(), "✅ <b>Квест взят!</b>\n<b>+" + takenRub + "</b> добавлены в «В обработке».\n\n" + TAKEN_MAX_NOTE,
                         keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (Exception e) {
                 log.warn("take quest processing note failed", e);
@@ -13382,8 +13378,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** @return true, если строка takenNote уже вошла в карточку (отдельное сообщение не нужно) */
-    private boolean renderTakeQuestResultInner(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result, String takenNote) {
+    private static final String TAKEN_MAX_NOTE = "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.\n"
+            + "У игр награда зависит от страны: для игроков из России она выше.";
+
+    /** @return true, если строка про «В обработке» (takenRub) уже вошла в карточку (отдельное сообщение не нужно) */
+    private boolean renderTakeQuestResultInner(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result, String takenRub) {
         if (result.status() != QuestActionStatus.OK) {
             sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад", takeQuestErrorMessage(user, quest, result));
             offerPassForSlots(user, result);
@@ -13490,14 +13489,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // Игровой оффер (шаблон владельца 18.11.2026): баннер, платформа без названия игры, ссылка только кнопкой (из текста убрана)
             String gameSteps = questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId());
             gameSteps = (gameSteps == null ? "" : gameSteps).replaceAll("https?://\\S+", "").replaceAll("\\n{3,}", "\n\n").trim();
-            String gameText = (notice.isEmpty() ? "" : notice + "\n\n")
-                    + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
-                    + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
-                    + deadlineLine
-                    + "\n"
-                    + questRewardLine(user, freshQuest)
-                    + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps)
-                    + (takenNote.isEmpty() ? "" : "\n\n" + takenNote);
+            String gameText;
+            if (takenRub.isEmpty()) {
+                gameText = (notice.isEmpty() ? "" : notice + "\n\n")
+                        + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
+                        + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
+                        + deadlineLine
+                        + "\n"
+                        + questRewardLine(user, freshQuest)
+                        + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps);
+            } else {
+                // 17.12.2026 (макет владельца): сумма «В обработке» в заголовке, условия цитатой, награда и пояснение одним абзацем в конце
+                gameText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
+                        + "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n"
+                        + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
+                        + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
+                        + deadlineLine
+                        + "\n📎 <b>Что нужно сделать:</b>\n<blockquote>" + escape(gameSteps) + "</blockquote>\n\n"
+                        + TAKEN_MAX_NOTE;
+            }
             String gameBanner = questCardBanner(freshQuest);
             if (gameBanner != null) {
                 sendResourceBanner(user.getTelegramId(), gameBanner, gameText, keyboardFactory.smartLayout(buttons));
@@ -13523,7 +13533,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 && freshQuest.getRequirements() != null && !freshQuest.getRequirements().isBlank()
                             ? "\n\n✅ <b>Что примет модерация:</b>\n" + escape(freshQuest.getRequirements())
                             : "")
-                        + (takenNote.isEmpty() ? "" : "\n\n" + takenNote),
+                        + (takenRub.isEmpty() ? "" : "\n\n✅ <b>+" + takenRub + "</b> добавлены в «В обработке».\n" + TAKEN_MAX_NOTE),
                 keyboardFactory.smartLayout(buttons));
         return true;
     }
