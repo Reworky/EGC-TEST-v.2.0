@@ -12213,6 +12213,32 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Экран партнёрской миссии, где всё идёт через менеджера: взят (что получишь и в рублях), первая часть проверена (ждём банк), финал, отказ. */
+    /** 17.12.2026 (владелец: подтверждений менеджеру нет, всё по постбекам): подробные шаги банковского квеста для экрана после «Взять».
+     *  Шаг, где игрок должен писать менеджеру, и предложения про менеджера вырезаются, ссылки убираются (она на кнопке), остальные шаги перенумеровываются.
+     *  null - шагов меньше двух (тогда остаётся прежний короткий текст). */
+    private String bankDetailedSteps(Quest quest, Long telegramId) {
+        List<String[]> blocks = splitQuestBlocks(questService.personalizeInstruction(quest.getInstruction(), telegramId));
+        StringBuilder out = new StringBuilder();
+        int n = 0;
+        for (String[] b : blocks) {
+            String title = b[0].replaceFirst("^\\d\\uFE0F?\\u20E3\\s*", "").trim();
+            if (title.isEmpty() || title.toLowerCase(java.util.Locale.ROOT).contains("менеджер")) continue;
+            StringBuilder body = new StringBuilder();
+            if (b.length > 1) {
+                for (String sentence : b[1].replaceAll("https?://\\S+", "").trim().split("(?<=[.!?])\\s+")) {
+                    if (sentence.isBlank() || sentence.toLowerCase(java.util.Locale.ROOT).contains("менеджер")) continue;
+                    body.append(body.length() == 0 ? "" : " ").append(sentence.trim());
+                }
+            }
+            n++;
+            if (n > 9) break;
+            if (out.length() > 0) out.append("\n\n");
+            out.append((char) ('0' + n)).append("\uFE0F\u20E3 ").append(escape(title));
+            if (body.length() > 0) out.append("\n").append(escape(body.toString()));
+        }
+        return n >= 2 ? out.toString() : null;
+    }
+
     private void sendPartnerManagerMission(AppUser user, ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
         sendPartnerManagerMission(user, pm, sub, "");
     }
@@ -12284,9 +12310,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sb.append(takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
                         .append("\n\n🎯 <b>").append(pm.missionTitle()).append("</b>\n\n")
                         .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
-                        .append("1️⃣ Нажми «💳 Оформить карту»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
-                        .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>\n\n")
-                        .append("Если что-то непонятно, напиши менеджеру @").append(manager);
+                        ;
+                String detailed = bankDetailedSteps(sub.getQuest(), user.getTelegramId());
+                if (detailed != null) {
+                    // подробная инструкция после «Взять» (владелец, 17.12.2026): полные шаги квеста, ссылка - кнопкой «Оформить карту»
+                    sb.append(detailed).append("</blockquote>\n\n")
+                            .append("Если что-то непонятно, напиши менеджеру @").append(manager);
+                } else {
+                    sb.append("1️⃣ Нажми «💳 Оформить карту»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
+                            .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>\n\n")
+                            .append("Если что-то непонятно, напиши менеджеру @").append(manager);
+                }
                 rows.add(List.of(keyboardFactory.url("💳 Оформить карту", ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.APPLY_SHOWN);
                 rows.add(List.of(partnerManagerButton(pm, sub, "💬 Вопрос менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»", "помогите с оформлением карты")));
