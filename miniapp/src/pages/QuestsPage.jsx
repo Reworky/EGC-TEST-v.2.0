@@ -124,15 +124,15 @@ const SPONSOR_CAT_FOCUS = { games: '50% 40%' };
 const PARTNER_BANNERS = { otp: '/sponsored/otp.webp', vtb: '/sponsored/vtb.webp', alfa: '/sponsored/alfa.webp', fora: '/sponsored/fora.webp', psb: '/sponsored/psb.webp', ubrr: '/sponsored/ubrr.webp', sovcom: '/sponsored/sovcom.webp', otpcredit: '/sponsored/otpcredit.webp', tbankcredit: '/sponsored/tbankcredit.webp', vtbcredit: '/sponsored/vtbcredit.webp', tblack: '/sponsored/tblack.webp', tmobile: '/sponsored/tmobile.webp' };
 
 // Квесты банков, где награда клуба - скин: у них своя шапка карточки с картинкой самого скина.
-// price - сумма «выбери любой другой скин до N ₽» (QuestSkinService.SKINS), условия - из PartnerMissions: менять вместе с ними.
+// price - сумма «выбери любой другой скин до N ₽» (QuestSkinService.SKINS), comp - возврат за покупку в ₽ (compensationExc/100), условия - из PartnerMissions: менять вместе с ними.
 const SKIN_CARDS = {
   otp: { bank: 'ОТП Банк', mark: 'ОТП', price: 400, wear: 'FT', terms: ['Карта бесплатная', '18+ · РФ', 'Покупка от 100 ₽'] },
   tblack: { bank: 'Т-Банк Black', mark: 'Т', price: 250, wear: 'MW', terms: ['18+ · РФ', 'Покупка от 500 ₽'] },
   vtb: { bank: 'ВТБ Киберкарта', mark: 'ВТБ', price: 500, wear: 'FN', terms: ['Карта бесплатная', '18+ · РФ', 'Траты от 1 000 ₽'] },
   alfa: { bank: 'Альфа-Банк', mark: 'А', price: 300, wear: 'FT', terms: ['Карта бесплатная', '18+ · РФ', 'Одна покупка'] },
-  fora: { bank: 'Фора-Банк', mark: 'Ф', price: 400, wear: 'FT', terms: ['18+ · РФ', 'Покупка от 500 ₽'] },
-  psb: { bank: 'ПСБ', mark: 'ПСБ', price: 500, wear: 'MW', terms: ['Карта бесплатная', '18+ · РФ', 'Покупка от 1 000 ₽'] },
-  ubrr: { bank: 'УБРиР', mark: 'УБ', price: 500, wear: 'FT', terms: ['Карта бесплатная', 'РФ', 'Покупка от 1 000 ₽'] },
+  fora: { bank: 'Фора-Банк', mark: 'Ф', price: 400, comp: 100, wear: 'FT', terms: ['18+ · РФ', 'Покупка от 500 ₽'] },
+  psb: { bank: 'ПСБ', mark: 'ПСБ', price: 500, comp: 500, wear: 'MW', terms: ['Карта бесплатная', '18+ · РФ', 'Покупка от 1 000 ₽'] },
+  ubrr: { bank: 'УБРиР', mark: 'УБ', price: 500, comp: 500, wear: 'FT', terms: ['Карта бесплатная', 'РФ', 'Покупка от 1 000 ₽'] },
   sovcom: { bank: 'Совкомбанк', mark: 'СК', price: 1500, wear: 'FT', terms: ['20–75 лет · РФ', 'Выдача карты'] },
   otpcredit: { bank: 'ОТП кредитка', mark: 'ОТП', price: 1500, wear: 'FT', terms: ['21+ · РФ', 'Покупка от 1 000 ₽'] },
   vtbcredit: { bank: 'ВТБ кредитка', mark: 'ВТБ', price: 1200, wear: 'FT', terms: ['Доход от 5 000 ₽', 'Траты от 2 000 ₽'] },
@@ -160,6 +160,7 @@ function skinPrizeLines(q, bonusItem, card) {
       <div className="q3-prize">{withMoney ? `${card.price.toLocaleString('ru-RU')} ₽ или скин` : `Скин до ${card.price.toLocaleString('ru-RU')} ₽`}</div>
       {q.bankRewardRub > 0 && <div className="q3-extra">+ {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</div>}
       {excashRub > 0 && <div className="q3-extra">+ {excashRub.toLocaleString('ru-RU')} ₽ на баланс</div>}
+      {excashRub === 0 && card.comp > 0 && <div className="q3-extra">+ {card.comp.toLocaleString('ru-RU')} ₽ на баланс за покупку</div>}
     </>
   );
 }

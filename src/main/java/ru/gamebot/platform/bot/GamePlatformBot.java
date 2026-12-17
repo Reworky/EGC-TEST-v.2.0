@@ -11975,6 +11975,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
         StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n\n💰 <b>Награда: ");
         if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
+        // 17.12.2026 (владелец): возврат за покупку (УБРиР, ПСБ, Фора) входит в итог на кнопке, значит показываем его и в карточке
+        long compRub = pm.compensationExc() > 0 ? pm.compensationExc() / 100 : 0;
+        if (compRub > 0) sb.append(fmtExc(compRub)).append(" ₽ за покупку + ");
         sb.append(escape(clubShort)).append(" от клуба</b>\n\n");
         String places = placesLeftLine(quest);
         if (!places.isEmpty()) sb.append(places).append("\n");
@@ -11987,6 +11990,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Банк переведёт тебе ").append(fmtExc(pm.bankRewardRub())).append(" ₽")
                     .append(pm.bankPayDays() > 0 ? " (до " + pm.bankPayDays() + " дней)" : " (после 25-го числа следующего месяца)")
                     .append(", затем выбери награду клуба: ");
+        } else if (compRub > 0) {
+            sb.append("Когда банк подтвердит, мы вернём ").append(fmtExc(compRub)).append(" ₽ за покупку на баланс, а ты выберешь награду клуба: ");
         } else {
             sb.append("Когда банк подтвердит, выбери награду клуба: ");
         }
