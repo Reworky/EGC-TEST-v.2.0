@@ -6393,7 +6393,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<blockquote>Задания партнёров с наградами" + (sum > 0 ? " на сумму <b>до " + fmtExc(sum) + " ₽</b>: деньги и скины CS2" : "")
                 + ".\nВыполнять задания бесплатно. Условия указаны на карточке.</blockquote>\n\n\n"
                 + "<b>🎮 Играть и копить</b>\n"
-                + "<blockquote>CS2, PUBG PC и другие игры. Выполняй квесты, копи EXC, трать на донат и скины или выводи.</blockquote>\n\n\n"
+                + "<blockquote>CS2, PUBG PC и другие игры. Выполняй квесты, копи EXC, обменивай их на рубли или трать на донат и скины. Рубли можно вывести.</blockquote>\n\n\n"
                 + "Другой путь всегда есть в меню 😉";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("💳 Спонсорские квесты", "onboarding:cards")),
