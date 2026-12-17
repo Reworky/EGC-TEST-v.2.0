@@ -91,6 +91,27 @@ public class SponsoredQuestsService {
         return sum + exc / 100;
     }
 
+    /** «В обработке» на лету (17.12.2026, владелец): максимум «до N ₽» по взятым и ещё не засчитанным партнёрским квестам игрока, в единицах баланса (100 = 1 ₽).
+     *  Ничего не начисляет: отменил квест или истёк срок - сумма уходит, взял снова - возвращается. Засчитанные (APPROVED) квесты сюда не входят: их ждущая сумма в QuestService.pendingClubExcash. */
+    public long takenPromiseUnits(AppUser user) {
+        long sum = 0;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (QuestSubmission sb : questService.getUserSubmissions(user)) {
+            Quest q = sb.getQuest();
+            if (q == null || !q.isActive() || !seen.add(q.getId())) continue;
+            if (!SponsorBalanceService.isSponsorBalanceQuest(q)) continue;
+            if (sb.getStatus() == SubmissionStatus.DRAFT && questService.isExpired(sb)) continue;
+            if (sb.getBankDeclinedAt() != null) continue;
+            sum += bankRub(user, List.of(q)) * 100L;
+        }
+        return sum;
+    }
+
+    /** Всё, что у игрока «В обработке»: обещанное по взятым квестам плюс ждущее подтверждения партнёра по засчитанным. */
+    public long inProcessingUnits(AppUser user) {
+        return questService.pendingClubExcash(user) + takenPromiseUnits(user);
+    }
+
     /** Есть ли среди квестов награда-скин (поле premium в ответе мини-аппу осталось с прежним именем). */
     public static boolean hasPremium(List<Quest> quests) {
         for (Quest q : quests) {

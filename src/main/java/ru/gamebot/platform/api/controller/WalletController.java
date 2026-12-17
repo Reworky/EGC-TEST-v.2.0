@@ -49,6 +49,7 @@ public class WalletController {
     private final GamePlatformBot gamePlatformBot;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
     private final ru.gamebot.platform.service.QuestService questService;
+    private final ru.gamebot.platform.service.SponsoredQuestsService sponsoredQuestsService;
     private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
     private final ru.gamebot.platform.service.ExcTransactionService excTransactionService;
 
@@ -73,7 +74,7 @@ public class WalletController {
 
     private long safePendingClubExcash(AppUser user) {
         try {
-            return sponsorBalanceService.enabled() ? questService.pendingClubExcash(user) : 0;
+            return sponsorBalanceService.enabled() ? sponsoredQuestsService.inProcessingUnits(user) : 0;
         } catch (Exception e) {
             return 0;
         }

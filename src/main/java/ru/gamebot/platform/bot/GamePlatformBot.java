@@ -6419,7 +6419,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
-                + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса; 16.12 рублёвый баланс и на выборе игры
+                + unifiedBalanceBlock(user) + processingBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса и «В обработке»
                 + "<b>Для какой игры хочешь взять квест?👇</b>";
         // 15.11.2026 (владелец): у приветствия после регистрации - свой баннер «Добро пожаловать в EGC» (Экси у входа в игровую комнату).
         // С 17.11.2026 баннер и при возврате (не только fresh): экран выбора пути <-> выбор игры правятся на месте
@@ -8799,8 +8799,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String walletPendingLine(AppUser user) {
         if (!sponsorBalanceService.enabled()) return "";
         try {
-            long pending = questService.pendingClubExcash(user);
-            return pending > 0 ? "⏳ Ждёт подтверждения партнёра: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "\n" : "";
+            long pending = sponsoredQuestsService.inProcessingUnits(user);
+            return pending > 0 ? "⏳ В обработке: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "\n" + PROCESSING_NOTE : "";
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
             return "";
@@ -8813,13 +8813,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // «⏳ Ждёт подтверждения партнёра» (19.11.2026): сколько придёт по банковским квестам, где менеджер уже проверил первую часть; на баланс это не входит
         long pending = 0;
         try {
-            pending = questService.pendingClubExcash(user);
+            pending = sponsoredQuestsService.inProcessingUnits(user);
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
         // 06.12.2026 (владелец): без пояснения «Выводятся полностью, без лимита», только баланс и (если есть) ожидание банка
         return "💵 <b>Рубли: " + ru.gamebot.platform.service.RubleText.rub(sp) + "</b>\n"
-                + (pending > 0 ? "<blockquote>⏳ Ждёт подтверждения партнёра: +" + ru.gamebot.platform.service.RubleText.rub(pending) + "</blockquote>\n" : "");
+                + (pending > 0 ? "⏳ В обработке: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" + PROCESSING_NOTE : "");
     }
 
     /** Начало строки статуса на «Балансе»: «🏷 Стандарт · бонус» / «🤝 Партнёр · бонус»; без уровней вывода - только бонус. */
@@ -10461,7 +10461,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 12.11.2026: общий рекламный баннер со всеми играми (game_quests_banner.jpg)
         sendResourceBanner(user.getTelegramId(), "game_quests_banner.jpg",
-                "🎮 <b>Игровые квесты</b>\n\n" + unifiedBalanceBlock(user) // 17.12.2026 (владелец): единый вид баланса
+                "🎮 <b>Игровые квесты</b>\n\n" + unifiedBalanceBlock(user) + processingBlock(user) // 17.12.2026 (владелец): единый вид баланса и «В обработке»
                         + (info.isEmpty() ? "" : "\n\n" + String.join("\n", info)) + "\n\nВыберите игру:",
                 keyboardFactory.rowsLayout(rows));
     }
@@ -10555,17 +10555,32 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Первый экран «Спонсорских квестов»: выбор раздела (15.11.2026). Пустые разделы тоже показываем: внутри сообщение «скоро». */
     /** Строка баланса EXCASH на экране «Спонсорские квесты» (20.11.2026, владелец): «💎 Твой баланс: N EXCASH (≈ R ₽)» и, если есть, «⏳ Ждёт подтверждения партнёра». Пусто при выключенном EXCASH. */
+    /** «⏳ В обработке» с пояснением для экранов игр (17.12.2026): с новой строки после блока баланса; пусто, если ждать нечего. */
+    private String processingBlock(AppUser user) {
+        if (!sponsorBalanceService.enabled()) return "";
+        try {
+            long pending = sponsoredQuestsService.inProcessingUnits(user);
+            return pending > 0 ? "\n⏳ В обработке: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" + PROCESSING_NOTE.stripTrailing() : "";
+        } catch (Exception e) {
+            log.warn("processingBlock failed", e);
+            return "";
+        }
+    }
+
+    /** Пояснение под строкой «В обработке» (текст владельца, 17.12.2026). */
+    private static final String PROCESSING_NOTE = "<blockquote>Это максимальная сумма за взятые квесты. Итоговую сумму и зачисление определяет партнёр.</blockquote>\n";
+
     private String sponsorBalanceMiniLine(AppUser user) {
         // 06.12.2026 (владелец): строка баланса в разделе видна всегда, даже при 0 ₽
         long sp = Math.max(0, user.getSponsorCoins());
         long pending = 0;
         try {
-            pending = questService.pendingClubExcash(user);
+            pending = sponsoredQuestsService.inProcessingUnits(user);
         } catch (Exception e) {
             log.warn("pendingClubExcash failed", e);
         }
         return unifiedBalanceBlock(user) + "\n" // 17.12.2026 (владелец): единый вид баланса
-                + (pending > 0 ? "⏳ Ждёт подтверждения партнёра: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" : "")
+                + (pending > 0 ? "⏳ В обработке: <b>+" + ru.gamebot.platform.service.RubleText.rub(pending) + "</b>\n" + PROCESSING_NOTE : "")
                 + "\n";
     }
 
@@ -13333,6 +13348,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Общий рендер карточки после попытки взять квест — переиспользуется обычным взятием и взятием с партнёром. */
     private void renderTakeQuestResult(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
+        renderTakeQuestResultInner(user, questId, quest, result);
+        // 17.12.2026 (владелец): взял спонсорский квест - максимум сразу виден в «В обработке» (на лету, без начисления)
+        try {
+            if (result.status() == QuestActionStatus.OK && sponsorBalanceService.applies(quest)) {
+                long units = sponsoredQuestsService.bankRub(user, List.of(quest)) * 100L;
+                if (units > 0) {
+                    sendText(user.getTelegramId(),
+                            "✅ <b>Квест взят!</b>\n<b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> добавлены в «В обработке».\n\n"
+                                    + "Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.\n"
+                                    + "У игр награда зависит от страны: для игроков из России она выше.",
+                            keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("take quest processing note failed", e);
+        }
+    }
+
+    private void renderTakeQuestResultInner(AppUser user, Long questId, Quest quest, QuestService.QuestActionResult result) {
         if (result.status() != QuestActionStatus.OK) {
             sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад", takeQuestErrorMessage(user, quest, result));
             offerPassForSlots(user, result);
@@ -15038,12 +15072,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorWd(user)) {
             long waiting = 0;
             try {
-                waiting = questService.pendingClubExcash(user);
+                waiting = sponsoredQuestsService.inProcessingUnits(user);
             } catch (Exception e) {
                 log.warn("pendingClubExcash failed", e);
             }
             return "💵 Доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>\n"
-                    + (waiting > 0 ? "⏳ Ещё " + ru.gamebot.platform.service.RubleText.rub(waiting) + " ждут подтверждения партнёра\n" : "")
+                    + (waiting > 0 ? "⏳ В обработке: " + ru.gamebot.platform.service.RubleText.rub(waiting) + "\n" : "")
                     + "✅ Без лимита · минимум " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
         }
         long balance = user.getCoins();
