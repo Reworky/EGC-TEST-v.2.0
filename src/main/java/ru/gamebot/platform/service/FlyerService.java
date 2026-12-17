@@ -37,10 +37,12 @@ public class FlyerService {
     /** Доля от цены задания (то, что платит нам Flyer), которую получает игрок на рублёвый баланс (владелец: 30% 06.12.2026, затем 50%). */
     public static final int PLAYER_SHARE_PERCENT = 50;
     private static final String API = "https://api.flyerhubs.com/get_completed_tasks";
+    private static final String CHECK_API = "https://api.flyerhubs.com/check_task";
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private final FlyerTaskRewardRepository rewardRepository;
     private final FlyerVisitRepository visitRepository;
+    private final ru.gamebot.platform.domain.repository.FlyerPendingTaskRepository pendingRepository;
     private final AppUserRepository appUserRepository;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final UserService userService;
@@ -162,12 +164,107 @@ public class FlyerService {
             for (JsonNode t : root.path("result").path("completed_tasks")) {
                 String sig = t.path("signature").asText(null);
                 if (sig == null || sig.isBlank()) continue;
-                out.add(new CompletedTask(sig, t.path("task").asText(null), t.path("price").asDouble(0), t.path("status").asText("")));
+                CompletedTask ct = new CompletedTask(sig, t.path("task").asText(null), t.path("price").asDouble(0), t.path("status").asText(""));
+                out.add(ct);
+                if ("waiting".equalsIgnoreCase(ct.status())) rememberWaiting(telegramId, ct);
             }
         } catch (Exception e) {
             log.warn("[Flyer] get_completed_tasks failed for {}: {}", telegramId, e.getMessage());
         }
         return out;
+    }
+
+    /** Ожидающее задание (подписка на канал платится через сутки) - запоминаем, чтобы довести до оплаты по check_task. Сбой записи не должен мешать проверке. */
+    private void rememberWaiting(Long telegramId, CompletedTask t) {
+        try {
+            if (pendingRepository.existsBySignature(t.signature()) || rewardRepository.existsBySignature(t.signature())) return;
+            ru.gamebot.platform.domain.model.FlyerPendingTask p = new ru.gamebot.platform.domain.model.FlyerPendingTask();
+            p.setSignature(t.signature());
+            p.setTelegramId(telegramId);
+            p.setTask(t.task() == null ? null : t.task().length() > 64 ? t.task().substring(0, 64) : t.task());
+            p.setPriceRub(t.price());
+            pendingRepository.save(p);
+            log.info("[Flyer] waiting task remembered for {}: {} {} rub", telegramId, t.task(), t.price());
+        } catch (Exception e) {
+            log.debug("[Flyer] remember waiting failed for {}: {}", telegramId, e.getMessage());
+        }
+    }
+
+    /** Статус одного задания по signature (check_task): complete / waiting / abort / incomplete / unavailable; null - ошибка запроса. */
+    public String checkTaskStatus(String signature) {
+        try {
+            String body = objectMapper.writeValueAsString(Map.of("key", key, "signature", signature));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(CHECK_API))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            JsonNode root = objectMapper.readTree(resp.body());
+            JsonNode err = root.path("error");
+            if (!err.isMissingNode() && !err.isNull() && !err.asText().isBlank()) {
+                log.warn("[Flyer] check_task error for {}: {}", signature, err.asText());
+                return null;
+            }
+            JsonNode r = root.path("result");
+            return r.isNull() || r.isMissingNode() ? null : r.asText();
+        } catch (Exception e) {
+            log.warn("[Flyer] check_task failed for {}: {}", signature, e.getMessage());
+            return null;
+        }
+    }
+
+    /** Ожидавшее задание, которое Flyer теперь считает оплаченным: его надо начислить через creditNew (вызывать снаружи, чтобы сработала транзакция). */
+    public record ReadyTask(Long telegramId, CompletedTask task) {}
+
+    /** Убрать задание из ожидающих (после начисления). */
+    public void dropPending(String signature) {
+        try {
+            pendingRepository.findAll().stream().filter(p -> signature.equals(p.getSignature())).findFirst().ifPresent(pendingRepository::delete);
+        } catch (Exception e) {
+            log.warn("[Flyer] drop pending failed for {}: {}", signature, e.getMessage());
+        }
+    }
+
+    /** Довод ожидающих заданий (17.12.2026): по каждому signature спрашиваем check_task. complete - отдаём на начисление (creditNew, один раз на signature, как обычно);
+     *  waiting/abort - оставляем (abort: игрок мог подписаться снова); incomplete/unavailable/нет ответа Flyer по заданию - убираем;
+     *  старше 4 суток - убираем. Сеть вне транзакции, начисление - creditNew. */
+    public List<ReadyTask> resolvePending() {
+        List<ReadyTask> done = new ArrayList<>();
+        if (!enabled()) return done;
+        LocalDateTime now = LocalDateTime.now();
+        try {
+            pendingRepository.deleteAll(pendingRepository.findByFirstSeenAtLessThan(now.minusDays(4)));
+        } catch (Exception e) {
+            log.warn("[Flyer] pending cleanup failed: {}", e.getMessage());
+        }
+        for (ru.gamebot.platform.domain.model.FlyerPendingTask p : pendingRepository.findTop200ByFirstSeenAtGreaterThanEqualOrderByFirstSeenAtAsc(now.minusDays(4))) {
+            try {
+                if (rewardRepository.existsBySignature(p.getSignature())) {
+                    pendingRepository.delete(p);
+                    continue;
+                }
+                String st = checkTaskStatus(p.getSignature());
+                if (st == null) continue;
+                if ("complete".equalsIgnoreCase(st)) {
+                    log.info("[Flyer] pending task {} for {} is complete", p.getSignature(), p.getTelegramId());
+                    done.add(new ReadyTask(p.getTelegramId(), new CompletedTask(p.getSignature(), p.getTask(), p.getPriceRub(), "complete")));
+                } else if ("incomplete".equalsIgnoreCase(st) || "unavailable".equalsIgnoreCase(st)) {
+                    log.info("[Flyer] pending task {} for {} dropped, status {}", p.getSignature(), p.getTelegramId(), st);
+                    pendingRepository.delete(p);
+                } else {
+                    p.setLastCheckedAt(now);
+                    pendingRepository.save(p);
+                }
+                Thread.sleep(100);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (Exception e) {
+                log.warn("[Flyer] pending check failed for {}: {}", p.getSignature(), e.getMessage());
+            }
+        }
+        return done;
     }
 
     /** Ответ Flyer как есть (для /flyercheck по одному игроку): ошибки и статусы заданий видны без логов сервера. Ключа в ответе нет. */

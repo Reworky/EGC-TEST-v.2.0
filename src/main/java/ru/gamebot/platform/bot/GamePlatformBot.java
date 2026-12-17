@@ -10653,6 +10653,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 log.warn("[Flyer] background check failed for {}", tid, e);
             }
         }
+        // Ожидающие задания (подписки платятся через сутки): get_completed_tasks отдаёт только текущее закрепление, поэтому доводим по check_task (17.12.2026)
+        try {
+            for (ru.gamebot.platform.service.FlyerService.ReadyTask rt : flyerService.resolvePending()) {
+                try {
+                    ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(rt.telegramId(), List.of(rt.task()));
+                    flyerService.dropPending(rt.task().signature());
+                    notifyFlyerReward(rt.telegramId(), credit);
+                } catch (Exception e) {
+                    log.warn("[Flyer] crediting pending task failed for {}", rt.telegramId(), e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[Flyer] pending resolve failed", e);
+        }
         // Сплошная проверка (10.12.2026): задания, открытые не нашей кнопкой, тоже оплачиваются игроку. По 100 игроков за проход, пауза между запросами, чтобы не нагружать Flyer.
         int scanned = 0, credited = 0;
         try {
