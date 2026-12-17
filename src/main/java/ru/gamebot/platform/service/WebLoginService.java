@@ -36,6 +36,19 @@ public class WebLoginService {
         return code;
     }
 
+    /** Ссылка-вход (17.12.2026): код сразу подтверждён за этого игрока, сайт при открытии ?login=КОД получает токен без лишних шагов. Одноразовый, 10 минут. */
+    public String createConfirmed(Long telegramId) {
+        purgeExpired();
+        if (entries.size() >= MAX_PENDING) {
+            throw new IllegalStateException("Too many pending web logins");
+        }
+        byte[] raw = new byte[24];
+        RANDOM.nextBytes(raw);
+        String code = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        entries.put(code, new Entry(System.currentTimeMillis(), telegramId));
+        return code;
+    }
+
     /** Код существует, не просрочен и ещё не подтверждён. */
     public boolean isPending(String code) {
         Entry e = code == null ? null : entries.get(code);
