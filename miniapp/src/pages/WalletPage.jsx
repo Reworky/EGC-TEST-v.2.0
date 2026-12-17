@@ -5,7 +5,7 @@ import { useTelegramBack } from '../hooks/useTelegramBack';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PhoneGate from '../components/PhoneGate';
 import CodeDayInfo from '../components/CodeDayInfo';
-import { getWallet, getTonQuote, withdrawRub, withdrawTon, convertExc, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
+import { getWallet, getTonQuote, withdrawRub, withdrawTon, convertExc, setAge, getWithdrawals, cancelReward, invalidateCache } from '../api/client';
 import { RANKS_DATA, getLevelFromXp } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
 import AdRewardCard from '../components/AdRewardCard';
@@ -280,11 +280,45 @@ function WalletSheet({ title, busy = false, onClose, children }) {
   );
 }
 
+/** Быстрый ввод возраста прямо в окне, когда вывод/обмен остановил пустой возраст в профиле (без перехода в бота). */
+function AgeFix({ onSaved }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  async function save() {
+    const n = parseInt(value, 10);
+    if (!n || n < 10 || n > 99) { setErr('Возраст: число от 10 до 99.'); return; }
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await setAge(n);
+      if (res.success) onSaved(); else setErr(res.message);
+    } catch (e) {
+      setErr(errorText(e, 'Не сохранилось, попробуй ещё раз.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="age-fix">
+      <div className="wl-input">
+        <input type="text" inputMode="numeric" maxLength={2} value={value} aria-label="Возраст" placeholder="Твой возраст"
+          onChange={e => { setValue(e.target.value.replace(/\D/g, '')); setErr(null); }} />
+        <button type="button" className="wl-all" disabled={busy || !value} onClick={save}>{busy ? '...' : 'Сохранить'}</button>
+      </div>
+      {err && <div className="age-fix-err">{err}</div>}
+    </div>
+  );
+}
+
+const needsAge = text => !!text && /указать возраст/.test(text);
+
 /** Обмен EXC на рубли (13.12.2026): вместо вывода EXC. Курс и месячный лимит ранга те же, что были у вывода. */
 function ConvertSheet({ wallet, onClose, onDone }) {
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
   const sending = useRef(false);
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
   const max = Math.max(0, Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
@@ -360,6 +394,8 @@ function ConvertSheet({ wallet, onClose, onDone }) {
         <div className="cv-partner">🤝 С картой банка-партнёра курс 100%{amt > 0 ? ` → ≈ ${partnerRub.toLocaleString('ru-RU')} ₽` : ''}</div>
       )}
       {error && <div className="quest-message sheet-error">{error.replace(/открыть вывод/, 'открыть обмен')}</div>}
+      {needsAge(error) && <AgeFix onSaved={() => { setError(null); setDone('Возраст сохранён. Теперь можно обменять.'); }} />}
+      {done && !error && <div className="quest-message">✅ {done}</div>}
       <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={submit}>{busy ? 'Секунду...' : 'Обменять'}</button>
       <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={onClose}>Отмена</button>
     </WalletSheet>
@@ -375,6 +411,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState(null);
+  const [ageSaved, setAgeSaved] = useState(false);
   // Ответа не было: заявка могла создаться, повторную отправку из этого окна не даём
   const [unknown, setUnknown] = useState(false);
   const sending = useRef(false);
@@ -486,6 +523,8 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
           <div className="wl-kv"><span>Куда</span><span>{destination.trim()}</span></div>
           <p className="sheet-hint">1 заявка в сутки. Отменить можно, пока она в статусе «Ожидает».</p>
           {sheetError && <div className="quest-message sheet-error">{sheetError}</div>}
+          {needsAge(sheetError) && <AgeFix onSaved={() => { setSheetError(null); setAgeSaved(true); }} />}
+          {ageSaved && !sheetError && <div className="quest-message">✅ Возраст сохранён. Отправь заявку ещё раз.</div>}
           {!unknown && (
             <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={handleSubmit}>{busy ? 'Секунду...' : 'Отправить заявку'}</button>
           )}

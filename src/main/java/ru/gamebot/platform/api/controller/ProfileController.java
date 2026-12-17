@@ -106,6 +106,27 @@ public class ProfileController {
         return ResponseEntity.ok(java.util.Map.of("success", true));
     }
 
+    /** Возраст из мини-аппа (без перехода в бота): те же границы 10-99, что у ввода в боте. */
+    @PostMapping("/age")
+    public ResponseEntity<?> setAge(@AuthenticationPrincipal Long telegramId, @org.springframework.web.bind.annotation.RequestBody java.util.Map<String, Object> body) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        Integer age = null;
+        try {
+            Object raw = body == null ? null : body.get("age");
+            if (raw instanceof Number n) age = n.intValue();
+            else if (raw != null) age = Integer.parseInt(raw.toString().trim());
+        } catch (NumberFormatException ignored) {
+            // age остаётся null - ответ ниже
+        }
+        if (age == null || age < 10 || age > 99) {
+            return ResponseEntity.ok(java.util.Map.of("success", false, "message", "Возраст: число от 10 до 99."));
+        }
+        user.setAge(age);
+        userService.save(user);
+        return ResponseEntity.ok(java.util.Map.of("success", true));
+    }
+
     private List<String> parseOwnedFrames(String csv) {
         if (csv == null || csv.isBlank()) return Collections.emptyList();
         return Arrays.asList(csv.split(","));

@@ -426,6 +426,12 @@ export async function withdrawRub(amount, requisites, sponsor = false) {
   return data;
 }
 
+export async function setAge(age) {
+  const { data } = await api.post('/api/profile/age', { age }, { skipOfflineDetection: true });
+  invalidateCache('wallet', 'profile');
+  return data;
+}
+
 export async function convertExc(amount) {
   const { data } = await api.post('/api/wallet/convert', { amount }, { skipOfflineDetection: true });
   invalidateCache('wallet', 'profile');
