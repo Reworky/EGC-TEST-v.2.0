@@ -411,7 +411,7 @@ public class RewardService {
         if (!fromSponsor && partnerOnlyWithdrawal() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory())
                 && !"Кастомизация".equals(rewardItem.getCategory()) && !partnerUnlockService.isUnlocked(lockedUser.getId())) {
             throw new IllegalArgumentException("Покупки за EXC в магазине открываются после квестов от партнёров: " + partnerUnlockService.progressText(lockedUser.getId())
-                    + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.");
+                    + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.");
         }
         if (WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory())) {
             // Вывод через каталог — только Telegram Stars; рубли и TON идут своими методами. «1 заявка в сутки» проверяем
@@ -423,7 +423,7 @@ public class RewardService {
             // Оплата токенами спонсорского баланса (fromSponsor) не затрагивается. Выключатель: app_settings 'exc.convert.partner.only' = false.
             if (!fromSponsor && partnerOnlyWithdrawal() && !partnerUnlockService.isUnlocked(lockedUser.getId())) {
                 throw new IllegalArgumentException("Вывод в звёзды открывается после квестов от партнёров: " + partnerUnlockService.progressText(lockedUser.getId())
-                        + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.");
+                        + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
             if (!lockedUser.isPhoneTelegramVerified()) {

@@ -2628,7 +2628,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 17.12.2026 (владелец): донат за EXC + звёзды - тоже трата накопленных токенов, открывается тем же условием, что обмен на рубли
             if (convertPartnerOnly() && !partnerUnlockService.isUnlocked(user.getId())) {
                 sendText(user.getTelegramId(), "⚠️ Донат за EXC открывается после квестов от партнёров: " + partnerUnlockService.progressText(user.getId())
-                        + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.",
+                        + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.",
                         backMenuKeyboard("shop:donate:" + hybParts[0]));
                 return;
             }
@@ -14434,7 +14434,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long room = convertGateRoomExc(user);
         if (room < 0 || amount <= room) return null;
         if (convertPartnerOnly()) {
-            return "Обмен EXC на рубли открывается после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ". Их можно взять в «Спонсорских квестах» и «Игровых партнёрах». Накопленные EXC остаются у тебя.";
+            return "Обмен EXC на рубли открывается после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.";
         }
         return room > 0
                 ? "Без карты банка-партнёра можно обменять ещё не больше " + String.format("%,d", room).replace(',', ' ') + " EXC за всё время. Дальше нужна карта банка-партнёра."
@@ -14479,9 +14479,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
         } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append(convertPartnerOnly()
-                    ? "Обмен откроется после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ". Накопленные EXC остаются у тебя."
+                    ? "Обмен откроется после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя."
                     : "Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
-            addPartnerRow(rows, user, "wd");
+            if (convertPartnerOnly()) rows.add(List.of(keyboardFactory.callback("💼 Спонсорские квесты", "quests:section:sponsored")));
+            else addPartnerRow(rows, user, "wd");
         } else {
             sb.append("Лимит ранга на этот месяц исчерпан. Новый откроется в следующем месяце, а чем выше ранг, тем он больше.");
         }
