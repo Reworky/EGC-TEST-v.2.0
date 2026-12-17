@@ -101,9 +101,10 @@ public class ShopController {
     /** Вывод в Telegram Stars — сознательно НЕ в findAvailableRewards()/общем каталоге (см. RewardService),
      *  доступен только через экран вывода в мини-аппе (Кошелёк), как рубли/TON. */
     @GetMapping("/withdraw/stars")
-    public List<RewardItemDto> withdrawStarsItems(@AuthenticationPrincipal Long telegramId) {
+    public List<RewardItemDto> withdrawStarsItems(@AuthenticationPrincipal Long telegramId, jakarta.servlet.http.HttpServletRequest request) {
         AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
-        return rewardService.findByPurchaseGroup("telegram_stars").stream().map(item -> toDto(item, user, false)).toList();
+        boolean web = isWeb(request); // 17.12.2026: на сайте звёзды - товар магазина за рубли, цену в рублях отдаём только сайту
+        return rewardService.findByPurchaseGroup("telegram_stars").stream().map(item -> toDto(item, user, web)).toList();
     }
 
     /** Что показать на экране звёзд до выбора номинала (07.12.2026): открыт ли вывод и подтверждён ли телефон. */
@@ -128,7 +129,7 @@ public class ShopController {
     private boolean sponsorPayAvailable(AppUser user, RewardItem item) {
         // 17.12.2026: товары магазина в рублях - цену показываем всегда (даже при нулевом балансе), хватает ли рублей, проверяет покупка; донат-игры тоже можно целиком рублями.
         // Звёзды и рамки: рублями только при ненулевом балансе, как раньше
-        return user != null && sponsorBalanceService.enabled() && (rubleShopItem(item) || user.getSponsorCoins() > 0); // звёзды и рамки: рублями только при ненулевом балансе (с токеном сайта)
+        return user != null && sponsorBalanceService.enabled() && (rubleShopItem(item) || "telegram_stars".equals(item.getPurchaseGroup()) || user.getSponsorCoins() > 0); // звёзды и рамки: рублями только при ненулевом балансе (с токеном сайта)
     }
 
     /** Товар магазина, который теперь стоит рублей (всё, кроме звёзд Telegram, рамок аватара и вывода). */
@@ -203,7 +204,7 @@ public class ShopController {
         if ("telegram_stars".equals(item.getPurchaseGroup()) && !gamePlatformBot.isStarsWithdrawalOpen()) {
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(false)
-                    .message("Вывод звёздами временно недоступен. Ожидайте новостей.")
+                    .message("Покупка звёзд временно недоступна. Ожидайте новостей.")
                     .build());
         }
 
