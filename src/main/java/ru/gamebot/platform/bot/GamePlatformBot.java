@@ -30819,7 +30819,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Заработано за всё время: <b>" + ru.gamebot.platform.service.RubleText.rub(earned) + "</b>";
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback(available > 0 ? "💵 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) : "💵 Вывести рубли", "spwd:start")),
-                List.of(keyboardFactory.url("🛍️ Потратить на сайте", siteShopUrl(user))),
                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))));
     }
 
