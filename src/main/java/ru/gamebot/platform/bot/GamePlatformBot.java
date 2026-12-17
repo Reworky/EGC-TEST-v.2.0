@@ -12313,16 +12313,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String detailed = bankDetailedSteps(sub.getQuest(), user.getTelegramId());
                 if (detailed != null) {
                     // подробная инструкция после «Взять» (владелец, 17.12.2026): полные шаги квеста, ссылка - кнопкой «Оформить карту»
-                    sb.append(detailed).append("</blockquote>\n\n")
-                            .append("Если что-то непонятно, напиши менеджеру @").append(manager);
+                    sb.append(detailed).append("</blockquote>");
                 } else {
                     sb.append("1️⃣ Нажми «💳 Оформить карту»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
-                            .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>\n\n")
-                            .append("Если что-то непонятно, напиши менеджеру @").append(manager);
+                            .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>");
                 }
                 rows.add(List.of(keyboardFactory.url("💳 Оформить карту", ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.APPLY_SHOWN);
-                rows.add(List.of(partnerManagerButton(pm, sub, "💬 Вопрос менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»", "помогите с оформлением карты")));
             } else {
                 // 20.11.2026 (владелец: «для каждого спонсорского квеста»): тот же вид из двух шагов у квестов без онлайн-заявки (Т-Банк, Т-Мобайл): ссылку на оформление присылает менеджер
                 String startClause = "Когда выполнишь условия квеста";

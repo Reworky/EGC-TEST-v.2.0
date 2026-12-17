@@ -122,7 +122,7 @@ function SponsorDescription({ text, mission, instruction, requirements }) {
           ? <ExpandableQuote key={i} title={n.title}>{renderTextWithLinks(n.text)}</ExpandableQuote>
           : null)}
       {steps.length > 0 && (
-        <ExpandableQuote title="Как это работает:">{steps.map(b => b.head).join('\n')}</ExpandableQuote>
+        <ExpandableQuote title="Как это работает:">{steps.map(b => b.head).filter(h => !/менеджер/i.test(h)).join('\n')}</ExpandableQuote>
       )}
       {conds.map((c, i) => (
         <ExpandableQuote key={'c' + i} title={c.head}>{renderTextWithLinks(c.body)}</ExpandableQuote>
@@ -508,7 +508,7 @@ function QuestActions({ quest, detail, onChanged }) {
                     {detail.partnerApplyUrl ? (
                       <p>1️⃣ «Оформить карту» → заявка.{detail.partnerApplyHint ? ` ${detail.partnerApplyHint}` : ''}</p>
                     ) : (
-                      <p>1️⃣ Менеджер пришлёт ссылку.</p>
+                      <p>1️⃣ Открой ссылку на заявку.</p>
                     )}
                     <p>2️⃣ Выполни условия. Награда придёт сама после одобрения банком.</p>
                   </>
@@ -520,11 +520,6 @@ function QuestActions({ quest, detail, onChanged }) {
           {detail.partnerApplyUrl && (
             <button className="quest-btn" onClick={() => openChannel(detail.partnerApplyUrl)}>💳 Оформить карту</button>
           )}
-          {detail.partnerManagerUrl && (
-            <button className={detail.partnerApplyUrl ? 'quest-btn quest-btn-outline' : 'quest-btn'} onClick={() => openChannel(detail.partnerManagerUrl)}>
-              {detail.partnerApplyUrl ? '💬 Вопрос менеджеру' : '💬 Начать выполнять квест'}
-            </button>
-          )}
         </div>
       );
     }
@@ -532,19 +527,13 @@ function QuestActions({ quest, detail, onChanged }) {
       return (
         <div>
           <div className="quest-status quest-status-approved"><i className="ti ti-circle-check"></i> Банк подтвердил. Награда начисляется автоматически, сообщение придёт в бот.</div>
-          {detail.partnerManagerUrl && (
-            <button className="quest-btn quest-btn-outline" style={{ marginTop: 8 }} onClick={() => openChannel(detail.partnerManagerUrl)}>💬 Написать менеджеру</button>
-          )}
         </div>
       );
     }
     if (status === 'REJECTED') {
       return (
         <div>
-          <div className="quest-status quest-status-pending">❌ Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}. Ошибка? Напиши менеджеру.</div>
-          {detail.partnerManagerUrl && (
-            <button className="quest-btn quest-btn-outline" style={{ marginTop: 8 }} onClick={() => openChannel(detail.partnerManagerUrl)}>💬 Написать менеджеру</button>
-          )}
+          <div className="quest-status quest-status-pending">❌ Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}.</div>
         </div>
       );
     }
