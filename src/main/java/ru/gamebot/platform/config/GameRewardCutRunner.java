@@ -23,8 +23,9 @@ import ru.gamebot.platform.domain.repository.QuestRepository;
 public class GameRewardCutRunner implements CommandLineRunner {
 
     private static final String MARKER_70 = "gamereward.cut70";
-    /** 17.12.2026: игровые награды ещё в 7 раз меньше (итого 10% от прежних литералов в сидерах). */
-    private static final String MARKER = "gamereward.cut10";
+    private static final String MARKER_10 = "gamereward.cut10";
+    /** Какой процент от прежних литералов сидеров сейчас лежит в базе (17.12.2026): по нему считается пересчёт к GameRewardCut.PERCENT. */
+    private static final String MARKER = "gamereward.percent";
 
     private final QuestRepository questRepository;
     private final AppSettingRepository appSettingRepository;
@@ -44,12 +45,27 @@ public class GameRewardCutRunner implements CommandLineRunner {
         return value <= 0 ? value : Math.max(1L, Math.round(value * factor));
     }
 
+    /** Какой процент от прежних литералов лежит в базе сейчас: свой маркер, иначе по старым маркерам (10 или 70), иначе 100. */
+    private int currentPercent() {
+        return appSettingRepository.findById(MARKER)
+                .map(AppSetting::getValue)
+                .map(v -> {
+                    try {
+                        return Integer.parseInt(v.trim());
+                    } catch (NumberFormatException e) {
+                        return 100;
+                    }
+                })
+                .orElseGet(() -> appSettingRepository.existsById(MARKER_10) ? 10 : appSettingRepository.existsById(MARKER_70) ? 70 : 100);
+    }
+
     private void cutOnce() {
-        if (appSettingRepository.existsById(MARKER)) {
+        int target = GameRewardCut.PERCENT;
+        int current = currentPercent();
+        if (current == target) {
             return;
         }
-        // из базы, уже урезанной до 70%, - делим на 7; если прежнего пересчёта не было - до 10% от прежнего
-        double factor = appSettingRepository.existsById(MARKER_70) ? 1.0 / 7.0 : 0.10;
+        double factor = target / (double) current;
         int changed = 0;
         for (Quest quest : questRepository.findAll()) {
             if (quest.isSponsored() || quest.isExternalAutoApprove() || quest.getExternalOfferId() != null
@@ -65,8 +81,8 @@ public class GameRewardCutRunner implements CommandLineRunner {
         }
         AppSetting marker = new AppSetting();
         marker.setKey(MARKER);
-        marker.setValue(String.valueOf(changed));
+        marker.setValue(String.valueOf(target));
         appSettingRepository.save(marker);
-        log.info("[GameRewardCut] Уменьшены награды игровых квестов: {}", changed);
+        log.info("[GameRewardCut] Награды игровых квестов приведены к {}% (было {}%): {}", target, current, changed);
     }
 }
