@@ -88,6 +88,8 @@ public class DonateController {
         private boolean egcPass;
         /** Баланс EXC игрока: мини-апп показывает, хватает ли на скидку. */
         private long coins;
+        /** Рублёвый баланс (единицы, 100 = 1 ₽): сайт показывает скидку за рубли (17.12.2026). */
+        private long sponsorCoins;
         private String warning;
         private List<GameDto> games = new ArrayList<>();
     }
@@ -127,6 +129,7 @@ public class DonateController {
         CatalogDto dto = new CatalogDto();
         dto.setEgcPass(sinkShopService.isEgcPassActive(user));
         dto.setCoins(user.getCoins());
+        dto.setSponsorCoins(Math.max(0, user.getSponsorCoins()));
         dto.setWarning(ACCOUNT_ACCESS_WARNING);
         // LinkedHashMap-порядок каталога = порядок в боте (Brawl Stars → Clash Royale → Clash of Clans).
         for (String gameKey : GemPurchaseService.donationGameKeys()) {
@@ -170,7 +173,8 @@ public class DonateController {
     }
 
     @PostMapping("/purchase")
-    public ResponseEntity<PurchaseResponse> purchase(@AuthenticationPrincipal Long telegramId, @RequestBody PurchaseRequest body) {
+    public ResponseEntity<PurchaseResponse> purchase(@AuthenticationPrincipal Long telegramId, @RequestBody PurchaseRequest body,
+                                                     jakarta.servlet.http.HttpServletRequest request) {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -199,6 +203,18 @@ public class DonateController {
                     PurchaseResponse ok = new PurchaseResponse();
                     ok.setSuccess(true);
                     ok.setInvoiceUrl(invoiceUrl);
+                    return ResponseEntity.ok(ok);
+                }
+                case "HYBRID_RUB" -> {
+                    // 17.12.2026: скидка за рубли - только с сайта; платёж по-прежнему звёздами в Telegram, рубли спишутся после оплаты
+                    if (!Boolean.TRUE.equals(request.getAttribute(ru.gamebot.platform.api.auth.JwtAuthFilter.WEB_ATTR))) {
+                        return ResponseEntity.ok(PurchaseResponse.error("Скидка за рубли оформляется на сайте egc-club.online."));
+                    }
+                    String[] hybrid = gamePlatformBot.createGemHybridInvoiceLinkForSite(user, body.getGameKey(), pkg);
+                    if (hybrid[0] == null) return ResponseEntity.ok(PurchaseResponse.error(hybrid[1]));
+                    PurchaseResponse ok = new PurchaseResponse();
+                    ok.setSuccess(true);
+                    ok.setInvoiceUrl(hybrid[0]);
                     return ResponseEntity.ok(ok);
                 }
                 case "TON" -> {

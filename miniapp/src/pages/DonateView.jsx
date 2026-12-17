@@ -22,6 +22,13 @@ import './ShopPage.css';
 
 const STEAM_COUNTRIES = 'RU, BY, KZ, UZ, AM, KG, MD, TJ, TM';
 
+// Рубли тратятся только на сайте (17.12.2026, владелец): в Telegram платёж за цифровые товары - звёздами
+function openSiteShop() {
+  const tg = window.Telegram?.WebApp;
+  const url = 'https://egc-club.online/shop';
+  if (tg?.openLink) tg.openLink(url); else window.open(url, '_blank', 'noopener');
+}
+
 function openBotForTag(startParam) {
   const tg = window.Telegram?.WebApp;
   const url = `https://t.me/invitetogamebot?start=${startParam}`;
@@ -129,8 +136,8 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
               <button className="quest-btn" disabled={busy || !!pending} onClick={buyStars}>
                 {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>
-              {rubItem && pkg.sponsorPart > 0 && discount > 0 && (
-                <button className="quest-btn shop-btn-alt" onClick={openInBot}>Со скидкой {discount}% за рубли (в боте)</button>
+              {pkg.sponsorPart > 0 && discount > 0 && (
+                <button className="quest-btn shop-btn-alt" onClick={openSiteShop}>Со скидкой {discount}% за рубли: на сайте</button>
               )}
               {rubItem && shopFresh && !pending && !excConfirm && (
                 <button className="quest-btn shop-btn-alt" disabled={busy || rubShort}

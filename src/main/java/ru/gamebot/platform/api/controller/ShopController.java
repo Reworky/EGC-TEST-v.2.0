@@ -41,9 +41,10 @@ public class ShopController {
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
 
     @GetMapping("/items")
-    public List<RewardItemDto> items(@AuthenticationPrincipal Long telegramId) {
+    public List<RewardItemDto> items(@AuthenticationPrincipal Long telegramId, jakarta.servlet.http.HttpServletRequest request) {
         AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
-        return rewardService.findAvailableRewards().stream().map(item -> toDto(item, user)).toList();
+        boolean web = isWeb(request);
+        return rewardService.findAvailableRewards().stream().map(item -> toDto(item, user, web)).toList();
     }
 
     /** Кейс CS2 для каталога мини-аппа. itemId = null, пока обмен выключен (товар неактивен): кейс виден, но купить его нельзя. */
@@ -89,7 +90,7 @@ public class ShopController {
     @GetMapping("/withdraw/stars")
     public List<RewardItemDto> withdrawStarsItems(@AuthenticationPrincipal Long telegramId) {
         AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
-        return rewardService.findByPurchaseGroup("telegram_stars").stream().map(item -> toDto(item, user)).toList();
+        return rewardService.findByPurchaseGroup("telegram_stars").stream().map(item -> toDto(item, user, false)).toList();
     }
 
     /** Что показать на экране звёзд до выбора номинала (07.12.2026): открыт ли вывод и подтверждён ли телефон. */
@@ -107,10 +108,14 @@ public class ShopController {
     }
 
     /** Оплата токенами спонсорского баланса доступна: выключатель включён, у игрока есть токены, позиция обычная или звёзды (донат-игры «токены + звёзды» нет). */
+    private static boolean isWeb(jakarta.servlet.http.HttpServletRequest request) {
+        return request != null && Boolean.TRUE.equals(request.getAttribute(ru.gamebot.platform.api.auth.JwtAuthFilter.WEB_ATTR));
+    }
+
     private boolean sponsorPayAvailable(AppUser user, RewardItem item) {
         // 17.12.2026: товары магазина в рублях - цену показываем всегда (даже при нулевом балансе), хватает ли рублей, проверяет покупка; донат-игры тоже можно целиком рублями.
         // Звёзды и рамки: рублями только при ненулевом балансе, как раньше
-        return user != null && sponsorBalanceService.enabled() && (rubleShopItem(item) || user.getSponsorCoins() > 0);
+        return user != null && sponsorBalanceService.enabled() && rubleShopItem(item);
     }
 
     /** Товар магазина, который теперь стоит рублей (всё, кроме звёзд Telegram, рамок аватара и вывода). */
@@ -129,7 +134,7 @@ public class ShopController {
         return sb.toString();
     }
 
-    private RewardItemDto toDto(RewardItem item, AppUser user) {
+    private RewardItemDto toDto(RewardItem item, AppUser user, boolean web) {
         String statusNote = user != null ? shopLimitService.getItemStatus(user, item) : null;
         // 23.11.2026 (владелец): замки допуска («🔒 нужен телефон/квесты…») в списке не показываем - причину называем при попытке купить (см. purchase)
         if (statusNote != null && statusNote.startsWith("🔒")) statusNote = null;
@@ -142,8 +147,9 @@ public class ShopController {
                 .category(item.getCategory())
                 .priceCoins(item.getPriceCoins())
                 .effectivePrice(healthRatioService.effectivePriceFor(user, item))
-                .sponsorPrice(sponsorPayAvailable(user, item) ? rewardService.sponsorPriceFor(user, item) : 0)
-                .rubleShop(rubleShopItem(item))
+                // 17.12.2026: рубли тратятся только на сайте; в мини-аппе (Telegram) цены и оплата только EXC и звёзды
+                .sponsorPrice(web && sponsorPayAvailable(user, item) ? rewardService.sponsorPriceFor(user, item) : 0)
+                .rubleShop(web && rubleShopItem(item))
                 .statusNote(statusNote)
                 .locked(locked)
                 .userDataPrompt(item.getUserDataPrompt())
@@ -168,7 +174,8 @@ public class ShopController {
     public ResponseEntity<ShopActionResponseDto> purchase(
             @PathVariable Long id,
             @AuthenticationPrincipal Long telegramId,
-            @RequestBody(required = false) PurchaseRequestDto body) {
+            @RequestBody(required = false) PurchaseRequestDto body,
+            jakarta.servlet.http.HttpServletRequest request) {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -209,6 +216,12 @@ public class ShopController {
         }
 
         boolean paySponsor = body != null && body.isSponsor();
+        if (paySponsor && !isWeb(request)) {
+            return ResponseEntity.ok(ShopActionResponseDto.builder()
+                    .success(false)
+                    .message("Рублями можно платить только на сайте egc-club.online, в магазине наград.")
+                    .build());
+        }
         if (paySponsor && !sponsorPayAvailable(user, item)) {
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(false)

@@ -51,7 +51,7 @@ public class AuthController {
                 .map(u -> u.isRegistrationCompleted())
                 .orElse(false);
 
-        String token = jwtService.generate(telegramId);
+        String token = jwtService.generate(telegramId, true);
         return ResponseEntity.ok(Map.of(
                 "token", token,
                 "registered", registered
@@ -124,7 +124,7 @@ public class AuthController {
                     .orElse(false);
             return ResponseEntity.ok(Map.of(
                     "status", "ok",
-                    "token", jwtService.generate(telegramId),
+                    "token", jwtService.generate(telegramId, true),
                     "registered", registered
             ));
         }

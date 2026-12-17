@@ -21,6 +21,9 @@ import ru.gamebot.platform.service.AdminService;
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    /** Атрибут запроса: true, если токен выдан сайту. Контроллеры решают по нему, можно ли тратить рубли. */
+    public static final String WEB_ATTR = "egc.web";
+
     private final JwtService jwtService;
     private final AppUserRepository appUserRepository;
     private final AdminService adminService;
@@ -59,6 +62,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 var auth = new UsernamePasswordAuthenticationToken(
                         telegramId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
                 SecurityContextHolder.getContext().setAuthentication(auth);
+                request.setAttribute(WEB_ATTR, jwtService.isWebToken(token));
             }
         }
         chain.doFilter(request, response);

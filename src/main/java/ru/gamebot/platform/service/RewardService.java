@@ -453,7 +453,7 @@ public class RewardService {
 
         // Донат-игры (гемы, UC, G-Coin, Steam): за EXC только скидка в звёздах (06.11.2026), 100% EXC закрыты; целиком рублями с баланса можно (17.12.2026)
         if (!fromSponsor && rewardItem.getPurchaseGroup() != null && !GemPurchaseService.packagesFor(rewardItem.getPurchaseGroup()).isEmpty()) {
-            throw new IllegalArgumentException("Этот товар оплачивается рублями с баланса или звёздами: откройте раздел игры в боте.");
+            throw new IllegalArgumentException("Этот товар оплачивается звёздами в боте или рублями на сайте egc-club.online.");
         }
 
         if (isAvatarFrame && isFrameOwned(lockedUser, rewardItem.getAvatarFrameImage())) {

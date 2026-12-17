@@ -17,9 +17,16 @@ public class JwtService {
     private final AppProperties props;
 
     public String generate(Long telegramId) {
+        return generate(telegramId, false);
+    }
+
+    /** web = токен сайта egc-club.online (claim src=web). Рубли тратятся только с таким токеном: в Telegram (бот, мини-апп) платежи за цифровые товары только звёздами (17.12.2026). */
+    public String generate(Long telegramId, boolean web) {
         SecretKey key = signingKey();
         long expiryMs = props.getJwtExpirationDays() * 24 * 60 * 60 * 1000L;
-        return Jwts.builder()
+        var builder = Jwts.builder();
+        if (web) builder.claim("src", "web");
+        return builder
                 .subject(String.valueOf(telegramId))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiryMs))
@@ -34,6 +41,16 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload();
         return Long.parseLong(claims.getSubject());
+    }
+
+    /** Токен выдан для сайта (а не мини-аппа). */
+    public boolean isWebToken(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(signingKey()).build().parseSignedClaims(token).getPayload();
+            return "web".equals(claims.get("src", String.class));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public boolean isValid(String token) {

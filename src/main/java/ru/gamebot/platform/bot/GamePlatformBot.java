@@ -2628,6 +2628,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(user.getTelegramId(), "❌ Пакет не найден, попробуйте выбрать заново.", backMenuKeyboard("menu:shop"));
                 return;
             }
+            if (true) { // 17.12.2026 (владелец): скидка за рубли оформляется только на сайте, в Telegram платёж только звёздами
+                sendSiteShopRedirect(user, "💵 <b>Скидка за рубли — на сайте</b>\n\nВыберите товар в магазине на сайте: рубли спишутся с баланса, остаток оплатите звёздами в Telegram.", "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1]);
+                return;
+            }
             if (showShopRequirementsIfBlocked(user, "gemdonate:pkg:" + hybParts[0] + ":" + hybParts[1], true)) return;
             // 17.12.2026 (владелец): скидка в звёздах оплачивается рублями с баланса (раньше EXC)
             String hybBlock = rewardService.hybridSponsorBlock(user, hybQuote.item(), hybQuote.sponsor());
@@ -14348,6 +14352,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 29.11.2026 (владелец): без групп «Донат в игры» и «Steam и CS2» и без пометок «доступно / не хватает» (они про EXC, а покупать можно и за деньги):
         // одна кнопка - одна игра или направление. Порядок: звёзды Telegram, CS2, пополнение Steam, PUBG, Supercell, остальное.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (rubMode) rows.add(List.of(keyboardFactory.url("🌐 Магазин на сайте (рубли)", SITE_SHOP_URL)));
         if (starsMin >= 0) {
             rows.add(List.of(keyboardFactory.callback("Telegram Stars", "shop:stars")));
         }
@@ -14394,7 +14399,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg",
                 "🛍️ <b>Магазин наград</b>\n\n"
                         + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
-                        + (rubMode ? "Платить можно рублями с баланса или звёздами. EXC обменивается на рубли. Другой способ оплаты: напишите менеджеру.\n\n"
+                        + (rubMode ? "Рублями платят на сайте, звёздами Telegram можно прямо здесь. EXC обменивается на рубли в кошельке.\n\n"
                                 : "Оплата рублями только через менеджера: напишите ему в личные сообщения.\n\n")
                         + goal
                         + (rubMode ? "" : "<blockquote expandable>"
@@ -18201,7 +18206,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🎁 <b>" + escape(reward.getTitle()) + "</b>\n\n"
                 + "📦 Категория: <b>" + escape(reward.getCategory()) + "</b>\n"
                 + "📝 " + escape(reward.getDescription()) + "\n\n"
-                + (rubCard ? "💵 Стоимость: <b>" + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, reward)) + "</b>\n"
+                + (rubCard ? "💵 Стоимость: <b>" + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, reward)) + "</b>\nРублями платят на сайте: нажмите кнопку ниже.\n"
                         : "🪙 Стоимость: <b>" + effectivePrice + " EXC</b>" + priceNote + "\n" + partnerPriceLine(user, reward, effectivePrice))
                 + (rubCard ? "" : limitStatus);
         // Рамка аватара открывается только через пикер номиналов Кастомизации (см. sendGroupPicker),
@@ -18210,7 +18215,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "shop:group:" + reward.getPurchaseGroup()
                 : rewardBackTarget(reward, "menu:shop");
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(
-                List.of(keyboardFactory.callback("🛒 Обменять", "shop:buy:" + rewardId)),
+                List.of(rubCard ? keyboardFactory.url("🌐 Купить на сайте", SITE_SHOP_URL) : keyboardFactory.callback("🛒 Обменять", "shop:buy:" + rewardId)),
                 "⬅️ Назад",
                 backTarget
         );
@@ -18327,8 +18332,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Можно ли предложить оплату спонсорскими токенами: выключатель включён, токены есть, позиция обычная или звёзды (донат-игры за «токены + звёзды» идут своим путём). */
     private boolean sponsorPayAvailable(AppUser user, RewardItem reward) {
-        // 17.12.2026: магазин в рублях - рублёвая оплата предлагается всегда, нехватку называем отдельным экраном; донат-игры тоже можно целиком рублями
-        return sponsorBalanceService.enabled();
+        // 17.12.2026 (владелец): в Telegram рубли не тратятся, покупки за рубли - на сайте
+        return false;
     }
 
     /** Просит игрока ввести данные для выдачи (email/ID) и ждёт текст (SHOP_GAME_DATA_INPUT). */
@@ -18416,13 +18421,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             return;
         }
-        if (rubleShopApplies(reward)) { // магазин в рублях (17.12.2026): нехватку называем до запроса данных, а не после подтверждения
-            long rubNeed = rewardService.sponsorPriceFor(user, reward);
-            if (user.getSponsorCoins() < rubNeed) {
-                answerSilently(callbackQuery.getId());
-                sendNotEnoughRub(user, rubNeed, donateCard != null ? donateCard : rewardBackTarget(reward, "shop:view:" + rewardId));
-                return;
-            }
+        if (rubleShopApplies(reward)) { // 17.12.2026 (владелец): покупки за рубли - только на сайте (в Telegram платёж за цифровые товары только звёздами)
+            answerSilently(callbackQuery.getId());
+            sendSiteShopRedirect(user, "🌐 <b>Покупка — на сайте</b>\n\n«" + escape(reward.getTitle()) + "» стоит <b>" + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, reward))
+                    + "</b>. Рубли тратятся в магазине на сайте.", donateCard != null ? donateCard : rewardBackTarget(reward, "shop:view:" + rewardId));
+            return;
         }
         if (reward.getUserDataPrompt() != null && !reward.getUserDataPrompt().isBlank()) {
             // Игрок уже указывал данные для выдачи в этой игре: предлагаем те же одним нажатием (06.11.2026)
@@ -35775,6 +35778,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return fullStars <= 0 ? 0 : (int) Math.max(0, Math.round(100.0 * (fullStars - discountedStars) / fullStars));
     }
 
+    /** Сайт с магазином за рубли (17.12.2026, владелец): в Telegram цифровые товары оплачиваются только звёздами, рублями тратим на сайте. */
+    private static final String SITE_SHOP_URL = "https://egc-club.online/shop";
+
+    /** Сообщение «рублями платим на сайте» с кнопкой-ссылкой; back - куда вернуться. */
+    private void sendSiteShopRedirect(AppUser user, String text, String back) {
+        sendText(user.getTelegramId(), text,
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", SITE_SHOP_URL)),
+                        List.of(keyboardFactory.callback("⬅️ Назад", back), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+    }
+
     /** Не хватает рублей на балансе (17.12.2026): сколько нужно, чего не хватает, обмен EXC на рубли. */
     private void sendNotEnoughRub(AppUser user, long needUnits, String backTarget) {
         long have = Math.max(0, user.getSponsorCoins());
@@ -35934,8 +35948,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("Оплатить " + fullStars + " ⭐", "gemstarsfull:" + gameKey + ":" + pkg.key())));
         if (rubOk) {
-            rows.add(List.of(keyboardFactory.callback("Со скидкой " + discount + "% за рубли", "gemhyb:" + gameKey + ":" + pkg.key())));
-            rows.add(List.of(keyboardFactory.callback("Оплатить " + ru.gamebot.platform.service.RubleText.rub(fullRub), "shop:buy:" + hybrid.item().getId())));
+            rows.add(List.of(keyboardFactory.url("Со скидкой " + discount + "% за рубли: на сайте", SITE_SHOP_URL)));
         }
         rows.add(List.of(keyboardFactory.callback("Написать менеджеру", "gemmgr:" + gameKey + ":" + pkg.key())));
         String tagLine = "";
@@ -36227,6 +36240,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public String createGemStarsInvoiceLink(AppUser user, String gameKey, GemPurchaseService.GemPackage pkg) {
         int starsPrice = gemPurchaseStarsPrice(gemPurchasePriceFor(user, pkg));
         return createStarsInvoiceLink("starsitem:GEM:" + gameKey + ":" + pkg.key(), gemStarsSpec(user, gameKey, pkg, starsPrice), starsPrice);
+    }
+
+    /** Сайт (17.12.2026): ссылка на Stars-инвойс остатка гибридной оплаты (скидка за рубли). {ссылка, null} или {null, причина отказа}.
+     *  Рубли спишутся в grantStarsPurchase (GEMR) только после оплаты звёзд, до этого ничего не списывается. */
+    public String[] createGemHybridInvoiceLinkForSite(AppUser user, String gameKey, GemPurchaseService.GemPackage pkg) {
+        try {
+            HybridQuote quote = hybridQuote(user, gameKey, pkg);
+            if (quote == null) return new String[]{null, "Для этого товара скидка за рубли недоступна."};
+            String block = rewardService.hybridSponsorBlock(user, quote.item(), quote.sponsor());
+            if (block != null) return new String[]{null, block};
+            String payload = "starsitem:GEMR:" + gameKey + ":" + pkg.key() + ":" + quote.sponsor();
+            StarsItemSpec base = gemStarsSpec(user, gameKey, pkg, quote.stars());
+            StarsItemSpec spec = new StarsItemSpec(base.title(),
+                    "Звёзды: " + quote.stars() + " ⭐. Ещё " + ru.gamebot.platform.service.RubleText.rub(quote.sponsor()) + " спишем с рублёвого баланса после оплаты. Выдачу оформит администратор вручную.",
+                    base.priceLabel(), quote.stars());
+            String link = createStarsInvoiceLink(payload, spec, quote.stars());
+            return link == null ? new String[]{null, "Не удалось создать счёт. Попробуйте ещё раз."} : new String[]{link, null};
+        } catch (Exception e) {
+            log.error("createGemHybridInvoiceLinkForSite failed for user {} ({}:{})", user.getTelegramId(), gameKey, pkg.key(), e);
+            return new String[]{null, "Ошибка при оформлении. Попробуйте ещё раз позже."};
+        }
     }
 
     /** Ссылка на Stars-инвойс восстановления серии входов — цена зависит от длины потерянной серии,
