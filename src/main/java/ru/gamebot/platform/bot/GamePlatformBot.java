@@ -14373,14 +14373,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Сколько EXC ещё можно обменять до порога 10 000 EXC за всё время (вывод + обмен): сверх него нужна карта банка-партнёра (одобренный партнёрский квест).
      *  Действует, пока выключены уровни вывода (при включённых уровнях сдерживает сниженный курс у не-партнёров). -1 - порога нет. Публичный: нужен и мини-аппу. */
     public long convertGateRoomExc(AppUser user) {
+        // 17.12.2026 (владелец): обмен EXC на рубли открыт только после одобренного партнёрского квеста (порог 10 000 EXC без карты убран).
+        // Выключатель: app_settings 'exc.convert.partner.only' = false возвращает прежний порог.
+        if (convertPartnerOnly()) {
+            return (questService.hasApprovedPartnerQuest(user.getId()) || anyCardUnlocked(user)) ? -1 : 0;
+        }
         if (withdrawalTiersEnabled() || questService.hasApprovedPartnerQuest(user.getId()) || anyCardUnlocked(user)) return -1;
         return Math.max(0, RUB_FREE_WITHDRAWAL_EXC - rewardService.totalWithdrawnAndConvertedExc(user));
+    }
+
+    /** Обмен только после партнёрского квеста (17.12.2026): включён по умолчанию. */
+    public boolean convertPartnerOnly() {
+        return !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.partner.only")));
     }
 
     /** Текст отказа, если обмен amount EXC выходит за порог; null - можно. */
     public String convertGateBlock(AppUser user, long amount) {
         long room = convertGateRoomExc(user);
         if (room < 0 || amount <= room) return null;
+        if (convertPartnerOnly()) {
+            return "Обмен EXC на рубли открывается после первого партнёрского квеста. Выполни любой квест в «Спонсорских квестах», и обмен заработает. Накопленные EXC остаются у тебя, их можно тратить в магазине.";
+        }
         return room > 0
                 ? "Без карты банка-партнёра можно обменять ещё не больше " + String.format("%,d", room).replace(',', ' ') + " EXC за всё время. Дальше нужна карта банка-партнёра."
                 : "Бесплатный порог в 10 000 EXC исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра: квест в «Спонсорских квестах».";
@@ -14410,7 +14423,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
         if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
         if (gateRoom >= 0) {
-            facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
+            if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после первого партнёрского квеста");
+            else facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
         }
         sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
@@ -14422,7 +14436,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Для обмена нужно минимум 5 000 EXC. Не хватает ещё <b>")
                     .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
         } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
-            sb.append("Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
+            sb.append(convertPartnerOnly()
+                    ? "Обмен откроется после первого партнёрского квеста. Накопленные EXC остаются у тебя, их можно тратить в магазине."
+                    : "Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
             addPartnerRow(rows, user, "wd");
         } else {
             sb.append("Лимит ранга на этот месяц исчерпан. Новый откроется в следующем месяце, а чем выше ранг, тем он больше.");

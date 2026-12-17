@@ -3,12 +3,13 @@ package ru.gamebot.platform.config;
 import java.util.List;
 
 /**
- * Урезание наград игровых квестов (11.12.2026): суммы, прописанные в сидерах, записываются в базу уменьшенными,
- * поэтому в базе, у игрока и у админа одна и та же цифра. Квесты, созданные админом в боте, не пересчитываются.
+ * Урезание наград игровых квестов (11.12.2026 - до 70%, 17.12.2026 - ещё в 7 раз, итого 10% от прежних литералов):
+ * суммы, прописанные в сидерах, записываются в базу уменьшенными, поэтому в базе, у игрока и у админа одна и та же цифра.
+ * Квесты, созданные админом в боте, не пересчитываются.
  */
 final class GameRewardCut {
 
-    private static final int PERCENT = 70;
+    private static final int PERCENT = 10;
     private static final List<String> GAMES = List.of(
             "Brawl Stars", "Clash Royale", "Clash of Clans", "CS2", "Dota 2", "PUBG PC", "PUBG Mobile");
 

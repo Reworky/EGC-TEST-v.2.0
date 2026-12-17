@@ -22,7 +22,9 @@ import ru.gamebot.platform.domain.repository.QuestRepository;
 @RequiredArgsConstructor
 public class GameRewardCutRunner implements CommandLineRunner {
 
-    private static final String MARKER = "gamereward.cut70";
+    private static final String MARKER_70 = "gamereward.cut70";
+    /** 17.12.2026: игровые награды ещё в 7 раз меньше (итого 10% от прежних литералов в сидерах). */
+    private static final String MARKER = "gamereward.cut10";
 
     private final QuestRepository questRepository;
     private final AppSettingRepository appSettingRepository;
@@ -37,19 +39,26 @@ public class GameRewardCutRunner implements CommandLineRunner {
         }
     }
 
+    /** Ноль остаётся нулём, ненулевая награда не падает ниже 1 EXC. */
+    private static long scaled(long value, double factor) {
+        return value <= 0 ? value : Math.max(1L, Math.round(value * factor));
+    }
+
     private void cutOnce() {
         if (appSettingRepository.existsById(MARKER)) {
             return;
         }
+        // из базы, уже урезанной до 70%, - делим на 7; если прежнего пересчёта не было - до 10% от прежнего
+        double factor = appSettingRepository.existsById(MARKER_70) ? 1.0 / 7.0 : 0.10;
         int changed = 0;
         for (Quest quest : questRepository.findAll()) {
             if (quest.isSponsored() || quest.isExternalAutoApprove() || quest.getExternalOfferId() != null
                     || quest.getChannelCheckChatId() != null || !GameRewardCut.isGame(quest.getGameName())) {
                 continue;
             }
-            quest.setRewardCoins(GameRewardCut.apply(quest.getGameName(), quest.getRewardCoins()));
+            quest.setRewardCoins(scaled(quest.getRewardCoins(), factor));
             if (quest.getTargetPeriodCeiling() != null) {
-                quest.setTargetPeriodCeiling(GameRewardCut.apply(quest.getGameName(), quest.getTargetPeriodCeiling()));
+                quest.setTargetPeriodCeiling(scaled(quest.getTargetPeriodCeiling(), factor));
             }
             questRepository.save(quest);
             changed++;
