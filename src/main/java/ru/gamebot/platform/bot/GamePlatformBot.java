@@ -14013,6 +14013,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendMissionStep(user, quest, submission, null, null);
             return;
         }
+        // 17.12.2026 (владелец): игровой оффер партнёра из «Мои квесты» открывается той же красивой карточкой с баннером игры, что и из списка квестов
+        if (isGameOfferQuest(quest)) {
+            QuestSubmission latestOffer = questService.getLatestSubmission(user, quest);
+            if (latestOffer != null && latestOffer.getId().equals(submission.getId())) {
+                sendQuestCard(user, quest.getId(), myQuestsListData(user), "⬅️ Назад", null);
+                return;
+            }
+        }
         String moderatorComment = submission.getModeratorComment() == null || submission.getModeratorComment().isBlank()
                 ? ""
                 : "\n\n💬 Комментарий модератора:\n" + escape(submission.getModeratorComment());
