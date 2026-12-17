@@ -76,6 +76,8 @@ public class QuestDetailDto {
     /** Фраза про оформление на экране «Квест взят» (например, «В заявке выбери доставку курьером.») или null. */
     private String partnerApplyHint;
     private String partnerManagerUrl;
+    /** Максимум награды по квесту в рублях: показывается после «Взять» как «добавлены в «В обработке»» (как в боте); 0 - не показывать. */
+    private long processingRub;
     private boolean channelCheck;
     private Integer seatsLeft;
     private Integer seatsTotal;

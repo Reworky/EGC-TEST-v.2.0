@@ -64,6 +64,20 @@ function splitQuestBlocks(text) {
   });
 }
 
+// Подробные шаги банковского квеста после «Взять» (как в боте, bankDetailedSteps): шаги с «менеджер» в заголовке и ссылки убираем, остальное перенумеровываем.
+// null - шагов меньше двух (тогда показываем прежние два коротких пункта).
+function bankDetailedSteps(instruction) {
+  const out = [];
+  for (const b of splitQuestBlocks(instruction)) {
+    const head = b.head.replace(/^\d\uFE0F?\u20E3\s*/, '').trim();
+    if (!head || /менеджер/i.test(head)) continue;
+    const body = (b.body || '').replace(/https?:\/\/\S+/g, '').split(/(?<=[.!?])\s+/).filter(x => x.trim() && !/менеджер/i.test(x)).join(' ').trim();
+    out.push({ head, body });
+  }
+  return out.length >= 2 ? out.slice(0, 9) : null;
+}
+const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
+
 // Раскрывающаяся цитата, как в Telegram: свёрнута до первых строк, нажатие раскрывает.
 function ExpandableQuote({ title, children }) {
   const [open, setOpen] = useState(false);
@@ -476,14 +490,31 @@ function QuestActions({ quest, detail, onChanged }) {
       return (
         <div className="quest-submit-form">
           <div className="quest-go-hint">
-            <div className="quest-go-hint-title">🚀 Квест взят!</div>
+            <div className="quest-go-hint-title">
+              {detail.processingRub > 0
+                ? `✅ Квест активен! +${detail.processingRub.toLocaleString('ru-RU')} ₽ добавлены в «В обработке»!`
+                : '✅ Квест активен!'}
+            </div>
             <div className="quest-go-hint-text">
-              {detail.partnerApplyUrl ? (
-                <p>1️⃣ «Оформить карту» → заявка.{detail.partnerApplyHint ? ` ${detail.partnerApplyHint}` : ''}</p>
-              ) : (
-                <p>1️⃣ Менеджер пришлёт ссылку.</p>
-              )}
-              <p>2️⃣ Выполни условия. Награда придёт сама после одобрения банком.</p>
+              {(() => {
+                const steps = bankDetailedSteps(detail.instruction);
+                if (steps) {
+                  return steps.map((st, i) => (
+                    <p key={i}><b>{KEYCAPS[i]} {st.head}</b>{st.body ? <><br />{st.body}</> : null}</p>
+                  ));
+                }
+                return (
+                  <>
+                    {detail.partnerApplyUrl ? (
+                      <p>1️⃣ «Оформить карту» → заявка.{detail.partnerApplyHint ? ` ${detail.partnerApplyHint}` : ''}</p>
+                    ) : (
+                      <p>1️⃣ Менеджер пришлёт ссылку.</p>
+                    )}
+                    <p>2️⃣ Выполни условия. Награда придёт сама после одобрения банком.</p>
+                  </>
+                );
+              })()}
+              {detail.processingRub > 0 && <p>⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.</p>}
             </div>
           </div>
           {detail.partnerApplyUrl && (
@@ -500,7 +531,7 @@ function QuestActions({ quest, detail, onChanged }) {
     if (status === 'APPROVED') {
       return (
         <div>
-          <div className="quest-status quest-status-approved"><i className="ti ti-circle-check"></i> Засчитано. Когда банк выплатит бонус, напиши менеджеру за наградой.</div>
+          <div className="quest-status quest-status-approved"><i className="ti ti-circle-check"></i> Банк подтвердил. Награда начисляется автоматически, сообщение придёт в бот.</div>
           {detail.partnerManagerUrl && (
             <button className="quest-btn quest-btn-outline" style={{ marginTop: 8 }} onClick={() => openChannel(detail.partnerManagerUrl)}>💬 Написать менеджеру</button>
           )}
