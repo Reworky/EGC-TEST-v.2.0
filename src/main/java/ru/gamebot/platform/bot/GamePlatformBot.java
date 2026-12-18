@@ -5517,6 +5517,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
         rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
         rows.add(List.of(keyboardFactory.callback(passLabel, "menu:battlepass")));
+        // 18.12.2026 (владелец): свой VPN заменён партнёрским с кэшбэком рублями; кнопка и строка - только когда кэшбэк включён
+        boolean vpnCash = vpnCashbackService.enabled();
+        if (vpnCash) rows.add(List.of(keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:shop")));
         rows.add(List.of(keyboardFactory.callback("💵 Мои рубли и вывод", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -5526,8 +5529,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "EXC можно обменять на рубли в кошельке.\n\n"
                 + "<blockquote expandable>"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
-                + "⭐ <b>EGC Pass</b> — постоянные перки\n"
-                + "🔐 <b>VPN</b> — оплата со скидкой за EXC"
+                + "⭐ <b>EGC Pass</b> — постоянные перки"
+                + (vpnCash ? "\n🔐 <b>VPN</b> — вернём часть оплаты рублями" : "")
                 + "</blockquote>";
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg", text, keyboardFactory.rowsLayout(rows));
     }
@@ -7546,7 +7549,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(chatId, "🔐 Кэшбэк за VPN сейчас выключен.", backMenuKeyboard("menu:main"));
             return;
         }
-        if (action.equals("open")) {
+        if (action.equals("open") || action.equals("open:shop")) {
+            String openBack = action.equals("open:shop") ? "menu:cat:shop" : "menu:main"; // из магазина «Назад» возвращает в магазин
             sendResourceBanner(chatId, "vpn_banner.jpg", "🔐 <b>Привет, это Экси</b>\n\n"
                     + "Нужен VPN? Подключай LiteVPN по кнопке ниже и выбирай любой тариф.\n\n"
                     + "Потом возвращайся ко мне, и я обменяю твои EXC на рубли и верну от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
@@ -7554,7 +7558,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.url("🚀 Подключить VPN", vpnCashbackService.link())),
                             List.of(keyboardFactory.callback(vpnCashbackService.hasPending(chatId) ? "⏳ Чек на проверке" : "💸 Вернуть часть денег", "vpnref:cash")),
-                            List.of(keyboardFactory.callback("◀️ Назад", "menu:main")))));
+                            List.of(keyboardFactory.callback("◀️ Назад", openBack)))));
             return;
         }
         ru.gamebot.platform.domain.model.VpnCashbackClaim waiting = vpnCashbackService.pendingOf(chatId).orElse(null);
@@ -7854,6 +7858,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Строка про VPN в профиле (с переводом строки в конце): срок ключа или приглашение попробовать; пусто, пока отдельный бот игроку не виден. */
     private String vpnProfileLine(AppUser user) {
+        if (vpnCashbackService.enabled()) return ""; // 18.12.2026: свой VPN и скидка за EXC не предлагаем, VPN - партнёрский с кэшбэком (кнопка в меню и магазине)
         String link = vpnBotLinkFor(user);
         if (link == null) {
             return "";
