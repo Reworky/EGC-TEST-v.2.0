@@ -5512,14 +5512,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Battle Pass и EGC Pass объединены в один продукт (2026-09-24) - один пункт «EGC Pass». Экран открывается правкой того же сообщения (sendResourceBanner).
         String passLabel = sinkShopService.isEgcPassActive(user) ? "⭐ EGC Pass ✅" : "⭐ EGC Pass";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(keyboardFactory.callback("🛍️ Магазин наград", "menu:shop")));
+        // 18.12.2026 (владелец): «Магазин EGC» и «Магазин наград» объединены в один экран: сайт, бусты, пасс, рубли и вывод, заявки
+        partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
+        rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
         rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
         rows.add(List.of(keyboardFactory.callback(passLabel, "menu:battlepass")));
+        rows.add(List.of(keyboardFactory.callback("💵 Мои рубли и вывод", "menu:myrub")));
+        rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
                 + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
+                + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Вывести рубли можно здесь, в боте.\n\n"
+                + "EXC можно обменять на рубли в кошельке.\n\n"
                 + "<blockquote expandable>"
-                + "🛍️ <b>Награды</b> — донат в игры, Steam, звёзды Telegram и многое другое\n"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
                 + "⭐ <b>EGC Pass</b> — постоянные перки\n"
                 + "🔐 <b>VPN</b> — оплата со скидкой за EXC"
@@ -14356,6 +14361,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** «Магазин наград» (макет согласован с владельцем 23.11.2026): цель с полоской, кнопки игр и направлений, бусты, заявки.
      *  Звёзды Telegram - вход в тот же экран выбора номинала, что и в выводе (shop:stars помнит, что игрок пришёл из магазина). */
     private void sendShop(AppUser user) {
+        if (true) { // 18.12.2026 (владелец): отдельного «Магазина наград» больше нет, всё на экране «Магазин EGC»
+            sendShopCategory(user);
+            return;
+        }
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
         // 17.12.2026 (владелец): магазин в боте скрыт. Покупки только за рубли и только на сайте; звёзды и оплата EXC убраны. Здесь - ссылка на сайт, вывод рублей и заявки.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
