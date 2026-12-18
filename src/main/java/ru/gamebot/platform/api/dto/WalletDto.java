@@ -14,6 +14,10 @@ public class WalletDto {
     private boolean sponsorBalanceEnabled;
     /** true - вывод EXC заменён обменом на рубли (13.12.2026): мини-апп показывает «Обменять» вместо вывода EXC. Со старым сервером поля нет. */
     private boolean excConvert;
+    /** true - обмен и траты EXC закрыты до партнёрских квестов (17.12.2026); тогда partnerQuestsDone/Required - прогресс. Со старым сервером полей нет. */
+    private boolean partnerGateClosed;
+    private int partnerQuestsDone;
+    private int partnerQuestsRequired;
     /** «Скоро придёт»: только суммы, о которых партнёр прислал постбек (11.12.2026, как экран «Мои рубли» в боте). */
     private java.util.List<RubSoon> rubSoon;
     /** Заработано рублями за всё время (100 = 1 ₽). */

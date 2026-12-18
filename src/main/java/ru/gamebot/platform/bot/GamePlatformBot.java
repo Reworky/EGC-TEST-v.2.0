@@ -14471,6 +14471,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Обмен только после партнёрского квеста (17.12.2026): включён по умолчанию. */
+    /** Обмен и траты EXC закрыты для игрока (гейт включён, условие не выполнено): для мини-аппа. */
+    public boolean partnerGateClosedFor(AppUser user) {
+        return convertPartnerOnly() && !(partnerUnlockService.isUnlocked(user.getId()) || anyCardUnlocked(user));
+    }
+
+    public int partnerQuestsDoneFor(AppUser user) {
+        return (int) Math.min(partnerUnlockService.required(), partnerUnlockService.done(user.getId()));
+    }
+
+    public int partnerQuestsRequired() {
+        return partnerUnlockService.required();
+    }
+
     public boolean convertPartnerOnly() {
         return !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.partner.only")));
     }

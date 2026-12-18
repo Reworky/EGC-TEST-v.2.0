@@ -159,7 +159,14 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
             </div>
           );
         })()}
-        {(wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
+        {wallet.excConvert && wallet.partnerGateClosed && (
+          <div className="wl-vio">
+            🔒 Обмен откроется после квестов от партнёров: выполнено {wallet.partnerQuestsDone} из {wallet.partnerQuestsRequired}.
+            <br />Их можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.
+            <br /><button type="button" className="wl-link" onClick={() => navigate('/quests?section=sponsored')}>Спонсорские квесты ›</button>
+          </div>
+        )}
+        {!(wallet.excConvert && wallet.partnerGateClosed) && (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
           <div className="wl-vio">
             {wallet.withdrawalQuestsLeft > 0
               ? `🔓 До вывода: квесты ${3 - wallet.withdrawalQuestsLeft}/3${wallet.withdrawalDaysLeft > 0 ? ` · ещё ${withdrawalWaitText(wallet)}` : ''}`
