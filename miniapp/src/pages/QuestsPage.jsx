@@ -514,7 +514,6 @@ function QuestActions({ quest, detail, onChanged }) {
                   </>
                 );
               })()}
-              {detail.processingRub > 0 && <p>⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.</p>}
             </div>
           </div>
           {detail.partnerApplyUrl && (
