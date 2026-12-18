@@ -5517,9 +5517,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
         rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
         rows.add(List.of(keyboardFactory.callback(passLabel, "menu:battlepass")));
-        // 18.12.2026 (владелец): свой VPN заменён партнёрским с кэшбэком рублями; кнопка и строка - только когда кэшбэк включён
-        boolean vpnCash = vpnCashbackService.enabled();
-        if (vpnCash) rows.add(List.of(keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:shop")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
@@ -5529,7 +5526,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<blockquote expandable>"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
                 + "⭐ <b>EGC Pass</b> — постоянные перки"
-                + (vpnCash ? "\n🔐 <b>VPN</b> — вернём часть оплаты рублями" : "")
                 + "</blockquote>";
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg", text, keyboardFactory.rowsLayout(rows));
     }
