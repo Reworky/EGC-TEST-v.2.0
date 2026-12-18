@@ -550,7 +550,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
   const canSponsor = uiOn && wallet.sponsorCoins > 0;
   const convertMode = !!wallet.excConvert; // вывод EXC заменён обменом: здесь только рубли
   const [source, setSource] = useState((initialSponsor || convertMode) && canSponsor ? 'sponsor' : 'game');
-  const sponsor = canSponsor && source === 'sponsor';
+  // В режиме обмена вывод EXC закрыт совсем: источник всегда рубли
+  const sponsor = canSponsor && (convertMode || source === 'sponsor');
   const sponsorEmpty = uiOn && !canSponsor && source === 'sponsor';
   const [phoneConfirmed, setPhoneConfirmed] = useState(wallet.phoneConfirmed);
   // Подтверждение заявки держим здесь: после вывода всех рублей форма исчезает вместе со своими сообщениями
@@ -641,7 +642,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
         <div ref={doneRef} className="reward-pop" role="status" style={{ margin: '10px 16px' }}>✅ {done}</div>
       )}
       <div className="wl-form">
-        {uiOn && (
+        {uiOn && !convertMode && (
           <>
             <div className="wl-label">Откуда</div>
             <div className="wl-pick">
