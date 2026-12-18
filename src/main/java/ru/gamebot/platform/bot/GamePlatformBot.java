@@ -15279,7 +15279,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     title + "\n\n" + (history ? "Завершённых заявок пока нет." : "Сейчас открытых заявок нет."),
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback(history ? "📋 Мои заявки" : "🗂 История заявок", history ? "menu:my-rewards" : "menu:my-rewards-history")),
-                            List.of(keyboardFactory.callback("⬅️ Назад", "menu:shop")))));
+                            List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop")))));
             return;
         }
         StringBuilder sb = new StringBuilder(title).append("\n\n");
@@ -15295,7 +15295,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\nПоказаны последние 25.");
         }
         rows.add(List.of(keyboardFactory.callback(history ? "📋 Мои заявки" : "🗂 История заявок", history ? "menu:my-rewards" : "menu:my-rewards-history")));
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:shop")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
