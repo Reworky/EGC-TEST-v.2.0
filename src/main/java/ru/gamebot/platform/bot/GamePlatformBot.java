@@ -23877,7 +23877,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadge + "\n\n"
                         + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
+                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
                         + withdrawalSourceLine(req)
                         + detailsLine + "\n"
@@ -35363,7 +35363,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         String text = "💸 <b>Новая заявка на вывод EXC В-" + reqDisplayId(req) + "</b>\n\n"
                 + playerHeader(user) + "\n"
-                + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
+                + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
                 + "📦 Тип: <b>" + escape(req.getRewardItem().getTitle()) + "</b>"
                 + withdrawalSourceLine(req)
                 + (req.getBonusAmountRub() > 0
@@ -36983,7 +36983,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadgeMod + "\n\n"
                         + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + " EXC</b>\n"
+                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
                         + withdrawalSourceLine(req)
                         + detailsLine + "\n"
