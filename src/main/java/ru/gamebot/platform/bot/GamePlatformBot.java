@@ -30725,8 +30725,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
         List<ru.gamebot.platform.domain.model.ExcTransaction> items =
                 excTransactionService.getHistory(target, safePage, pageSize);
-        // Внутри страницы показываем от старых к новым — чтобы цепочка Было/Стало читалась сверху вниз естественно
-        java.util.Collections.reverse(items);
+        // Самые свежие операции сверху (решение владельца 18.12.2026): getHistory отдаёт страницу от новых к старым, порядок не меняем
 
         String header = "💳 <b>История EXC</b>\n"
                 + "👤 <b>" + escape(displayUserName(target)) + "</b> (ID: " + telegramId + ")\n"
