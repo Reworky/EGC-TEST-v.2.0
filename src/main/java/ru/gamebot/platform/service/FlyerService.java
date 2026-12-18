@@ -226,6 +226,21 @@ public class FlyerService {
     /** Ожидавшее задание, которое Flyer теперь считает оплаченным: его надо начислить через creditNew (вызывать снаружи, чтобы сработала транзакция). */
     public record ReadyTask(Long telegramId, CompletedTask task) {}
 
+    /** 18.12.2026: Flyer прислал вебхук new_status=complete по подписи. Если мы её запоминали (waiting) и ещё не начисляли - отдаём на начисление
+     *  по записанной цене (get_completed_tasks мог её уже не показывать после повторного открытия заданий). null - нечего начислять. */
+    public ReadyTask pendingReady(String signature) {
+        if (signature == null || signature.isBlank()) return null;
+        try {
+            if (rewardRepository.existsBySignature(signature)) return null;
+            return pendingRepository.findBySignature(signature)
+                    .map(p -> new ReadyTask(p.getTelegramId(), new CompletedTask(p.getSignature(), p.getTask(), p.getPriceRub(), "complete")))
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("[Flyer] pendingReady failed for {}: {}", signature, e.getMessage());
+            return null;
+        }
+    }
+
     /** Убрать задание из ожидающих (после начисления). */
     public void dropPending(String signature) {
         try {

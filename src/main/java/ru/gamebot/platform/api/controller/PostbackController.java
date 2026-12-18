@@ -8,6 +8,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -71,6 +73,44 @@ public class PostbackController {
 
     @Value("${app.telega-reward-token:}")
     private String telegaRewardToken;
+
+    private final ru.gamebot.platform.service.FlyerService flyerService;
+    private final ru.gamebot.platform.bot.GamePlatformBot gamePlatformBot;
+
+    /** Адрес, с которого Flyer шлёт вебхуки (из документации Flyer); можно переопределить app.flyer-webhook-ips (через запятую). */
+    @Value("${app.flyer-webhook-ips:192.146.138.60}")
+    private String flyerWebhookIps;
+
+    /**
+     * Вебхук Flyer (18.12.2026): событие new_status по заданию (подписка «с проверкой»): complete / incomplete / abort. Payload сам по себе ничего не начисляет:
+     * по complete бот заново спрашивает у Flyer список оплаченных заданий игрока (дубли отсекает signature); запомненное ожидающее задание начисляется
+     * по записанной цене только если запрос пришёл с адреса Flyer. abort / incomplete - убираем запомненное ожидающее задание.
+     */
+    @PostMapping("/flyer")
+    public ResponseEntity<Map<String, Boolean>> flyerWebhook(@RequestBody(required = false) Map<String, Object> body,
+                                                              jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            String type = body == null ? null : String.valueOf(body.get("type"));
+            if (!"new_status".equals(type)) return ResponseEntity.ok(Map.of("status", true));
+            Object dataObj = body.get("data");
+            if (!(dataObj instanceof Map<?, ?> data)) return ResponseEntity.ok(Map.of("status", true));
+            String status = String.valueOf(data.get("status"));
+            String signature = data.get("signature") == null ? null : String.valueOf(data.get("signature"));
+            Long userId = data.get("user_id") instanceof Number n ? n.longValue() : null;
+            String fwd = request.getHeader("X-Forwarded-For");
+            String ip = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : request.getRemoteAddr();
+            boolean fromFlyer = java.util.Arrays.stream(flyerWebhookIps.split(",")).map(String::trim).anyMatch(ip::equals);
+            log.info("[Flyer] webhook new_status={} user={} signature={} ip={} trusted={}", status, userId, signature, ip, fromFlyer);
+            if ("complete".equalsIgnoreCase(status)) {
+                gamePlatformBot.flyerWebhookComplete(userId, signature, fromFlyer);
+            } else if (("abort".equalsIgnoreCase(status) || "incomplete".equalsIgnoreCase(status)) && signature != null && fromFlyer) {
+                flyerService.dropPending(signature);
+            }
+        } catch (Exception e) {
+            log.error("[Flyer] webhook processing failed", e);
+        }
+        return ResponseEntity.ok(Map.of("status", true));
+    }
 
     @GetMapping("/actionpay")
     public ResponseEntity<String> actionPay(

@@ -10724,6 +10724,34 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Сообщение игроку о начислении за задания партнёров: из фоновой проверки и из проверки в мини-аппе. */
+    /** Вебхук Flyer new_status=complete (18.12.2026): начисляем награды игрока тем же путём, что фоновая проверка (дубли отсекает signature), и, если get_completed_tasks
+     *  уже не показывает подпись, - по запомненному ожидающему заданию (только когда запрос пришёл с адреса Flyer, trustPending). Уведомление игроку - как обычно. */
+    public void flyerWebhookComplete(Long telegramId, String signature, boolean trustPending) {
+        if (telegramId == null || !flyerService.enabled()) return;
+        try {
+            ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(telegramId, flyerService.fetchCompleted(telegramId));
+            notifyFlyerReward(telegramId, credit);
+        } catch (Exception e) {
+            log.warn("[Flyer] webhook check failed for {}", telegramId, e);
+        }
+        if (!trustPending) return;
+        try {
+            ru.gamebot.platform.service.FlyerService.ReadyTask rt = flyerService.pendingReady(signature);
+            if (rt != null && telegramId.equals(rt.telegramId())) {
+                ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(rt.telegramId(), List.of(rt.task()));
+                flyerService.dropPending(signature);
+                notifyFlyerReward(rt.telegramId(), credit);
+            }
+        } catch (Exception e) {
+            log.error("[Flyer] webhook pending credit failed for {} / {}", telegramId, signature, e);
+            try {
+                alertAdminsPlain("⚠️ Flyer: не удалось начислить оплаченное задание из вебхука (игрок " + telegramId + "). Проверьте /flyercheck " + telegramId + ".");
+            } catch (Exception ignored) {
+                // алерт не должен ронять обработку вебхука
+            }
+        }
+    }
+
     public void notifyFlyerReward(Long telegramId, ru.gamebot.platform.service.FlyerService.Credit credit) {
         int credited = credit.count();
         if (credited <= 0) return;
