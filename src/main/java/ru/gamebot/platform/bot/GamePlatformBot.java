@@ -5520,13 +5520,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 18.12.2026 (владелец): свой VPN заменён партнёрским с кэшбэком рублями; кнопка и строка - только когда кэшбэк включён
         boolean vpnCash = vpnCashbackService.enabled();
         if (vpnCash) rows.add(List.of(keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:shop")));
-        rows.add(List.of(keyboardFactory.callback("💵 Мои рубли и вывод", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "menu:my-rewards")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
                 + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
-                + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Вывести рубли можно здесь, в боте.\n\n"
-                + "EXC можно обменять на рубли в кошельке.\n\n"
+                + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Вывести рубли можно в кошельке.\n\n"
+                + "EXC можно обменять на рубли там же.\n\n"
                 + "<blockquote expandable>"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
                 + "⭐ <b>EGC Pass</b> — постоянные перки"
