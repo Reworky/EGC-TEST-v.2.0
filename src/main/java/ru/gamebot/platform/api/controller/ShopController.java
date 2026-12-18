@@ -154,6 +154,19 @@ public class ShopController {
         if (statusNote != null && statusNote.startsWith("🔒")) statusNote = null;
         boolean locked = statusNote != null
                 && (statusNote.startsWith("🔒") || statusNote.startsWith("⏳") || statusNote.startsWith("🚫"));
+        if (user != null && web && rubleShopItem(item)) {
+            // 18.12.2026 (владелец): рубли никакими лимитами EXC не облагаются (месячный лимит трат, «1 в месяц»), покупка
+            // рублями их и не проверяет (createRewardRequest, fromSponsor). Замок показываем только по защитным блокам:
+            // возраст, пауза и регион, аккаунт заблокирован; иначе кнопка «Недоступно» мешает купить то, что купить можно.
+            statusNote = null;
+            locked = false;
+            try {
+                shopLimitService.checkProtectionBlocks(user, item);
+            } catch (IllegalArgumentException e) {
+                statusNote = e.getMessage();
+                locked = true;
+            }
+        }
         return RewardItemDto.builder()
                 .id(item.getId())
                 .title(item.getTitle())
