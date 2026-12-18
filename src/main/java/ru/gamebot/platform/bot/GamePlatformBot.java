@@ -12330,7 +12330,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("💬 Начать выполнять квест", "partner:go:" + sub.getId())));
             }
             banner = pm.stage1Banner();
-            if (takenRub != null && !takenRub.isEmpty()) sb.append("\n\n").append(TAKEN_MAX_NOTE_PLAIN);
+            // 18.12.2026 (владелец): у банковских квестов награда фиксированная, фразу «это максимальная награда» не показываем
         }
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING || st == SubmissionStatus.NEEDS_INFO) {
             rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
