@@ -250,3 +250,9 @@
 .age-fix { margin: 4px 0 10px; }
 .age-fix .wl-input { margin-bottom: 0; }
 .age-fix-err { margin-top: 6px; font-size: 12px; color: #fca5a5; text-align: center; }
+
+.wl-avail { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(139, 124, 246, 0.35); background: rgba(91, 80, 214, 0.14); }
+.wl-avail .wl-coin { flex: none; }
+.wl-avail small { display: block; font-size: 12px; color: var(--text-muted, #9b9cc0); }
+.wl-avail b { font-size: 22px; font-weight: 700; color: #fff; }
+.wl-avail em { margin-left: auto; max-width: 110px; font-style: normal; font-size: 11px; line-height: 1.3; text-align: right; color: var(--text-muted, #9b9cc0); }

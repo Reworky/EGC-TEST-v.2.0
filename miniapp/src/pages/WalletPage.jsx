@@ -641,6 +641,17 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {done && (
         <div ref={doneRef} className="reward-pop" role="status" style={{ margin: '10px 16px' }}>✅ {done}</div>
       )}
+      {sponsor && (() => {
+        const whole = wallet.sponsorCoins - wallet.sponsorCoins % 100;
+        const cents = wallet.sponsorCoins % 100;
+        return (
+          <div className="wl-avail">
+            <span className="wl-coin wl-coin-rub">₽</span>
+            <div><small>Доступно для вывода</small><b>{rub(whole)}</b></div>
+            <em>{whole < 5000 ? 'минимум 50 ₽' : cents > 0 ? `${cents} коп. останутся на балансе` : ''}</em>
+          </div>
+        );
+      })()}
       <div className="wl-form">
         {uiOn && !convertMode && (
           <>
