@@ -7,7 +7,7 @@ import java.util.List;
  * суммы, прописанные в сидерах, записываются в базу уменьшенными, поэтому в базе, у игрока и у админа одна и та же цифра.
  * Квесты, созданные админом в боте, не пересчитываются.
  */
-final class GameRewardCut {
+public final class GameRewardCut {
 
     static final int PERCENT = 30;
     private static final List<String> GAMES = List.of(
@@ -16,7 +16,7 @@ final class GameRewardCut {
     private GameRewardCut() {
     }
 
-    static boolean isGame(String gameName) {
+    public static boolean isGame(String gameName) {
         return gameName != null && GAMES.stream().anyMatch(gameName::equalsIgnoreCase);
     }
 

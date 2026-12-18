@@ -196,6 +196,10 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT COALESCE(SUM(COALESCE(s.awardedCoins, s.quest.rewardCoins)), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED'")
     long sumIssuedCoinsByUser(@Param("user") AppUser user);
 
+    /** EXC за одобренные не-партнёрские (игровые) квесты с момента since: счётчик потолка стартового буста новичка. */
+    @Query("SELECT COALESCE(SUM(COALESCE(s.awardedCoins, s.quest.rewardCoins)), 0) FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED' AND s.quest.sponsored = false AND s.quest.externalOfferId IS NULL AND s.updatedAt >= :since")
+    long sumApprovedGameCoinsSince(@Param("user") AppUser user, @Param("since") java.time.LocalDateTime since);
+
     @Query("SELECT s.quest.gameName FROM QuestSubmission s WHERE s.status = 'APPROVED' GROUP BY s.quest.gameName ORDER BY COUNT(s) DESC")
     List<String> findTopGameNames();
 

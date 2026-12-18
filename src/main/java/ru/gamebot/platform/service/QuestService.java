@@ -98,6 +98,7 @@ public class QuestService {
     private final HealthRatioService healthRatioService;
     private final SinkShopService sinkShopService;
     private final QuestRewardBoostService questRewardBoostService;
+    private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final SeasonService seasonService;
     private final SponsorService sponsorService;
     private final ApplicationEventPublisher eventPublisher;
@@ -1292,6 +1293,8 @@ public class QuestService {
             }
         }
 
+        adjustedCoins = noviceStartBoost(user, quest, adjustedCoins);
+
         // Apply EXC boost — личный купленный (SinkShop) складывается с глобальным временным
         // (см. QuestRewardBoostEvent, например буст выходных) аддитивно, не заменяет один другой.
         int excBoostPct = sinkShopService.getBoostPercent(user) + questRewardBoostService.currentBoostPercentFor(user);
@@ -1332,6 +1335,40 @@ public class QuestService {
 
         return new RewardPreview(adjustedXp, adjustedCoins, diminished, xpBoostPct > 0,
                 egcPassBonusCoins, egcPassXpBonus, boostBonusCoins);
+    }
+
+    /** Стартовый буст новичка (17.12.2026, владелец): игровые квесты в первые 5 дней после регистрации платят в 6 раз больше,
+     *  но не более 15 000 EXC за всё время буста. Партнёрские, UGC и квесты на подписку не затрагиваются. Выключатель: app_settings 'novice.boost.off' = true. */
+    static final int NOVICE_BOOST_DAYS = 5;
+    static final int NOVICE_BOOST_FACTOR = 6;
+    static final long NOVICE_BOOST_CAP_EXC = 15_000;
+
+    private long noviceStartBoost(AppUser user, Quest quest, long coins) {
+        try {
+            if (user == null || user.getCreatedAt() == null || coins <= 0) {
+                return coins;
+            }
+            if (quest.isSponsored() || quest.isExternalAutoApprove() || quest.getExternalOfferId() != null
+                    || quest.getChannelCheckChatId() != null
+                    || !ru.gamebot.platform.config.GameRewardCut.isGame(quest.getGameName())) {
+                return coins;
+            }
+            if (!user.getCreatedAt().plusDays(NOVICE_BOOST_DAYS).isAfter(LocalDateTime.now())) {
+                return coins;
+            }
+            if (appSettingRepository.findById("novice.boost.off").map(x -> "true".equalsIgnoreCase(x.getValue())).orElse(false)) {
+                return coins;
+            }
+            long earned = questSubmissionRepository.sumApprovedGameCoinsSince(user, user.getCreatedAt());
+            long room = NOVICE_BOOST_CAP_EXC - earned;
+            if (room <= coins) {
+                return coins;
+            }
+            return Math.min(coins * NOVICE_BOOST_FACTOR, room);
+        } catch (Exception e) {
+            log.warn("noviceStartBoost failed for quest {}", quest == null ? null : quest.getId(), e);
+            return coins;
+        }
     }
 
     public record XpOverpayEntry(AppUser user, long overpayXp, int affectedSubmissions) {}
