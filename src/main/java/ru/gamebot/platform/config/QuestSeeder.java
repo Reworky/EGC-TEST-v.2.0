@@ -59,6 +59,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ДО блоков создания банковских квестов: переименование под награду-скин, иначе под новым названием создался бы дубль
         renameDebitSkinQuests();
         mtsWindow60();
+        mtsPause1217();
 
         // Удаляем конкретные устаревшие квесты
         for (String[] titleAndGame : new String[][]{
@@ -4872,6 +4873,23 @@ public class QuestSeeder implements CommandLineRunner {
         applyOtpUnifiedCard();
         markSkinSwitch("otp");
         markSkinSwitch("psb");
+    }
+
+    /** 17.12.2026 (LeadGid: оффер 6766 временно приостановлен): один раз выключаем квест. Вернуть - включить квест в админке, повторно сидер его не выключит. */
+    private void mtsPause1217() {
+        String key = "quest.mts.pause.1217";
+        try {
+            if (appSettingRepository.findById(key).isPresent()) return;
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
+            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            if (q != null) {
+                q.setActive(false);
+                questRepository.save(q);
+            }
+            saveSetting(key);
+        } catch (Exception e) {
+            log.warn("[QuestSeeder] MTS pause failed", e);
+        }
     }
 
     /** 04.12.2026 (новость LeadGid: с 01.12.2026 у МТС Деньги на покупку 60 дней с заявки вместо 90): один раз правим уже созданную карточку квеста. */
