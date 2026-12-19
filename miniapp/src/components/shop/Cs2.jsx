@@ -66,7 +66,7 @@ function Cs2Grid({ entries, balance: excBalance, rubBalance = null, pending, las
       {shown.length === 0 && <div className="shop-empty">Пока ни на что не хватает.</div>}
       <div className="cs2-grid">
         {shown.map(e => (
-          <Tile key={e.key} image={e.image} title={e.title} sub={e.sub} onClick={() => openSiteShop()} />
+          <Tile key={e.key} image={e.image} title={e.title} sub={e.sub} onClick={() => openSiteShop('cs2')} />
         ))}
       </div>
 

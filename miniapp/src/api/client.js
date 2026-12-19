@@ -240,8 +240,8 @@ export async function cancelMyQuest(submissionId) {
 }
 
 // Ссылка на магазин сайта со входом (17.12.2026): магазин в мини-аппе скрыт
-export async function getSiteShopLink() {
-  const { data } = await api.get('/api/shop/site-link');
+export async function getSiteShopLink(to) {
+  const { data } = await api.get('/api/shop/site-link', { params: to ? { to } : undefined });
   return data;
 }
 

@@ -319,7 +319,7 @@ function ShopItemsView({ expanded, onToggle }) {
         <div className="category-section">
           <div className="tile-grid">
             {grouped.CS2 && <Tile cover image={cover('cs2')} title="CS2" onClick={() => openGame('CS2')} />}
-            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={() => openSiteShop()} />
+            <Tile cover image={cover('stars')} title="Telegram Stars" onClick={() => openSiteShop('stars')} />
             {others.map(cat => {
               const img = GAME_META[cat]?.img;
               return <Tile key={cat} cover image={img ? cover(img) : null} emoji="🎁" title={cat} onClick={() => openGame(cat)} />;

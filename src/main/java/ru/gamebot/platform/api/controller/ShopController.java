@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,13 +44,15 @@ public class ShopController {
 
     /** Ссылка на магазин сайта со входом (17.12.2026): мини-апп открывает её вместо своего магазина. Код одноразовый, 10 минут. */
     @GetMapping("/site-link")
-    public Map<String, String> siteLink(@AuthenticationPrincipal Long telegramId) {
+    public Map<String, String> siteLink(@AuthenticationPrincipal Long telegramId, @RequestParam(value = "to", required = false) String to) {
         String base = "https://egc-club.online/shop";
-        if (telegramId == null) return Map.of("url", base);
+        // to: раздел, к которому сайт сразу прокрутит (только из списка, чтобы в ссылку нельзя было подсунуть чужое)
+        String target = "stars".equals(to) || "cs2".equals(to) ? to : null;
+        if (telegramId == null) return Map.of("url", target != null ? base + "?to=" + target : base);
         try {
-            return Map.of("url", base + "?login=" + webLoginService.createConfirmed(telegramId));
+            return Map.of("url", base + "?login=" + webLoginService.createConfirmed(telegramId) + (target != null ? "&to=" + target : ""));
         } catch (Exception e) {
-            return Map.of("url", base);
+            return Map.of("url", target != null ? base + "?to=" + target : base);
         }
     }
 
