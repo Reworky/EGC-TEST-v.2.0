@@ -18789,6 +18789,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Ник участника отряда ссылкой на его профиль в Telegram (19.12.2026, владелец): чтобы сокомандники могли написать друг другу. Только в карточке своего отряда, не в каталоге. */
+    private String squadMemberLink(AppUser m) {
+        String name = "<b>" + escape(m.getNickname()) + "</b>";
+        String un = m.getTelegramUsername();
+        if (un != null && un.matches("[A-Za-z0-9_]{4,32}")) return "<a href=\"tg://resolve?domain=" + un + "\">" + name + "</a>";
+        return "<a href=\"tg://user?id=" + m.getTelegramId() + "\">" + name + "</a>";
+    }
+
     private void sendSquadCard(AppUser user, ru.gamebot.platform.domain.model.Squad squad) {
         List<ru.gamebot.platform.domain.model.AppUser> members = squadService.getMembers(squad);
         long weeklyXp = squadService.squadWeeklyXp(squad);
@@ -18811,7 +18819,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (int i = 0; i < shown; i++) {
             ru.gamebot.platform.domain.model.AppUser m = sortedMembers.get(i);
             String crown = m.getTelegramId().equals(squad.getCaptainTelegramId()) ? " 👑" : "";
-            sb.append("• <b>").append(escape(m.getNickname())).append("</b>").append(partnerStatusService.mark(m))
+            sb.append("• ").append(squadMemberLink(m)).append(partnerStatusService.mark(m))
                     .append(userService.isEgcPassActive(m) ? " ⭐" : "")
                     .append(crown)
                     .append(" — ").append(String.format("%,d", m.getWeeklyXp()).replace(',', ' ')).append(" XP\n");
