@@ -10369,10 +10369,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "";
     }
 
-    /** « (≈ 6,2 ⭐)» для подписи рядом с суммой EXC; пусто, если суммы нет. Только показ, расчёты не затрагивает. */
+    /** « (~6,6 ₽)» для подписи рядом с суммой EXC; пусто, если суммы нет. Только показ, расчёты не затрагивает. */
     private String starsNote(long exc) {
-        String s = healthRatioService.starsApprox(exc);
-        return s.isEmpty() ? "" : " (" + s + ")";
+        // 19.12.2026 (владелец): в скобках рубли, а не звёзды: «(~6,6 ₽)», по курсу фонда на сейчас
+        if (exc <= 0) return "";
+        try {
+            double rub = exc * healthRatioService.getCurrentRatio() / 100.0;
+            return " (~" + (rub < 0.1 ? "меньше 0,1" : rubShort(rub)) + " ₽)";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** Курс вывода по уровню игрока (без слова «фонд»): «1 000 EXC = 2,5 ₽ (курс 25%)». */
