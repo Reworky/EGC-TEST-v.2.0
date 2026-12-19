@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import { getFundRatioPercent } from '../api/client';
 
-// Реальная стоимость звезды Telegram у реселлера в рублях (как STAR_RUB в HealthRatioService).
-const STAR_RUB = 1.58;
-
-/** «≈ 6,2 ⭐» - приблизительный эквивалент суммы EXC по текущему курсу фонда (только подпись, ничего не начисляет). */
+/** «~6,6 ₽» - приблизительный эквивалент суммы EXC в рублях по текущему курсу фонда (19.12.2026, владелец: вместо звёзд; как в боте; только подпись, ничего не начисляет). До 10 ₽ один знак после запятой, дальше целое. */
 export function starsApprox(exc, ratioPercent) {
   if (!exc || exc <= 0 || ratioPercent == null) return '';
-  const stars = exc * (ratioPercent / 100) / 100 / STAR_RUB;
-  if (stars < 0.1) return '≈ меньше 0,1 ⭐';
-  if (stars < 10) return `≈ ${stars.toFixed(1).replace('.', ',')} ⭐`;
-  return `≈ ${Math.round(stars).toLocaleString('ru-RU')} ⭐`;
+  const rub = exc * (ratioPercent / 100) / 100;
+  if (rub < 0.1) return '~меньше 0,1 ₽';
+  if (rub < 10) return `~${rub.toFixed(1).replace('.', ',')} ₽`;
+  return `~${Math.round(rub).toLocaleString('ru-RU')} ₽`;
 }
 
 /** Процент состояния фонда (null, пока не загрузился или при ошибке: тогда подписи просто не показываются). */
