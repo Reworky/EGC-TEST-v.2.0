@@ -7548,7 +7548,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String openBack = action.equals("open:shop") ? "menu:cat:shop" : "menu:main"; // из магазина «Назад» возвращает в магазин
             sendResourceBanner(chatId, "vpn_banner.jpg", "🔐 <b>Привет, это Экси</b>\n\n"
                     + "Нужен VPN? Подключай LiteVPN по кнопке ниже и выбирай любой тариф.\n\n"
-                    + "Потом возвращайся ко мне, и я обменяю твои EXC на рубли и верну от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
+                    + "Потом возвращайся ко мне, и я верну часть потраченных тобой денег, от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
                     + "Только для тех, кто ещё не был в LiteVPN.",
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.url("🚀 Подключить VPN", vpnCashbackService.link())),
