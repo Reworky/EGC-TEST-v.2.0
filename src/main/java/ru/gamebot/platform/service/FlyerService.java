@@ -113,6 +113,12 @@ public class FlyerService {
                 .stream().map(FlyerVisit::getTelegramId).toList();
     }
 
+    /** Открывшие задания за последние 40 минут: Flyer отдаёт выполненное только пока действует закрепление (около часа) и стирает при повторном заходе игрока, поэтому их опрашиваем каждую минуту. */
+    public List<Long> hotVisitors() {
+        return visitRepository.findTop200ByOpenedAtGreaterThanEqualOrderByOpenedAtDesc(LocalDateTime.now().minusMinutes(40))
+                .stream().map(FlyerVisit::getTelegramId).toList();
+    }
+
     public static final String SCAN_CURSOR_KEY = "flyer.scan.cursor";
     /** Если в app_settings есть эта запись - сплошная проверка отключена (аварийный выключатель). */
     public static final String SCAN_OFF_KEY = "flyer.scan.off";

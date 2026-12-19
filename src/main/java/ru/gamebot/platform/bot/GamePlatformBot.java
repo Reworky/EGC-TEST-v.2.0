@@ -10681,6 +10681,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Частая проверка (19.12.2026): игрок выполнил задание в боте и сразу вернулся в приложение Flyer - привязка обновилась, выполненное пропало из ответа. Опрашиваем недавно открывших раз в минуту. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 150_000)
+    public void flyerHotTick() {
+        if (!flyerService.enabled()) return;
+        try {
+            for (Long tid : flyerService.hotVisitors()) {
+                try {
+                    ru.gamebot.platform.service.FlyerService.Credit credit = flyerService.creditNew(tid, flyerService.fetchCompleted(tid));
+                    notifyFlyerReward(tid, credit);
+                    Thread.sleep(150);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (Exception e) {
+                    log.warn("[Flyer] hot check failed for {}", tid, e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[Flyer] hot tick failed", e);
+        }
+    }
+
     /** Фоновая проверка заданий Flyer: раз в 10 минут по игрокам из FlyerService.recentVisitors (каналы Flyer засчитывает через 24 ч). */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000, initialDelay = 120_000)
     public void flyerRewardsTick() {
