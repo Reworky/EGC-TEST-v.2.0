@@ -10,12 +10,25 @@ export function starsApprox(exc, ratioPercent) {
   return `~${Math.round(rub).toLocaleString('ru-RU')} ₽`;
 }
 
-/** Процент состояния фонда (null, пока не загрузился или при ошибке: тогда подписи просто не показываются). */
+const RATIO_KEY = 'egc_fund_ratio';
+
+function savedRatio() {
+  try {
+    const v = parseFloat(localStorage.getItem(RATIO_KEY));
+    return Number.isFinite(v) ? v : null;
+  } catch { return null; }
+}
+
+/** Процент состояния фонда. Последнее известное значение берётся из localStorage сразу (рубли в подписях видны без паузы, 19.12.2026), свежее подтягивается в фоне. null - пока значения нет вовсе: тогда подписи просто не показываются. */
 export function useFundRatio() {
-  const [ratio, setRatio] = useState(null);
+  const [ratio, setRatio] = useState(savedRatio);
   useEffect(() => {
     let alive = true;
-    getFundRatioPercent().then(r => { if (alive) setRatio(r); }).catch(() => {});
+    getFundRatioPercent().then(r => {
+      if (r == null) return;
+      try { localStorage.setItem(RATIO_KEY, String(r)); } catch { /* без хранилища просто не запоминаем */ }
+      if (alive) setRatio(r);
+    }).catch(() => {});
     return () => { alive = false; };
   }, []);
   return ratio;
