@@ -110,7 +110,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
 
   return (
     <>
-      <Tile cover image={image} title={pkg.label} sub={`+${pkg.xpBonus.toLocaleString('ru-RU')} XP`} onClick={() => openSiteShop()} />
+      <Tile cover image={image} title={pkg.label} sub={`+${pkg.xpBonus.toLocaleString('ru-RU')} XP`} onClick={() => openSiteShop(pkg.gameKey)} />
       {expanded && (
         <DonateSheet busy={busy} onClose={() => onToggle(pkg.key)}>
           <img className="sheet-image sheet-image-cover" src={image} alt="" />
@@ -133,7 +133,7 @@ function PackageCard({ pkg, excItem, egcPass, tagLinked, pending, shopFresh, bal
                 {pending ? (typeof pending === 'string' ? pending : 'Обновляем цену…') : `Оплатить ${pkg.starsPrice.toLocaleString('ru-RU')} ⭐`}
               </button>
               {pkg.sponsorPart > 0 && discount > 0 && (
-                <button className="quest-btn shop-btn-alt" onClick={openSiteShop}>Со скидкой {discount}% за рубли: на сайте</button>
+                <button className="quest-btn shop-btn-alt" onClick={() => openSiteShop(pkg.gameKey)}>Со скидкой {discount}% за рубли: на сайте</button>
               )}
               {rubItem && shopFresh && !pending && !excConfirm && (
                 <button className="quest-btn shop-btn-alt" disabled={busy || rubShort}

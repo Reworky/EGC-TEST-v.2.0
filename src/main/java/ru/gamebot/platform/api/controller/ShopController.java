@@ -46,8 +46,9 @@ public class ShopController {
     @GetMapping("/site-link")
     public Map<String, String> siteLink(@AuthenticationPrincipal Long telegramId, @RequestParam(value = "to", required = false) String to) {
         String base = "https://egc-club.online/shop";
-        // to: раздел, к которому сайт сразу прокрутит (только из списка, чтобы в ссылку нельзя было подсунуть чужое)
-        String target = "stars".equals(to) || "cs2".equals(to) ? to : null;
+        // to: раздел или игра, к которым сайт сразу прокрутит; только короткое имя из букв/цифр/пробела/_/-, остальное отбрасываем
+        String target = to != null && to.matches("[\\p{L}\\p{N} _.-]{1,40}")
+                ? java.net.URLEncoder.encode(to.trim(), java.nio.charset.StandardCharsets.UTF_8) : null;
         if (telegramId == null) return Map.of("url", target != null ? base + "?to=" + target : base);
         try {
             return Map.of("url", base + "?login=" + webLoginService.createConfirmed(telegramId) + (target != null ? "&to=" + target : ""));

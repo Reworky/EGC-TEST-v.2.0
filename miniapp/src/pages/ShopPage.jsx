@@ -124,7 +124,7 @@ function ShopItemCard({ item, expanded, onToggle, onPurchased, ownedFrames, acti
         price={isOwned ? (isActive ? '✓ Надета' : 'В коллекции') : isFrame ? item.effectivePrice : undefined}
         dim={item.locked && !isOwned}
         progress={isFrame && !isOwned && shownBalance != null && shownCost > shownBalance ? shownBalance / shownCost : null}
-        onClick={() => (isFrame ? onToggle(item.id) : openSiteShop())}
+        onClick={() => (isFrame ? onToggle(item.id) : openSiteShop(item.category))}
       />
       {expanded && (
         <PurchaseSheet
