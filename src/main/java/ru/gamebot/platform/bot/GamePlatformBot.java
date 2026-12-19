@@ -11047,7 +11047,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean catPremium = sponsoredHasPremium(catLeft);
         boolean games = "games".equals(key);
         if (games) {
-            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "Забери до <b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n" : "");
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
