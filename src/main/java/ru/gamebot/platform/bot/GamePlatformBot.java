@@ -14534,7 +14534,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             AppUser player = players.get(i);
             long xp = weekly ? player.getWeeklyXp() : player.getXp();
             String place = i < 3 ? medals[i] : "<b>" + (i + 1) + ".</b>";
-            builder.append(place).append(" ").append(escape(player.getNickname())).append(partnerStatusService.mark(player)).append(userService.isEgcPassActive(player) ? " ⭐" : "");
+            builder.append(place).append(" ").append(nickLink(player, player.getNickname())).append(partnerStatusService.mark(player)).append(userService.isEgcPassActive(player) ? " ⭐" : "");
             builder.append(" — <b>").append(xp).append(" XP</b>\n");
         }
 
@@ -14673,7 +14673,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 boolean isMe = userId.equals(user.getId());
                 if (isMe) myRank = i + 1;
                 AppUser rowUser = isMe ? user : userService.findById(userId).orElse(null);
-                String name = escape(rowUser != null ? displayUserName(rowUser) : "Игрок");
+                String name = nickLink(rowUser, rowUser != null ? displayUserName(rowUser) : "Игрок");
                 int invited = rowUser != null ? rowUser.getInvitedFriends() : 0;
                 sb.append(i + 1).append(". ").append(name)
                         .append(" — 👥 ").append(invited)
@@ -14683,7 +14683,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (myRank == -1) {
                 for (int i = 5; i < rows.size(); i++) {
                     if (((Long) rows.get(i)[0]).equals(user.getId())) {
-                        sb.append("\n").append(i + 1).append(". ").append(escape(displayUserName(user)))
+                        sb.append("\n").append(i + 1).append(". ").append(nickLink(user, displayUserName(user)))
                                 .append(" - ваше место");
                         break;
                     }
@@ -30151,8 +30151,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     ru.gamebot.platform.domain.model.TournamentEntry e = entries.get(i);
                     String rank = e.getRank() > 0 ? e.getRank() + ". " : (i + 1) + ". ";
                     String nick = e.getUser().getNickname() != null ? e.getUser().getNickname() : "—";
+                    String nickShown = nickLink(e.getUser(), nick);
                     String prize = e.getPrizeExc() > 0 ? " 🏆 +" + e.getPrizeExc() + " EXC" : "";
-                    sb.append(rank).append(escape(nick)).append(prize).append("\n");
+                    sb.append(rank).append(nickShown).append(prize).append("\n");
                 }
                 if (entries.size() > 20) sb.append("\n...и ещё " + (entries.size() - 20));
             }
@@ -41030,6 +41031,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String username = trimmed.startsWith("@") ? trimmed.substring(1) : trimmed;
             return userService.findByTelegramUsername(username).orElse(null);
         }
+    }
+
+    /** Никнейм игрока ссылкой на его Telegram (20.12.2026, владелец: во всех рейтингах бота). */
+    private String nickLink(AppUser player, String shownName) {
+        String name = escape(shownName == null || shownName.isBlank() ? "Игрок" : shownName);
+        if (player == null || player.getTelegramId() == null) return name;
+        return "<a href=\"tg://user?id=" + player.getTelegramId() + "\">" + name + "</a>";
     }
 
     private String escape(String value) {
