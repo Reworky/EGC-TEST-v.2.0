@@ -31133,7 +31133,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int totalPages = total == 0 ? 1 : (int) ((total + pageSize - 1) / pageSize);
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
         List<ru.gamebot.platform.domain.model.ExcTransaction> items = excTransactionService.getSponsorHistory(target, safePage, pageSize);
-        java.util.Collections.reverse(items);
+        // новые сверху: репозиторий уже отдаёт по убыванию даты (20.12.2026, владелец)
         StringBuilder sb = new StringBuilder("💵 <b>История рублей</b>\n"
                 + "👤 <b>" + escape(displayUserName(target)) + "</b> (ID: " + telegramId + ")\n"
                 + "💵 Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, target.getSponsorCoins())) + "</b>\n"
@@ -31547,7 +31547,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int safePage = Math.max(0, Math.min(page, totalPages - 1));
         List<ru.gamebot.platform.domain.model.ExcTransaction> items =
                 excTransactionService.getHistory(user, safePage, pageSize);
-        java.util.Collections.reverse(items);
+        // новые сверху: репозиторий уже отдаёт по убыванию даты (20.12.2026, владелец)
 
         String header = "📜 <b>История операций</b>\n"
                 + "💰 Баланс: <b>" + user.getCoins() + " EXC</b>\n"
