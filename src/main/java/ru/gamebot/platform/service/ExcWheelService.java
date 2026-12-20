@@ -60,6 +60,7 @@ public class ExcWheelService {
     private final ExcWheelSpinRepository spinRepository;
     private final AppSettingRepository appSettingRepository;
     private final UserPrizeRepository prizeRepository;
+    private final ShopClosureService shopClosureService;
 
     /** itemId - id предмета в запасе (для кнопки «Применить» на экране результата); у билета и пустого результата null. */
     public record Prize(String type, String label, String description, Long itemId) {
@@ -100,6 +101,7 @@ public class ExcWheelService {
 
     public String slotBlockReason(AppUser user) {
         if (!isSlotEnabled()) return "Слот сейчас недоступен.";
+        if (shopClosureService.closed()) return "Слот временно недоступен: призы относятся к закрытому магазину.";
         if (isAgeGateOn()) {
             if (user.getAge() == null) return "Слот доступен с 18 лет. Укажи возраст в профиле («Расскажи о себе»), и он откроется.";
             if (user.getAge() < 18) return "Слот доступен с 18 лет.";
@@ -296,6 +298,7 @@ public class ExcWheelService {
     /** null - играть можно; иначе причина отказа для игрока. */
     public String blockReason(AppUser user) {
         if (!isEnabled()) return "Колесо за EXC сейчас недоступно.";
+        if (shopClosureService.closed()) return "Колесо за EXC временно недоступно: призы относятся к закрытому магазину.";
         if (isAgeGateOn()) {
             if (user.getAge() == null) return "Колесо доступно с 18 лет. Укажи возраст в профиле («Расскажи о себе»), и оно откроется.";
             if (user.getAge() < 18) return "Колесо доступно с 18 лет.";

@@ -5846,15 +5846,32 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Единая строка на рекламных местах (спонсорские квесты/рассылки, раздел «Реклама», гайд): приучает видеть в рекламе источник выплат.
      *  Формулировка намеренно без «оплачивает все выплаты»: пока фонд пополняется и личными средствами владельца, а не только доходом. */
-    private static final String SPONSOR_LOOP_LINE = "💰 Спонсоры и реклама пополняют фонд выплат — от него зависит курс вывода для всех игроков.";
+    private static final String SPONSOR_LOOP_LINE_BASE = "💰 Спонсоры и реклама пополняют фонд выплат — от него зависит курс вывода для всех игроков.";
+
+    /** Строка про спонсоров на рекламных местах: при постоянном курсе (схема «карта = вывод») без слов про курс вывода. */
+    private String sponsorLoopLine() {
+        return withdrawBudgetService.lockOn() ? "💰 Спонсоры и реклама пополняют фонд выплат." : SPONSOR_LOOP_LINE_BASE;
+    }
 
     /** Схема «Откуда деньги» без цифр (цифры - когда проект выйдет в ноль): спонсор → фонд → выплаты → активность → больше спонсоров. */
     private void sendMoneyLoopScreen(AppUser user) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💼 Спонсорские квесты", "quests:section:sponsored")));
         rows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "ads:money")));
-        rows.add(List.of(keyboardFactory.callback("❓ Что такое курс фонда", "menu:faq")));
+        boolean fixedRate = withdrawBudgetService.lockOn();
+        rows.add(List.of(keyboardFactory.callback(fixedRate ? "❓ Частые вопросы" : "❓ Что такое курс фонда", "menu:faq")));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
+        if (fixedRate) {
+            sendText(user.getTelegramId(),
+                    "💡 <b>Откуда берутся деньги</b>\n\n"
+                            + "Спонсоры и банки платят клубу за внимание игроков и за оформленные карты. Из этого клуб платит вам.\n\n"
+                            + "<blockquote expandable>1️⃣ Спонсоры и рекламодатели платят клубу: подписки, задания, просмотры, посты.\n"
+                            + "2️⃣ За игровые квесты ты получаешь EXC. Курс постоянный: 1 000 EXC = 10 ₽.\n"
+                            + "3️⃣ Банк подтвердил твою карту: тебе открывается вывод рублей на карту.\n"
+                            + "4️⃣ Когда игроки выполняют задания и смотрят рекламу, спонсоры видят результат и приходят снова.</blockquote>",
+                    keyboardFactory.rowsLayout(rows));
+            return;
+        }
         sendText(user.getTelegramId(),
                 "💡 <b>Откуда берутся деньги</b>\n\n"
                         + "🔁 Спонсоры платят клубу → деньги идут игрокам: рублями за спонсорские квесты и через <b>фонд выплат</b>, по которому EXC обмениваются на рубли. Больше активности → больше спонсоров → выше курс и больше выплат.\n\n"
@@ -5912,13 +5929,29 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Правила: заголовки разделов на виду, текст каждого раздела свёрнут в раскрывающуюся цитату (контакт внизу остаётся открытым). */
-    private static String rulesText() {
+    private String rulesText() {
         return java.util.regex.Pattern.compile("(?s)(<b>\\d\\. [^<]*</b>)\\n(.*?)(?=\\n\\n<b>\\d\\. |\\n\\nПо всем вопросам|\\z)")
                 .matcher(rulesTextPlain())
                 .replaceAll(m -> java.util.regex.Matcher.quoteReplacement(m.group(1) + "\n<blockquote expandable>" + m.group(2) + "</blockquote>"));
     }
 
-    private static String rulesTextPlain() {
+    /** Схема «фарм + карта» (20.12.2026): в правилах нет лимитов по рангам, пауз между квестами, Health Ratio и Pass; курс постоянный. */
+    private String rulesTextPlain() {
+        String t = rulesTextBase();
+        if (withdrawBudgetService.lockOn()) {
+            t = t.replaceAll("(?s)<b>2\\. Лимиты вывода \\(в месяц\\)</b>\\n.*?\\n\\n(?=<b>3\\.)",
+                    "<b>2. Обмен и вывод</b>\nКурс постоянный: 1 000 EXC = 10 ₽. Обмен от 1 000 EXC. Вывод рублей открывается, когда банк подтвердил оформление твоей карты; сколько можно вывести, зависит от банка.\n\n");
+            t = t.replaceAll("(?s)<b>4\\. Health Ratio</b>\\n.*?\\n\\n(?=<b>5\\.)",
+                    "<b>4. Курс</b>\nКурс EXC к рублю постоянный и не зависит от фонда клуба.\n\n");
+            if (questService.farmNoWalls()) {
+                t = t.replaceAll("(?m)^(⏳|📂|🌱) .*\\n", "");
+            }
+        }
+        if (shopClosureService.closed()) t = t.replace(" (с EGC Pass 12%)", "");
+        return t;
+    }
+
+    private static String rulesTextBase() {
         return "📋 <b>Правила платформы EGC</b>\n\n"
                 + "<b>1. Верификация</b>\n"
                 + "Квесты с привязкой игрового аккаунта засчитываются автоматически. Остальные проверит модератор в течение 24 часов.\n"
@@ -6720,6 +6753,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Строка с кнопкой «🤝 Как стать партнёром?» для экранов вывода, звёзд, магазина и FAQ (09.11.2026): только тем, кто ещё не партнёр, и когда уровни курса включены.
      *  code - откуда пришли (куда вернёт «Назад»): wd вывод, st звёзды, sh магазин, fq FAQ, bl баланс. */
     private void addPartnerRow(List<List<InlineKeyboardButton>> rows, AppUser user, String code) {
+        if (withdrawBudgetService.lockOn()) return; // схема «карта = вывод»: партнёрского статуса и «до N ₽» на экранах вывода нет
         if ("wd".equals(code)) addSponsoredPrizeRow(rows, user); // экраны вывода: сначала «Получить до N ₽»
         if (!withdrawalTiersEnabled() || healthRatioService.isPartner(user)) return;
         rows.add(List.of(keyboardFactory.callback("🤝 Как стать партнёром?", "partner:info:" + code)));
@@ -7583,10 +7617,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String incompleteHint = profileIncomplete ? "\n💡 <i>Заполни профиль: укажи возраст и подтверди номер, по нему определится страна</i>\n" : "";
 
         int onboardingLeft = Math.max(0, QuestService.ONBOARDING_QUEST_THRESHOLD - user.getCompletedQuests());
-        String onboardingLine = onboardingLeft > 0
+        String onboardingLine = onboardingLeft > 0 && !questService.farmNoWalls()
                 ? "\n🌱 <b>Новичковый темп:</b> осталось <b>" + onboardingLeft + " " + pluralQuests(onboardingLeft) + "</b>\n"
                 : "";
-        String onboardingDetails = onboardingLeft > 0
+        String onboardingDetails = onboardingLeft > 0 && !questService.farmNoWalls()
                 ? "🌱 Первые " + QuestService.ONBOARDING_QUEST_THRESHOLD + " квестов — кулдауны в разы короче. "
                         + "Берите чаще, зарабатывайте быстрее, пока действует бонус.\n\n"
                 : "";
@@ -7999,9 +8033,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append(marker).append("<b>").append(tier.number()).append(". ").append(escape(tier.name())).append("</b>\n")
                     .append("от ").append(String.format("%,d", tier.minXp()).replace(',', ' ')).append(" XP")
                     .append(" · +").append(tier.excBonusPercent()).append("% к наградам")
-                    .append(" · лимит вывода ").append(String.format("%,d", limit).replace(',', ' ')).append(" EXC/мес\n\n");
+                    .append(withdrawBudgetService.lockOn() ? "" : " · лимит вывода " + String.format("%,d", limit).replace(',', ' ') + " EXC/мес").append("\n\n");
         }
-        sb.append("Лимит вывода — по XP, а не по уровню в лиге: он растёт вместе с общим опытом, а не сбрасывается каждую неделю.");
+        sb.append(withdrawBudgetService.lockOn()
+                ? "Ранг растёт вместе с общим опытом (XP) и даёт бонус к наградам. Он не сбрасывается каждую неделю."
+                : "Лимит вывода — по XP, а не по уровню в лиге: он растёт вместе с общим опытом, а не сбрасывается каждую неделю.");
         sendText(user.getTelegramId(), sb.toString(), backOnlyKeyboard(backCallback));
     }
 
@@ -11519,7 +11555,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.webApp("🎬 Реклама в приложении", "https://experience-gaming-club.pages.dev/quests?section=ads")));
         sendText(user.getTelegramId(),
                 "📺 <b>Реклама</b>\n\nПосмотри рекламу — получи EXC. В боте можно получить награду до " + ru.gamebot.platform.service.UserService.AdRewardSource.BOT.getDailyCap() + " раз в день, в приложении — свой лимит.\n\n"
-                        + SPONSOR_LOOP_LINE,
+                        + sponsorLoopLine(),
                 verticalWithBackMenu(buttons, "⬅️ Назад", backTarget));
     }
 
@@ -14463,7 +14499,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "<blockquote expandable><b>Как это работает</b>\n"
                         + "1. Друг вступает в клуб: тебе <b>+300 EXC</b>, ему <b>+500 EXC</b>.\n"
                         + "2. Он выполняет 3 квеста и проводит в клубе 3 дня: тебе ещё <b>+2 500 EXC</b>, ему <b>+3 000 EXC</b>.\n"
-                        + "3. Потом ты получаешь <b>10% EXC за его квесты</b> (с EGC Pass 12%). Если у него 14 дней нет квестов, начисления встают на паузу.</blockquote>",
+                        + "3. Потом ты получаешь <b>10% EXC за его квесты</b>" + (shopClosureService.closed() ? "" : " (с EGC Pass 12%)") + ". Если у него 14 дней нет квестов, начисления встают на паузу.</blockquote>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.url("🔗 Поделиться", userService.buildShareUrl(user))),
                         List.of(keyboardFactory.callback("🏆 Рейтинг недели", "menu:referral-rating")),
@@ -15423,6 +15459,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private String withdrawalLevelHint(AppUser user) {
+        if (withdrawBudgetService.lockOn()) return ""; // лимитов вывода по рангам в схеме «карта = вывод» нет
         long xp = user.getXp();
         long nextXp;
         long nextLimit;
@@ -32449,7 +32486,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Разовое предложение EGC Pass «в момент пользы» (после первой выплаты / первой покупки): раз в жизни на каждый повод, не владельцам Pass. */
     private void maybeOfferPassAfter(AppUser user, int bit, String source, String text) {
         try {
-            if (sinkShopService.isEgcPassActive(user) || !userService.claimEgcPassOfferBit(user, bit)) return;
+            if (shopClosureService.closed() || sinkShopService.isEgcPassActive(user) || !userService.claimEgcPassOfferBit(user, bit)) return;
             sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
                     List.of(keyboardFactory.callback("⭐ Про EGC Pass", "sink:egc_pass")))));
             egcPassFunnelService.offerSent(user.getTelegramId(), source);
@@ -32470,7 +32507,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         AppUser player = approved.getUser();
         // Не владельцу Pass, втянувшемуся (3+ квеста): сколько добавил бы Pass именно за этот квест, не чаще раза в день (цифра реальная: +10% от награды)
-        if (!userService.isEgcPassActive(player) && player.getCompletedQuests() >= 3) {
+        if (!shopClosureService.closed() && !userService.isEgcPassActive(player) && player.getCompletedQuests() >= 3) {
             long wouldAdd = awardedCoinsOf(approved) / 10;
             java.time.LocalDate today = java.time.LocalDate.now();
             if (wouldAdd >= 50 && !today.equals(passQuestHintDay.get(player.getTelegramId()))) {
@@ -35525,7 +35562,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "📋 Квест: \"" + quest.getTitle() + "\"\n"
                 + "💰 Награда: " + String.format("%,d", quest.getRewardCoins()) + " EXC" + starsNote(quest.getRewardCoins()) + "\n\n"
                 + "📅 Период: " + period + "\n\n"
-                + (isSponsored ? SPONSOR_LOOP_LINE + "\n\n" : "")
+                + (isSponsored ? sponsorLoopLine() + "\n\n" : "")
                 + "👉 Выполнить → @" + getBotUsername();
     }
 
@@ -38558,7 +38595,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Формат владельца (22.10.2026): жирный заголовок, призыв и строка про курс вывода; сумма награды и условия выплаты - в самой карточке квеста
         String rateLine = sponsorQuestRaisesRate(quest)
                 ? "💡 Помни, выполнив этот квест, ты немного повышаешь курс вывода для всех."
-                : SPONSOR_LOOP_LINE;
+                : sponsorLoopLine();
         return "<b>💼 Новый квест от спонсора!</b>\n\n"
                 + "Открой квест, и успей выполнить его, места ограничены!\n\n"
                 + rateLine;
