@@ -594,6 +594,142 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
   );
 }
 
+// Вывод при схеме «карта = лимит»: форма открыта всегда, отказ объясняет причину и ведёт, куда нажать
+const DEST_KEY = 'egc_wd_dest';
+function FarmWithdrawView({ wallet, onChanged, onMine }) {
+  const navigate = useNavigate();
+  const [amount, setAmount] = useState('');
+  const [dest, setDest] = useState(() => { try { return localStorage.getItem(DEST_KEY) || ''; } catch { return ''; } });
+  const [refusal, setRefusal] = useState(null);
+  const [confirm, setConfirm] = useState(false);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sheetError, setSheetError] = useState(null);
+  const [unknown, setUnknown] = useState(false);
+  const [done, setDone] = useState(null);
+  const sending = useRef(false);
+
+  const budget = Math.max(0, wallet.withdrawBudgetRub || 0);
+  const balance = Math.floor((wallet.sponsorCoins || 0) / 100);
+  const canNow = Math.min(balance, budget);
+  const amt = parseInt(String(amount).replace(/\s/g, ''), 10) || 0;
+  const goBanks = () => navigate('/quests?section=sponsored&cat=banks');
+  const R = v => `${v.toLocaleString('ru-RU')} ₽`;
+
+  function check() {
+    if (!/^\d+$/.test(String(amount).trim()) || amt < 1) {
+      return { title: 'Введи сумму', text: 'Напиши, сколько рублей вывести, целым числом.', actions: [] };
+    }
+    if (amt < 50) {
+      return { title: 'Минимум 50 ₽', text: 'Выводим целые рубли от 50 ₽. Копейки остаются на балансе.', actions: [] };
+    }
+    if (budget <= 0) {
+      return { title: 'Вывод пока недоступен', text: 'Лимит вывода открывает карта банка. Оформи бесплатную карту, и после подтверждения банком лимит вырастет.',
+        actions: [{ label: 'Выбрать банк', primary: true, run: goBanks }] };
+    }
+    if (amt > balance) {
+      return { title: 'Не хватает рублей', text: `На рублёвом балансе ${R(balance)}, а нужно ${R(amt)}. Обменяй EXC на рубли: 1 000 EXC = 10 ₽.`,
+        actions: [{ label: 'Обменять EXC', primary: true, run: () => setConvertOpen(true) }] };
+    }
+    if (amt > budget) {
+      return { title: 'Сумма больше лимита', text: `Сейчас можно вывести до ${R(budget)}. Ты просишь ${R(amt)}. Больше откроет карта ещё одного банка.`,
+        actions: [
+          ...(canNow >= 50 ? [{ label: `Вывести ${R(canNow)}`, primary: true, run: () => { setAmount(String(canNow)); setRefusal(null); } }] : []),
+          { label: 'Оформить ещё карту', run: goBanks }] };
+    }
+    return null;
+  }
+
+  function handleContinue() {
+    setDone(null);
+    const r = check();
+    setRefusal(r);
+    if (r) return;
+    if (dest.trim().length < 6) { setRefusal({ title: 'Укажи реквизиты', text: 'Напиши банк и номер телефона для СБП.', actions: [] }); return; }
+    setSheetError(null); setUnknown(false); setConfirm(true);
+  }
+
+  async function handleSubmit() {
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setSheetError(null);
+    try {
+      const res = await withdrawRub(amt * 100, dest.trim(), true);
+      if (res.success) {
+        try { localStorage.setItem(DEST_KEY, dest.trim()); } catch { /* без памяти реквизитов */ }
+        setConfirm(false); setAmount(''); setDone({ amt, text: res.message }); onChanged();
+      } else setSheetError(res.message);
+    } catch (e) {
+      setUnknown(true); setSheetError(errorText(e, WITHDRAW_NO_ANSWER));
+    } finally { sending.current = false; setBusy(false); }
+  }
+
+  return (
+    <div className="wl-stack">
+      <div className="wl-card">
+        <div className="wl-label" style={{ margin: 0 }}>Вывод</div>
+        <div className="fw-row"><span>Лимит вывода</span><b>{R(budget)}</b></div>
+        <div className="fw-row"><span>Рублей на балансе</span><b>{rub(wallet.sponsorCoins)}</b></div>
+        <div className="fw-row"><span>Можно вывести сейчас</span><b className="fw-big">{R(canNow)}</b></div>
+      </div>
+
+      {done && (
+        <div className="wl-card fw-done" role="status">
+          <b>✅ Заявка создана · {R(done.amt)}</b>
+          <div className="wl-muted">Статус смотри в «Мои заявки». Отменить можно, пока она «Ожидает».</div>
+          <button type="button" className="wl-btn wl-btn-ghost" onClick={onMine}>Мои заявки</button>
+        </div>
+      )}
+
+      <div className="wl-form fw-form">
+        <div className="wl-input">
+          <input type="text" inputMode="numeric" aria-label="Сумма" placeholder="Сколько рублей вывести" value={amount}
+            onChange={e => { setAmount(e.target.value); setRefusal(null); }} />
+          <button type="button" className="wl-all" onClick={() => { setAmount(String(canNow)); setRefusal(null); }}>Всё</button>
+        </div>
+        <div className="fw-chips">
+          {[100, 200, 500].map(v => (
+            <button key={v} type="button" onClick={() => { setAmount(String(v)); setRefusal(null); }}>{v} ₽</button>
+          ))}
+        </div>
+        <div className="wl-hint">минимум 50 ₽, только целые рубли</div>
+        <div className="wl-input">
+          <input type="text" autoCapitalize="none" autoCorrect="off" aria-label="Реквизиты" placeholder="Банк и номер телефона (СБП)" value={dest}
+            onChange={e => { setDest(e.target.value); setRefusal(null); }} />
+        </div>
+        {amt >= 50 && <div className="wl-get"><span>Получишь</span><b>{R(amt)}</b></div>}
+        <button type="button" className="wl-btn wl-btn-gold" onClick={handleContinue}>Вывести</button>
+      </div>
+
+      {refusal && (
+        <div className="fw-refuse" role="alert">
+          <b>{refusal.title}</b>
+          <p>{refusal.text}</p>
+          {refusal.actions.map(a => (
+            <button key={a.label} type="button" className={`wl-btn ${a.primary ? 'wl-btn-gold' : 'wl-btn-ghost'}`} onClick={a.run}>{a.label}</button>
+          ))}
+        </div>
+      )}
+
+      <MyCards cards={wallet.cards} onMore={goBanks} />
+      <button type="button" className="wl-btn wl-btn-ghost fw-mine" onClick={onMine}>Мои заявки на вывод</button>
+
+      {confirm && (
+        <WalletSheet title="Проверь заявку" busy={busy} onClose={() => setConfirm(false)}>
+          <div className="wl-kv"><span>Спишется</span><span>{R(amt)}</span></div>
+          <div className="wl-kv"><span>Получишь</span><span className="wl-green">{R(amt)}</span></div>
+          <div className="wl-kv"><span>Куда</span><span>{dest.trim()}</span></div>
+          <p className="sheet-hint">1 заявка в сутки. Отменить можно, пока она в статусе «Ожидает».</p>
+          {sheetError && <div className="quest-message sheet-error">{sheetError}</div>}
+          {!unknown && <button type="button" className="wl-btn wl-btn-gold" disabled={busy} onClick={handleSubmit}>{busy ? 'Секунду...' : 'Отправить заявку'}</button>}
+          <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={() => setConfirm(false)}>{unknown ? 'Закрыть' : 'Изменить'}</button>
+        </WalletSheet>
+      )}
+      {convertOpen && <ConvertSheet wallet={wallet} onClose={() => setConvertOpen(false)}
+        onDone={() => { setConvertOpen(false); setRefusal(null); onChanged(); }} />}
+    </div>
+  );
+}
+
 function WithdrawView({ wallet, onChanged, initialSponsor }) {
   const [codeInfo, setCodeInfo] = useState(false);
   const navigate = useNavigate();
@@ -955,7 +1091,9 @@ export default function WalletPage() {
       )}
       {view !== 'mine' && wallet === null && <WalletPlaceholder saved={saved} failed={!!error} />}
       {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} onWithdraw={preferRubles => { setSponsorFirst(preferRubles); switchTab('withdraw'); }} />}
-      {view === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
+      {view === 'withdraw' && wallet && (wallet.cardLock
+        ? <FarmWithdrawView wallet={wallet} onChanged={reload} onMine={() => switchTab('mine')} />
+        : <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />)}
       {view === 'mine' && <MyWithdrawalsView onWalletChanged={reload} />}
     </div>
   );
