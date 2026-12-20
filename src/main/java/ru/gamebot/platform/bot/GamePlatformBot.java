@@ -2375,6 +2375,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendCommunityActivationPrompt(user, "💵 Чтобы вывести рубли, подпишись на канал клуба.");
                 return;
             }
+            if (withdrawBudgetService.lockOn()) {
+                // Замок вывода (20.12.2026): способ один - на карту; TON и «потратить на сайте» убраны, выбор не показываем
+                session.getData().put(SPONSOR_WD_KEY, "1");
+                startRubWithdrawal(user, session);
+                return;
+            }
             sendSponsorWithdrawalMethodChoice(user);
             return;
         }
@@ -2389,7 +2395,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             session.getData().put(SPONSOR_WD_KEY, "1");
-            if (data.endsWith(":rub")) {
+            if (data.endsWith(":rub") || withdrawBudgetService.lockOn()) {
                 startRubWithdrawal(user, session);
             } else {
                 session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);

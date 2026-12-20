@@ -663,7 +663,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
             </div>
           </>
         )}
-        {!sponsorEmpty && (
+        {!sponsorEmpty && !wallet.cardLock && (
           <>
             <div className="wl-label">Куда</div>
             <div className="wl-pick">
