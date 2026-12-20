@@ -135,6 +135,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final UserService userService;
     private final QuestService questService;
     private final ru.gamebot.platform.service.PartnerUnlockService partnerUnlockService;
+    private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.service.AbandonedQuestService abandonedQuestService;
     private final ru.gamebot.platform.service.ProofStatsService proofStatsService;
     private final QuestPackService questPackService;
@@ -830,6 +831,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/entrylink") || text.startsWith("/entrylink ")) && isEffectiveAdmin(user)) {
             handleEntryLinkCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/cardlock") || text.startsWith("/cardlock ")) && isEffectiveAdmin(user)) {
+            handleCardLockCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/wbudget") || text.startsWith("/wbudget ")) && isEffectiveAdmin(user)) {
+            handleWithdrawBudgetCommand(user, text.trim());
             return;
         }
 
@@ -6861,6 +6872,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Клубная часть награды в EXCASH (19.11.2026, владелец): после подтверждения банка, 100 EXCASH = 1 ₽; слово «карта» - прежний ручной перевод рублями
         boolean clubExcashPay = itemPayout && pm.clubExcash() && pm.clubRewardRub() > 0 && sponsorBalanceService.enabled() && !cardWord;
         long clubExcashAmount = clubExcashPay ? pm.clubRewardRub() * 100L : 0;
+        boolean budgetFirstTime = false;
         try {
             if (!itemPayout) {
                 if (sponsorBalanceService.enabled()) {
@@ -6886,6 +6898,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // Подарок вместо EXC: разовое расширение лимита вывода остаётся прежним (OTP_PARTNER_ALLOWANCE_EXC)
                 sinkShopService.grantPartnerWithdrawalAllowance(target, itemPayout ? OTP_PARTNER_ALLOWANCE_EXC : amount);
             }
+            budgetFirstTime = !questService.isPartnerBonusPaid(target.getId(), pm.gameName());
             missionMarked = questService.markPartnerBonusPaid(target.getId(), pm.gameName());
             // Награда выдана мимо кнопок: открытый выбор «деньги или скин» закрываем (у ОТП обычная команда - это статус партнёра, награда клуба остаётся)
             if (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && (!grantsPartner || manualWord)) {
@@ -6920,8 +6933,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : "\n\n🤝 <b>Теперь ты партнёр клуба</b>\n\nДля тебя действуют курс вывода 100% на все EXC и партнёрские цены.\n\n"
                     + "Лимит вывода разово увеличен на <b>" + fmtExc(itemPayout ? OTP_PARTNER_ALLOWANCE_EXC : amount) + " EXC</b> сверх обычного месячного."
                     + (missionMarked ? "\n\n🏦 Бейдж «Банкир EGC» уже в твоём профиле." : "");
+            String budgetBlock = "";
+            if (withdrawBudgetService.lockOn()) {
+                reward = reward.replace("\n\nИх можно вывести на карту или по СБП: курс 100%, без лимитов.", "");
+                compensation = compensation.replace("\n\nИх можно вывести на карту или по СБП без лимитов.", "");
+                long grantedRub = budgetFirstTime ? withdrawBudgetService.missionBudgetRub(pm) : 0;
+                if (grantedRub > 0) {
+                    AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
+                    budgetBlock = "\n\n💳 <b>Банк подтвердил карту</b>\n\nТебе открыт вывод: <b>" + fmtExc(grantedRub) + " ₽</b>.\n\nНакоплено у тебя сейчас: "
+                            + ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins())) + ". Можно вывести сразу.";
+                }
+            }
             sendText(target.getTelegramId(),
-                    "🏆 <b>Миссия выполнена!</b>\n\n" + reward + compensation + partnerBlock,
+                    "🏆 <b>Миссия выполнена!</b>\n\n" + reward + compensation + partnerBlock + budgetBlock,
                     keyboardFactory.rowsLayout(List.of(
                             List.of(excashCredited
                                     ? keyboardFactory.callback("💵 Вывести рубли", "spwd:start")
@@ -9980,6 +10004,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
+            new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
+            new AdminCommand("wbudget", "show [ID]|set КЛЮЧ|default СУММА|give ID СУММА", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
             new AdminCommand("push", "status|on NAME|off NAME", "Короткие рассылки игрокам: буст выходных, новые квесты по игре, гонка отрядов, гонка за Зал славы"),
@@ -14520,6 +14546,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     // Вывод токенов отключён: игрок меняет EXC на рубли (курс и месячный лимит ранга - как были у вывода), а выводит уже рублёвый баланс («Вывести рубли»).
 
     /** Режим обмена включён по умолчанию; app_settings 'exc.convert.enabled' = false возвращает прежний вывод EXC. */
+    /** Сколько EXC можно обменять: при замке вывода - весь баланс (лимит ранга не действует), иначе остаток лимита ранга. */
+    public long convertCap(AppUser user) {
+        return withdrawBudgetService.lockOn() ? Math.max(0, user.getCoins()) : sinkShopService.getRemainingWithdrawalLimit(user);
+    }
+
     public boolean excConvertMode() {
         return !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.enabled")));
     }
@@ -14527,6 +14558,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Сколько EXC ещё можно обменять до порога 10 000 EXC за всё время (вывод + обмен): сверх него нужна карта банка-партнёра (одобренный партнёрский квест).
      *  Действует, пока выключены уровни вывода (при включённых уровнях сдерживает сниженный курс у не-партнёров). -1 - порога нет. Публичный: нужен и мини-аппу. */
     public long convertGateRoomExc(AppUser user) {
+        if (withdrawBudgetService.lockOn()) return -1; // 20.12.2026: обмен свободный, вывод рублей ограничивает бюджет карты
         // 17.12.2026 (владелец): обмен EXC на рубли открыт только после одобренного партнёрского квеста (порог 10 000 EXC без карты убран).
         // Выключатель: app_settings 'exc.convert.partner.only' = false возвращает прежний порог.
         if (convertPartnerOnly()) {
@@ -14539,7 +14571,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Обмен только после партнёрского квеста (17.12.2026): включён по умолчанию. */
     /** Обмен и траты EXC закрыты для игрока (гейт включён, условие не выполнено): для мини-аппа. */
     public boolean partnerGateClosedFor(AppUser user) {
-        return convertPartnerOnly() && !(partnerUnlockService.isUnlocked(user.getId()) || anyCardUnlocked(user));
+        return !withdrawBudgetService.lockOn() && convertPartnerOnly() && !(partnerUnlockService.isUnlocked(user.getId()) || anyCardUnlocked(user));
     }
 
     public int partnerQuestsDoneFor(AppUser user) {
@@ -14567,7 +14599,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendExcConvertScreen(AppUser user) {
-        long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
+        long remaining = convertCap(user);
         long coins = user.getCoins();
         long gateRoom = convertGateRoomExc(user);
         long avail = Math.min(coins, remaining);
@@ -14579,7 +14611,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean canConvert = avail >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC;
         StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
         sb.append(unifiedBalanceBlock(user)).append("\n\n");
-        sb.append("1️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b> (лимит ранга)\n");
+        sb.append("1️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b>").append(withdrawBudgetService.lockOn() ? "" : " (лимит ранга)").append("\n");
         sb.append("2️⃣ Курс: <b>").append(pct).append("%</b>\n");
         sb.append("➖➖➖➖➖➖➖➖➖➖\n");
         sb.append("💵 Получишь: <b>").append(canConvert ? "≈ " + fmtExc(rub) + " ₽" : "0 ₽").append("</b>\n");
@@ -14587,13 +14619,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\n🤝 С картой банка-партнёра курс 100% → <b>≈ ").append(fmtExc(avail / 100)).append(" ₽</b>\n");
         }
         StringBuilder facts = new StringBuilder();
-        facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
-        if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
+        boolean freeConvertMode = withdrawBudgetService.lockOn();
+        if (!freeConvertMode) {
+            facts.append("📤 Лимит ранга: ").append(String.format("%,d", remaining).replace(',', ' ')).append(" из ").append(String.format("%,d", monthly).replace(',', ' ')).append(" EXC/мес");
+            if (!withdrawalLevelHint(user).trim().isEmpty()) facts.append("\n").append(withdrawalLevelHint(user).trim());
+        }
         if (gateRoom >= 0) {
             if (convertPartnerOnly()) facts.append("\n🔒 Обмен открывается после квестов от партнёров: ").append(partnerUnlockService.progressText(user.getId()));
             else facts.append("\n🔒 Без карты банка-партнёра: ещё ").append(String.format("%,d", gateRoom).replace(',', ' ')).append(" из 10 000 EXC");
         }
-        sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
+        if (facts.length() > 0) sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n"); else sb.append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (canConvert) {
             sb.append("Минимум ").append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC).replace(',', ' ')).append(" EXC. Рубли попадут на рублёвый баланс, оттуда их можно вывести.");
@@ -14611,13 +14646,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Лимит ранга на этот месяц исчерпан. Новый откроется в следующем месяце, а чем выше ранг, тем он больше.");
         }
-        rows.add(List.of(keyboardFactory.callback("📊 Лимиты по рангам", "shop:ranks"), keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
+        if (withdrawBudgetService.lockOn()) rows.add(List.of(keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
+        else rows.add(List.of(keyboardFactory.callback("📊 Лимиты по рангам", "shop:ranks"), keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
     private void sendExcConvertConfirm(AppUser user, long excAmount) {
-        long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
+        long remaining = convertCap(user);
         long amount = Math.min(excAmount, Math.min(user.getCoins(), remaining));
         String gate = convertGateBlock(user, amount);
         if (gate != null) {
@@ -14641,7 +14677,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         answerSilently(callbackQuery.getId());
         session.reset();
         if ("max".equals(action)) {
-            sendExcConvertConfirm(user, Math.min(user.getCoins(), sinkShopService.getRemainingWithdrawalLimit(user)));
+            sendExcConvertConfirm(user, Math.min(user.getCoins(), convertCap(user)));
         } else if ("custom".equals(action)) {
             session.setState(SessionState.CONVERT_INPUT);
             sendText(user.getTelegramId(), "✍️ Сколько EXC обменять? Минимум 1 000. Напишите число.", backMenuKeyboard("shop:withdraw"));
@@ -14649,7 +14685,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long amount = parseLongSafe(action.substring(3));
             try {
                 AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
-                long remaining = sinkShopService.getRemainingWithdrawalLimit(fresh);
+                long remaining = convertCap(fresh);
                 if (amount <= 0 || amount > remaining || amount > fresh.getCoins()) {
                     sendText(user.getTelegramId(), "⚠️ Сумма изменилась, начните обмен заново.", backMenuKeyboard("shop:withdraw"));
                     return;
@@ -30868,10 +30904,110 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : amount + " EXC";
     }
 
+    // ───────────────────────── Схема «фарм + карта партнёра» (20.12.2026): замок вывода и бюджет ─────────────────────────
+
+    private void handleCardLockCommand(AppUser admin, String text) {
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
+        Long chatId = admin.getTelegramId();
+        if (sub.equals("on") || sub.equals("off")) {
+            withdrawBudgetService.saveSetting(ru.gamebot.platform.service.WithdrawBudgetService.LOCK_KEY, sub.equals("on") ? "true" : "false");
+        }
+        boolean on = withdrawBudgetService.lockOn();
+        sendText(chatId, "🔒 Замок вывода: <b>" + (on ? "ВКЛЮЧЁН" : "выключен") + "</b>\n\n"
+                + (on ? "Рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра; обмен EXC на рубли свободный; TON, звёзды и покупки за рубли закрыты."
+                      : "Работает прежний порядок. Бюджет за карты при этом копится.")
+                + "\n\nСуммы по банкам: <code>/wbudget show</code>. Включить: <code>/cardlock on</code>, выключить: <code>/cardlock off</code>.", null);
+    }
+
+    private void handleWithdrawBudgetCommand(AppUser admin, String text) {
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "show";
+        Long chatId = admin.getTelegramId();
+        try {
+            if (sub.equals("set") && parts.length >= 4) {
+                String key = parts[2].toLowerCase();
+                long rub = Long.parseLong(parts[3].replaceAll("[^0-9]", ""));
+                boolean known = key.equals("default") || ru.gamebot.platform.service.PartnerMissions.ALL.stream().anyMatch(m -> m.key().equals(key));
+                if (!known) {
+                    sendText(chatId, "⚠️ Нет такого банка. Ключи: <code>/wbudget show</code>.", null);
+                    return;
+                }
+                withdrawBudgetService.saveSetting("card.budget." + key, String.valueOf(rub));
+            } else if (sub.equals("give") && parts.length >= 4) {
+                long tg = Long.parseLong(parts[2]);
+                long rub = Long.parseLong(parts[3]);
+                AppUser target = userService.findByTelegramId(tg).orElse(null);
+                if (target == null) {
+                    sendText(chatId, "⚠️ Игрок не найден.", null);
+                    return;
+                }
+                long left = withdrawBudgetService.adjust(target.getId(), rub);
+                sendText(chatId, "✅ Бюджет вывода игрока " + tg + ": <b>" + ru.gamebot.platform.service.RubleText.rub(left) + "</b>", null);
+                return;
+            } else if (sub.equals("show") && parts.length >= 3) {
+                AppUser target = userService.findByTelegramId(Long.parseLong(parts[2])).orElse(null);
+                if (target == null) {
+                    sendText(chatId, "⚠️ Игрок не найден.", null);
+                    return;
+                }
+                sendText(chatId, "Бюджет вывода игрока: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId()))
+                        + "</b>, рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(target.getSponsorCoins()) + "</b>", null);
+                return;
+            }
+        } catch (NumberFormatException e) {
+            sendText(chatId, "⚠️ Сумма и ID - числа.", null);
+            return;
+        }
+        StringBuilder sb = new StringBuilder("💳 <b>Бюджет вывода за карту</b> (₽)\n\n");
+        String def = withdrawBudgetService.setting("card.budget.default");
+        sb.append("по умолчанию: <b>").append(def == null ? "не задан" : escape(def)).append("</b>\n");
+        for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+            String v = withdrawBudgetService.setting("card.budget." + pm.key());
+            sb.append("<code>").append(pm.key()).append("</code> ").append(escape(pm.shortTitle())).append(": ").append(v == null ? "—" : escape(v)).append("\n");
+        }
+        sb.append("\n<code>/wbudget set КЛЮЧ СУММА</code> (КЛЮЧ или default)\n<code>/wbudget give ID СУММА</code> - выдать игроку (минус - списать)\n<code>/wbudget show ID</code> - бюджет игрока");
+        sendText(chatId, sb.toString(), null);
+    }
+
+    /** Экран «Вывод» при включённом замке (тексты согласованы с владельцем 20.12.2026). */
+    private void sendCardLockWithdrawScreen(AppUser user) {
+        long balance = Math.max(0, user.getSponsorCoins());
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        long maxRub = withdrawBudgetService.maxBudgetRub();
+        StringBuilder sb = new StringBuilder("💵 <b>Вывод</b>\n\n<b>Накоплено:</b> ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (budget > 0) {
+            long available = Math.min(budget, balance);
+            sb.append("<b>Доступно к выводу:</b> ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
+            if (balance > available) sb.append("\nОстальное останется на балансе и откроется с новой картой.");
+            if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
+            rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "quests:section:sponsored")));
+        } else {
+            ru.gamebot.platform.service.QuestService.CardOrderState state = questService.cardOrderState(user);
+            if (state != ru.gamebot.platform.service.QuestService.CardOrderState.NONE) {
+                if (maxRub > 0) sb.append("<b>Откроется после подтверждения банка:</b> ").append(fmtExc(maxRub)).append(" ₽\n");
+                boolean review = false;
+                try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
+                sb.append("\n✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает\n\nПока ждёшь, можно копить дальше, баланс никуда не денется.");
+            } else {
+                sb.append("<b>Доступно к выводу:</b> 0 ₽\n\nВыводить можно на карту банка-партнёра. Оформи её по нашей ссылке, и после подтверждения банком откроется ")
+                        .append(maxRub > 0 ? "<b>до " + fmtExc(maxRub) + " ₽</b>." : "вывод.");
+                rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "quests:section:sponsored")));
+            }
+        }
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
     /** «Мои рубли» (11.12.2026, макет владельца): «Скоро придёт» (только суммы по постбекам партнёров), доступно для вывода, заработано за всё время. Сроки партнёра не показываем. */
     private void sendMyRubles(AppUser user) {
         if (!sponsorBalanceService.enabled()) {
             sendBalance(user);
+            return;
+        }
+        if (withdrawBudgetService.lockOn()) {
+            sendCardLockWithdrawScreen(user);
             return;
         }
         long available = Math.max(0, user.getSponsorCoins());

@@ -33,6 +33,9 @@ public class WalletDto {
     private Integer withdrawalRatioPercent;
     private long monthlyWithdrawalLimit;
     private long remainingWithdrawalLimit;
+    /** Замок вывода включён (вывод рублей только в пределах бюджета за карту банка-партнёра) и открытый бюджет, ₽. */
+    private boolean cardLock;
+    private long withdrawBudgetRub;
     private boolean dailyBonusAvailable;
     private int streakDays;
     private long nextDailyBonusExc;

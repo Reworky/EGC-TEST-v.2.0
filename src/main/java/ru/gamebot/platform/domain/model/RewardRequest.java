@@ -87,4 +87,8 @@ public class RewardRequest {
      *  при отмене и отклонении эта часть возвращается в счётчик обменянных рублей игрока. */
     @Column(columnDefinition = "bigint default 0")
     private long exchangedPart;
+
+    /** Сколько единиц бюджета вывода списано этой заявкой (WithdrawBudgetService); при отмене/отклонении возвращается. */
+    @Column(columnDefinition = "bigint default 0")
+    private long budgetSpentUnits;
 }

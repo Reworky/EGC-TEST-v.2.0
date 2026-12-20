@@ -105,6 +105,18 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Query("UPDATE AppUser u SET u.lastNudgeReturned = true WHERE u.id = :id")
     int markNudgeReturned(@Param("id") Long id);
 
+    /** Бюджет вывода (WithdrawBudgetService) меняется только этими точечными UPDATE: поле помечено updatable=false, чтобы устаревшая копия игрока его не затирала. */
+    @Modifying
+    @Query("UPDATE AppUser u SET u.withdrawBudgetUnits = u.withdrawBudgetUnits + :delta WHERE u.id = :id")
+    int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
+
+    @Modifying
+    @Query("UPDATE AppUser u SET u.withdrawBudgetUnits = u.withdrawBudgetUnits - :units WHERE u.id = :id AND u.withdrawBudgetUnits >= :units")
+    int spendWithdrawBudget(@Param("id") Long id, @Param("units") long units);
+
+    @Query("SELECT u.withdrawBudgetUnits FROM AppUser u WHERE u.id = :id")
+    Long withdrawBudgetOf(@Param("id") Long id);
+
     List<AppUser> findAllByRegistrationCompletedTrueOrderByXpDescTelegramIdAsc();
 
     List<AppUser> findAllByRegistrationCompletedTrueOrderByWeeklyXpDescTelegramIdAsc();

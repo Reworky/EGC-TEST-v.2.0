@@ -51,6 +51,7 @@ public class WalletController {
     private final ru.gamebot.platform.service.QuestService questService;
     private final ru.gamebot.platform.service.SponsoredQuestsService sponsoredQuestsService;
     private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
+    private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.service.ExcTransactionService excTransactionService;
 
     private java.util.List<WalletDto.RubSoon> safeRubSoon(AppUser user) {
@@ -152,7 +153,9 @@ public class WalletController {
                 .partnerCompare(gamePlatformBot.partnerCompareShownFor(user))
                 .sponsoredPrizeRub(gamePlatformBot.sponsoredPrizeForWithdrawal(user))
                 .monthlyWithdrawalLimit(sinkShopService.getMonthlyLimit(user))
-                .remainingWithdrawalLimit(sinkShopService.getRemainingWithdrawalLimit(user))
+                .remainingWithdrawalLimit(gamePlatformBot.convertCap(user))
+                .cardLock(withdrawBudgetService.lockOn())
+                .withdrawBudgetRub(withdrawBudgetService.budgetUnits(user.getId()) / 100)
                 .dailyBonusAvailable(bonusAvailable)
                 .streakDays(user.getStreakDays())
                 .nextDailyBonusExc(nextDailyBonus)

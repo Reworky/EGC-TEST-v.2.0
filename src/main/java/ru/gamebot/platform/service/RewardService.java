@@ -35,6 +35,7 @@ public class RewardService {
     private final RewardRequestRepository rewardRequestRepository;
     private final UserService userService;
     private final SinkShopService sinkShopService;
+    private final WithdrawBudgetService withdrawBudgetService;
     private final HealthRatioService healthRatioService;
     private final ShopLimitService shopLimitService;
     private final EntityManager entityManager;
@@ -401,6 +402,9 @@ public class RewardService {
         if (!rewardItem.isActive() || rewardItem.isComingSoon()) {
             throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
         }
+        if (fromSponsor && withdrawBudgetService.lockOn() && !"Кастомизация".equals(rewardItem.getCategory())) {
+            throw WithdrawBudgetService.closedMethod();
+        }
         // Кейсы и скины CS2 (24.11.2026): ссылка обмена Steam проверяется до списания EXC - по ней автовыдача отправляет предмет
         if (Cs2CaseAutoIssueService.isAutoGroup(rewardItem.getPurchaseGroup()) && Cs2CaseAutoIssueService.parseTradeUrl(userData) == null) {
             throw new IllegalArgumentException("Неверная ссылка обмена Steam. Нужна ссылка вида steamcommunity.com/tradeoffer/new/?partner=…&token=… "
@@ -626,6 +630,7 @@ public class RewardService {
     /** Списывает рублёвую часть скидки за рубли (после успешной оплаты звёзд): баланс проверяется под блокировкой игрока. */
     @Transactional
     public void chargeHybridSponsor(AppUser user, long units, String description) {
+        if (withdrawBudgetService.lockOn()) throw WithdrawBudgetService.closedMethod();
         AppUser locked = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         if (locked.getSponsorCoins() < units) {
@@ -985,6 +990,7 @@ public class RewardService {
         if (req.isFromSponsor()) {
             // Заявка со спонсорского баланса: токены возвращаются туда же, месячные счётчики вывода и трат не затрагиваются (их при создании не трогали)
             excTx.creditSponsor(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle(), req.getExchangedPart());
+            withdrawBudgetService.refund(requester, req.getBudgetSpentUnits());
             return rewardRequestRepository.save(req);
         }
         excTx.creditExc(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle());
@@ -1039,6 +1045,7 @@ public class RewardService {
         long price = actualPaidPrice(req);
         if (req.isFromSponsor()) {
             excTx.creditSponsor(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle(), req.getExchangedPart());
+            withdrawBudgetService.refund(user, req.getBudgetSpentUnits());
             return rewardRequestRepository.save(req);
         }
         excTx.creditExc(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle());
@@ -1107,6 +1114,7 @@ public class RewardService {
     /** fromSponsor: оплата со спонсорского баланса (18.11.2026): без месячного лимита, порога и «курса дня»; проверки аккаунта (телефон, возраст, квесты, заморозка, 1 заявка в сутки, общий адрес) остаются. */
     @Transactional
     public RewardRequest createTonWithdrawalRequest(AppUser user, long excAmount, long rubles, long fixedRubUsed, String tonWallet, boolean fromSponsor) {
+        if (fromSponsor && withdrawBudgetService.lockOn()) throw WithdrawBudgetService.closedMethod();
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
@@ -1234,7 +1242,8 @@ public class RewardService {
         if (excAmount < MIN_CONVERT_EXC) {
             throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
         }
-        long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
+        boolean freeConvert = withdrawBudgetService.lockOn(); // обмен свободный: вывод рублей ограничивает бюджет карты
+        long remaining = freeConvert ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(lockedUser);
         if (excAmount > remaining) {
             throw new IllegalArgumentException("Превышен месячный лимит ранга. Доступно ещё: " + remaining + " EXC.");
         }
@@ -1245,7 +1254,7 @@ public class RewardService {
         if (units <= 0) {
             throw new IllegalArgumentException("Сумма слишком мала для обмена.");
         }
-        sinkShopService.recordWithdrawal(lockedUser, excAmount);
+        if (!freeConvert) sinkShopService.recordWithdrawal(lockedUser, excAmount);
         excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.CONVERT, "Обмен на рубли → " + (units / UNITS_PER_RUB) + " ₽");
         excTx.creditSponsor(lockedUser, units, ExcTransactionService.CONVERT, "Обмен " + excAmount + " EXC на рубли");
         return units;
@@ -1305,7 +1314,13 @@ public class RewardService {
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
         long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, excAmount) : 0;
+        long budgetSpent = 0;
         if (fromSponsor) {
+            // Схема «фарм + карта партнёра» (20.12.2026): вывод рублей только в пределах бюджета, который открывает карта банка-партнёра
+            if (withdrawBudgetService.lockOn()) {
+                withdrawBudgetService.spend(lockedUser, excAmount);
+                budgetSpent = excAmount;
+            }
             excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → " + rubles + " ₽");
         } else {
             sinkShopService.recordWithdrawal(lockedUser, excAmount);
@@ -1316,6 +1331,7 @@ public class RewardService {
         }
 
         RewardRequest request = new RewardRequest();
+        request.setBudgetSpentUnits(budgetSpent);
         request.setFromSponsor(fromSponsor);
         request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);

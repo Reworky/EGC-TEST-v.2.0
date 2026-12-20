@@ -1,0 +1,105 @@
+package ru.gamebot.platform.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.gamebot.platform.domain.model.AppUser;
+import ru.gamebot.platform.domain.repository.AppSettingRepository;
+import ru.gamebot.platform.domain.repository.AppUserRepository;
+
+/** Бюджет вывода рублей (20.12.2026, схема «фарм + вывод на карту банка-партнёра»): рубли выводятся только в пределах бюджета, который
+ *  открывает подтверждённая банком карта (админ отмечает выплату банка). Суммы по банкам - в app_settings (card.budget.<ключ миссии>,
+ *  card.budget.default), в код и git не зашиты. Выключатель замка: app_settings 'card.lock' = true (по умолчанию выключен: тогда ничего не меняется,
+ *  бюджет при этом копится). Единицы - как у спонсорского баланса: 100 = 1 ₽. */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class WithdrawBudgetService {
+
+    private final AppSettingRepository appSettingRepository;
+    private final AppUserRepository appUserRepository;
+
+    public static final String LOCK_KEY = "card.lock";
+
+    public String setting(String key) {
+        return appSettingRepository.findById(key).map(ru.gamebot.platform.domain.model.AppSetting::getValue).orElse(null);
+    }
+
+    public void saveSetting(String key, String value) {
+        ru.gamebot.platform.domain.model.AppSetting s = new ru.gamebot.platform.domain.model.AppSetting();
+        s.setKey(key);
+        s.setValue(value);
+        appSettingRepository.save(s);
+    }
+
+    public boolean lockOn() {
+        return "true".equalsIgnoreCase(String.valueOf(setting(LOCK_KEY)).trim());
+    }
+
+    /** Бюджет за карту миссии, ₽ (0 - не задан). */
+    public long missionBudgetRub(PartnerMission pm) {
+        if (pm == null) return 0;
+        long v = parse(setting("card.budget." + pm.key()));
+        if (v <= 0) v = parse(setting("card.budget.default"));
+        return Math.max(0, v);
+    }
+
+    /** Самый большой бюджет за карту среди банков, ₽ - для строки «откроется до N ₽». */
+    public long maxBudgetRub() {
+        long max = 0;
+        for (PartnerMission pm : PartnerMissions.ALL) max = Math.max(max, missionBudgetRub(pm));
+        return max;
+    }
+
+    /** Открыть бюджет за подтверждённую карту. Возвращает открытые рубли (0 - бюджет за этот банк не задан). */
+    @Transactional
+    public long grantForMission(Long userId, String gameName) {
+        PartnerMission pm = PartnerMissions.ALL.stream().filter(m -> m.gameName().equals(gameName)).findFirst().orElse(null);
+        long rub = missionBudgetRub(pm);
+        if (rub <= 0) return 0;
+        appUserRepository.addWithdrawBudget(userId, rub * 100L);
+        log.info("Withdraw budget +{} RUB for user {} ({})", rub, userId, gameName);
+        return rub;
+    }
+
+    /** Ручная выдача/списание бюджета админом, ₽ (может быть отрицательным; ниже нуля не уходит). Возвращает новый остаток в единицах. */
+    @Transactional
+    public long adjust(Long userId, long rub) {
+        if (rub >= 0) {
+            appUserRepository.addWithdrawBudget(userId, rub * 100L);
+        } else {
+            long cur = budgetUnits(userId);
+            appUserRepository.addWithdrawBudget(userId, -Math.min(cur, -rub * 100L));
+        }
+        return budgetUnits(userId);
+    }
+
+    public long budgetUnits(Long userId) {
+        Long v = appUserRepository.withdrawBudgetOf(userId);
+        return v == null ? 0 : Math.max(0, v);
+    }
+
+    /** Списать бюджет; не хватает - исключение с текстом для игрока. Атомарно, без зависимости от копии игрока. */
+    @Transactional
+    public void spend(AppUser user, long units) {
+        if (units <= 0) return;
+        if (appUserRepository.spendWithdrawBudget(user.getId(), units) == 0) {
+            throw new IllegalArgumentException("Сейчас можно вывести не больше " + RubleText.rub(budgetUnits(user.getId()))
+                    + ". Остальное откроется после оформления карты банка-партнёра.");
+        }
+    }
+
+    @Transactional
+    public void refund(AppUser user, long units) {
+        if (units > 0) appUserRepository.addWithdrawBudget(user.getId(), units);
+    }
+
+    public static IllegalArgumentException closedMethod() {
+        return new IllegalArgumentException("Вывод и покупки теперь работают только через карту банка-партнёра. Накопленные рубли остаются у тебя.");
+    }
+
+    private static long parse(String s) {
+        try { return s == null ? 0 : Long.parseLong(s.trim()); } catch (NumberFormatException e) { return 0; }
+    }
+}

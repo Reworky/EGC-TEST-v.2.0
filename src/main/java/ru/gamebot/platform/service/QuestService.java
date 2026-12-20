@@ -112,6 +112,7 @@ public class QuestService {
     private final SinkShopService sinkShopService;
     private final QuestRewardBoostService questRewardBoostService;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
+    private final WithdrawBudgetService withdrawBudgetService;
     private final SeasonService seasonService;
     private final SponsorService sponsorService;
     private final ApplicationEventPublisher eventPublisher;
@@ -2000,6 +2001,14 @@ public class QuestService {
     /** Отмечает «бонус выплачен» на последней одобренной заявке игрока по миссии игры gameName. false - одобренной заявки нет (бонус начислен вручную без миссии). */
     @Transactional
     public boolean markPartnerBonusPaid(Long userId, String gameName) {
+        // Схема «фарм + карта партнёра» (20.12.2026): первая подтверждённая банком карта этого банка открывает бюджет вывода (повторная отметка - нет)
+        if (questSubmissionRepository.countBonusPaid(userId, gameName) == 0) {
+            try {
+                withdrawBudgetService.grantForMission(userId, gameName);
+            } catch (Exception e) {
+                log.warn("Withdraw budget grant failed for {} / {}", userId, gameName, e);
+            }
+        }
         closeLeadgidHolds(userId, gameName, ru.gamebot.platform.domain.model.PartnerHold.RELEASED);
         List<QuestSubmission> approved = questSubmissionRepository.findApprovedByUserAndGame(userId, gameName);
         if (approved.isEmpty()) {
@@ -2017,6 +2026,21 @@ public class QuestService {
         sub.setBonusPaidAt(LocalDateTime.now());
         questSubmissionRepository.save(sub);
         return true;
+    }
+
+    /** Состояние заказа карты банка-партнёра для экрана «Вывод» (20.12.2026): NONE - заявок нет, ORDERED - есть заявка, банк ещё не подтвердил и не отказал. */
+    public enum CardOrderState { NONE, ORDERED }
+
+    @Transactional(readOnly = true)
+    public CardOrderState cardOrderState(AppUser user) {
+        for (PartnerMission pm : PartnerMissions.ALL) {
+            for (QuestSubmission s : questSubmissionRepository.findNotCancelledByUserAndGame(user.getId(), pm.gameName())) {
+                if (s.getStatus() != SubmissionStatus.DRAFT && s.getBonusPaidAt() == null && s.getBankDeclinedAt() == null) {
+                    return CardOrderState.ORDERED;
+                }
+            }
+        }
+        return CardOrderState.NONE;
     }
 
     /** Заявки по партнёрской миссии игры gameName, которые одобрены, но бонус ещё не начислен (кто ждёт выплаты банка), старые первыми. */
