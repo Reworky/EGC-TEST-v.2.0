@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import './ReferralsPage.css';
 import './WalletPage.css';
 import { useSaved } from '../hooks/useSaved';
+import { useFarmMode } from '../hooks/useFarmMode';
 import './ShopPage.css';
 import './ProfilePage.css';
 
@@ -206,6 +207,7 @@ function FrameCollection({ ownedFrames, activeFrame, onEquip, locked }) {
 }
 
 export default function ProfilePage() {
+  const farmMode = useFarmMode();
   const profileState = useSaved('profileView', loadProfileView);
   const walletState = useSaved('profileWallet', loadProfileWallet);
   // рамка, надетая в этой открытой странице: сервер уже подтвердил, даже если обновить профиль не вышло
@@ -333,7 +335,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {profile.onboardingQuestsLeft > 0 && (
+      {!farmMode && profile.onboardingQuestsLeft > 0 && (
         <div className="p3-note">Кулдауны короче ещё {profile.onboardingQuestsLeft} {pluralQuests(profile.onboardingQuestsLeft)}</div>
       )}
 
