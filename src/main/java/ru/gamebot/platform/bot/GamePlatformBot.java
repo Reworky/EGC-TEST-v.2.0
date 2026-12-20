@@ -317,6 +317,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Кнопка рядом с полем ввода. 20.12.2026 (владелец): кнопку «Открыть» (мини-апп) убрали, вместо неё обычная кнопка «Меню» со списком команд.
      *  Telegram не умеет скрывать кнопку совсем. Вернуть мини-апп: MenuButtonWebApp с url https://experience-gaming-club.pages.dev и текстом «Открыть». */
+    /** Мини-апп отключён (20.12.2026, владелец): кнопки в боте, которые его открывают, скрыты. Вернуть - false (и MINIAPP_OFF в miniapp/src/App.jsx). */
+    private static final boolean MINIAPP_OFF = true;
+
     private void setupMenuButton() {
         try {
             execute(org.telegram.telegrambots.meta.api.methods.menubutton.SetChatMenuButton.builder()
@@ -7731,7 +7734,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks")));
         profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать", "profile:edit"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help")));
-        profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
+        if (!MINIAPP_OFF) profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
         profileRows.add(backRow("menu:main"));
         InlineKeyboardMarkup profileKeyboard = keyboardFactory.rowsLayout(profileRows);
 
@@ -11633,9 +11636,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int remaining = userService.getAdRewardsRemainingToday(user, ru.gamebot.platform.service.UserService.AdRewardSource.BOT);
         String watchAdLabel = !adsgramBotAdService.isEnabled() ? "🎬 Реклама в боте (пока недоступна)"
                 : remaining > 0 ? "🎬 Реклама в боте 🔔" : "🎬 Реклама в боте";
-        List<InlineKeyboardButton> buttons = new ArrayList<>(List.of(
-                keyboardFactory.callback(watchAdLabel, "menu:watchad"),
-                keyboardFactory.webApp("🎬 Реклама в приложении", "https://experience-gaming-club.pages.dev/quests?section=ads")));
+        List<InlineKeyboardButton> buttons = new ArrayList<>(List.of(keyboardFactory.callback(watchAdLabel, "menu:watchad")));
+        if (!MINIAPP_OFF) buttons.add(keyboardFactory.webApp("🎬 Реклама в приложении", "https://experience-gaming-club.pages.dev/quests?section=ads"));
         sendText(user.getTelegramId(),
                 "📺 <b>Реклама</b>\n\nПосмотри рекламу — получи EXC. В боте можно получить награду до " + ru.gamebot.platform.service.UserService.AdRewardSource.BOT.getDailyCap() + " раз в день, в приложении — свой лимит.\n\n"
                         + sponsorLoopLine(),
@@ -38069,7 +38071,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!adOffersAllowed(user)) return null;
         InlineKeyboardButton inChat = botAdOfferButton(user);
         if (inChat != null) return inChat;
-        return keyboardFactory.webApp("🎬 Забери ещё EXC за рекламу", "https://experience-gaming-club.pages.dev/quests?section=ads");
+        return MINIAPP_OFF ? null : keyboardFactory.webApp("🎬 Забери ещё EXC за рекламу", "https://experience-gaming-club.pages.dev/quests?section=ads");
     }
 
     /** Подбирает 1 невзятый подходящий квест (та же игра, что в только что одобренном отчёте —
@@ -38811,8 +38813,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // UGC с 19.11.2026 на главном меню (под «Спонсорскими квестами»); здесь «Соцсети» (если включены) делят ряд с «Помощью»
                 socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()
                         ? List.of(keyboardFactory.callback("🌐 Соцсети", "quests:section:social"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help"))
-                        : List.of(keyboardFactory.callback("🆘 Помощь", "menu:cat:help")),
-                List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev"))
+                        : List.of(keyboardFactory.callback("🆘 Помощь", "menu:cat:help"))
         ));
     }
 
