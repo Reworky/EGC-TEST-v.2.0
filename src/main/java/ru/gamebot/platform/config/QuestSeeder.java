@@ -3850,7 +3850,7 @@ public class QuestSeeder implements CommandLineRunner {
             });
         }
         // Уточнение шагов 1-2 (30.10.2026: новая карта по ссылке, пополнить на 500 ₽, платить именно ею): квест уже с новым названием, но со старой инструкцией - обновляем один раз.
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 // 10.11.2026: строки «Карта бесплатная. Нужно один раз потратить 500 ₽…» в карточке больше нет - обновляем ровно один раз тех, у кого она ещё в базе (раньше условие
                 // было «не содержит» и после удаления строки текст перезаписывался бы на КАЖДОМ старте, затирая правки из админки)
                 .filter(q -> q.getDescription() == null || q.getDescription().contains("Нужно один раз потратить 500 ₽")
@@ -3861,7 +3861,7 @@ public class QuestSeeder implements CommandLineRunner {
                     log.info("[QuestSeeder] Updated sponsored quest steps: ОТП Карта");
                 });
         // 04.11.2026: покупка на 500 ₽ больше не привязана к donatov.net (любая покупка, донат - совет; список МСС, которые банк не засчитывает, - в шаге 2 и памятке): обновляем один раз
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getInstruction() != null && q.getInstruction().contains("этой картой на донат в свою игру"))
                 .ifPresent(q -> {
                     applyOtpCardContent(q);
@@ -3869,7 +3869,7 @@ public class QuestSeeder implements CommandLineRunner {
                     log.info("[QuestSeeder] Updated sponsored quest step 2 (any purchase): ОТП Карта");
                 });
         // 04.11.2026: новая карточка (строка про безопасность, «Взять» с подтверждением 18+ на кнопке): обновляем тексты один раз
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getDescription() == null || !q.getDescription().contains("Паспорт, коды из СМС"))
                 .ifPresent(q -> {
                     applyOtpCardContent(q);
@@ -3878,7 +3878,7 @@ public class QuestSeeder implements CommandLineRunner {
                 });
         // 13.11.2026: правки текста карточки (шаг 2 «Выполни условие банка», шаг 4 «Получи 500 ₽ и Telegram Premium», без абзаца про вывод всей суммы разом): обновляем один раз
         // у квеста, где ещё стоит прежний заголовок шага 2 (после обновления его там нет, правки из админки не затираются)
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getInstruction() != null && q.getInstruction().contains("2️⃣ Потрать 500 ₽ этой картой"))
                 .ifPresent(q -> {
                     applyOtpCardContent(q);
@@ -3887,7 +3887,7 @@ public class QuestSeeder implements CommandLineRunner {
                 });
         // 14.11.2026: оффер банка - 1 000 ₽ (было 500 ₽), онлайн-заявка с доставкой курьером, покупка от 100 ₽ за 30 дней, без EXC за квест: обновляем один раз у квеста,
         // где ещё стоит строка про 500 ₽ от банка (после обновления её там нет, правки из админки не затираются)
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getDescription() != null && q.getDescription().contains("500 ₽ от банка на твою карту"))
                 .ifPresent(q -> {
                     applyOtpCardContent(q);
@@ -3896,7 +3896,7 @@ public class QuestSeeder implements CommandLineRunner {
                     log.info("[QuestSeeder] Updated partner quest card (1000 rub, courier, purchase from 100 rub, 14.11.2026)");
                 });
         // 15.11.2026: ссылка на оформление - сразу после «Взять» (кнопка «Оформить карту»), а не через чат менеджера: обновляем текст шага 1 один раз
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getInstruction() != null && q.getInstruction().contains("менеджер пришлёт ссылку"))
                 .ifPresent(q -> {
                     applyOtpCardContent(q);
@@ -3904,14 +3904,14 @@ public class QuestSeeder implements CommandLineRunner {
                     log.info("[QuestSeeder] Updated partner quest step 1 (apply link right after take, 15.11.2026)");
                 });
         // Памятка модератору (что проверять в отчёте) - квесту, созданному до её появления, ставим один раз
-        questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME)
+        findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP)
                 .filter(q -> q.getModeratorChecklist() == null || q.getModeratorChecklist().isBlank())
                 .ifPresent(q -> {
                     q.setModeratorChecklist(OTP_CARD_CHECKLIST);
                     questRepository.save(q);
                     log.info("[QuestSeeder] Set moderator checklist: ОТП Карта");
                 });
-        if (questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME).isEmpty()) {
+        if (findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP).isEmpty()) {
             Quest otpCard = new Quest();
             otpCard.setGameName(OTP_GAME);
             otpCard.setPlatform("Онлайн");
@@ -3932,7 +3932,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «ВТБ Киберкарта», 16.11.2026 (владелец): дебетовая карта, банк платит 1 000 ₽ после трат на 1 000 ₽, клуб добавляет 500 ₽ на карту лично (вручную менеджером); 50 мест;
         // без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.VTB. Создаётся один раз (дальше правки только из админки).
         ru.gamebot.platform.service.PartnerMission vtb = ru.gamebot.platform.service.PartnerMissions.VTB;
-        if (questRepository.findFirstByTitleAndGameName(vtb.questTitle(), vtb.gameName()).isEmpty()) {
+        if (findMissionQuest(vtb).isEmpty()) {
             Quest vtbQuest = new Quest();
             vtbQuest.setGameName(vtb.gameName());
             vtbQuest.setTitle(vtb.questTitle());
@@ -3981,7 +3981,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «Альфа-Банк Апельсиновая карта», 16.11.2026 (владелец): банк клиенту не платит, клуб платит 300 ₽ на карту лично (вручную менеджером) после подтверждения банка;
         // 50 мест; без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.ALFA. Создаётся один раз (дальше правки только из админки).
         ru.gamebot.platform.service.PartnerMission alfa = ru.gamebot.platform.service.PartnerMissions.ALFA;
-        if (questRepository.findFirstByTitleAndGameName(alfa.questTitle(), alfa.gameName()).isEmpty()) {
+        if (findMissionQuest(alfa).isEmpty()) {
             Quest alfaQuest = new Quest();
             alfaQuest.setGameName(alfa.gameName());
             alfaQuest.setTitle(alfa.questTitle());
@@ -4028,7 +4028,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «Фора-Банк Все включено», 16.11.2026 (владелец): банк клиенту не платит, клуб платит 400 ₽ на карту лично (вручную менеджером) после подтверждения банка;
         // 50 мест; без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.FORA. Создаётся один раз (дальше правки только из админки).
         ru.gamebot.platform.service.PartnerMission fora = ru.gamebot.platform.service.PartnerMissions.FORA;
-        if (questRepository.findFirstByTitleAndGameName(fora.questTitle(), fora.gameName()).isEmpty()) {
+        if (findMissionQuest(fora).isEmpty()) {
             Quest foraQuest = new Quest();
             foraQuest.setGameName(fora.gameName());
             foraQuest.setTitle(fora.questTitle());
@@ -4073,7 +4073,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «ПСБ Твой кэшбэк», 17.11.2026 (владелец: 500 ₽): банк клиенту не платит, клуб платит 500 ₽ на карту лично (вручную менеджером) после подтверждения банка;
         // 50 мест; без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.PSB. Создаётся один раз (дальше правки только из админки).
         ru.gamebot.platform.service.PartnerMission psb = ru.gamebot.platform.service.PartnerMissions.PSB;
-        if (questRepository.findFirstByTitleAndGameName(psb.questTitle(), psb.gameName()).isEmpty()
+        if (findMissionQuest(psb).isEmpty()
                 && questRepository.findFirstByTitleAndGameName(PSB_OLD_TITLE, psb.gameName()).isEmpty()) {
             Quest psbQuest = new Quest();
             psbQuest.setGameName(psb.gameName());
@@ -4120,7 +4120,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «УБРиР Моя Жизнь», 17.11.2026 (владелец: 500 ₽): банк клиенту не платит, клуб платит 500 ₽ на карту лично (вручную менеджером) после подтверждения банка;
         // 50 мест; без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.UBRR. Создаётся один раз (дальше правки только из админки).
         ru.gamebot.platform.service.PartnerMission ubrr = ru.gamebot.platform.service.PartnerMissions.UBRR;
-        if (questRepository.findFirstByTitleAndGameName(ubrr.questTitle(), ubrr.gameName()).isEmpty()) {
+        if (findMissionQuest(ubrr).isEmpty()) {
             Quest ubrrQuest = new Quest();
             ubrrQuest.setGameName(ubrr.gameName());
             ubrrQuest.setTitle(ubrr.questTitle());
@@ -4167,7 +4167,7 @@ public class QuestSeeder implements CommandLineRunner {
         // после подтверждения банком выдачи карты (покупка не нужна). 30 мест; без статуса партнёра. Включается сразу при деплое (решение владельца 19.11.2026).
         // Правила трафика оффера 7487 менеджер LeadGid пока не подтвердил: допущение владельца. Тексты и числа миссии - в PartnerMissions.SOVCOM; в карточке квеста нет рекламных данных (erid, ПСК): они на витрине.
         ru.gamebot.platform.service.PartnerMission sovcom = ru.gamebot.platform.service.PartnerMissions.SOVCOM;
-        if (questRepository.findFirstByTitleAndGameName(sovcom.questTitle(), sovcom.gameName()).isEmpty()) {
+        if (findMissionQuest(sovcom).isEmpty()) {
             Quest sovcomQuest = new Quest();
             sovcomQuest.setGameName(sovcom.gameName());
             sovcomQuest.setTitle(sovcom.questTitle());
@@ -4218,7 +4218,7 @@ public class QuestSeeder implements CommandLineRunner {
             questRepository.save(oq);
             log.info("[QuestSeeder] Renamed partner quest: ОТП кредитка 120 дней -> {}", otpCredit.questTitle());
         });
-        if (questRepository.findFirstByTitleAndGameName(otpCredit.questTitle(), otpCredit.gameName()).isEmpty()) {
+        if (findMissionQuest(otpCredit).isEmpty()) {
             Quest otpCreditQuest = new Quest();
             otpCreditQuest.setGameName(otpCredit.gameName());
             otpCreditQuest.setTitle(otpCredit.questTitle());
@@ -4263,7 +4263,7 @@ public class QuestSeeder implements CommandLineRunner {
         // после подтверждения банка (постбек LeadGid -> сообщение админу -> кнопка «Начислить»). 30 мест; без статуса партнёра; активна сразу. Тексты и числа миссии - в PartnerMissions.TBANKCREDIT.
         // Тексты написаны с «₽ на карту», как у остальных: миграция EXCASH (clubExcash) заменит их на EXCASH при старте.
         ru.gamebot.platform.service.PartnerMission tbankCredit = ru.gamebot.platform.service.PartnerMissions.TBANKCREDIT;
-        if (questRepository.findFirstByTitleAndGameName(tbankCredit.questTitle(), tbankCredit.gameName()).isEmpty()) {
+        if (findMissionQuest(tbankCredit).isEmpty()) {
             Quest tbankCreditQuest = new Quest();
             tbankCreditQuest.setGameName(tbankCredit.gameName());
             tbankCreditQuest.setTitle(tbankCredit.questTitle());
@@ -4302,7 +4302,7 @@ public class QuestSeeder implements CommandLineRunner {
         // EXCASH после подтверждения банка (постбек LeadGid -> сообщение админу -> кнопка «Начислить»). Шага про скриншоты нет; активна сразу. Тексты и числа - в PartnerMissions.TBANKBLACK.
         // Тексты написаны с «₽ на карту», как у остальных: миграция EXCASH (clubExcash) заменит их на EXCASH при старте.
         ru.gamebot.platform.service.PartnerMission tbankBlack = ru.gamebot.platform.service.PartnerMissions.TBANKBLACK;
-        if (questRepository.findFirstByTitleAndGameName(tbankBlack.questTitle(), tbankBlack.gameName()).isEmpty()) {
+        if (findMissionQuest(tbankBlack).isEmpty()) {
             Quest tbankBlackQuest = new Quest();
             tbankBlackQuest.setGameName(tbankBlack.gameName());
             tbankBlackQuest.setTitle(tbankBlack.questTitle());
@@ -4340,7 +4340,7 @@ public class QuestSeeder implements CommandLineRunner {
         // 19.11.2026 (владелец: «включи квест в момент деплоя»): один раз включаем уже созданный выключенным квест; после этого админ вправе выключать/включать сам, сидер его состояние не трогает.
         final String sovcomActivatedKey = "sovcom.quest.activated";
         if (appSettingRepository.findById(sovcomActivatedKey).isEmpty()) {
-            questRepository.findFirstByTitleAndGameName(sovcom.questTitle(), sovcom.gameName()).ifPresent(sq -> {
+            findMissionQuest(sovcom).ifPresent(sq -> {
                 if (!sq.isActive()) {
                     sq.setActive(true);
                     questRepository.save(sq);
@@ -4355,7 +4355,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «Т-Банк Black» (приведи друга на Black), 04.11.2026 ──
         // Владелец 04.11.2026 решил запускать сразу (по правилам, присланным поддержкой банка; ноябрьскую версию PDF не искали): квест создаётся активным. Тексты и числа миссии - в PartnerMissions.T_BLACK.
         ru.gamebot.platform.service.PartnerMission tBlack = ru.gamebot.platform.service.PartnerMissions.T_BLACK;
-        if (questRepository.findFirstByTitleAndGameName(tBlack.questTitle(), tBlack.gameName()).isEmpty()) {
+        if (findMissionQuest(tBlack).isEmpty()) {
             Quest black = new Quest();
             black.setGameName(tBlack.gameName());
             black.setTitle(tBlack.questTitle());
@@ -4405,7 +4405,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «ВТБ, кредитная карта», 21.11.2026 (владелец: «1200 платим» = 120 000 EXCASH, 30 мест): банк клиенту не платит, клуб начисляет EXCASH после подтверждения банка
         // (постбек LeadGid -> сообщение админу -> кнопка «Начислить»). Шага про скриншоты нет. Создаётся выключенным и один раз включается ниже (карточка витрины опубликована 21.11.2026). Тексты и числа миссии - в PartnerMissions.VTBCREDIT; ₽ заменит на EXCASH миграция при старте.
         ru.gamebot.platform.service.PartnerMission vtbCredit = ru.gamebot.platform.service.PartnerMissions.VTBCREDIT;
-        if (questRepository.findFirstByTitleAndGameName(vtbCredit.questTitle(), vtbCredit.gameName()).isEmpty()) {
+        if (findMissionQuest(vtbCredit).isEmpty()) {
             Quest vtbCreditQuest = new Quest();
             vtbCreditQuest.setGameName(vtbCredit.gameName());
             vtbCreditQuest.setTitle(vtbCredit.questTitle());
@@ -4443,7 +4443,7 @@ public class QuestSeeder implements CommandLineRunner {
         // 21.11.2026: карточка витрины vtbcredit опубликована (erid получен) - один раз включаем созданный выключенным квест при деплое; после этого админ вправе выключать/включать сам (ключ в app_settings).
         final String vtbCreditActivatedKey = "vtbcredit.quest.activated";
         if (appSettingRepository.findById(vtbCreditActivatedKey).isEmpty()) {
-            questRepository.findFirstByTitleAndGameName(vtbCredit.questTitle(), vtbCredit.gameName()).ifPresent(vq -> {
+            findMissionQuest(vtbCredit).ifPresent(vq -> {
                 if (!vq.isActive()) {
                     vq.setActive(true);
                     questRepository.save(vq);
@@ -4458,7 +4458,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «Ренессанс Банк, дебетовая карта», 29.11.2026 (владелец одобрил: скин AK-47 | Phantom Disruptor, 30 мест, активна сразу): награда - скин после постбека LeadGid по офферу 7486.
         // Без отчётов и без сроков проверки банком. Тексты и числа миссии - в PartnerMissions.RENESSANS. Момент перехода на скин (markSkinSwitch) фиксируется при создании.
         ru.gamebot.platform.service.PartnerMission renessans = ru.gamebot.platform.service.PartnerMissions.RENESSANS;
-        if (questRepository.findFirstByTitleAndGameName(renessans.questTitle(), renessans.gameName()).isEmpty()) {
+        if (findMissionQuest(renessans).isEmpty()) {
             Quest renQuest = new Quest();
             renQuest.setGameName(renessans.gameName());
             renQuest.setTitle(renessans.questTitle());
@@ -4487,7 +4487,7 @@ public class QuestSeeder implements CommandLineRunner {
         // ── Партнёрская миссия «МТС Деньги, дебетовая карта», 29.11.2026 (владелец одобрил, 30 мест, активна сразу): награда на выбор (400 ₽ или скин AWP | Atheris) после постбека LeadGid по офферу 6766.
         // Тексты и числа миссии - в PartnerMissions.MTSMONEY. Момент перехода на скин (markSkinSwitch) фиксируется при создании.
         ru.gamebot.platform.service.PartnerMission mtsMoney = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
-        if (questRepository.findFirstByTitleAndGameName(mtsMoney.questTitle(), mtsMoney.gameName()).isEmpty()) {
+        if (findMissionQuest(mtsMoney).isEmpty()) {
             Quest mtsQuest = new Quest();
             mtsQuest.setGameName(mtsMoney.gameName());
             mtsQuest.setTitle(mtsMoney.questTitle());
@@ -4517,7 +4517,7 @@ public class QuestSeeder implements CommandLineRunner {
         // для новых игроков; тех, кто уже взял квест, это не трогает. После этого админ вправе включить его сам, сидер состояние не трогает (ключ в app_settings).
         final String tBlackOffKey = "tblack.quest.disabled.v1";
         if (appSettingRepository.findById(tBlackOffKey).isEmpty()) {
-            questRepository.findFirstByTitleAndGameName(tBlack.questTitle(), tBlack.gameName()).ifPresent(oq -> {
+            findMissionQuest(tBlack).ifPresent(oq -> {
                 if (oq.isActive()) {
                     oq.setActive(false);
                     questRepository.save(oq);
@@ -4534,7 +4534,7 @@ public class QuestSeeder implements CommandLineRunner {
         // Условия банка: пополнить баланс на 500 ₽ за 60 дней после заявки, оплатить тариф и пользоваться платной связью 30 дней, не выводить деньги и не закрывать счёт до бонуса;
         // бонус другу - 500 бонусов на связь (не деньги), банк платит обычно за 8 дней, максимум 30; не больше 100 друзей в год. Тексты и числа - в PartnerMissions.T_MOBILE.
         ru.gamebot.platform.service.PartnerMission tMobile = ru.gamebot.platform.service.PartnerMissions.T_MOBILE;
-        if (questRepository.findFirstByTitleAndGameName(tMobile.questTitle(), tMobile.gameName()).isEmpty()) {
+        if (findMissionQuest(tMobile).isEmpty()) {
             Quest sim = new Quest();
             sim.setGameName(tMobile.gameName());
             sim.setTitle(tMobile.questTitle());
@@ -4580,7 +4580,7 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Created partner quest: Т-Мобайл SIM");
         }
         // 04.11.2026 (позже): если квесты Т-Банка уже созданы неактивными (до получения ссылок) - один раз подставляем рабочие ссылки и включаем
-        questRepository.findFirstByTitleAndGameName(tBlack.questTitle(), tBlack.gameName())
+        findMissionQuest(tBlack)
                 .filter(q -> q.getInstruction() != null && q.getInstruction().contains("A3O5mcUQy55"))
                 .ifPresent(q -> {
                     q.setInstruction(q.getInstruction().replace("https://tbank-online.com/baf/A3O5mcUQy55", T_BLACK_LINK));
@@ -4588,7 +4588,7 @@ public class QuestSeeder implements CommandLineRunner {
                     questRepository.save(q);
                     log.info("[QuestSeeder] Updated link and activated partner quest: Т-Банк Black");
                 });
-        questRepository.findFirstByTitleAndGameName(tMobile.questTitle(), tMobile.gameName())
+        findMissionQuest(tMobile)
                 .filter(q -> q.getInstruction() != null && q.getInstruction().contains("{ССЫЛКА}"))
                 .ifPresent(q -> {
                     q.setInstruction(q.getInstruction().replace("{ССЫЛКА}", T_MOBILE_LINK));
@@ -4791,7 +4791,7 @@ public class QuestSeeder implements CommandLineRunner {
             try {
                 ru.gamebot.platform.service.PartnerMission pm = missionByKey(row[0]);
                 Quest q = questRepository.findFirstByTitleAndGameName(row[1], pm.gameName()).orElse(null);
-                if (q == null || questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).isPresent()) continue;
+                if (q == null || findMissionQuest(pm).isPresent()) continue;
                 q.setTitle(pm.questTitle());
                 questRepository.save(q);
                 log.info("[QuestSeeder] Renamed debit quest for skin reward: {}", row[0]);
@@ -4881,7 +4881,7 @@ public class QuestSeeder implements CommandLineRunner {
         try {
             if (appSettingRepository.findById(key).isPresent()) return;
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
-            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            Quest q = findMissionQuest(pm).orElse(null);
             if (q != null) {
                 q.setActive(false);
                 questRepository.save(q);
@@ -4898,7 +4898,7 @@ public class QuestSeeder implements CommandLineRunner {
         try {
             if (appSettingRepository.findById(key).isPresent()) return;
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.MTSMONEY;
-            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            Quest q = findMissionQuest(pm).orElse(null);
             if (q != null) {
                 if (q.getDescription() != null) q.setDescription(q.getDescription().replace("90 дней", "60 дней"));
                 if (q.getInstruction() != null) q.setInstruction(q.getInstruction().replace("90 дней", "60 дней"));
@@ -4916,7 +4916,7 @@ public class QuestSeeder implements CommandLineRunner {
         try {
             if (appSettingRepository.findById(key).isPresent()) return;
             ru.gamebot.platform.service.PartnerMission pm = missionByKey(missionKey);
-            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            Quest q = findMissionQuest(pm).orElse(null);
             if (q == null) return;
             q.setDescription(description);
             q.setInstruction(instruction);
@@ -4989,7 +4989,7 @@ public class QuestSeeder implements CommandLineRunner {
         try {
             if (appSettingRepository.findById(key).isPresent()) return;
             ru.gamebot.platform.service.PartnerMission pm = missionByKey("tblack");
-            Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+            Quest q = findMissionQuest(pm).orElse(null);
             if (q == null) return;
             long open = questSubmissionRepository.findActiveByQuest(q).size();
             q.setActive(false);
@@ -5196,7 +5196,7 @@ public class QuestSeeder implements CommandLineRunner {
             if (appSettingRepository.findById(key).isPresent()) return;
             ru.gamebot.platform.service.PartnerMission psb = ru.gamebot.platform.service.PartnerMissions.PSB;
             Quest q = questRepository.findFirstByTitleAndGameName(PSB_OLD_TITLE, psb.gameName())
-                    .or(() -> questRepository.findFirstByTitleAndGameName(psb.questTitle(), psb.gameName())).orElse(null);
+                    .or(() -> findMissionQuest(psb)).orElse(null);
             if (q == null) return;
             q.setTitle(psb.questTitle());
             q.setDescription("Что ты получаешь:\n"
@@ -5487,6 +5487,23 @@ public class QuestSeeder implements CommandLineRunner {
 
     /** Реферальная ссылка Т-Банка на Black (прислана поддержкой 04.11.2026, версия акции «октябрь 2026»): ПЕРЕД ВКЛЮЧЕНИЕМ КВЕСТА сверить со ссылкой из приложения Т-Банка («Кэшбэк и бонусы» → «Приглашайте друзей»). */
     private static final String T_BLACK_LINK = "https://tbank-online.com/baf/AyBEn9daZhA";
+    /** Квест банковской миссии: по текущему названию, а если в БД ещё прежнее (до 20.12.2026) - по нему, с переименованием на месте (без дублей). */
+    private java.util.Optional<Quest> findMissionQuest(ru.gamebot.platform.service.PartnerMission pm) {
+        java.util.Optional<Quest> cur = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName());
+        if (cur.isPresent()) return cur;
+        for (String legacy : ru.gamebot.platform.service.PartnerMissions.legacyTitles(pm)) {
+            java.util.Optional<Quest> old = questRepository.findFirstByTitleAndGameName(legacy, pm.gameName());
+            if (old.isPresent()) {
+                Quest q = old.get();
+                q.setTitle(pm.questTitle());
+                questRepository.save(q);
+                log.info("[QuestSeeder] Bank quest renamed in place: '{}' -> '{}'", legacy, pm.questTitle());
+                return java.util.Optional.of(q);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     /** Реферальная ссылка Т-Мобайл (прислана владельцем 04.11.2026 из приложения Т-Банка). */
     private static final String T_MOBILE_LINK = "https://tbank-online.com/baf/7EtpFrsDw2R";
 
@@ -5547,7 +5564,7 @@ public class QuestSeeder implements CommandLineRunner {
         String key = "quest.otp.card.unified.v2";
         try {
             if (appSettingRepository.findById(key).isPresent()) return;
-            Quest q = questRepository.findFirstByTitleAndGameName(OTP_CARD_TITLE, OTP_GAME).orElse(null);
+            Quest q = findMissionQuest(ru.gamebot.platform.service.PartnerMissions.OTP).orElse(null);
             if (q == null) return;
             applyOtpCardContent(q);
             questRepository.save(q);
@@ -5984,7 +6001,7 @@ public class QuestSeeder implements CommandLineRunner {
                 if (!pm.clubExcash() || pm.clubRewardRub() <= 0) continue;
                 String key = "quest.clubexcash.v1." + pm.key();
                 if (appSettingRepository.findById(key).isPresent()) continue;
-                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                Quest q = findMissionQuest(pm).orElse(null);
                 if (q == null) continue;
                 String excS = String.format("%,d", pm.clubRewardRub() * 100L).replace(',', ' ');
                 String rubS = String.format("%,d", pm.clubRewardRub()).replace(',', ' ');
@@ -6011,7 +6028,7 @@ public class QuestSeeder implements CommandLineRunner {
             try {
                 String key = "quest.managerproof.v1." + pm.key();
                 if (appSettingRepository.findById(key).isPresent()) continue;
-                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                Quest q = findMissionQuest(pm).orElse(null);
                 if (q == null || q.getInstruction() == null) continue;
                 String ins = q.getInstruction()
                         .replace("После покупки напиши менеджеру: он проверит карту и покупку.",
@@ -6041,7 +6058,7 @@ public class QuestSeeder implements CommandLineRunner {
             try {
                 String key = "quest.managerproof.headers.v1." + pm.key();
                 if (appSettingRepository.findById(key).isPresent()) continue;
-                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                Quest q = findMissionQuest(pm).orElse(null);
                 if (q == null || q.getInstruction() == null) continue;
                 String ins = q.getInstruction()
                         .replace("3️⃣ Пришли подтверждение менеджеру\n", "3️⃣ Пришли менеджеру в личку скриншоты карты и покупки\n")
@@ -6067,7 +6084,7 @@ public class QuestSeeder implements CommandLineRunner {
             try {
                 String key = "quest.nomanagerstep.v1." + pm.key();
                 if (appSettingRepository.findById(key).isPresent()) continue;
-                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                Quest q = findMissionQuest(pm).orElse(null);
                 if (q == null || q.getInstruction() == null) continue;
                 String stripped = stripManagerSteps(q.getInstruction());
                 if (stripped != null && !stripped.equals(q.getInstruction())) {
@@ -6130,7 +6147,7 @@ public class QuestSeeder implements CommandLineRunner {
                 if (pm == null) continue;
                 String key = "quest.steps4.v1." + pm.key();
                 if (appSettingRepository.findById(key).isPresent()) continue;
-                Quest q = questRepository.findFirstByTitleAndGameName(pm.questTitle(), pm.gameName()).orElse(null);
+                Quest q = findMissionQuest(pm).orElse(null);
                 if (q == null) continue;
                 q.setInstruction(stepsTemplate(r[1], r[2], r[3]));
                 questRepository.save(q);

@@ -6611,7 +6611,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Квест «ОТП Карта», если он активен и в нём ещё есть места; иначе null (тогда предложение в выводе не показываем). */
     private Quest otpPartnerQuestOrNull() {
         try {
-            Quest q = questService.findAll().stream().filter(x -> OTP_CARD_QUEST_TITLE.equals(x.getTitle())).findFirst().orElse(null);
+            Quest q = questService.findAll().stream().filter(x -> ru.gamebot.platform.service.PartnerMissions.titleMatches(ru.gamebot.platform.service.PartnerMissions.OTP, x.getTitle())).findFirst().orElse(null);
             if (q == null || !q.isActive()) return null;
             if (q.getParticipantLimit() != null && q.getParticipantLimit() > 0 && questService.countApprovedByQuest(q) >= q.getParticipantLimit()) return null;
             return q;
@@ -7080,7 +7080,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Приглашение в «ОТП Карта»: самые активные за неделю игроки из России (по недельному XP), по умолчанию топ-20, число можно задать: /otppilot [N] - предпросмотр списка и текста;
      *  /otppilot send [N] - разослать (каждому игроку один раз: уже получившие запоминаются в app_settings, поэтому повторный запуск не задваивает рассылку, а следующие N берутся из тех, кто ещё не получал). */
     private void handleOtpPilotCommand(AppUser admin, String text) {
-        Quest quest = questService.findAll().stream().filter(q -> OTP_CARD_QUEST_TITLE.equals(q.getTitle())).findFirst().orElse(null);
+        Quest quest = questService.findAll().stream().filter(q -> ru.gamebot.platform.service.PartnerMissions.titleMatches(ru.gamebot.platform.service.PartnerMissions.OTP, q.getTitle())).findFirst().orElse(null);
         java.util.Set<String> alreadySent = new java.util.HashSet<>();
         appSettingRepository.findById(OTP_PILOT_SENT_KEY).map(AppSetting::getValue).filter(v -> !v.isBlank())
                 .ifPresent(v -> alreadySent.addAll(java.util.Arrays.asList(v.split(","))));
@@ -12270,6 +12270,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // жирными - только заголовки блоков «Что ты получаешь:» и «Как это работает:»
             String desc = escape(quest.getDescription());
             ru.gamebot.platform.service.PartnerMission descMission = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+            if (descMission != null && skinlessSub(null)) {
+                // Схема «фарм + карта» (20.12.2026): строки про скин, рубли и EXC от клуба из списка наград убираем - награду клуба заменил бюджет вывода
+                desc = java.util.Arrays.stream(desc.split("\n", -1))
+                        .filter(l -> !(l.startsWith("✅") && (l.contains("скин") || l.contains("от клуба") || l.contains("EXC")))
+                                && !l.startsWith("Уже есть такой"))
+                        .collect(java.util.stream.Collectors.joining("\n"));
+            }
             int listStart = desc.indexOf("Что ты получаешь:");
             int listEnd = listStart < 0 ? -1 : desc.indexOf("\n\n", listStart);
             if (descMission != null && "otp".equals(descMission.key())) {
@@ -15013,7 +15020,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (ru.gamebot.platform.service.WithdrawalPartners.Bank b : banks) {
             if (referralIn.contains(b)) continue;
-            Quest q = questService.findAll().stream().filter(x -> b.mission().questTitle().equals(x.getTitle()) && x.isActive()).findFirst().orElse(null);
+            Quest q = questService.findAll().stream().filter(x -> ru.gamebot.platform.service.PartnerMissions.titleMatches(b.mission(), x.getTitle()) && x.isActive()).findFirst().orElse(null);
             if (q == null) continue;
             rows.add(List.of(keyboardFactory.callback("🏦 Заказать карту " + b.genitive(), "quest:viewwd:" + q.getId())));
         }

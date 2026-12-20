@@ -45,6 +45,7 @@ public class QuestController {
     private static final int GAME_PHOTO_CACHE_MAX = 64;
 
     private final QuestService questService;
+    private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.service.UgcPilotService ugcPilotService;
     private final AppUserRepository appUserRepository;
     private final TelegramFileService telegramFileService;
@@ -349,7 +350,7 @@ public class QuestController {
                 .sponsorCategory(ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(q))
                 .gameOfferReward(gamePlatformBot.gameOfferRewardLabel(q, currentUser == null ? null : currentUser.getId()))
                 .bankRewardRub(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bankRewardRub).orElse(0))
-                .bonusItem(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bonusItem).orElse(null))
+                .bonusItem(withdrawBudgetService.lockOn() ? null : java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(q)).map(ru.gamebot.platform.service.PartnerMission::bonusItem).orElse(null))
                 .externalAutoApprove(q.isExternalAutoApprove())
                 .brawlAutoVerify(q.getBrawlVerifyType() != null || q.getClashVerifyType() != null || q.getClashRoyaleVerifyType() != null || q.getDotaVerifyType() != null || q.getCs2VerifyType() != null || q.getPubgVerifyType() != null)
                 .highlightNew(ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q))
@@ -426,7 +427,7 @@ public class QuestController {
 
         ru.gamebot.platform.service.PartnerMission detailPm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         if (detailPm != null) {
-            builder.bankRewardRub(detailPm.bankRewardRub()).bonusItem(detailPm.bonusItem()).partnerKey(detailPm.key());
+            builder.bankRewardRub(detailPm.bankRewardRub()).bonusItem(withdrawBudgetService.lockOn() ? null : detailPm.bonusItem()).partnerKey(detailPm.key());
             builder.missionQuest(QuestService.isPartnerSponsored(quest) && quest.getInstruction() != null && !quest.getInstruction().isBlank());
         }
 

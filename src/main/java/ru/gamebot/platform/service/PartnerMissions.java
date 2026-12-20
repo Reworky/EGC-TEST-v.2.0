@@ -74,7 +74,7 @@ public final class PartnerMissions {
     public static final PartnerMission OTP = PartnerMission.builder()
             .key("otp")
             .gameName("Банк-партнёр")
-            .questTitle("Получи 400 ₽ или скин AWP | Mortis за бесплатную карту ОТП Банка 🎁")
+            .questTitle("Получи 1 000 ₽ от банка за бесплатную карту ОТП Банка 💳")
             .listLabel("ОТП Банк")
             .bannerResource("skin_otp_banner.jpg")
             .stage1Banner("skin_otp_banner.jpg")
@@ -134,7 +134,7 @@ public final class PartnerMissions {
     public static final PartnerMission T_BLACK = PartnerMission.builder()
             .key("tblack")
             .gameName("Т-Банк Black")
-            .questTitle("Получи 500 ₽ на карту Т-Банка + 250 ₽ или скин AK-47 | Elite Build 🎁")
+            .questTitle("Получи 500 ₽ на карту Т-Банка 💳")
             .listLabel("Т-Банк Black")
             .bannerResource("skin_tblack_banner.jpg")
             .shortTitle("Т-Банк Black")
@@ -260,7 +260,7 @@ public final class PartnerMissions {
     public static final PartnerMission VTB = PartnerMission.builder()
             .key("vtb")
             .gameName("ВТБ Киберкарта")
-            .questTitle("Получи 1 000 ₽ на карту + 500 ₽ или скин M4A1-S | Electrum 🎁")
+            .questTitle("Получи 1 000 ₽ на карту ВТБ 💳")
             .listLabel("ВТБ Киберкарта")
             .bannerResource("skin_vtb_banner.jpg")
             .stage1Banner("skin_vtb_banner.jpg")
@@ -327,7 +327,7 @@ public final class PartnerMissions {
     public static final PartnerMission ALFA = PartnerMission.builder()
             .key("alfa")
             .gameName("Альфа-Банк Апельсиновая карта")
-            .questTitle("Получи 300 ₽ или скин M4A1-S | Black Lotus за бесплатную карту Альфа-Банка 🎁")
+            .questTitle("Оформи карту Альфа-Банка 💳")
             .listLabel("Альфа-Банк")
             .bannerResource("skin_alfa_banner.jpg")
             .stage1Banner("skin_alfa_banner.jpg")
@@ -395,7 +395,7 @@ public final class PartnerMissions {
     public static final PartnerMission FORA = PartnerMission.builder()
             .key("fora")
             .gameName("Фора-Банк Все включено")
-            .questTitle("Получи 400 ₽ или скин FAMAS | Rapid Eye Movement за карту Фора-Банка 🎁")
+            .questTitle("Оформи карту Фора-Банка 💳")
             .listLabel("Фора-Банк")
             .bannerResource("skin_fora_banner.jpg")
             .stage1Banner("skin_fora_banner.jpg")
@@ -465,7 +465,7 @@ public final class PartnerMissions {
     public static final PartnerMission PSB = PartnerMission.builder()
             .key("psb")
             .gameName("ПСБ Твой кэшбэк")
-            .questTitle("Получи 500 ₽ или скин AK-47 | Searing Rage за бесплатную карту ПСБ 🎁")
+            .questTitle("Оформи карту ПСБ 💳")
             .listLabel("ПСБ")
             .bannerResource("psb_skin_banner.jpg")
             .stage1Banner("psb_skin_banner.jpg")
@@ -535,7 +535,7 @@ public final class PartnerMissions {
     public static final PartnerMission UBRR = PartnerMission.builder()
             .key("ubrr")
             .gameName("УБРиР Моя Жизнь")
-            .questTitle("Получи 500 ₽ или скин AWP | Green Energy за бесплатную карту УБРиР 🎁")
+            .questTitle("Оформи карту УБРиР 💳")
             .listLabel("УБРиР")
             .bannerResource("skin_ubrr_banner.jpg")
             .stage1Banner("skin_ubrr_banner.jpg")
@@ -607,7 +607,7 @@ public final class PartnerMissions {
     public static final PartnerMission SOVCOM = PartnerMission.builder()
             .key("sovcom")
             .gameName("Совкомбанк 180 дней")
-            .questTitle("Оформи кредитную карту Совкомбанка и получи 1 500 ₽ или скин USP-S | Monster Mashup 🎁")
+            .questTitle("Оформи кредитную карту Совкомбанка 💳")
             .listLabel("Совкомбанк")
             .bannerResource("skin_sovcom_banner.jpg")
             .stage1Banner("skin_sovcom_banner.jpg")
@@ -677,7 +677,7 @@ public final class PartnerMissions {
     public static final PartnerMission OTPCREDIT = PartnerMission.builder()
             .key("otpcredit")
             .gameName("ОТП кредитка 120 дней")
-            .questTitle("Оформи кредитную карту ОТП Банка и получи 1 500 ₽ или скин AWP | Sun in Leo 🎁")
+            .questTitle("Оформи кредитную карту ОТП Банка 💳")
             .listLabel("ОТП кредитка")
             .bannerResource("skin_otpcredit_banner.jpg")
             .stage1Banner("skin_otpcredit_banner.jpg")
@@ -750,7 +750,7 @@ public final class PartnerMissions {
     public static final PartnerMission TBANKCREDIT = PartnerMission.builder()
             .key("tbankcredit")
             .gameName("Т-Банк кредитная карта")
-            .questTitle("Оформи кредитную карту Т-Банка и получи 1 000 ₽ или скин M4A4 | Desolate Space 🎁")
+            .questTitle("Оформи кредитную карту Т-Банка 💳")
             .listLabel("Т-Банк кредитка")
             .bannerResource("skin_tbankcredit_banner.jpg")
             .stage1Banner("skin_tbankcredit_banner.jpg")
@@ -813,7 +813,7 @@ public final class PartnerMissions {
     public static final PartnerMission VTBCREDIT = PartnerMission.builder()
             .key("vtbcredit")
             .gameName("ВТБ кредитная карта")
-            .questTitle("Оформи кредитную карту ВТБ и получи 1 200 ₽ или скин AWP | Fever Dream 🎁")
+            .questTitle("Оформи кредитную карту ВТБ 💳")
             .listLabel("ВТБ кредитка")
             .bannerResource("skin_vtbcredit_banner.jpg")
             .stage1Banner("skin_vtbcredit_banner.jpg")
@@ -875,7 +875,7 @@ public final class PartnerMissions {
     public static final PartnerMission TBANKBLACK = PartnerMission.builder()
             .key("tbankblack")
             .gameName("Т-Банк Black (дебетовая)")
-            .questTitle("Оформи карту Т-Банка Black и получи 400 ₽ или скин Desert Eagle | Firebreathing 🎁")
+            .questTitle("Оформи карту Т-Банка Black 💳")
             .listLabel("Т-Банк Black")
             .bannerResource("skin_tbankblack_banner.jpg")
             .stage1Banner("skin_tbankblack_banner.jpg")
@@ -936,7 +936,7 @@ public final class PartnerMissions {
     public static final PartnerMission RENESSANS = PartnerMission.builder()
             .key("renessans")
             .gameName("Ренессанс Банк Главная")
-            .questTitle("Оформи карту Ренессанс Банка и получи 400 ₽ или скин AK-47 | Phantom Disruptor 🎁")
+            .questTitle("Оформи карту Ренессанс Банка 💳")
             .listLabel("Ренессанс")
             .bannerResource("skin_renessans_banner.jpg")
             .stage1Banner("skin_renessans_banner.jpg")
@@ -995,7 +995,7 @@ public final class PartnerMissions {
     public static final PartnerMission MTSMONEY = PartnerMission.builder()
             .key("mtsmoney")
             .gameName("МТС Деньги (дебетовая)")
-            .questTitle("Оформи карту МТС Деньги и получи 400 ₽ или скин AWP | Atheris 🎁")
+            .questTitle("Оформи карту МТС Деньги 💳")
             .listLabel("МТС Деньги")
             .bannerResource("skin_mtsmoney_banner.jpg")
             .stage1Banner("skin_mtsmoney_banner.jpg")
@@ -1065,11 +1065,44 @@ public final class PartnerMissions {
         return pm.bankRewardRub() + pm.clubRewardRub();
     }
 
+    /** Прежние названия банковских квестов (до 20.12.2026: «… или скин …»): квест в БД переименовывается при следующем старте сидера, до тех пор находим по старому. */
+    private static final String[][] LEGACY_TITLES = {
+            {"otp", "Получи 400 ₽ или скин AWP | Mortis за бесплатную карту ОТП Банка 🎁"},
+            {"tblack", "Получи 500 ₽ на карту Т-Банка + 250 ₽ или скин AK-47 | Elite Build 🎁"},
+            {"vtb", "Получи 1 000 ₽ на карту + 500 ₽ или скин M4A1-S | Electrum 🎁"},
+            {"alfa", "Получи 300 ₽ или скин M4A1-S | Black Lotus за бесплатную карту Альфа-Банка 🎁"},
+            {"fora", "Получи 400 ₽ или скин FAMAS | Rapid Eye Movement за карту Фора-Банка 🎁"},
+            {"psb", "Получи 500 ₽ или скин AK-47 | Searing Rage за бесплатную карту ПСБ 🎁"},
+            {"ubrr", "Получи 500 ₽ или скин AWP | Green Energy за бесплатную карту УБРиР 🎁"},
+            {"sovcom", "Оформи кредитную карту Совкомбанка и получи 1 500 ₽ или скин USP-S | Monster Mashup 🎁"},
+            {"otpcredit", "Оформи кредитную карту ОТП Банка и получи 1 500 ₽ или скин AWP | Sun in Leo 🎁"},
+            {"tbankcredit", "Оформи кредитную карту Т-Банка и получи 1 000 ₽ или скин M4A4 | Desolate Space 🎁"},
+            {"vtbcredit", "Оформи кредитную карту ВТБ и получи 1 200 ₽ или скин AWP | Fever Dream 🎁"},
+            {"tbankblack", "Оформи карту Т-Банка Black и получи 400 ₽ или скин Desert Eagle | Firebreathing 🎁"},
+            {"renessans", "Оформи карту Ренессанс Банка и получи 400 ₽ или скин AK-47 | Phantom Disruptor 🎁"},
+            {"mtsmoney", "Оформи карту МТС Деньги и получи 400 ₽ или скин AWP | Atheris 🎁"},
+    };
+
+    /** Прежние названия миссии (пусто, если не менялись). */
+    public static List<String> legacyTitles(PartnerMission pm) {
+        List<String> r = new java.util.ArrayList<>();
+        for (String[] e : LEGACY_TITLES) if (e[0].equals(pm.key())) r.add(e[1]);
+        return r;
+    }
+
+    /** Название квеста относится к миссии: текущее или прежнее. */
+    public static boolean titleMatches(PartnerMission pm, String title) {
+        if (pm == null || title == null) return false;
+        if (pm.questTitle().equals(title)) return true;
+        for (String[] e : LEGACY_TITLES) if (e[0].equals(pm.key()) && e[1].equals(title)) return true;
+        return false;
+    }
+
     /** Конфиг миссии квеста по его названию (null, если квест не партнёрская миссия). */
     public static PartnerMission forQuest(Quest quest) {
         if (quest == null || quest.getTitle() == null) return null;
         for (PartnerMission pm : ALL) {
-            if (pm.questTitle().equals(quest.getTitle())) return pm;
+            if (titleMatches(pm, quest.getTitle())) return pm;
         }
         return null;
     }
