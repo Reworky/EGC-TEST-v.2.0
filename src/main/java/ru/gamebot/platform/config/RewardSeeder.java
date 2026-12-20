@@ -27,6 +27,7 @@ public class RewardSeeder implements CommandLineRunner {
     private final AppUserRepository appUserRepository;
     private final GamePlatformBot gamePlatformBot;
     private final GemPurchaseService gemPurchaseService;
+    private final ru.gamebot.platform.service.ShopClosureService shopClosureService;
 
     // EXC-цена игровой валюты (магазин наград) не должна быть дешевле доната (GRAM/Stars) за тот же
     // объём — иначе выгоднее выводить EXC в рубли и покупать донатом напрямую, что бьёт по Payout
@@ -487,7 +488,7 @@ public class RewardSeeder implements CommandLineRunner {
                     item.setCreatedAt(LocalDateTime.now());
                     rewardItemRepository.save(item);
                     log.info("[RewardSeeder] Created avatar frame '{}': {} EXC", title, priceCoins);
-                    gamePlatformBot.requestNewsApproval(
+                    if (!shopClosureService.closed()) gamePlatformBot.requestNewsApproval(
                             "🎁 Новый товар в магазине",
                             "В магазин наград добавлена <b>" + title + "</b> за " + priceCoins + " EXC — новая кастомизация профиля! Загляни в раздел 🛍 Магазин."
                     );
@@ -555,7 +556,7 @@ public class RewardSeeder implements CommandLineRunner {
                     item.setCreatedAt(LocalDateTime.now());
                     rewardItemRepository.save(item);
                     log.info("[RewardSeeder] Created '{}': {} EXC", title, priceCoins);
-                    gamePlatformBot.requestNewsApproval(
+                    if (!shopClosureService.closed()) gamePlatformBot.requestNewsApproval(
                             "🎁 Новый товар в магазине",
                             "В магазин наград добавлен <b>" + title + "</b> за " + priceCoins + " EXC. Загляни в раздел 🛍 Магазин!"
                     );

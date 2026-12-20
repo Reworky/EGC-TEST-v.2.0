@@ -170,6 +170,7 @@ public class WeeklyResetScheduler {
     // запуске бэклога нет - каждое окно скользящее, 5 минут.
     @Scheduled(fixedDelay = 300_000)
     public void notifyCooldownExpired() {
+        if (questService.farmNoWalls()) return; // 20.12.2026 (владелец): при схеме «фарм» пауз почти нет, «кулдаун снят» не шлём
         LocalDateTime now = LocalDateTime.now();
         for (int hours : new int[]{4, 12, 24}) {
             notifyExpired(questSubmissionRepository.findUsersWhoseNormalQuestCooldownExpiredBetween(
@@ -186,6 +187,7 @@ public class WeeklyResetScheduler {
 
     @Scheduled(fixedDelay = 1_800_000)
     public void notifyCooldownReminderIfIgnored() {
+        if (questService.farmNoWalls()) return; // то же для повторного напоминания
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime cutoff = now.minusHours(24 + COOLDOWN_REMINDER_DELAY_HOURS);
         // ИНЦИДЕНТ 2026-09-20: первый прогон после деплоя этой фичи нашёл ВЕСЬ исторический бэклог
