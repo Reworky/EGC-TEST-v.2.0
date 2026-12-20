@@ -107,7 +107,7 @@ function RanksModal({ currentLevel, onClose }) {
   return (
     <div className="ranks-modal-overlay" onClick={onClose}>
       <div className="ranks-modal" onClick={e => e.stopPropagation()}>
-        <div className="ranks-modal-title">📊 Все ранги</div>
+        <div className="ranks-modal-title">Все ранги</div>
         <div className="ranks-modal-list">
           {RANKS_DATA.map(r => {
             const style = RANK_STYLES[r.name] || DEFAULT_RANK;
@@ -290,7 +290,7 @@ export default function ProfilePage() {
         </div>
         {(profile.profileTitle || profile.friendBadgeName) && (
           <div className="p3-badges">
-            {profile.profileTitle && <span className="p3-badge">🏅 {profile.profileTitle}</span>}
+            {profile.profileTitle && <span className="p3-badge">{profile.profileTitle}</span>}
             {profile.friendBadgeName && <span className="p3-badge">{profile.friendBadgeName}</span>}
           </div>
         )}
@@ -334,7 +334,7 @@ export default function ProfilePage() {
       </div>
 
       {profile.onboardingQuestsLeft > 0 && (
-        <div className="p3-note">🌱 Кулдауны короче ещё {profile.onboardingQuestsLeft} {pluralQuests(profile.onboardingQuestsLeft)}</div>
+        <div className="p3-note">Кулдауны короче ещё {profile.onboardingQuestsLeft} {pluralQuests(profile.onboardingQuestsLeft)}</div>
       )}
 
       <div className="p3-tasks">

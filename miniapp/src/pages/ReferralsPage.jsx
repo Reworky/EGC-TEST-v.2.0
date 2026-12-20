@@ -79,7 +79,7 @@ export default function ReferralsPage() {
 
       {data.boostActive && countdown && (
         <div className="ref-boost-banner">
-          🚀 Буст-уикенд ×{data.boostMultiplier}! Мгновенная награда за друга умножена
+          Буст-уикенд ×{data.boostMultiplier}: мгновенная награда за друга умножена
           <div className="ref-boost-banner-timer">Осталось: {countdown}</div>
         </div>
       )}
@@ -127,7 +127,7 @@ export default function ReferralsPage() {
           )}
 
           {!data.goalFriendJoined && (
-            <button className="ref-btn ref-btn-primary ref-goal-btn" onClick={shareLink}>📣 Позвать друга</button>
+            <button className="ref-btn ref-btn-primary ref-goal-btn" onClick={shareLink}>Позвать друга</button>
           )}
         </div>
       )}
@@ -137,10 +137,10 @@ export default function ReferralsPage() {
         <div className="ref-link-value">{data.referralLink}</div>
         <div className="ref-link-actions">
           <button className="ref-btn ref-btn-primary" onClick={copyLink}>
-            {copied ? '✅ Скопировано' : '📋 Копировать'}
+            {copied ? 'Скопировано' : 'Копировать'}
           </button>
           <button className="ref-btn ref-btn-secondary" onClick={shareLink}>
-            📤 Поделиться
+            Поделиться
           </button>
         </div>
       </div>
@@ -166,20 +166,20 @@ export default function ReferralsPage() {
             <div className="ref-progress-pct">{data.friendProgressPercent}%</div>
           </>
         ) : (
-          <div className="ref-progress-label">🏆 Все бейджи за друзей получены!</div>
+          <div className="ref-progress-label">Все бейджи за друзей получены</div>
         )}
       </div>
 
       {ranking && (ranking.top?.length > 0) && (
         <div className="ref-rank-card">
-          <div className="ref-rank-title">🏆 Рейтинг рефереров за неделю</div>
+          <div className="ref-rank-title">Рейтинг рефереров за неделю</div>
           {ranking.top.map(entry => (
             <div key={entry.rank} className={`ref-rank-row${entry.isMe ? ' ref-rank-row-me' : ''}`}>
               <span className="ref-rank-num">{entry.rank}.</span>
               <span className="ref-rank-name">{entry.nickname || 'Игрок'}</span>
               <span className="ref-rank-invited">👥 {entry.invitedFriends}</span>
               <span className="ref-rank-exc">+{entry.weeklyExc.toLocaleString()} EXC</span>
-              {entry.isMe && <span className="ref-rank-me-tag">👈</span>}
+              {entry.isMe && <span className="ref-rank-me-tag">ты</span>}
             </div>
           ))}
           {ranking.yourEntry && (
@@ -187,7 +187,7 @@ export default function ReferralsPage() {
               {ranking.yourEntry.rank}. {ranking.yourEntry.nickname || 'Ты'} - ваше место
             </div>
           )}
-          <div className="ref-rank-footer">📅 Топ-5 в понедельник делит 2000 EXC.</div>
+          <div className="ref-rank-footer">Топ-5 в понедельник делит 2000 EXC.</div>
         </div>
       )}
 
