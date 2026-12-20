@@ -42,7 +42,9 @@ public class WithdrawBudgetService {
         if (pm == null || ("tmobile".equals(pm.key()) || "mtsmoney".equals(pm.key()))) return 0; // SIM Т-Мобайл - не карта, бюджет вывода не открывает (20.12.2026)
         long v = parse(setting("card.budget." + pm.key()));
         if (v <= 0) v = parse(setting("card.budget.default"));
-        return Math.max(0, v);
+        v = Math.max(0, v);
+        // 20.12.2026 (владелец): суммы для игрока круглые - до ближайших 50 ₽; тем же числом бюджет и открывается
+        return v < 50 ? v : Math.round(v / 50.0) * 50L;
     }
 
     /** Самый большой бюджет за карту среди банков, ₽ - для строки «откроется до N ₽». */
