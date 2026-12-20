@@ -31041,7 +31041,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long maxRub = withdrawBudgetService.maxBudgetRub();
-        StringBuilder sb = new StringBuilder("💵 <b>Вывод</b>\n\n<b>Накоплено:</b> ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
+        StringBuilder sb = new StringBuilder("💵 <b>Вывод</b>\n\nНакоплено: ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget > 0) {
             long available = Math.min(budget, balance);
@@ -31057,8 +31057,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
                 sb.append("\n✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает\n\nПока ждёшь, можно копить дальше, баланс никуда не денется.");
             } else {
-                sb.append("<b>Доступно к выводу:</b> 0 ₽\n\nВыводить можно на карту банка-партнёра. Оформи её по нашей ссылке, и после подтверждения банком откроется ")
-                        .append(maxRub > 0 ? "<b>до " + fmtExc(maxRub) + " ₽</b>." : "вывод.");
+                sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком откроется вывод.</i>");
                 rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "quests:section:sponsored")));
             }
         }
