@@ -39,7 +39,7 @@ public class WithdrawBudgetService {
 
     /** Бюджет за карту миссии, ₽ (0 - не задан). */
     public long missionBudgetRub(PartnerMission pm) {
-        if (pm == null || "tmobile".equals(pm.key())) return 0; // SIM Т-Мобайл - не карта, бюджет вывода не открывает (20.12.2026)
+        if (pm == null || ("tmobile".equals(pm.key()) || "mtsmoney".equals(pm.key()))) return 0; // SIM Т-Мобайл - не карта, бюджет вывода не открывает (20.12.2026)
         long v = parse(setting("card.budget." + pm.key()));
         if (v <= 0) v = parse(setting("card.budget.default"));
         return Math.max(0, v);

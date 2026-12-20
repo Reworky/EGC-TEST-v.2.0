@@ -40,10 +40,25 @@ public class FarmRolloutRunner implements CommandLineRunner {
     @Value("${FARM_BUDGET_DEFAULT_RUB:0}")
     private String envBudgetRub;
 
+    /** Бюджеты по банкам одной строкой «ключ:сумма,ключ:сумма» (например otp:860,vtb:1069); живёт только в .env на сервере. */
+    @Value("${FARM_BUDGETS:}")
+    private String envBudgets;
+
     @Override
     public void run(String... args) {
         try {
             if (appSettingRepository.findById(MARKER).isPresent()) return;
+            if (envBudgets != null && !envBudgets.isBlank()) {
+                for (String pair : envBudgets.split(",")) {
+                    String[] kv = pair.trim().split(":");
+                    if (kv.length != 2 || parse(kv[1]) <= 0 || PartnerMissions.ALL.stream().noneMatch(m -> m.key().equals(kv[0].trim()))) {
+                        log.warn("Farm rollout: пропущена запись FARM_BUDGETS '{}'", pair);
+                        continue;
+                    }
+                    String key = "card.budget." + kv[0].trim();
+                    if (appSettingRepository.findById(key).isEmpty()) withdrawBudgetService.saveSetting(key, String.valueOf(parse(kv[1])));
+                }
+            }
             if (withdrawBudgetService.maxBudgetRub() <= 0) {
                 long fromEnv = parse(envBudgetRub);
                 if (fromEnv > 0) withdrawBudgetService.saveSetting("card.budget.default", String.valueOf(fromEnv));
