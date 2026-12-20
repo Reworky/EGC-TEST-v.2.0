@@ -66,6 +66,30 @@ public class QuestService {
 
     private static final int FARM_SAME_QUEST_COOLDOWN_HOURS = 2;
 
+    /** Множитель XP за игровые квесты в режиме «без стен» (20.12.2026, владелец): без пауз и слотов XP копится в разы быстрее,
+     *  поэтому ранги замедляем. Настройка farm.xp.factor (0.01-1), по умолчанию 0.33; на спонсорские и UGC-квесты не действует,
+     *  накопленный XP не пересчитывается. */
+    public static final String XP_FACTOR_KEY = "farm.xp.factor";
+    public static final double XP_FACTOR_DEFAULT = 0.33;
+
+    public double farmXpFactor() {
+        return appSettingRepository.findById(XP_FACTOR_KEY).map(x -> {
+            try {
+                double v = Double.parseDouble(String.valueOf(x.getValue()).trim().replace(',', '.'));
+                return Math.min(1.0, Math.max(0.01, v));
+            } catch (Exception e) {
+                return XP_FACTOR_DEFAULT;
+            }
+        }).orElse(XP_FACTOR_DEFAULT);
+    }
+
+    /** XP за квест после множителя: то, что игрок реально получит (и видит в карточке). */
+    public long scaledXp(Quest quest) {
+        long base = quest.getRewardXp();
+        if (base <= 0 || quest.isSponsored() || "UGC".equalsIgnoreCase(quest.getGameName()) || !farmNoWalls()) return base;
+        return Math.max(1, Math.round(base * farmXpFactor()));
+    }
+
     private int cooldownHours(Quest quest, AppUser user) {
         if (!"UGC".equalsIgnoreCase(quest.getGameName()) && farmNoWalls()) {
             return FARM_SAME_QUEST_COOLDOWN_HOURS;
@@ -1344,7 +1368,7 @@ public class QuestService {
         }
 
         // Apply XP boost
-        long baseXp = quest.getRewardXp();
+        long baseXp = scaledXp(quest);
         int xpBoostPct = sinkShopService.getXpBoostPercent(user);
         // Season Pass adds extra XP boost
         if (seasonService.hasActivePass(user)) {

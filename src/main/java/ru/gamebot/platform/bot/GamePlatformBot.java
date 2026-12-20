@@ -835,6 +835,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && (text.equals("/xpfactor") || text.startsWith("/xpfactor ")) && isEffectiveAdmin(user)) {
+            handleXpFactorCommand(user, text.trim());
+            return;
+        }
+
         if (text != null && (text.equals("/shopclose") || text.startsWith("/shopclose ")) && isEffectiveAdmin(user)) {
             handleShopCloseCommand(user, text.trim());
             return;
@@ -10139,6 +10144,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
+            new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
             new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
             new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
             new AdminCommand("wbudget", "show [ID]|set КЛЮЧ|default СУММА|give ID СУММА", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
@@ -13341,7 +13347,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "🏆 <b>до +" + fmtExc(ugcMaxCoins) + " EXC</b>" + starsNote(ugcMaxCoins)
                 : "🏆 <b>+" + fmtExc(coins) + " EXC</b>" + starsNote(coins);
         // У UGC-квестов XP нет: строку «+0 XP» не показываем
-        return rewardHead + (ugcMax && quest.getRewardXp() <= 0 ? "" : " · +" + quest.getRewardXp() + " XP")
+        return rewardHead + (ugcMax && quest.getRewardXp() <= 0 ? "" : " · +" + questService.scaledXp(quest) + " XP")
                 + (tickets ? " · 🎟 +" + quest.getTicketReward() + " " + ticketsWord(quest.getTicketReward()) : "")
                 + rewardNote + egcPassRewardNote(user, quest);
     }
@@ -14358,7 +14364,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + escape(submission.getUpdatedAt().format(DATE_TIME_FORMATTER)) + "\n\n"
                         + (QuestService.isUgcQuest(quest) && !quest.isSponsored()
                                 ? ugcMyCardRewardLine(submission)
-                                : "🏆 <b>+" + fmtExc(shownCoins) + " EXC</b>" + starsNote(shownCoins) + " · +" + quest.getRewardXp() + " XP")
+                                : "🏆 <b>+" + fmtExc(shownCoins) + " EXC</b>" + starsNote(shownCoins) + " · +" + questService.scaledXp(quest) + " XP")
                         + (quest.getTicketReward() > 0 ? " · 🎟 +" + quest.getTicketReward() + " " + ticketsWord(quest.getTicketReward()) : "")
                         + weeklyNote + "\n"
                         + (heldNote.isEmpty() ? "" : heldNote)
@@ -31140,6 +31146,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
+    private void handleXpFactorCommand(AppUser admin, String text) {
+        String[] parts = text.split("\\s+");
+        String note = "";
+        if (parts.length > 1 && !parts[1].equalsIgnoreCase("status")) {
+            try {
+                double v = Double.parseDouble(parts[1].replace(',', '.'));
+                if (v < 0.01 || v > 1.0) throw new NumberFormatException();
+                withdrawBudgetService.saveSetting(ru.gamebot.platform.service.QuestService.XP_FACTOR_KEY, String.valueOf(v));
+            } catch (NumberFormatException e) {
+                note = "\n\n⚠️ Нужно число от 0.01 до 1, например <code>/xpfactor 0.33</code>.";
+            }
+        }
+        sendText(admin.getTelegramId(), "✨ Множитель XP за игровые квесты: <b>" + questService.farmXpFactor() + "</b>\n\n"
+                + "Квест на 50 XP даёт " + Math.max(1, Math.round(50 * questService.farmXpFactor())) + " XP. Не действует на спонсорские и UGC-квесты, накопленный XP не меняется. "
+                + "Изменить: <code>/xpfactor 0.5</code>, вернуть как раньше: <code>/xpfactor 1</code>." + note, null);
+    }
+
     private void handleShopCloseCommand(AppUser admin, String text) {
         String[] parts = text.split("\\s+");
         String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
@@ -32537,7 +32560,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private long awardedXpOf(QuestSubmission submission) {
         Long awarded = submission.getAwardedXp();
-        return awarded != null ? awarded : submission.getQuest().getRewardXp();
+        return awarded != null ? awarded : questService.scaledXp(submission.getQuest());
     }
 
     /** Автоматически закрытый квест больше не шлётся модераторам отдельным сообщением (07.11.2026, владелец): запись
