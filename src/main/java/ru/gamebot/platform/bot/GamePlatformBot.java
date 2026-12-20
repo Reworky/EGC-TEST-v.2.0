@@ -14351,7 +14351,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             if (q == null || !withdrawBudgetService.lockOn()) return false;
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
-            return pm != null && ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) && withdrawBudgetService.missionBudgetRub(pm) > 0;
+            return pm != null && withdrawBudgetService.missionBudgetRub(pm) > 0; // 20.12.2026: любая карта с бюджетом (раньше только банки партнёрского списка, ВТБ выпадал)
         } catch (Exception e) {
             return false;
         }
