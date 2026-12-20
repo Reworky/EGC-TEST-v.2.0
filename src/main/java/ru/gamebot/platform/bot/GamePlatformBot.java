@@ -12122,7 +12122,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (!hasActiveSubmission) {
             if (isMissionQuest(quest)) {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
-                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) + ": мне 18+, я из РФ" : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
             } else {
                 buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
             }
