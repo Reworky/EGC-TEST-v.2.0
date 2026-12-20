@@ -63,6 +63,7 @@ public class FarmRolloutRunner implements CommandLineRunner {
                     }
                 }
             }
+            withdrawBudgetService.saveSetting("farm.rollout.at", java.time.LocalDateTime.now().toString()); // заявки, взятые до этого момента, идут по старой схеме наград
             withdrawBudgetService.saveSetting(WithdrawBudgetService.LOCK_KEY, "true");
             shopClosureService.set(true);
             AppSetting marker = new AppSetting();
