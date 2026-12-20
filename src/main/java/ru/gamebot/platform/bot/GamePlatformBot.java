@@ -31277,8 +31277,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (BankRow b : open) {
-                String star = balanceRub > 0 && b.rub() >= balanceRub ? "⭐ " : "";
-                rows.add(List.of(keyboardFactory.callback(star + b.label() + " · откроет " + fmtExc(b.rub()) + " ₽", "wd:bank:" + b.key())));
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · откроет " + fmtExc(b.rub()) + " ₽", "wd:bank:" + b.key())));
             }
             for (BankRow b : done) {
                 String tag = switch (b.status()) {
