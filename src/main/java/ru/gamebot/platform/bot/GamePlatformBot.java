@@ -9060,7 +9060,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
-                notice + "👛 <b>Кошелёк</b>\n\n"
+                (notice.isEmpty() ? "👛 <b>Кошелёк</b>\n\n" : notice)
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user) + "\n"
