@@ -339,7 +339,7 @@ function stepHint(progress, target) {
 const CANCELABLE_STATUSES = ['DRAFT', 'PENDING', 'NEEDS_INFO', 'REJECTED'];
 
 function QuestActions({ quest, detail, onChanged }) {
-  const farmBank = useFarmMode() && !!detail.partnerKey; // заявка на карту банка, не квест
+  const farmBank = useFarmMode() && !!detail?.partnerKey; // заявка на карту банка, не квест
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [needsChannel, setNeedsChannel] = useState(false);
