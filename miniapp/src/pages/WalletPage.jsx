@@ -716,7 +716,6 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
       )}
 
       <MyCards cards={wallet.cards} onMore={goBanks} />
-      <button type="button" className="wl-btn wl-btn-ghost fw-mine" onClick={onMine}>Мои заявки на вывод</button>
 
       {confirm && (
         <WalletSheet title="Проверь заявку" busy={busy} onClose={() => setConfirm(false)}>
