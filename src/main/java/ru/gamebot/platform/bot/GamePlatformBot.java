@@ -12276,7 +12276,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка");
             // 20.12.2026 (владелец): «1 000 ₽ от банка и 850 ₽ к лимиту», без точки между частями
-            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? " и " + fmtExc(budgetRub) : "+" + fmtExc(budgetRub)).append(" ₽ к лимиту");
+            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? " и +" : "+").append(fmtExc(budgetRub)).append(" ₽ к лимиту");
             else if (pm.bankRewardRub() <= 0) sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
         }
@@ -12379,7 +12379,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (skinlessSub(null)) {
                     long budgetRub = withdrawBudgetService.missionBudgetRub(descMission);
                     extra.append("\n\n🏆 ").append(descMission.bankRewardRub() > 0 ? fmtExc(descMission.bankRewardRub()) + " ₽ от банка" + (budgetRub > 0 ? " и " : ". ") : "")
-                            .append(budgetRub > 0 ? (descMission.bankRewardRub() > 0 ? "" : "+") + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
+                            .append(budgetRub > 0 ? "+" + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
                     desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
                 } else {
                 if (withdrawalTiersEnabled()) {

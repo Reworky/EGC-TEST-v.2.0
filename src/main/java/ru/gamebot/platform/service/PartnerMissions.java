@@ -79,7 +79,7 @@ public final class PartnerMissions {
             .bannerResource("sponsored_debit_banner.jpg")
             .stage1Banner("sponsored_debit_banner.jpg")
             .shortTitle("Карта ОТП Банка")
-            .missionTitle("банковская карта")
+            .missionTitle("карта ОТП Банка")
             .waitingName("Карта ОТП Банка")
             .rewardExc(0)
             .bonusExc(0)
