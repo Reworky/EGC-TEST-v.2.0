@@ -335,6 +335,7 @@ function stepHint(progress, target) {
 const CANCELABLE_STATUSES = ['DRAFT', 'PENDING', 'NEEDS_INFO', 'REJECTED'];
 
 function QuestActions({ quest, detail, onChanged }) {
+  const farmBank = useFarmMode() && !!detail.partnerKey; // заявка на карту банка, не квест
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [needsChannel, setNeedsChannel] = useState(false);
@@ -663,7 +664,7 @@ function QuestActions({ quest, detail, onChanged }) {
         <ChannelGate onDone={handleTake} />
       ) : (
         <button className="quest-btn" disabled={busy} onClick={handleTake}>
-          {busy ? 'Секунду...' : detail.missionQuest ? '🚀 Взять: мне 18+, я из РФ' : (takeReward ? `Взять · ${takeReward}` : 'Взять квест')}
+          {busy ? 'Секунду...' : detail.missionQuest ? (farmBank ? '💳 Оформить карту: мне 18+, я из РФ' : '🚀 Взять: мне 18+, я из РФ') : (farmBank ? '💳 Оформить карту' : takeReward ? `Взять · ${takeReward}` : 'Взять квест')}
         </button>
       )}
       {message && (

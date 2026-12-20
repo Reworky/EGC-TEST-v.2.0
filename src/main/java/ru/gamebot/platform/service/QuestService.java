@@ -2090,6 +2090,18 @@ public class QuestService {
         return ordered ? "ORDERED" : declined ? "DECLINED" : "";
     }
 
+    /** Статус заявки на карту для блока «Мои карты»: PAID / ORDERED / DRAFT (взято, но не оформлено) / DECLINED / "" (заявки нет). */
+    @Transactional(readOnly = true)
+    public String bankStatusFull(AppUser user, PartnerMission pm) {
+        boolean draft = false, ordered = false, declined = false;
+        for (QuestSubmission s : questSubmissionRepository.findNotCancelledByUserAndGame(user.getId(), pm.gameName())) {
+            if (s.getBonusPaidAt() != null) return "PAID";
+            if (s.getStatus() == SubmissionStatus.DRAFT) { draft = true; continue; }
+            if (s.getBankDeclinedAt() != null) declined = true; else ordered = true;
+        }
+        return ordered ? "ORDERED" : draft ? "DRAFT" : declined ? "DECLINED" : "";
+    }
+
     /** Банки, по которым у игрока есть заявка без подтверждения и без отказа (для экрана «Вывод»). */
     @Transactional(readOnly = true)
     public List<PartnerMission> cardOrderedMissions(AppUser user) {

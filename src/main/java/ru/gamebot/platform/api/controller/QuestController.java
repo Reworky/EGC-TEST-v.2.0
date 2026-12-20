@@ -789,7 +789,14 @@ public class QuestController {
         }
 
         Map<String, Boolean> flatByGame = new HashMap<>();
+        boolean cardLock = withdrawBudgetService.lockOn();
         List<MyQuestDto> result = questService.getUserSubmissions(user).stream()
+                // 20.12.2026 (владелец): заявки на карты банков - не квесты, из «Моих квестов» при схеме «карта = вывод» скрыты
+                .filter(s -> {
+                    if (!cardLock) return true;
+                    ru.gamebot.platform.service.PartnerMission bpm = ru.gamebot.platform.service.PartnerMissions.forQuest(s.getQuest());
+                    return !(bpm != null && ru.gamebot.platform.service.PartnerMissions.grantsPartner(bpm) && withdrawBudgetService.missionBudgetRub(bpm) > 0);
+                })
                 .map(s -> {
                     AutoVerifyProgress progress = computeAutoVerifyProgress(s.getQuest(), s);
                     return MyQuestDto.builder()

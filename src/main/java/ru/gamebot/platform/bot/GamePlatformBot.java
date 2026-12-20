@@ -8705,12 +8705,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> {
                         text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ.\n\n" + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
-                        rows.add(List.of(keyboardFactory.callback("📂 Мои квесты", "menu:myquests")));
+                        rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), isBankCardQuest(sub.getQuest()) ? "menu:myrub" : "menu:myquests")));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
                         text = "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n" + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
-                        rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+                        rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                     }
                     default -> {
                         text = "💳 <b>Карта ждёт оформления</b>\n\nТы взял квест «" + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
@@ -8728,7 +8728,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
                     text = "Квест на карту ещё ждёт тебя: " + reward + ". Продолжим?";
                     rows.add(List.of(partnerManagerButton(pm, sub, "💬 Продолжить в чате", head, need)));
-                    rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+                    rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                 }
                 default -> {
                     text = "💳 <b>Ты взял квест на " + reward + "</b>\nОстался один шаг: открой чат с менеджером, он всё объяснит и пришлёт ссылку.";
@@ -12042,9 +12042,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (!hasActiveSubmission) {
             if (isMissionQuest(quest)) {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
-                buttons.add(keyboardFactory.callback("🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 Оформить карту: мне 18+, я из РФ" : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
             } else {
-                buttons.add(keyboardFactory.callback(cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 Оформить карту" : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
             }
         }
         // Самая частая покупка в «Предметах» (95 за 90 дн., разбор 2026-10-07): предлагаем снятие кулдауна там, где игрок реально упёрся в паузу.
@@ -12076,7 +12076,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Партнёрский квест после отмены не теряет награду: подтверждение партнёра одобряет и отменённую заявку (approveExternalConversion).
         if (hasActiveSubmission && latest != null && (latest.getStatus() == SubmissionStatus.DRAFT
                 || latest.getStatus() == SubmissionStatus.PENDING || latest.getStatus() == SubmissionStatus.NEEDS_INFO)) {
-            buttons.add(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + latest.getId()));
+            buttons.add(keyboardFactory.callback(cancelLabelFor(quest), "myquest:cancel:" + latest.getId()));
         }
         // UGC (19.11.2026, владелец): видео-баннер EGC, который нужно вставить в ролик, игрок получает файлом по кнопке (пока файла в ресурсах нет, кнопки нет)
         if ("UGC".equalsIgnoreCase(quest.getGameName()) && (ugcBannerAvailable() || ugcBannerVerticalAvailable())) {
@@ -12633,7 +12633,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 18.12.2026 (владелец): у банковских квестов награда фиксированная, фразу «это максимальная награда» не показываем
         }
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING || st == SubmissionStatus.NEEDS_INFO) {
-            rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+            rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", currentQuestBackData(user)),
                 keyboardFactory.callback("📂 Мои квесты", myQuestsCallbackFor(sub.getQuest())), keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -12741,10 +12741,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(otpManagerButton(pm, sub, 4)));
         }
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING || returned) {
-            rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+            rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", currentQuestBackData(user)),
-                keyboardFactory.callback("📂 Мои", myQuestsCallbackFor(quest)), keyboardFactory.callback("🏠 Меню", "menu:main")));
+                keyboardFactory.callback(myQuestsLabelFor(quest), myQuestsCallbackFor(quest)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         // Картинка этапа (если задана в конфиге и файл есть): 1 заказ; 2 до даты / покупка; 3 пора слать отчёт (без проверки и возврата); 4 банк платит; 5 финал
         boolean sendReportScreen = stage == 3 && !returned && !rejectedFinal && st != SubmissionStatus.PENDING;
         String stageBanner = stage == 1 ? pm.stage1Banner() : stage == 2 ? (activated == null ? pm.stage2WaitBanner() : pm.stage2PayBanner())
@@ -12891,11 +12891,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (view < reached) nav.add(keyboardFactory.callback("Шаг " + (view + 1) + " ▶️", "mission:view:" + sub.getId() + ":" + (view + 1)));
         if (!nav.isEmpty()) rows.add(nav);
         if (st == SubmissionStatus.DRAFT || st == SubmissionStatus.PENDING) {
-            rows.add(List.of(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId())));
+            rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
         }
         // «Назад» - туда, откуда открыли квест (список спонсорских, «Мои квесты» или раздел «Квесты»); без неё с шага нельзя было выйти к списку
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", currentQuestBackData(user)),
-                keyboardFactory.callback("📂 Мои", myQuestsCallbackFor(quest)), keyboardFactory.callback("🏠 Меню", "menu:main")));
+                keyboardFactory.callback(myQuestsLabelFor(quest), myQuestsCallbackFor(quest)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows), true);
     }
 
@@ -14245,7 +14245,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Подходит ли квест под раздел «Мои квесты»: null - любой, "ugc" - UGC-квесты (ролики), "sponsored" - спонсорские, иначе игровые (без UGC). */
+    /** Квест оформления карты банка при схеме «карта = вывод»: для игрока это заявка на карту, а не квест (владелец, 20.12.2026). */
+    private boolean isBankCardQuest(Quest q) {
+        try {
+            if (q == null || !withdrawBudgetService.lockOn()) return false;
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+            return pm != null && ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) && withdrawBudgetService.missionBudgetRub(pm) > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String cancelLabelFor(Quest q) {
+        return isBankCardQuest(q) ? "❌ Отменить заявку" : "❌ Отменить квест";
+    }
+
+    private String myQuestsLabelFor(Quest q) {
+        return isBankCardQuest(q) ? "💳 Мои карты" : "📂 Мои";
+    }
+
     private boolean matchesMyQuestsKind(String kind, Quest q) {
+        if (isBankCardQuest(q)) return false; // заявки на карты живут в «Выводе» → «Мои карты», не в «Моих квестах»
         if (kind == null) return true;
         boolean ugc = QuestService.isUgcQuest(q) && !q.isSponsored();
         // 17.12.2026 (владелец): игровые партнёры живут в «Игровых квестах», значит и в «Моих» они игровые, а не спонсорские
@@ -14292,6 +14312,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Куда ведёт «📂 Мои квесты» с экрана конкретного квеста: у спонсорского - список спонсорских (без слотов), у остальных - общий. */
     private String myQuestsCallbackFor(Quest quest) {
+        if (isBankCardQuest(quest)) return "menu:myrub";
         return quest != null && isGameOfferQuest(quest) ? "myquests:list:game"
                 : quest != null && isSponsoredKind(quest) ? "myquests:list:sponsored"
                 : quest != null && QuestService.isUgcQuest(quest) ? "myquests:list:ugc" : "menu:myquests";
@@ -14353,7 +14374,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             buttons.add(keyboardFactory.url("📢 Открыть канал", quest.getChannelCheckUrl()));
         }
         if (canCancel) {
-            buttons.add(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + submission.getId()));
+            buttons.add(keyboardFactory.callback(cancelLabelFor(quest), "myquest:cancel:" + submission.getId()));
         }
 
         // Активная заявка (ещё не закрыта) — показываем реальную награду с учётом недельного снижения;
@@ -31300,6 +31321,32 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** «Мои карты» (20.12.2026, владелец): заявки на карты банков показываем в «Выводе», а не среди квестов. Возвращает true, если есть хотя бы одна. */
+    private boolean appendMyCards(AppUser user, StringBuilder sb, List<List<InlineKeyboardButton>> rows) {
+        StringBuilder lines = new StringBuilder();
+        List<List<InlineKeyboardButton>> cardRows = new ArrayList<>();
+        for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+            if (!ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) || withdrawBudgetService.missionBudgetRub(pm) <= 0) continue;
+            String st = questService.bankStatusFull(user, pm);
+            if (st.isEmpty()) continue;
+            String label = pm.listLabel() == null ? pm.key() : pm.listLabel();
+            long rub = withdrawBudgetService.missionBudgetRub(pm);
+            String tag = switch (st) {
+                case "PAID" -> "✅ подтверждена, +" + fmtExc(rub) + " ₽ к лимиту";
+                case "ORDERED" -> "⏳ ждёт подтверждения банка, +" + fmtExc(rub) + " ₽ к лимиту";
+                case "DRAFT" -> "📝 заявка не завершена";
+                default -> "🚫 банк отказал";
+            };
+            lines.append(escape(label)).append(": ").append(tag).append("\n");
+            String shortTag = switch (st) { case "PAID" -> "✅"; case "ORDERED" -> "⏳"; case "DRAFT" -> "📝"; default -> "🚫"; };
+            cardRows.add(List.of(keyboardFactory.callback(shortTag + " " + trim(label, 24), "wd:bank:" + pm.key())));
+        }
+        if (lines.length() == 0) return false;
+        sb.append("\n💳 <b>Мои карты</b>\n").append(lines);
+        rows.addAll(cardRows);
+        return true;
+    }
+
     private void sendCardLockWithdrawScreen(AppUser user) {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
@@ -31311,19 +31358,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
             if (balance > available) sb.append("\n<i>Остальное останется на балансе и станет доступно с новой картой.</i>");
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
+            appendMyCards(user, sb, rows);
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
             List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
             if (!ordered.isEmpty()) {
-                for (ru.gamebot.platform.service.PartnerMission pm : ordered) {
-                    long rub = withdrawBudgetService.missionBudgetRub(pm);
-                    if (rub > 0) sb.append("+").append(fmtExc(rub)).append(" ₽ к лимиту вывода после подтверждения банка (").append(escape(pm.listLabel())).append(")\n");
-                }
+                sb.append("Доступно к выводу: 0 ₽\n");
+                appendMyCards(user, sb, rows);
                 boolean review = false;
                 try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
                 sb.append("\n<i>✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает</i>\n\n<i>Пока ждёшь, можно копить дальше, баланс никуда не денется.</i>");
             } else {
-                sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком появится вывод.</i>");
+                sb.append("Доступно к выводу: 0 ₽\n");
+                appendMyCards(user, sb, rows);
+                sb.append("\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком появится вывод.</i>");
                 rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
             }
         }
@@ -32457,7 +32505,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             text = "🚀 <b>Первый этап засчитан, есть ещё награда</b>\n\nУсловия следующего этапа в карточке квеста.\n\nНаграда: <b>" + reward + "</b>";
         } else if (step == 2) {
             text = "🎮 <b>Квест всё ещё ждёт тебя</b>\n\nПродолжим? Если квест не нужен, его можно отменить.";
-            buttons.add(keyboardFactory.callback("❌ Отменить квест", "myquest:cancel:" + sub.getId()));
+            buttons.add(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId()));
         } else {
             text = "🔔 <b>Квест ещё не выполнен</b>\n\nОткрой карточку: там условия и ссылка. Прогресс засчитается сам, когда партнёр подтвердит.\n\nНаграда: <b>" + reward + "</b>";
             buttons.add(keyboardFactory.callback("📂 Мои квесты", "menu:myquests"));
