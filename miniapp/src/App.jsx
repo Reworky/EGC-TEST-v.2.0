@@ -119,6 +119,20 @@ function ScrollToTop() {
   return null;
 }
 
+// Рубильник (20.12.2026, владелец): true - мини-апп отключён для всех, остаётся бот. Вернуть - false и push.
+const MINIAPP_OFF = true;
+
+function MiniAppOffScreen() {
+  return (
+    <div className="page-center" style={{ flexDirection: 'column', gap: 12, padding: '0 32px', textAlign: 'center' }}>
+      <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--tg-theme-text-color, #e2e8f0)' }}>Мини-апп временно отключён</div>
+      <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
+        Всё работает в боте: квесты, кошелёк и вывод.
+      </div>
+    </div>
+  );
+}
+
 function MaintenanceScreen({ onRetry }) {
   return (
     <div className="page-center" style={{ flexDirection: 'column', gap: 16, padding: '0 32px', textAlign: 'center' }}>
@@ -211,6 +225,8 @@ export default function App() {
     window.addEventListener('egc:offline', handler);
     return () => window.removeEventListener('egc:offline', handler);
   }, []);
+
+  if (MINIAPP_OFF) return <MiniAppOffScreen />;
 
   if (noContext) {
     return <OpenInTelegramScreen />;
