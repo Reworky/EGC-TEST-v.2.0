@@ -955,6 +955,7 @@ function GameCard({ name, active, onClick }) {
 const BANK_CATS = ['debit', 'credit', 'mobile'];
 
 function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange, onCollapse }) {
+  const farmMode = useFarmMode();
   const [activeSection, setActiveSection] = useState(initialSection === 'sponsored' ? 'sponsored' : 'gaming');
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [searchParams] = useSearchParams();
