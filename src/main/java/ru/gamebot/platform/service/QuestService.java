@@ -211,7 +211,21 @@ public class QuestService {
      *  игрока (профиль → жанры, user.interestsCsv), поднимаются в начало списка. Сортировка стабильна —
      *  относительный порядок внутри "подходит"/"не подходит" не меняется. Без интересов в профиле —
      *  порядок как был. Общая для бота (sendGamingQuestGames) и Mini App API (QuestController.games). */
+    /** 20.12.2026 (владелец): в общем списке игр первыми идут CS2, Dota 2, PUBG PC, PUBG Mobile, Brawl Stars (именно в таком порядке), остальные ниже. */
+    private static final List<String> GAME_PRIORITY = List.of("CS2", "Dota 2", "PUBG PC", "PUBG Mobile", "Brawl Stars");
+
+    public List<String> applyGamePriority(List<String> games) {
+        return games.stream().sorted(Comparator.comparingInt(g -> {
+            for (int i = 0; i < GAME_PRIORITY.size(); i++) if (GAME_PRIORITY.get(i).equalsIgnoreCase(g)) return i;
+            return GAME_PRIORITY.size();
+        })).toList();
+    }
+
     public List<String> sortGamesByInterest(AppUser user, List<String> games) {
+        return applyGamePriority(sortGamesByInterestOnly(user, games));
+    }
+
+    private List<String> sortGamesByInterestOnly(AppUser user, List<String> games) {
         String csv = user.getInterestsCsv();
         if (csv == null || csv.isBlank()) {
             return games;

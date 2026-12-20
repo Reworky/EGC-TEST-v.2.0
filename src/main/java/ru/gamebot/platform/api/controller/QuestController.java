@@ -195,11 +195,11 @@ public class QuestController {
     public List<String> games(@AuthenticationPrincipal Long telegramId) {
         List<String> games = questService.findActiveGameNames();
         if (telegramId == null) {
-            return games;
+            return questService.applyGamePriority(games);
         }
         return appUserRepository.findByTelegramId(telegramId)
                 .map(user -> questService.sortGamesByInterest(user, games))
-                .orElse(games);
+                .orElseGet(() -> questService.applyGamePriority(games));
     }
 
     /** Обложка игры для карточек в разделе квестов — тот же паттерн проксирования Telegram file_id,

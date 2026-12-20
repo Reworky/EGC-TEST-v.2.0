@@ -6447,6 +6447,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (ordered.isEmpty()) {
             for (StarterGame g : STARTER_GAMES) ordered.add(g.game());
         }
+        ordered = new ArrayList<>(questService.applyGamePriority(ordered)); // 20.12.2026 (владелец): CS2, Dota 2, PUBG PC, PUBG Mobile, Brawl Stars - первыми
         for (String game : ordered) {
             String data = "onboarding:pick:" + encodeGameToken(game);
             if (data.length() > 64) data = "quests:game:" + encodeGameToken(game);
