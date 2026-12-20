@@ -24,6 +24,7 @@ public class RewardService {
     private static final String WITHDRAWAL_CATEGORY = "Вывод";
     /** Минимальная сумма вывода в рубли/TON (то же число проверяют бот и мини-апп; здесь — страховка внутри сервиса). */
     public static final long MIN_WITHDRAWAL_EXC = 5_000;
+    public static final long MIN_CONVERT_EXC = 1_000;
     /** Спонсорский баланс выводят только целыми рублями (01.12.2026): выплата считается в рублях, и копейки иначе терялись бы при округлении. */
     public static final long UNITS_PER_RUB = 100;
     public static final String WHOLE_RUBLES_ONLY = "Выводим только целые рубли. Копейки останутся на балансе.";
@@ -1229,11 +1230,9 @@ public class RewardService {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         checkWithdrawalAllowed(lockedUser);
-        if (excTx.convertedInLastDay(lockedUser)) {
-            throw new IllegalArgumentException("Лимит: 1 обмен в сутки. Следующий можно сделать через 24 часа после предыдущего.");
-        }
-        if (excAmount < MIN_WITHDRAWAL_EXC) {
-            throw new IllegalArgumentException("Минимальная сумма обмена — 5 000 EXC.");
+        // 20.12.2026 (владелец): лимит «1 обмен в сутки» снят, минимум обмена - 1 000 EXC (10 ₽).
+        if (excAmount < MIN_CONVERT_EXC) {
+            throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
         }
         long remaining = sinkShopService.getRemainingWithdrawalLimit(lockedUser);
         if (excAmount > remaining) {

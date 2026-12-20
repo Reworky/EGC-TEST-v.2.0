@@ -97,7 +97,16 @@ public class HealthRatioService {
         return snapshot;
     }
 
+    /** 20.12.2026 (владелец): курс EXC→₽ зафиксирован на номинале (1 000 EXC = 10 ₽), курс фонда больше не двигает цены. Выключатель: app_settings 'exc.rate.fixed' = false возвращает курс фонда. */
+    public boolean fixedRate() {
+        return !appSettingRepository.findById("exc.rate.fixed")
+                .map(ru.gamebot.platform.domain.model.AppSetting::getValue)
+                .map(v -> "false".equalsIgnoreCase(v.trim()))
+                .orElse(false);
+    }
+
     public double getCurrentRatio() {
+        if (fixedRate()) return MAX_RATIO;
         return healthRatioSnapshotRepository.findTopByOrderByCalculatedAtDesc()
                 .map(HealthRatioSnapshot::getRatio)
                 .orElse(MAX_RATIO);

@@ -14575,7 +14575,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int pct = (int) Math.round(ratio * 100);
         long rub = Math.round(Math.floor(avail * ratio / 100.0));
         long monthly = Math.max(1, sinkShopService.getMonthlyLimitShown(user));
-        boolean canConvert = avail >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
+        boolean canConvert = avail >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC;
         StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
         sb.append(unifiedBalanceBlock(user)).append("\n\n");
         sb.append("1️⃣ Доступно: <b>").append(String.format("%,d", Math.max(0, avail)).replace(',', ' ')).append(" EXC</b> (лимит ранга)\n");
@@ -14595,13 +14595,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("\n<blockquote expandable>").append(facts).append("</blockquote>\n\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (canConvert) {
-            sb.append("Минимум ").append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC).replace(',', ' ')).append(" EXC. Рубли попадут на рублёвый баланс, оттуда их можно вывести.");
+            sb.append("Минимум ").append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC).replace(',', ' ')).append(" EXC. Рубли попадут на рублёвый баланс, оттуда их можно вывести.");
             rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
             rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
-        } else if (coins < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
-            sb.append("Для обмена нужно минимум 5 000 EXC. Не хватает ещё <b>")
-                    .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
-        } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+        } else if (coins < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) {
+            sb.append("Для обмена нужно минимум 1 000 EXC. Не хватает ещё <b>")
+                    .append(String.format("%,d", ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC - coins).replace(',', ' ')).append(" EXC</b>.");
+        } else if (gateRoom >= 0 && gateRoom < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC && remaining >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) {
             sb.append(convertPartnerOnly()
                     ? "Обмен откроется после квестов от партнёров: " + partnerUnlockService.progressText(user.getId()) + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя."
                     : "Бесплатный порог исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра.");
@@ -14610,7 +14610,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Лимит ранга на этот месяц исчерпан. Новый откроется в следующем месяце, а чем выше ранг, тем он больше.");
         }
-        sb.append("\n\n<i>1 обмен в сутки.</i>");
         rows.add(List.of(keyboardFactory.callback("📊 Лимиты по рангам", "shop:ranks"), keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -14624,18 +14623,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard("shop:withdraw"));
             return;
         }
-        if (rewardService.excConvertedInLastDay(user)) {
-            sendText(user.getTelegramId(), "⚠️ Лимит: 1 обмен в сутки. Следующий можно сделать через 24 часа после предыдущего.", backMenuKeyboard("menu:balance"));
-            return;
-        }
         double ratio = withdrawalRatioFor(user, amount, false);
         long rub = (long) Math.floor(amount * ratio / 100.0);
-        if (amount < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC || rub <= 0) {
-            sendText(user.getTelegramId(), "⚠️ Минимум для обмена - 5 000 EXC, и не больше, чем доступно по рангу и на балансе.", backMenuKeyboard("shop:withdraw"));
+        if (amount < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC || rub <= 0) {
+            sendText(user.getTelegramId(), "⚠️ Минимум для обмена - 1 000 EXC, и не больше, чем доступно по рангу и на балансе.", backMenuKeyboard("shop:withdraw"));
             return;
         }
         sendText(user.getTelegramId(),
-                "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "% · 1 обмен в сутки</i>",
+                "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
                         List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
@@ -14648,7 +14643,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendExcConvertConfirm(user, Math.min(user.getCoins(), sinkShopService.getRemainingWithdrawalLimit(user)));
         } else if ("custom".equals(action)) {
             session.setState(SessionState.CONVERT_INPUT);
-            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять? Минимум 5 000. Напишите число.", backMenuKeyboard("shop:withdraw"));
+            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять? Минимум 1 000. Напишите число.", backMenuKeyboard("shop:withdraw"));
         } else if (action.startsWith("do:")) {
             long amount = parseLongSafe(action.substring(3));
             try {

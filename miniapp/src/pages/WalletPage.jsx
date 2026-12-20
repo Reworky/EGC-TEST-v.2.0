@@ -20,6 +20,7 @@ import './ReferralsPage.css';
 import './WalletPage.css';
 
 const MIN_WITHDRAWAL = 5000;
+const MIN_CONVERT = 1000;
 const estimateRub = (coins, ratio) => (+(coins * ratio / 100 / 100).toFixed(1)).toLocaleString('ru-RU');
 const codesMissing = w => w.withdrawalCodesNeed > 0 && w.withdrawalCodesHave < w.withdrawalCodesNeed;
 
@@ -333,7 +334,7 @@ function ConvertSheet({ wallet, onClose, onDone }) {
   const rubles = Math.floor(amt * ratio / 100 / 100);
   function problem() {
     if (!amt) return 'Введите сумму числом.';
-    if (amt < MIN_WITHDRAWAL) return 'Минимум для обмена: 5 000 EXC.';
+    if (amt < MIN_CONVERT) return 'Минимум для обмена: 1 000 EXC.';
     if (amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
     if (amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
     return null;
@@ -359,7 +360,7 @@ function ConvertSheet({ wallet, onClose, onDone }) {
 
   const partnerRub = Math.floor(amt / 100);
   const showPartner = ratio < 100 && wallet.partnerCompare !== false;
-  const chips = [5000, 10000].filter(v => v <= max);
+  const chips = [1000, 5000, 10000].filter(v => v <= max);
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
   return (
