@@ -12270,8 +12270,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка");
-            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? ". " : "").append("Откроет вывод: ").append(fmtExc(budgetRub)).append(" ₽");
-            else if (pm.bankRewardRub() <= 0) sb.append("откроет вывод");
+            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? ". " : "").append("+").append(fmtExc(budgetRub)).append(" ₽ к лимиту");
+            else if (pm.bankRewardRub() <= 0) sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
         }
         if (!cardOnly && pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
@@ -12290,7 +12290,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
         sb.append("3. ");
         if (cardOnly) {
-            sb.append("Когда банк подтвердит карту, тебе откроется вывод");
+            sb.append("Когда банк подтвердит карту, твой лимит вывода увеличится");
         } else if (pm.bankRewardRub() > 0) {
             sb.append("Банк выплатит свою часть, затем выбери награду клуба: ");
         } else if (compRub > 0) {
@@ -12373,7 +12373,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (skinlessSub(null)) {
                     long budgetRub = withdrawBudgetService.missionBudgetRub(descMission);
                     extra.append("\n\n🏆 ").append(descMission.bankRewardRub() > 0 ? "Банк платит " + fmtExc(descMission.bankRewardRub()) + " ₽. " : "")
-                            .append(budgetRub > 0 ? "Откроет вывод: " + fmtExc(budgetRub) + " ₽" : "После подтверждения банком откроется вывод");
+                            .append(budgetRub > 0 ? "+" + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
                     desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
                 } else {
                 if (withdrawalTiersEnabled()) {
@@ -31277,7 +31277,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (BankRow b : open) {
-                rows.add(List.of(keyboardFactory.callback(b.label() + " · откроет " + fmtExc(b.rub()) + " ₽", "wd:bank:" + b.key())));
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + fmtExc(b.rub()) + " ₽ к лимиту", "wd:bank:" + b.key())));
             }
             for (BankRow b : done) {
                 String tag = switch (b.status()) {
@@ -31290,7 +31290,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
             sendText(user.getTelegramId(),
                     "💳 <b>Выбери банк</b>\n\nНакоплено: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n"
-                            + "<blockquote><i>Оформи карту банка из списка. Когда банк подтвердит её, откроется вывод.\nДве карты открывают вывод вдвойне: суммы складываются.</i></blockquote>"
+                            + "<blockquote><i>Оформи карту банка из списка. Когда банк подтвердит её, лимит вывода увеличится на указанную сумму.\nДве карты увеличивают лимит вдвойне: суммы складываются.</i></blockquote>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
@@ -31309,7 +31309,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (budget > 0) {
             long available = Math.min(budget, balance);
             sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
-            if (balance > available) sb.append("\n<i>Остальное останется на балансе и откроется с новой картой.</i>");
+            if (balance > available) sb.append("\n<i>Остальное останется на балансе и станет доступно с новой картой.</i>");
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
@@ -31317,13 +31317,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!ordered.isEmpty()) {
                 for (ru.gamebot.platform.service.PartnerMission pm : ordered) {
                     long rub = withdrawBudgetService.missionBudgetRub(pm);
-                    if (rub > 0) sb.append("Откроется после подтверждения банка (").append(escape(pm.listLabel())).append("): ").append(fmtExc(rub)).append(" ₽\n");
+                    if (rub > 0) sb.append("+").append(fmtExc(rub)).append(" ₽ к лимиту вывода после подтверждения банка (").append(escape(pm.listLabel())).append(")\n");
                 }
                 boolean review = false;
                 try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
                 sb.append("\n<i>✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает</i>\n\n<i>Пока ждёшь, можно копить дальше, баланс никуда не денется.</i>");
             } else {
-                sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком откроется вывод.</i>");
+                sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком появится вывод.</i>");
                 rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
             }
         }

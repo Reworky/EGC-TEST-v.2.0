@@ -712,7 +712,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
   const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
         <div className="q3-reward">
-          {farm && partnerKey && <span className="reward-exc">💳 Откроет вывод на карту</span>}
+          {farm && partnerKey && <span className="reward-exc">💳 Увеличит лимит вывода</span>}
           {!(farm && partnerKey) && q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
           {!(farm && partnerKey) && q.bonusItem && <span className="reward-xp">🎁 {q.bonusItem.replace(' на 1 месяц', '')}</span>}
           {!(farm && partnerKey) && !(q.rewardCoins === 0 && q.bankRewardRub > 0) && !(q.gameOfferReward && submissionStatus === 'APPROVED') && (

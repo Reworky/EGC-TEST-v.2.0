@@ -666,8 +666,8 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       )}
       {sponsor && wallet.cardLock && (wallet.withdrawBudgetRub || 0) <= 0 && (
         <div className="wl-hero">
-          <div className="wl-lock-title">💳 Вывод откроет карта банка</div>
-          <p className="sheet-hint">Оформи бесплатную карту любого банка из списка. Когда банк подтвердит её, откроется вывод на твою карту.</p>
+          <div className="wl-lock-title">💳 Лимит вывода даёт карта банка</div>
+          <p className="sheet-hint">Оформи бесплатную карту любого банка из списка. Когда банк подтвердит её, лимит вывода увеличится на указанную сумму.</p>
           <button type="button" className="wl-btn wl-btn-gold" onClick={() => navigate('/quests?section=sponsored&cat=banks')}>Выбрать банк</button>
         </div>
       )}

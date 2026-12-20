@@ -88,7 +88,7 @@ public class WithdrawBudgetService {
         if (units <= 0) return;
         if (appUserRepository.spendWithdrawBudget(user.getId(), units) == 0) {
             throw new IllegalArgumentException("Сейчас можно вывести не больше " + RubleText.rub(budgetUnits(user.getId()))
-                    + ". Остальное откроется после оформления карты банка-партнёра.");
+                    + ". Остальное станет доступно после оформления карты банка-партнёра.");
         }
     }
 
