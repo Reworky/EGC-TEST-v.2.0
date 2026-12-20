@@ -6950,7 +6950,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long grantedRub = budgetFirstTime ? withdrawBudgetService.missionBudgetRub(pm) : 0;
                 if (grantedRub > 0) {
                     AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
-                    budgetBlock = "\n\n💳 <b>Банк подтвердил карту</b>\n\nТебе открыт вывод: <b>" + fmtExc(grantedRub) + " ₽</b>.\n\nНакоплено у тебя сейчас: "
+                    budgetBlock = "\n\n💳 Банк подтвердил карту\n\nТебе открыт вывод: " + fmtExc(grantedRub) + " ₽.\n\nНакоплено у тебя сейчас: "
                             + ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins())) + ". Можно вывести сразу.";
                 }
             }
