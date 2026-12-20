@@ -41,6 +41,7 @@ public class UserService {
     private final ReferralBoostService referralBoostService;
     private final AdPlacementStatService adPlacementStatService;
 
+    // 20.12.2026 (владелец): бонусы верхних рангов срезаны (Чемпион 30→20, Амбассадор 50→25): в режиме без пауз XP копится быстрее.
     private static final List<LevelTier> LEVEL_TIERS = List.of(
             new LevelTier(1, "Новичок", 0, 0),
             new LevelTier(2, "Игрок", 1_000, 5),
@@ -48,8 +49,8 @@ public class UserService {
             new LevelTier(4, "Элита", 15_000, 15),
             new LevelTier(5, "Легенда", 35_000, 20),
             new LevelTier(6, "Герой EXPERIENCE", 75_000, 25),
-            new LevelTier(7, "Чемпион EXPERIENCE", 150_000, 30),
-            new LevelTier(8, "Амбассадор EXPERIENCE", 300_000, 50)
+            new LevelTier(7, "Чемпион EXPERIENCE", 150_000, 20),
+            new LevelTier(8, "Амбассадор EXPERIENCE", 300_000, 25)
     );
 
     public enum League {
