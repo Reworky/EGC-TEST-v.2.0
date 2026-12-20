@@ -31050,12 +31050,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "quests:section:sponsored")));
         } else {
-            ru.gamebot.platform.service.QuestService.CardOrderState state = questService.cardOrderState(user);
-            if (state != ru.gamebot.platform.service.QuestService.CardOrderState.NONE) {
-                if (maxRub > 0) sb.append("<b>Откроется после подтверждения банка:</b> ").append(fmtExc(maxRub)).append(" ₽\n");
+            List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
+            if (!ordered.isEmpty()) {
+                for (ru.gamebot.platform.service.PartnerMission pm : ordered) {
+                    long rub = withdrawBudgetService.missionBudgetRub(pm);
+                    if (rub > 0) sb.append("Откроется после подтверждения банка (").append(escape(pm.listLabel())).append("): ").append(fmtExc(rub)).append(" ₽\n");
+                }
                 boolean review = false;
                 try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
-                sb.append("\n✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает\n\nПока ждёшь, можно копить дальше, баланс никуда не денется.");
+                sb.append("\n<i>✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает</i>\n\n<i>Пока ждёшь, можно копить дальше, баланс никуда не денется.</i>");
             } else {
                 sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком откроется вывод.</i>");
                 rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "quests:section:sponsored")));
