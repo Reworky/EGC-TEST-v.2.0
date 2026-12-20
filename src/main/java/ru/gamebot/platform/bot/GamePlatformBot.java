@@ -2369,9 +2369,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (user.getSponsorCoins() <= 0) {
                 // Кнопка видна всем (владелец 18.11.2026): при нуле объясняем, откуда берётся EXCASH
                 sendText(user.getTelegramId(),
-                        "💵 <b>Вывод рублей</b>\n\nНа балансе пока <b>0 ₽</b>.\n\n"
-                                + "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс.",
-                        keyboardFactory.rowsLayout(List.of(
+                        "💵 <b>Вывод рублей</b>\n\nНа рублёвом балансе пока <b>0 ₽</b>.\n\n"
+                                + (withdrawBudgetService.lockOn()
+                                ? "Рубли появляются, когда ты меняешь EXC: 1 000 EXC = 10 ₽.\n\n"
+                                + (withdrawBudgetService.budgetUnits(user.getId()) > 0
+                                ? "Лимит вывода сейчас: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ". Он растёт с каждой картой банка."
+                                : "Вывести рубли можно после того, как банк подтвердит карту.")
+                                : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
+                        keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
+                                ? List.of(
+                                List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")),
+                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "💳 Выбрать банк", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
+                                List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
+                                : List.of(
                                 List.of(keyboardFactory.callback("🎯 Спонсорские квесты", "quests:section:sponsored")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))));
                 return;
@@ -6635,6 +6645,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return bonusIsItem(pm, sub) ? "пришлём " + pm.bonusItem() : "начислим " + fmtExc(bonusFor(pm, sub)) + " EXC";
     }
 
+    /** Простое сообщение «Банк подтвердил карту» при замке вывода (20.12.2026, владелец): лимит, что можно вывести сейчас, как вывести больше. */
+    private void sendBankApprovedSimple(AppUser target, long grantedRub, String extra) {
+        AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
+        long bal = Math.max(0, fresh.getSponsorCoins());
+        String text = "🏆 <b>Банк подтвердил карту</b>\n\n+" + fmtExc(grantedRub) + " ₽ к лимиту вывода.\n\n"
+                + (bal > 0
+                ? "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(bal) + ": их можно вывести.\nЧтобы вывести больше, обменяй EXC на рубли."
+                : "На рублёвом балансе пока 0 ₽.\nОбменяй EXC на рубли (1 000 EXC = 10 ₽), и их можно будет вывести.")
+                + (extra == null ? "" : extra);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (bal > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(bal), "spwd:start")));
+        rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")));
+        rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(target.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
+    }
+
     private String finalTextFor(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
         if (skinlessSub(sub)) return "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту. Вывод открыт: «💵 Мои рубли».";
         if (skinTakenAsMoney(pm, sub)) {
@@ -6925,7 +6951,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins())) + ". Можно вывести сразу."
                     : "";
             String compensation = compensated <= 0 ? "" : "\n\n💸 <b>Компенсация за активацию карты:</b>\n<b>+" + amountText(compensated, sponsorBalanceService.enabled()) + "</b>";
-            sendText(target.getTelegramId(),
+            if (grantedRub > 0 && withdrawBudgetService.lockOn()) {
+                sendBankApprovedSimple(target, grantedRub, compensation);
+            } else sendText(target.getTelegramId(),
                     "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту." + compensation + budgetBlock,
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("💵 Вывести рубли", "spwd:start")),
@@ -6970,7 +6998,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             boolean marked = questService.markBankDeclined(declined.getId(), pm.gameName());
             if (ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) questSkinService.closeForManual(pm, declined.getId());
             try {
-                sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b>\n\nКвест: «" + escape(pm.shortTitle()) + "»\n\nПоэтому награда не начислена.\n\n"
+                if (withdrawBudgetService.lockOn() && withdrawBudgetService.missionBudgetRub(pm) > 0) {
+                    sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b>\n\nКарта: " + escape(pm.shortTitle()) + ". Лимит вывода не вырос.\n\n"
+                            + "Можно оформить карту другого банка из списка. Если считаешь, что это ошибка, напиши менеджеру.",
+                            keyboardFactory.rowsLayout(List.of(
+                                    List.of(keyboardFactory.callback("💳 Выбрать другой банк", "wd:banks")),
+                                    List.of(keyboardFactory.url("💬 Написать менеджеру", ru.gamebot.platform.service.ManagerMessage.link(appProperties.getSupportUsername(), ru.gamebot.platform.service.ManagerMessage.buildSimple(declined, "Вопрос по заявке на карту: " + pm.shortTitle(), "почему банк не подтвердил карту")))),
+                                    List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                } else sendText(declined.getTelegramId(), "❌ <b>Банк не подтвердил карту</b>\n\nКвест: «" + escape(pm.shortTitle()) + "»\n\nПоэтому награда не начислена.\n\n"
                         + "Если это ошибка, напиши менеджеру.",
                         keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (Exception e) {
@@ -7099,7 +7134,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins())) + ". Можно вывести сразу.";
                 }
             }
-            sendText(target.getTelegramId(),
+            if (!budgetBlock.isEmpty()) {
+                sendBankApprovedSimple(target, withdrawBudgetService.missionBudgetRub(pm), compensation);
+            } else sendText(target.getTelegramId(),
                     "🏆 <b>Миссия выполнена!</b>\n\n" + reward + compensation + partnerBlock + budgetBlock,
                     keyboardFactory.rowsLayout(List.of(
                             List.of(excashCredited
@@ -12579,13 +12616,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String banner;
         boolean clubExcashShown = pm.clubExcash() && pm.clubRewardRub() > 0 && sponsorBalanceService.enabled();
         long clubExcashAmt = pm.clubRewardRub() * 100L;
-        if (bonusPaid) {
+        if (bonusPaid && isBankCardQuest(sub.getQuest())) {
+            long lim = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
+            sb.append("✅ <b>Банк подтвердил карту</b>\n\n+").append(fmtExc(lim)).append(" ₽ к лимиту вывода.\n\nЧтобы вывести рубли, обменяй EXC на рубли: 1 000 EXC = 10 ₽.");
+            rows.add(List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")));
+            banner = pm.finalBanner();
+        } else if (bonusPaid) {
             sb.append(finalTextFor(pm, sub));
             rows.add(List.of(clubExcashShown || skinTakenAsMoney(pm, sub) ? keyboardFactory.callback("💵 Вывести рубли", "spwd:start") : keyboardFactory.callback("💸 Вывести", "shop:withdraw"),
                     keyboardFactory.callback("🎯 Ещё квесты", "menu:quests")));
             banner = pm.finalBanner();
         } else if (st == SubmissionStatus.APPROVED && sub.getBankDeclinedAt() != null) {
-            sb.append("❌ <b>Банк не подтвердил карту</b>\n🎮 Миссия: ").append(pm.missionTitle()).append("\n\nНаграда не начислена. Если считаешь, что это ошибка, напиши менеджеру.");
+            if (isBankCardQuest(sub.getQuest())) {
+                sb.append("❌ <b>Банк не подтвердил карту</b>\n\nКарта: ").append(escape(pm.shortTitle())).append(". Лимит вывода не вырос.\n\nМожно оформить карту другого банка из списка. Если считаешь, что это ошибка, напиши менеджеру.");
+                rows.add(List.of(keyboardFactory.callback("💳 Выбрать другой банк", "wd:banks")));
+            } else sb.append("❌ <b>Банк не подтвердил карту</b>\n🎮 Миссия: ").append(pm.missionTitle()).append("\n\nНаграда не начислена. Если считаешь, что это ошибка, напиши менеджеру.");
             rows.add(List.of(partnerManagerButton(pm, sub, "💬 Написать менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»", "почему банк не подтвердил карту")));
             banner = null;
         } else if (st == SubmissionStatus.APPROVED) {
@@ -31415,6 +31460,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long available = Math.min(budget, balance);
             sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
             if (balance > available) sb.append("\n<i>Остальное останется на балансе и станет доступно с новой картой.</i>");
+            else if (balance < budget) {
+                sb.insert(sb.indexOf("Доступно к выводу"), "Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(budget) + "\n");
+                sb.append("\nХочешь вывести больше? Обменяй EXC на рубли.");
+                rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")));
+            }
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
             addMyCardsButton(user, rows);
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
