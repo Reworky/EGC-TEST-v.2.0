@@ -2368,7 +2368,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendBalance(user);
                 return;
             }
-            if (user.getSponsorCoins() <= 0) {
+            if (user.getSponsorCoins() <= 0 && !withdrawBudgetService.lockOn()) {
+                // При замке вывода форма открывается и при 0 ₽, отказ объясняет причину (20.12.2026)
                 // Кнопка видна всем (владелец 18.11.2026): при нуле объясняем, откуда берётся EXCASH
                 sendText(user.getTelegramId(),
                         "💵 <b>Вывод рублей</b>\n\nНа рублёвом балансе пока <b>0 ₽</b>.\n\n"
@@ -31477,7 +31478,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             addMyCardsButton(user, rows);
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
-            if (balance > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести", "spwd:start")));
+            rows.add(List.of(keyboardFactory.callback("💸 Вывести", "spwd:start")));
             List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
             if (!ordered.isEmpty()) {
                 sb.append("Доступно к выводу: 0 ₽\n\n");
