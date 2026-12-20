@@ -8764,17 +8764,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 switch (event.getKind()) {
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> {
                         text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ.\n\n" + rewardLine;
-                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                        rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), isBankCardQuest(sub.getQuest()) ? "menu:myrub" : "menu:myquests")));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
                         text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку.\n\n" : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n") + rewardLine;
-                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                        rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                     }
                     default -> {
                         text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
-                        rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
+                        rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), applyUrl)));
                     }
                 }
                 sendText(event.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
@@ -12122,9 +12122,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (!hasActiveSubmission) {
             if (isMissionQuest(quest)) {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
-                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 Оформить карту: мне 18+, я из РФ" : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) + ": мне 18+, я из РФ" : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
             } else {
-                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 Оформить карту" : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
             }
         }
         // Самая частая покупка в «Предметах» (95 за 90 дн., разбор 2026-10-07): предлагаем снятие кулдауна там, где игрок реально упёрся в паузу.
@@ -12366,9 +12366,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!places.isEmpty()) sb.append(places).append("\n");
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
         sb.append("<b>Что сделать</b>\n<blockquote expandable>");
-        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после «Оформить карту»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
+        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после кнопки «Получить к лимиту»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
         // 17.12.2026 (владелец): до «Взять» шаги общими словами, без сумм и сроков; подробная инструкция - после «Взять»
-        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Оформить карту».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
+        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после кнопки «Получить к лимиту».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
         sb.append("3. ");
         if (cardOnly) {
             sb.append("Когда банк подтвердит карту, твой лимит вывода увеличится");
@@ -12710,10 +12710,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     // подробная инструкция после «Взять» (владелец, 17.12.2026): полные шаги квеста, ссылка - кнопкой «Оформить карту»
                     sb.append(detailed).append("</blockquote>");
                 } else {
-                    sb.append("1️⃣ Нажми «💳 Оформить карту»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
+                    sb.append("1️⃣ Нажми кнопку «💳 " + cardLimitLabel(sub.getQuest()) + "»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
                             .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>");
                 }
-                rows.add(List.of(keyboardFactory.url("💳 Оформить карту", ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
+                rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.APPLY_SHOWN);
             } else {
                 // 20.11.2026 (владелец: «для каждого спонсорского квеста»): тот же вид из двух шагов у квестов без онлайн-заявки (Т-Банк, Т-Мобайл): ссылку на оформление присылает менеджер
@@ -14347,6 +14347,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Подходит ли квест под раздел «Мои квесты»: null - любой, "ugc" - UGC-квесты (ролики), "sponsored" - спонсорские, иначе игровые (без UGC). */
     /** Квест оформления карты банка при схеме «карта = вывод»: для игрока это заявка на карту, а не квест (владелец, 20.12.2026). */
+    /** Название кнопки оформления карты (21.12.2026, владелец): «Получить +1 300 ₽ к лимиту»; без бюджета - «Оформить карту». */
+    private String cardLimitLabel(Quest q) {
+        try {
+            ru.gamebot.platform.service.PartnerMission pm = q == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+            long b = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
+            if (b > 0) return "Получить +" + fmtExc(b) + " ₽ к лимиту";
+        } catch (Exception ignored) { }
+        return "Оформить карту";
+    }
+
     private boolean isBankCardQuest(Quest q) {
         try {
             if (q == null || !withdrawBudgetService.lockOn()) return false;
@@ -23657,7 +23667,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final String CARDS_BC_LAST_KEY = "cardsbc.last";
     private static final String CARDS_BC_TEXT = "💳 <b>Теперь можно оформить карту</b>\n\n"
             + "Если ты пытался выполнить квест по карте, но не открывался сайт, теперь можно, починили.\n\n"
-            + "Открой квест и нажми «💳 Оформить карту».";
+            + "Открой квест и нажми кнопку «💳 Получить к лимиту».";
 
     private InlineKeyboardMarkup cardsBroadcastKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
