@@ -1,7 +1,7 @@
 import { useFarmMode } from '../hooks/useFarmMode';
 import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getFlyerStatus, getQuests, getUgcStatus, getSponsoredQuests, getSponsoredOverview, channelCheckQuest, getGames, getGamePhotoUrl, getQuestBoost, getWallet, getQuestDetail, takeQuest, submitQuestReport, getMyQuests, cancelMyQuest, getTournament, joinTournament, getTournamentLeaderboard, getTournamentPhotoUrl } from '../api/client';
 import { useLottie } from '../components/LottieContext';
 import { useParticles } from '../components/ParticlesContext';
@@ -959,6 +959,9 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   const [activeSection, setActiveSection] = useState(initialSection === 'sponsored' ? 'sponsored' : 'gaming');
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  // ?from=withdraw: в банки пришли с экрана вывода, «Назад» возвращает туда
+  const fromWithdraw = searchParams.get('from') === 'withdraw';
   const [sponsorCategory, setSponsorCategory] = useState(searchParams.get('cat') === 'banks' ? 'banks' : null);
   // «Игровые партнёры»: сортировка по награде, сначала большие (desc) или сначала малые (asc)
   const [rewardSort, setRewardSort] = useState('desc');
@@ -1009,7 +1012,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
   }
 
   // системная «Назад»: из раздела спонсоров к списку разделов
-  const leaveSponsorCategory = () => { onCollapse(); setSponsorCategory(null); };
+  const leaveSponsorCategory = () => {
+    if (fromWithdraw && sponsorCategory === 'banks') { navigate('/wallet?section=withdraw'); return; }
+    onCollapse(); setSponsorCategory(null);
+  };
   useTelegramBack(activeSection === 'sponsored' && !!sponsorCategory, leaveSponsorCategory);
 
   // Клик по игре в ленте: список сразу под ней, прокручивать не нужно.
@@ -1156,7 +1162,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             }
             return (
               <div className="category-section">
-                <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
+                <button className="sponsor-back" onClick={leaveSponsorCategory}>{fromWithdraw && sponsorCategory === 'banks' ? '← Вывод' : '← Разделы'}</button>
                 <div className="sponsor-title">{cat?.title}</div>
                 {!farmMode && cat && (cat.prizeRub > 0 || cat.premium) && walletRub == null && (
                   <div className="sponsor-prize">

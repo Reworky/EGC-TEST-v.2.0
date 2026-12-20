@@ -613,7 +613,7 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
   const balance = Math.floor((wallet.sponsorCoins || 0) / 100);
   const canNow = Math.min(balance, budget);
   const amt = parseInt(String(amount).replace(/\s/g, ''), 10) || 0;
-  const goBanks = () => navigate('/quests?section=sponsored&cat=banks');
+  const goBanks = () => navigate('/quests?section=sponsored&cat=banks&from=withdraw');
   const R = v => `${v.toLocaleString('ru-RU')} ₽`;
 
   function check() {
@@ -1073,6 +1073,8 @@ export default function WalletPage() {
   }
 
   useEffect(() => { reload(); }, []);
+  // Системная «Назад» из «Вывода» и «Моих заявок» ведёт на «Баланс»
+  useTelegramBack(view !== 'balance', () => switchTab('balance'));
 
   return (
     <div className="quests-page shop-page">
