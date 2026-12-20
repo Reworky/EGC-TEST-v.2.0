@@ -17,6 +17,7 @@
   border: 0.5px solid rgba(255,255,255,0.1);
   background: rgba(255,255,255,0.04);
   color: rgba(255,255,255,0.45);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
