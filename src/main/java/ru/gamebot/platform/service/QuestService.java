@@ -294,6 +294,14 @@ public class QuestService {
                 .toList();
     }
 
+    /** Активные квесты игры, включая спонсорские (банковские квесты помечены sponsored): для экрана «Выбрать банк». */
+    public List<Quest> findActiveByGameNameAnySponsor(String gameName) {
+        return findActiveQuests().stream()
+                .filter(quest -> sameGame(quest.getGameName(), gameName))
+                .sorted(Comparator.comparing(Quest::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
     public List<Quest> findActiveByGameName(String gameName) {
         return findActiveQuests().stream()
                 .filter(quest -> sameGame(quest.getGameName(), gameName))

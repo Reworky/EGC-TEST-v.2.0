@@ -2399,7 +2399,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String bankKey = data.substring("wd:bank:".length());
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.ALL.stream()
                     .filter(m -> m.key().equals(bankKey)).findFirst().orElse(null);
-            List<Quest> bankQuests = pm == null ? List.of() : questService.findActiveByGameName(pm.gameName());
+            List<Quest> bankQuests = pm == null ? List.of() : questService.findActiveByGameNameAnySponsor(pm.gameName());
             if (bankQuests.isEmpty()) {
                 sendBankChoiceScreen(user);
             } else {
@@ -31268,7 +31268,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             List<BankRow> done = new ArrayList<>();
             for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
                 long rub = withdrawBudgetService.missionBudgetRub(pm);
-                if (rub <= 0 || questService.findActiveByGameName(pm.gameName()).isEmpty()) continue;
+                if (rub <= 0 || questService.findActiveByGameNameAnySponsor(pm.gameName()).isEmpty()) continue;
                 String label = pm.listLabel() == null ? pm.key() : pm.listLabel();
                 if (label.length() > 24) label = label.substring(0, 23).trim() + "…";
                 String status = questService.bankStatus(user, pm);
