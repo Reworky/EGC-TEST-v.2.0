@@ -31290,7 +31290,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
             sendText(user.getTelegramId(),
                     "💳 <b>Выбери банк</b>\n\nНакоплено: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n"
-                            + "<blockquote><i>Оформи карту любого банка из списка, и после подтверждения банком откроется вывод. Чем больше открывает банк, тем больше можно вывести сразу.</i></blockquote>"
+                            + "<blockquote><i>Оформи карту банка из списка. Когда банк подтвердит её, откроется вывод.\nДве карты открывают вывод вдвойне: суммы складываются.</i></blockquote>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
