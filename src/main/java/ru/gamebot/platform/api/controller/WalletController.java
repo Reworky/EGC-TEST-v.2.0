@@ -156,6 +156,7 @@ public class WalletController {
                 .remainingWithdrawalLimit(gamePlatformBot.convertCap(user))
                 .cardLock(withdrawBudgetService.lockOn())
                 .withdrawBudgetRub(withdrawBudgetService.budgetUnits(user.getId()) / 100)
+                .cards(myCards(user))
                 .dailyBonusAvailable(bonusAvailable)
                 .streakDays(user.getStreakDays())
                 .nextDailyBonusExc(nextDailyBonus)
@@ -517,5 +518,32 @@ public class WalletController {
         double ratio = gamePlatformBot.withdrawalRatioFor(user, excAmount, false);
         long hrRub = Math.round(excAmount * ratio / 100.0);
         return new RubResolution(hrRub, 0);
+    }
+
+    /** «Мои карты» для мини-аппа: заявки на карты банков (только при замке вывода), подтверждённые первыми. */
+    private java.util.List<java.util.Map<String, Object>> myCards(AppUser user) {
+        java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+        try {
+            if (!withdrawBudgetService.lockOn()) return out;
+            java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd.MM");
+            for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+                long rub = withdrawBudgetService.missionBudgetRub(pm);
+                if (!ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) || rub <= 0) continue;
+                var app = questService.bankApplication(user, pm);
+                if (app.status().isEmpty()) continue;
+                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("key", pm.key());
+                m.put("label", pm.listLabel() == null ? pm.key() : pm.listLabel());
+                m.put("status", app.status());
+                m.put("rub", rub);
+                m.put("since", app.since() == null ? "" : app.since().format(df));
+                out.add(m);
+            }
+            java.util.List<String> order = java.util.List.of("PAID", "ORDERED", "DRAFT", "DECLINED");
+            out.sort(java.util.Comparator.comparingInt(m -> order.indexOf((String) m.get("status"))));
+        } catch (Exception e) {
+            log.warn("myCards failed for {}", user.getTelegramId(), e);
+        }
+        return out;
     }
 }

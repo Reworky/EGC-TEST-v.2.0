@@ -340,6 +340,35 @@ function AgeFix({ onSaved }) {
 const needsAge = text => !!text && /указать возраст/.test(text);
 
 /** Обмен EXC на рубли (13.12.2026): вместо вывода EXC. Курс и месячный лимит ранга те же, что были у вывода. */
+// «Мои карты» (20.12.2026, владелец): заявки на карты банков в разделе «Вывод», подтверждённые первыми.
+const CARD_STATUS = {
+  PAID: { icon: '✅', text: 'Подтверждена' },
+  ORDERED: { icon: '⏳', text: 'Ждёт подтверждения банка' },
+  DRAFT: { icon: '📝', text: 'Заявка не завершена' },
+  DECLINED: { icon: '🚫', text: 'Банк отказал' },
+};
+function MyCards({ cards, onMore }) {
+  if (!cards || cards.length === 0) return null;
+  return (
+    <div className="wl-hero">
+      <div className="wl-lock-title">💳 Мои карты</div>
+      {cards.map(c => {
+        const st = CARD_STATUS[c.status] || CARD_STATUS.DECLINED;
+        return (
+          <div key={c.key} style={{ margin: '10px 0' }}>
+            <b>{st.icon} {c.label}</b>
+            <p className="sheet-hint" style={{ margin: '2px 0 0' }}>
+              {st.text}{c.status !== 'DECLINED' ? ` · +${c.rub.toLocaleString('ru-RU')} ₽ к лимиту` : ''}
+              {c.since && c.status !== 'DECLINED' ? ` · ${c.status === 'PAID' ? 'подтверждена' : 'заявка от'} ${c.since}` : ''}
+            </p>
+          </div>
+        );
+      })}
+      <button type="button" className="wl-btn wl-btn-gold" onClick={onMore}>Оформить ещё карту</button>
+    </div>
+  );
+}
+
 function ConvertSheet({ wallet, onClose, onDone }) {
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -664,6 +693,7 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {done && (
         <div ref={doneRef} className="reward-pop" role="status" style={{ margin: '10px 16px' }}>✅ {done}</div>
       )}
+      {sponsor && wallet.cardLock && <MyCards cards={wallet.cards} onMore={() => navigate('/quests?section=sponsored&cat=banks')} />}
       {sponsor && wallet.cardLock && (wallet.withdrawBudgetRub || 0) <= 0 && (
         <div className="wl-hero">
           <div className="wl-lock-title">💳 Лимит вывода даёт карта банка</div>

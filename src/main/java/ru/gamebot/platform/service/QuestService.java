@@ -2102,6 +2102,21 @@ public class QuestService {
         return ordered ? "ORDERED" : draft ? "DRAFT" : declined ? "DECLINED" : "";
     }
 
+    public record BankApplication(String status, java.time.LocalDateTime since) {}
+
+    /** Статус и дата заявки на карту банка для экрана «Мои карты» (с самой ранней незакрытой заявки; PAID - с даты подтверждения, если известна). */
+    @Transactional(readOnly = true)
+    public BankApplication bankApplication(AppUser user, PartnerMission pm) {
+        String status = bankStatusFull(user, pm);
+        if (status.isEmpty()) return new BankApplication("", null);
+        java.time.LocalDateTime since = null;
+        for (QuestSubmission s : questSubmissionRepository.findNotCancelledByUserAndGame(user.getId(), pm.gameName())) {
+            java.time.LocalDateTime t = "PAID".equals(status) && s.getBonusPaidAt() != null ? s.getBonusPaidAt() : s.getCreatedAt();
+            if (t != null && (since == null || ("PAID".equals(status) ? t.isAfter(since) : t.isBefore(since)))) since = t;
+        }
+        return new BankApplication(status, since);
+    }
+
     /** Банки, по которым у игрока есть заявка без подтверждения и без отказа (для экрана «Вывод»). */
     @Transactional(readOnly = true)
     public List<PartnerMission> cardOrderedMissions(AppUser user) {

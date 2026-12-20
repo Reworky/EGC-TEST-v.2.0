@@ -36,6 +36,8 @@ public class WalletDto {
     /** Замок вывода включён (вывод рублей только в пределах бюджета за карту банка-партнёра) и открытый бюджет, ₽. */
     private boolean cardLock;
     private long withdrawBudgetRub;
+    /** «Мои карты» (20.12.2026): заявки на карты банков при замке вывода; поля key, label, status (PAID/ORDERED/DRAFT/DECLINED), rub, since (дд.мм). */
+    private java.util.List<java.util.Map<String, Object>> cards;
     private boolean dailyBonusAvailable;
     private int streakDays;
     private long nextDailyBonusExc;
