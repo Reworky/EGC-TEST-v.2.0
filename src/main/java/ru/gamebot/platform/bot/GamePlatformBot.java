@@ -8927,9 +8927,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user) + "\n"
-                        + "<b>Курс и фонд</b>\n<blockquote expandable>"
+                        + (withdrawBudgetService.lockOn()
+                        ? "<b>Курс</b>\n<blockquote>1 000 EXC = 10 ₽</blockquote>\n"
+                        : "<b>Курс и фонд</b>\n<blockquote expandable>"
                         + balanceRatesLines(ratioPercent, effectiveQuestReward) + equivalent + "\n"
-                        + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n"
+                        + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n")
                         + "<blockquote expandable>" + balanceStatusPrefix(user)
                         + " к EXC <b>+" + userService.getExcBonusPercent(user.getXp()) + "%</b>\n"
                         + "🎟️ Билеты сезона: <b>" + user.getTickets() + "</b>\n"
@@ -9729,7 +9731,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         ? "😔 <b>Бонус этой кнопки уже разобрали.</b>\n\nТы нажал чуть позже, места закончились. Следующая красная кнопка выйдет внезапно, держи бота под рукой ⚡"
                         : "😔 Бонус на сегодня уже разобрали. Загляни в канал завтра.";
                 case NO_BALANCE -> "🔴 <b>Бонус красной кнопки нужен для вывода</b>\n\nЧтобы его взять, на балансе должно быть не меньше "
-                        + String.format(java.util.Locale.forLanguageTag("ru"), "%,d", ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
+                        + String.format(java.util.Locale.forLanguageTag("ru"), "%,d", withdrawBudgetService.lockOn() ? ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC : ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
                         + " EXC (сейчас у тебя " + String.format(java.util.Locale.forLanguageTag("ru"), "%,d", user.getCoins())
                         + "). Набери нужную сумму в квестах и лови следующую кнопку ⚡";
                 case NOT_STARTED -> "⏳ Этот курс дня ещё не открыт, попробуй чуть позже.";
@@ -10361,6 +10363,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String withdrawalOpenText(AppUser user) {
         double ratio = healthRatioService.getCurrentRatio();
         long rub = Math.round(user.getCoins() * ratio / 100.0);
+        if (withdrawBudgetService.lockOn()) {
+            return "💰 <b>У тебя " + fmtExc(user.getCoins()) + " EXC</b> ≈ " + fmtExc(rub) + " ₽\n"
+                    + "Обменяй их: «💰 Кошелёк», «🔄 Обменять EXC», от " + fmtExc(ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) + " EXC.";
+        }
         return "🔓 <b>Вывод у тебя уже открыт!</b>\n"
                 + "У тебя <b>" + fmtExc(user.getCoins()) + " EXC</b> ≈ " + fmtExc(rub) + " ₽. Минимум для вывода "
                 + fmtExc(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + " EXC.\n"
@@ -10379,7 +10385,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Подсказка «сколько осталось до вывода» на экране баланса: условия «3 квеста и 3 дня», потом минимум EXC. Пусто, если вывод
      *  заморожен или баланс уже выше минимума и условия выполнены. */
     private String withdrawalProgressBlock(AppUser user) {
-        if (user.isWithdrawalFrozen()) return "";
+        if (user.isWithdrawalFrozen() || withdrawBudgetService.lockOn()) return "";
         ru.gamebot.platform.service.RewardService.WithdrawalProgress p = rewardService.withdrawalProgress(user);
         long coins = user.getCoins();
         long min = ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
@@ -11563,7 +11569,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         String legend = (anyInProgress ? "\n⏳ — уже взят, откройте карточку для отчёта" : "")
-                + (anyBlocked ? "\n🔒 — сейчас нельзя взять: занят слот активного квеста, действует лимит «1 квест в час» или кулдаун по игре — причина в карточке" : "");
+                + (anyBlocked ? (questService.farmNoWalls() ? "\n🔒 — сейчас нельзя взять: квест ещё на паузе, причина в карточке" : "\n🔒 — сейчас нельзя взять: занят слот активного квеста, действует лимит «1 квест в час» или кулдаун по игре — причина в карточке") : "");
         if (!legend.isEmpty()) legend = "\n\n<blockquote expandable>Что значат значки:" + legend + "</blockquote>";
         // С короткими подписями кнопки самодостаточны (видно суть квеста сразу) — раскладываем
         // по одной в ряд для читаемости вместо тесной цифровой сетки.
@@ -32553,6 +32559,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
             }
             long coins = user.getCoins();
+            if (withdrawBudgetService.lockOn()) {
+                if (coins >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) {
+                    return "\n\n💰 У тебя на балансе <b>" + coins + " EXC</b>. Их можно обменять на рубли: «Кошелёк», «Обменять EXC».";
+                }
+                return "";
+            }
             if (coins >= 5_000) {
                 return "\n\n💰 У тебя на балансе <b>" + coins + " EXC</b>. По сумме этого уже хватает на вывод (от 5 000 EXC).";
             }
@@ -38808,6 +38820,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Цель новичка в главном меню: полоса до первого вывода. После FIRST_WITHDRAWAL_EXC строка пропадает. */
     private String firstWithdrawalProgressLine(AppUser user) {
         long coins = user.getCoins();
+        if (withdrawBudgetService.lockOn()) return ""; // 20.12.2026: порога вывода в EXC больше нет, обмен от 1 000 EXC
         if (coins >= FIRST_WITHDRAWAL_EXC) return "";
         return "\nДо вывода: " + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " "
                 + fmtExc(Math.max(coins, 0)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC);
