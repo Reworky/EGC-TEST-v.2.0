@@ -11822,7 +11822,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 && !latestExpired;
         long activeSlots = questService.countActiveDrafts(user);
         long maxSlots = sinkShopService.getMaxQuestSlots(user);
-        boolean slotsFull = !noCooldownQuest && activeSlots >= maxSlots && !hasActiveSubmission && !QuestService.isSlotFreeQuest(quest);
+        boolean slotsFull = !noCooldownQuest && !questService.farmNoWalls() && activeSlots >= maxSlots && !hasActiveSubmission && !QuestService.isSlotFreeQuest(quest);
         boolean gameCooldown = !noCooldownQuest && !hasActiveSubmission && cooldownLeft == 0 && questService.isCooldownActive(user, quest);
         // Разовый квест уже выполнен: честно «Выполнено» вместо кнопки «Взять» (повторно взять нельзя - ALREADY_APPROVED)
         boolean doneOnce = latest != null && latest.getStatus() == SubmissionStatus.APPROVED
@@ -13977,6 +13977,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Строка «📂 Слоты квестов: 1 из 2 · доп. слот до 15.11 18:16» (14.11.2026: игрок не видел, что у него есть второй слот). Спонсорские и партнёрские квесты слотов не занимают. */
     private String questSlotsLine(AppUser user) {
+        if (questService.farmNoWalls()) return "";
         try {
             long used = questService.countActiveDrafts(user);
             long max = sinkShopService.getMaxQuestSlots(user);

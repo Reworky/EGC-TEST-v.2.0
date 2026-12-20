@@ -56,7 +56,20 @@ public class QuestService {
     // для фарма через накрутку просмотров (полное снятие кулдауна создавало бы именно такой риск).
     private static final int UGC_SAME_QUEST_COOLDOWN_HOURS = 12;
 
-    private static int cooldownHours(Quest quest, AppUser user) {
+    /** 20.12.2026 (владелец): «фарм без стен» - без слотов, лимита «1 квест в час», кулдауна по игре и недельного снижения награды; на повтор того же квеста остаётся короткий кулдаун ({@link #FARM_SAME_QUEST_COOLDOWN_HOURS}).
+     *  Выключатель: app_settings 'farm.nowalls' = false возвращает прежние лимиты. */
+    public boolean farmNoWalls() {
+        return !appSettingRepository.findById("farm.nowalls")
+                .map(x -> "false".equalsIgnoreCase(String.valueOf(x.getValue()).trim()))
+                .orElse(false);
+    }
+
+    private static final int FARM_SAME_QUEST_COOLDOWN_HOURS = 2;
+
+    private int cooldownHours(Quest quest, AppUser user) {
+        if (!"UGC".equalsIgnoreCase(quest.getGameName()) && farmNoWalls()) {
+            return FARM_SAME_QUEST_COOLDOWN_HOURS;
+        }
         if (isOnboarding(user)) {
             return ONBOARDING_SAME_QUEST_COOLDOWN_HOURS;
         }
@@ -461,7 +474,7 @@ public class QuestService {
         // публикация в нескольких соцсетях в один день это нормальное поведение реального создателя
         // контента, не фарм (2026-09-11). Ограничение остаётся только на повтор ТОГО ЖЕ квеста
         // (см. isSameQuestCooldownActive/cooldownHours).
-        if ("UGC".equalsIgnoreCase(quest.getGameName())) {
+        if ("UGC".equalsIgnoreCase(quest.getGameName()) || farmNoWalls()) {
             return false;
         }
         Optional<LocalDateTime> lastApproved = questSubmissionRepository
@@ -516,7 +529,7 @@ public class QuestService {
         if (lastApproved.isPresent() && now.isBefore(lastApproved.get().plusHours(cd))) {
             best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastApproved.get().plusHours(cd)) + 59) / 60);
         }
-        Optional<LocalDateTime> lastGame = questSubmissionRepository
+        Optional<LocalDateTime> lastGame = farmNoWalls() ? Optional.empty() : questSubmissionRepository
                 .findLastApprovedDateByUserAndGameAndCategory(user, quest.getGameName(), quest.getCategory());
         if (lastGame.isPresent() && now.isBefore(lastGame.get().plusHours(cd))) {
             best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastGame.get().plusHours(cd)) + 59) / 60);
@@ -578,7 +591,7 @@ public class QuestService {
         }
         // Купленное снятие кулдауна открывает квест с кулдауном: оно списывается на самом взятии (takeQuestChecked).
         boolean cooldownBlocks = getCooldownHoursLeft(user, quest) > 0 && !sinkShopService.hasCooldownBypass(user, quest.getGameName());
-        if ((activeSlots >= maxSlots && !isSlotFreeQuest(quest)) || cooldownBlocks) {
+        if ((!farmNoWalls() && activeSlots >= maxSlots && !isSlotFreeQuest(quest)) || cooldownBlocks) {
             return QuestListState.BLOCKED;
         }
         if (getTakeCooldownMinutesLeft(user) > 0) {
@@ -592,7 +605,7 @@ public class QuestService {
      *  в боте могла показать причину блокировки вместо активной кнопки «Взять» (жалоба игрока 2026-10-03:
      *  «замочки на других квестах, а кнопка Взять есть, но не берётся»). */
     public long getTakeCooldownMinutesLeft(AppUser user) {
-        if (user.getLastQuestTakenAt() == null) {
+        if (user.getLastQuestTakenAt() == null || farmNoWalls()) {
             return 0;
         }
         int takeCooldownMinutes = isOnboarding(user) ? ONBOARDING_TAKE_COOLDOWN_MINUTES : 60;
@@ -776,7 +789,7 @@ public class QuestService {
         if (!quest.isSponsored() && !quest.isExternalAutoApprove() && !quest.isRepeatableNoCooldownEligible() && !isUgcQuest(quest)) {
             long activeSlots = countActiveDrafts(lockedUser);
             long maxSlots = sinkShopService.getMaxQuestSlots(lockedUser);
-            if (activeSlots >= maxSlots && !isSlotFreeQuest(quest)) {
+            if (!farmNoWalls() && activeSlots >= maxSlots && !isSlotFreeQuest(quest)) {
                 return QuestActionResult.of(QuestActionStatus.SLOTS_FULL, 0);
             }
 
@@ -784,7 +797,7 @@ public class QuestService {
             // бонуса "Снятие кулдауна" — иначе бонус мог списаться впустую: игровой кулдаун снят,
             // а взять квест всё равно нельзя из-за этого отдельного, не связанного с бонусом лимита.
             // Для новичка (см. isOnboarding) порог короче — 15 мин вместо часа.
-            if (lockedUser.getLastQuestTakenAt() != null) {
+            if (lockedUser.getLastQuestTakenAt() != null && !farmNoWalls()) {
                 int takeCooldownMinutes = isOnboarding(lockedUser) ? ONBOARDING_TAKE_COOLDOWN_MINUTES : 60;
                 long minutesSince = ChronoUnit.MINUTES.between(lockedUser.getLastQuestTakenAt(), LocalDateTime.now());
                 if (minutesSince < takeCooldownMinutes) {
@@ -1125,6 +1138,9 @@ public class QuestService {
             return new WeeklyLimitStatus(0, limit, false);
         }
         if (quest.isRepeatableNoCooldownEligible() && quest.getTargetPeriodCeiling() != null) {
+            return new WeeklyLimitStatus(0, limit, false);
+        }
+        if (farmNoWalls()) {
             return new WeeklyLimitStatus(0, limit, false);
         }
         long completed = getWeeklyCompletionsOfType(user, quest);
