@@ -15581,7 +15581,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             return "💵 Доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>"
                     + (waiting > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(waiting) + ")" : "") + "\n"
-                    + "✅ Без лимита · минимум " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
+                    + (withdrawBudgetService.lockOn()
+                    ? "✅ Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + " · минимум "
+                    : "✅ Без лимита · минимум ") + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
         }
         long balance = user.getCoins();
         long remaining = sinkShopService.getRemainingWithdrawalLimit(user);
@@ -31475,6 +31477,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             addMyCardsButton(user, rows);
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
+            if (balance > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести", "spwd:start")));
             List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
             if (!ordered.isEmpty()) {
                 sb.append("Доступно к выводу: 0 ₽\n\n");
@@ -35166,6 +35169,35 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return new java.math.BigDecimal(value.replace("₽", "").replace(',', '.')).movePointRight(2).longValueExact();
     }
 
+    /** Схема «карта = лимит» (20.12.2026): отказ на вводе суммы с причиной и кнопкой, куда идти (как в мини-аппе). true - отказ отправлен. */
+    private boolean sendWithdrawRefusalIfAny(AppUser user, long amountUnits) {
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        long balance = Math.max(0, user.getSponsorCoins());
+        String title;
+        String text;
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (budget <= 0) {
+            title = "Вывод пока недоступен";
+            text = "Лимит вывода открывает карта банка. Оформи бесплатную карту, и после подтверждения банком лимит вырастет.";
+            rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
+        } else if (amountUnits > balance) {
+            title = "Не хватает рублей";
+            text = "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(balance) + ", а нужно "
+                    + ru.gamebot.platform.service.RubleText.rub(amountUnits) + ". Обменяй EXC на рубли: 1 000 EXC = 10 ₽.";
+            rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        } else if (amountUnits > budget) {
+            title = "Сумма больше лимита";
+            text = "Сейчас можно вывести до " + ru.gamebot.platform.service.RubleText.rub(budget) + ". Ты просишь "
+                    + ru.gamebot.platform.service.RubleText.rub(amountUnits) + ". Больше откроет карта ещё одного банка.\n\nМожно ввести другую сумму сообщением.";
+            rows.add(List.of(keyboardFactory.callback("💳 Оформить ещё карту", "wd:banks")));
+        } else {
+            return false;
+        }
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "spwd:menu")));
+        sendText(user.getTelegramId(), "⚠️ <b>" + title + "</b>\n\n" + text, keyboardFactory.rowsLayout(rows));
+        return true;
+    }
+
     private void handleWithdrawalInput(AppUser user, UserSession session, String text) {
         boolean spRub = "1".equals(session.getData().get(SPONSOR_WD_KEY));
         long amount;
@@ -35181,6 +35213,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (spRub && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
             sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY + "\n\nВведи сумму без копеек, например: <b>100</b>", cancelKeyboard());
+            return;
+        }
+        if (spRub && withdrawBudgetService.lockOn() && sendWithdrawRefusalIfAny(user, amount)) {
             return;
         }
         long remaining = spRub ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(user);
