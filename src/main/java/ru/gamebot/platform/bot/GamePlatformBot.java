@@ -979,7 +979,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         if (session.getState() == SessionState.CONVERT_INPUT) {
+            String convertOrigin = session.getData().get(WITHDRAWAL_ORIGIN_KEY);
             session.reset();
+            if (convertOrigin != null) session.getData().put(WITHDRAWAL_ORIGIN_KEY, convertOrigin);
             if (text != null && (text.startsWith("/start") || text.equals("/menu"))) {
                 sendMainMenu(user, roleWelcomeText(user, null));
                 return;
@@ -9023,6 +9025,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sb.toString();
     }
 
+    /** Схема «карта = лимит» (20.12.2026): на экране «Кошелёк» - лимит вывода и сколько можно вывести сейчас (как в мини-аппе). */
+    private String walletLimitLines(AppUser user) {
+        if (!withdrawBudgetService.lockOn()) return "";
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        long balance = Math.max(0, user.getSponsorCoins());
+        long can = Math.max(0, Math.min(budget, balance - balance % 100));
+        return "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+                + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
+    }
+
+    /** Подсказка в подтверждении обмена: хватит ли лимита, чтобы сразу вывести полученные рубли. */
+    private String exchangeLimitHint(AppUser user, long rubUnitsGained) {
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        if (budget <= 0) return "\n\n💳 Чтобы вывести рубли, нужна карта банка.";
+        long total = Math.max(0, user.getSponsorCoins()) + rubUnitsGained;
+        return total > budget
+                ? "\n\nВывести сразу можно до " + ru.gamebot.platform.service.RubleText.rub(budget) + ", остальное после новой карты."
+                : "\n\nЭти рубли можно будет сразу вывести.";
+    }
+
     private void sendBalance(AppUser user) {
         sendBalance(user, "menu:main");
     }
@@ -9118,6 +9140,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user) + "\n"
+                        + walletLimitLines(user)
                         + (withdrawBudgetService.lockOn()
                         ? "<b>Курс</b>\n<blockquote>1 000 EXC = 10 ₽</blockquote>\n"
                         : "<b>Курс и фонд</b>\n<blockquote expandable>"
@@ -15007,6 +15030,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         String confirmText = withdrawBudgetService.lockOn()
                 ? "🔄 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<blockquote><i>1 000 EXC = 10 ₽. Рубли попадут на рублёвый баланс.</i></blockquote>"
+                + exchangeLimitHint(user, rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)
                 : "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>";
         sendText(user.getTelegramId(), confirmText,
                 keyboardFactory.rowsLayout(List.of(
@@ -15016,7 +15040,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
         answerSilently(callbackQuery.getId());
+        String convertOrigin = session.getData().get(WITHDRAWAL_ORIGIN_KEY); // откуда открыли обмен: нужен для «Назад» и возврата к выводу
         session.reset();
+        if (convertOrigin != null) session.getData().put(WITHDRAWAL_ORIGIN_KEY, convertOrigin);
         if ("max".equals(action)) {
             sendExcConvertConfirm(user, Math.min(user.getCoins(), convertCap(user)));
         } else if ("custom".equals(action)) {
@@ -15039,6 +15065,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
                 AppUser after = userService.findByTelegramId(user.getTelegramId()).orElse(fresh);
                 // 20.12.2026 (владелец): после обмена - один экран «Кошелёк» с результатом обмена сверху
+                if (withdrawBudgetService.lockOn() && "rub".equals(session.getData().get(WITHDRAWAL_ORIGIN_KEY))) {
+                    sendCardLockWithdrawScreen(after, "✅ <b>Обмен выполнен</b>\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC → <b>+"
+                            + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
+                    return;
+                }
                 sendBalance(after, "menu:main", "✅ <b>Обмен выполнен</b>\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC → <b>+"
                         + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
             } catch (IllegalArgumentException e) {
@@ -31460,10 +31491,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendCardLockWithdrawScreen(AppUser user) {
+        sendCardLockWithdrawScreen(user, "");
+    }
+
+    private void sendCardLockWithdrawScreen(AppUser user, String notice) {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long maxRub = withdrawBudgetService.maxBudgetRub();
-        StringBuilder sb = new StringBuilder("💵 <b>Вывод</b>\n\nНакоплено: ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
+        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\nНакоплено: ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget > 0) {
             long available = Math.min(budget, balance);
