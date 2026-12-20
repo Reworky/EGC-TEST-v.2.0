@@ -126,6 +126,12 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
 
   return (
     <>
+      {convertDone && (
+        <div className="wl-card fw-done" role="status" onClick={() => setConvertDone(null)}>
+          <b>✅ {convertDone}</b>
+          {wallet.cardLock && <button type="button" className="wl-btn wl-btn-gold" onClick={e => { e.stopPropagation(); onWithdraw(true); }}>Перейти к выводу</button>}
+        </div>
+      )}
       <div className="wl-pockets-head">
         <span>Твой баланс</span>
         <button type="button" className={`w-refresh-btn wl-refresh${refreshing ? ' spinning' : ''}`}
@@ -237,8 +243,8 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
             <div className="wl-vio">⏳ Ждёт подтверждения партнёра: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
           <div className="wl-pocket-btns">
-            <button type="button" className="wl-btn wl-btn-vio" disabled={wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
-              {wallet.sponsorCoins < MIN_WITHDRAWAL ? `От ${rub(MIN_WITHDRAWAL)}` : 'Вывести'}
+            <button type="button" className="wl-btn wl-btn-vio" disabled={!wallet.cardLock && wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
+              {!wallet.cardLock && wallet.sponsorCoins < MIN_WITHDRAWAL ? `От ${rub(MIN_WITHDRAWAL)}` : 'Вывести'}
             </button>
             <button type="button" className="wl-btn wl-btn-ghost" onClick={() => navigate('/quests?section=sponsored')}>Заработать</button>
           </div>
@@ -264,7 +270,6 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
       {showRanks && <RanksModal currentXp={wallet.xp} onClose={() => setShowRanks(false)} />}
       {convertOpen && <ConvertSheet wallet={wallet} onClose={() => setConvertOpen(false)}
         onDone={text => { setConvertOpen(false); setConvertDone(text); onChanged(); }} />}
-      {convertDone && <div className="quest-message" onClick={() => setConvertDone(null)}>✅ {convertDone}</div>}
     </>
   );
 }
@@ -369,8 +374,8 @@ function MyCards({ cards, onMore }) {
   );
 }
 
-function ConvertSheet({ wallet, onClose, onDone }) {
-  const [amount, setAmount] = useState('');
+function ConvertSheet({ wallet, onClose, onDone, initial = '' }) {
+  const [amount, setAmount] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
@@ -446,6 +451,15 @@ function ConvertSheet({ wallet, onClose, onDone }) {
         {!farm && <div className="cv-row"><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')}</b></div>}
         {!farm && <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>}
       </div>
+      {farm && amt >= MIN_CONVERT && (
+        <div className="cv-partner">
+          {(wallet.withdrawBudgetRub || 0) <= 0
+            ? 'Чтобы вывести рубли, нужна карта банка.'
+            : rubles + Math.floor((wallet.sponsorCoins || 0) / 100) > wallet.withdrawBudgetRub
+              ? `Вывести сразу можно до ${wallet.withdrawBudgetRub.toLocaleString('ru-RU')} ₽, остальное после новой карты.`
+              : 'Эти рубли можно будет сразу вывести.'}
+        </div>
+      )}
       {showPartner && (
         <div className="cv-partner">🤝 С картой банка-партнёра курс 100%{amt > 0 ? ` → ≈ ${partnerRub.toLocaleString('ru-RU')} ₽` : ''}</div>
       )}
@@ -603,6 +617,8 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
   const [refusal, setRefusal] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
+  const [convertInitial, setConvertInitial] = useState('');
+  const [exchanged, setExchanged] = useState(null);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState(null);
   const [unknown, setUnknown] = useState(false);
@@ -629,7 +645,12 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
     }
     if (amt > balance) {
       return { title: 'Не хватает рублей', text: `На рублёвом балансе ${R(balance)}, а нужно ${R(amt)}. Обменяй EXC на рубли: 1 000 EXC = 10 ₽.`,
-        actions: [{ label: 'Обменять EXC', primary: true, run: () => setConvertOpen(true) }] };
+        actions: [{ label: 'Обменять EXC', primary: true, run: () => {
+          // сколько EXC не хватает, с округлением вверх до тысячи, но не больше баланса EXC
+          const need = Math.ceil((amt - balance) * 100 / 1000) * 1000;
+          setConvertInitial(String(Math.min(Math.max(need, MIN_CONVERT), wallet.coins || MIN_CONVERT)));
+          setConvertOpen(true);
+        } }] };
     }
     if (amt > budget) {
       return { title: 'Сумма больше лимита', text: `Сейчас можно вывести до ${R(budget)}. Ты просишь ${R(amt)}. Больше откроет карта ещё одного банка.`,
@@ -675,7 +696,9 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
         </div>
         <div className="wl-pocket-row"><span>Лимит вывода</span><span>{R(budget)}</span></div>
         <div className="wl-pocket-row"><span>Можно вывести сейчас</span><span className="fw-ok">{R(canNow)}</span></div>
+        <button type="button" className="wl-btn wl-btn-ghost" onClick={() => { setConvertInitial(''); setConvertOpen(true); }}>Обменять EXC на рубли</button>
       </div>
+      {exchanged && <div className="wl-card fw-done" role="status" onClick={() => setExchanged(null)}><b>✅ {exchanged}</b></div>}
 
       {done && (
         <div className="wl-card fw-done" role="status">
@@ -728,8 +751,8 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
           <button type="button" className="wl-btn wl-btn-ghost" disabled={busy} onClick={() => setConfirm(false)}>{unknown ? 'Закрыть' : 'Изменить'}</button>
         </WalletSheet>
       )}
-      {convertOpen && <ConvertSheet wallet={wallet} onClose={() => setConvertOpen(false)}
-        onDone={() => { setConvertOpen(false); setRefusal(null); onChanged(); }} />}
+      {convertOpen && <ConvertSheet wallet={wallet} initial={convertInitial} onClose={() => setConvertOpen(false)}
+        onDone={text => { setConvertOpen(false); setRefusal(null); setExchanged(text); onChanged(); }} />}
     </div>
   );
 }
