@@ -14943,7 +14943,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
                 AppUser after = userService.findByTelegramId(user.getTelegramId()).orElse(fresh);
                 // 20.12.2026 (владелец): после обмена - один экран «Кошелёк» с результатом обмена сверху
-                sendBalance(after, "menu:main", "✅ <b>Обмен выполнен</b>: 🪙 −" + String.format("%,d", amount).replace(',', ' ') + " EXC → 💵 <b>+"
+                sendBalance(after, "menu:main", "✅ <b>Обмен выполнен</b>\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC → <b>+"
                         + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
             } catch (IllegalArgumentException e) {
                 sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard("shop:withdraw"));
