@@ -15029,6 +15029,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     public boolean withdrawalTiersEnabled() {
+        if (healthRatioService.fixedRate()) return false; // фиксированный курс 1 000 EXC = 10 ₽: уровни вывода не действуют
         return appSettingRepository.findById("wd.tiers.enabled")
                 .map(ru.gamebot.platform.domain.model.AppSetting::getValue)
                 .map(v -> "true".equalsIgnoreCase(v.trim()))

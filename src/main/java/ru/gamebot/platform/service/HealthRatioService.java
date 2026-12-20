@@ -221,6 +221,7 @@ public class HealthRatioService {
 
     /** Включены уровни вывода (app_settings 'wd.tiers.enabled', scripts/wd-tiers-on.sql). */
     public boolean tiersEnabled() {
+        if (fixedRate()) return false; // 20.12.2026: при фиксированном курсе «Стандарт/Партнёр» не действуют (иначе курс 25% вместо 100%)
         return appSettingRepository.findById("wd.tiers.enabled")
                 .map(ru.gamebot.platform.domain.model.AppSetting::getValue)
                 .map(v -> "true".equalsIgnoreCase(v.trim()))
