@@ -6418,18 +6418,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (fresh) welcomeStat("choice_shown");
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.CHOICE_SHOWN);
         clearOnboardingBrowseBack(user);
-        long sum = sponsoredPrizeRub(user);
-        String text = (fresh ? "🎁 " + WELCOME_BONUS_EXC + " EXC уже на твоём балансе, это подарок.\n\n" : "")
-                + "<b>С чего начнём?</b>\n\n"
-                + "<b>💳 Спонсорские квесты</b>\n"
-                + "<blockquote>Задания партнёров с наградами" + (sum > 0 ? " на сумму <b>до " + fmtExc(sum) + " ₽</b>: деньги и скины CS2" : "")
-                + ".\nВыполнять задания бесплатно. Условия указаны на карточке.</blockquote>\n\n\n"
-                + "<b>🎮 Играть и копить</b>\n"
-                + "<blockquote>CS2, PUBG PC и другие игры. Выполняй квесты, копи EXC, обменивай их на рубли или трать на донат и скины. Рубли можно вывести.</blockquote>\n\n\n"
-                + "Другой путь всегда есть в меню 😉";
+        String text = (fresh
+                ? "🎁 <b>Привет, я Экси!</b>\n\nДарю тебе <b>" + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>. Они уже на балансе.\n\n"
+                : "👋 <b>Привет, это Экси!</b>\n\n")
+                + "<b>Как тут всё устроено</b>\n\n"
+                + "<blockquote>🎮 <b>Играй</b>\nБерёшь квест в своей игре и играешь как обычно. За каждый квест приходят EXC.</blockquote>\n"
+                + "<blockquote>🔄 <b>Обменивай</b>\nEXC меняешь на рубли: <b>1 000 EXC = 10 ₽</b>.</blockquote>\n"
+                + "<blockquote>💳 <b>Выводи</b>\nРубли переводишь себе на карту.</blockquote>\n\n"
+                + "<i>С какой игры начнём?</i>";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("💳 Спонсорские квесты", "onboarding:cards")),
-                List.of(keyboardFactory.callback("🎮 Играть и копить EXC", "onboarding:games")),
+                List.of(keyboardFactory.callback("🎮 Выбрать игру", "onboarding:games")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
         // Всегда с баннером (и при возврате): экраны выбора пути, игр и спонсорских квестов - картинки, поэтому между ними правка на месте, а не новое сообщение
         sendResourceBanner(user.getTelegramId(), "choice_start_banner.jpg", text, keyboard);
@@ -7338,22 +7336,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendOnboardingGuide(AppUser user) {
         clearOnboardingBrowseBack(user);
         List<List<InlineKeyboardButton>> guideRows = new ArrayList<>();
-        guideRows.add(List.of(keyboardFactory.callback("🗺️ Смотреть квесты", "onboarding:browse_all:guide")));
-        guideRows.add(List.of(keyboardFactory.callback("💡 Откуда берутся деньги", "menu:moneyloop")));
-        guideRows.add(List.of(keyboardFactory.callback("👤 В профиль", "onboarding:skip")));
+        guideRows.add(List.of(keyboardFactory.callback("🎮 Выбрать игру", "onboarding:games")));
         guideRows.add(List.of(keyboardFactory.callback("⬅️ Назад", settingEnabled(ONBOARDING_V2_SETTING) ? "onboarding:back" : "menu:main")));
         sendText(user.getTelegramId(),
                 "📖 <b>Как это работает</b>\n\n"
-                        + "1️⃣ <b>Возьми квест</b>: «🎯 Играть» → «🗺️ Все квесты» → выбери игру → «Взять».\n"
-                        + "2️⃣ <b>Играй как обычно</b>: прогресс считается автоматически.\n"
-                        + "3️⃣ <b>Получи награду</b>: за игровые квесты приходят EXC, за спонсорские сразу рубли.\n"
-                        + "4️⃣ <b>Обменяй и выведи</b>: «💰 Кошелёк» → «🔄 Обменять EXC» на рубли, от <b>5 000 EXC</b>. Рубли выводятся на карту или в TON, а в магазине на сайте ими можно платить за донат и скины.\n\n"
-                        + "<blockquote expandable>Один раз привяжи игровой тег или ID (бот сам попросит) — дальше ничего отправлять не нужно.\n"
-                        + "Если у квеста нужен отчёт (например PUBG Mobile) — отправь скриншот через «📂 Мои квесты», проверит модератор до 24 часов.\n"
-                        + "Награда обычно приходит через несколько минут после выполнения условия.\n"
-                        + "Обмен EXC открывается после первого квеста от партнёра. Сумма в рублях зависит от курса фонда, он виден на экране обмена. "
-                        + "Рубли выводятся 1 к 1, минимум 50 ₽.</blockquote>\n\n"
-                        + "💰 Спонсоры и реклама пополняют фонд выплат — от него зависит курс обмена EXC на рубли.",
+                        + "1️⃣ <b>Возьми квест</b>\n<i>«🎮 Игровые квесты», выбери игру, жми «Взять».</i>\n\n"
+                        + "2️⃣ <b>Играй как обычно</b>\n<i>Я сам считаю прогресс.</i>\n\n"
+                        + "3️⃣ <b>Получи EXC</b>\n<i>Придут через пару минут после выполнения.</i>\n\n"
+                        + "4️⃣ <b>Обменяй на рубли</b>\n<i>«💰 Кошелёк», «🔄 Обменять EXC», от 1 000 EXC.</i>\n\n"
+                        + "5️⃣ <b>Выведи себе на карту</b>\n<i>Рубли переводятся на твою карту.</i>\n\n"
+                        + "<blockquote expandable>Игровой тег или ID я спрошу один раз, потом повторять не придётся. Если у квеста нужен отчёт, пришли скриншот через «📂 Мои квесты».</blockquote>",
                 keyboardFactory.rowsLayout(guideRows));
     }
 
