@@ -14954,8 +14954,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("<blockquote><i>Для обмена нужно от 1 000 EXC. Не хватает ещё ")
                     .append(fmtExc(Math.max(0, ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC - coins))).append(" EXC.</i></blockquote>");
         }
-        rows.add(List.of(keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "rub".equals(sessionService.get(user.getTelegramId()).getData().get(WITHDRAWAL_ORIGIN_KEY)) ? "menu:myrub" : "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+                rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "rub".equals(sessionService.get(user.getTelegramId()).getData().get(WITHDRAWAL_ORIGIN_KEY)) ? "menu:myrub" : "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
