@@ -13635,8 +13635,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(),
                     "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
                             + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
-                            + "Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).\n\n"
-                            + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.",
+                            + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
+                            + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
                     cancelKeyboard());
             return;
         }
