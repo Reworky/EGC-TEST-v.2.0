@@ -11897,6 +11897,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         String nextQuestData = null;
+        String prevQuestData = null;
         if (parts.length == 3) {
             String gameName = decodeGameToken(parts[0]);
             String category = categoryFromToken(parts[1]);
@@ -11908,17 +11909,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // не совпадающем с тем, что игрок видел пронумерованным в списке — баг, на который
                 // пожаловался игрок 2026-09-17: "показывает не по порядку").
                 quests.sort(QUEST_DISPLAY_ORDER);
-                for (int i = 0; i < quests.size() - 1; i++) {
+                for (int i = 0; i < quests.size(); i++) {
                     if (quests.get(i).getId().equals(questId)) {
-                        Long nextId = quests.get(i + 1).getId();
-                        nextQuestData = "quest:view:" + parts[0] + ":" + parts[1] + ":" + nextId;
+                        if (i < quests.size() - 1) nextQuestData = "quest:view:" + parts[0] + ":" + parts[1] + ":" + quests.get(i + 1).getId();
+                        if (i > 0) prevQuestData = "quest:view:" + parts[0] + ":" + parts[1] + ":" + quests.get(i - 1).getId();
                         break;
                     }
                 }
             }
         }
 
-        sendQuestCard(user, questId, backDataFromQuestViewToken(parts), "⬅️ Назад", null, nextQuestData);
+        sendQuestCard(user, questId, backDataFromQuestViewToken(parts), "⬅️ Назад", null, nextQuestData, false, prevQuestData);
         answerSilently(callbackQuery.getId());
     }
 
@@ -11937,6 +11938,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** allQuestsButton — кнопка «Все квесты» (окно выбора из всего списка): карточка из «🎯 Играть» главного меню. */
     private void sendQuestCard(AppUser user, Long questId, String backData, String backText, String notice, String nextQuestData,
                                boolean allQuestsButton) {
+        sendQuestCard(user, questId, backData, backText, notice, nextQuestData, allQuestsButton, null);
+    }
+
+    /** prevQuestData - кнопка «Предыдущий квест» (листание назад по тому же списку, что и «Следующий квест»). */
+    private void sendQuestCard(AppUser user, Long questId, String backData, String backText, String notice, String nextQuestData,
+                               boolean allQuestsButton, String prevQuestData) {
         sessionService.get(user.getTelegramId()).getData().put("quest_back_data", backData);
         sessionService.get(user.getTelegramId()).getData().put("last_quest_id", String.valueOf(questId));
         Quest quest = questService.getQuest(questId);
@@ -12065,6 +12072,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (ugcBannerVerticalAvailable()) buttons.add(keyboardFactory.callback("📱 Скачать баннер: вертикальный", "ugc:banner:v:" + quest.getId()));
             if (ugcBannerAvailable()) buttons.add(keyboardFactory.callback("🖥 Скачать баннер: горизонтальный", "ugc:banner:h:" + quest.getId()));
             if (ugcCaseBannerAvailable()) buttons.add(keyboardFactory.callback("🎁 Скачать баннер: «Кейс» поверх ролика", "ugc:banner:k:" + quest.getId()));
+        }
+        if (prevQuestData != null) {
+            buttons.add(keyboardFactory.callback("⬅️ Предыдущий квест", prevQuestData));
         }
         if (nextQuestData != null) {
             buttons.add(keyboardFactory.callback("➡️ Следующий квест", nextQuestData));
