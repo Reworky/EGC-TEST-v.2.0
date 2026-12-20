@@ -665,11 +665,16 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
 
   return (
     <div className="wl-stack">
-      <div className="wl-card">
-        <div className="wl-label" style={{ margin: 0 }}>Вывод</div>
-        <div className="fw-row"><span>Лимит вывода</span><b>{R(budget)}</b></div>
-        <div className="fw-row"><span>Рублей на балансе</span><b>{rub(wallet.sponsorCoins)}</b></div>
-        <div className="fw-row"><span>Можно вывести сейчас</span><b className="fw-big">{R(canNow)}</b></div>
+      <div className="wl-pocket wl-pocket-rub">
+        <div className="wl-pocket-top">
+          <span className="wl-coin wl-coin-rub">₽</span>
+          <div className="wl-grow">
+            <div className="wl-pocket-label">Рубли</div>
+            <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
+          </div>
+        </div>
+        <div className="wl-pocket-row"><span>Лимит вывода</span><span>{R(budget)}</span></div>
+        <div className="wl-pocket-row"><span>Можно вывести сейчас</span><span className="fw-ok">{R(canNow)}</span></div>
       </div>
 
       {done && (
