@@ -406,7 +406,16 @@ export async function getFundRatioPercent() {
 
 // Магазин закрыт (вкладка «Магазин» и страница EGC Pass скрыты).
 export async function getShopClosed() {
-  return cached('shopClosed', async () => { const { data } = await api.get('/api/stats'); return !!data.shopClosed; });
+  return cached('shopClosed', async () => {
+    const { data } = await api.get('/api/stats');
+    try { localStorage.setItem('egc_shop_closed', data.shopClosed ? '1' : '0'); } catch { /* без хранилища - не страшно */ }
+    return !!data.shopClosed;
+  });
+}
+
+// Последнее известное значение, чтобы магазин не мелькал на старте, пока ответ не пришёл; без данных считаем закрытым.
+export function shopClosedInitial() {
+  try { return localStorage.getItem('egc_shop_closed') !== '0'; } catch { return true; }
 }
 
 export async function getWallet() {

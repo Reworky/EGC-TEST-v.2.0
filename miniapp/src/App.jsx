@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { authMiniApp, getProfile, getQuestBoost, getWallet, getGames, getShopItems, getMyQuests, getSponsoredOverview, getSponsoredQuests, invalidateCache, tokenUsable, getShopClosed } from './api/client';
+import { authMiniApp, getProfile, getQuestBoost, getWallet, getGames, getShopItems, shopClosedInitial, getMyQuests, getSponsoredOverview, getSponsoredQuests, invalidateCache, tokenUsable, getShopClosed } from './api/client';
 import { save } from './utils/savedData';
 import InterstitialAd from './components/InterstitialAd';
 import { useTelegram } from './hooks/useTelegram';
@@ -144,7 +144,7 @@ function MaintenanceScreen({ onRetry }) {
 export default function App() {
   const { initData } = useTelegram();
   const [ready, setReady] = useState(false);
-  const [shopClosed, setShopClosed] = useState(false);
+  const [shopClosed, setShopClosed] = useState(shopClosedInitial);
   useEffect(() => { if (ready) getShopClosed().then(setShopClosed).catch(() => {}); }, [ready]);
   const [error, setError] = useState(null);
   const [offline, setOffline] = useState(false);

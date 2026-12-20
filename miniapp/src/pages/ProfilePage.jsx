@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, getShopClosed, invalidateCache } from '../api/client';
+import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, getShopClosed, shopClosedInitial, invalidateCache } from '../api/client';
 import { RANKS_DATA } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { RANK_STYLES, DEFAULT_RANK, FRAME_IMAGES, FRAME_SIZES } from '../data/playerLook';
@@ -217,7 +217,7 @@ export default function ProfilePage() {
   const [showRanks, setShowRanks] = useState(false);
   const [showFrames, setShowFrames] = useState(false);
   const [passPrice, setPassPrice] = useState(null);
-  const [shopClosed, setShopClosed] = useState(false);   // схема «фарм + карта»: Pass и магазин закрыты
+  const [shopClosed, setShopClosed] = useState(shopClosedInitial);   // схема «фарм + карта»: Pass и магазин закрыты
 
   useEffect(() => {
     getStarsPrices().then(p => { if (p?.EGC_PASS) setPassPrice(p.EGC_PASS); }).catch(() => {});
