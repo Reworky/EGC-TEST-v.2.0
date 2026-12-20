@@ -31045,8 +31045,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget > 0) {
             long available = Math.min(budget, balance);
-            sb.append("<b>Доступно к выводу:</b> ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
-            if (balance > available) sb.append("\nОстальное останется на балансе и откроется с новой картой.");
+            sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
+            if (balance > available) sb.append("\n<i>Остальное останется на балансе и откроется с новой картой.</i>");
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "quests:section:sponsored")));
         } else {
