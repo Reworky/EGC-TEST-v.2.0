@@ -14920,9 +14920,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(user.getTelegramId(),
                         "✅ <b>Обмен выполнен</b>\n\n🪙 −" + String.format("%,d", amount).replace(',', ' ') + " EXC\n💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(units)
                                 + "</b>\n\n<blockquote>Рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(after.getSponsorCoins()) + "</b></blockquote>",
-                        keyboardFactory.rowsLayout(List.of(
-                                List.of(keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")),
-                                List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                        null);
+                sendBalance(after); // 20.12.2026 (владелец): после обмена показываем «Кошелёк»
             } catch (IllegalArgumentException e) {
                 sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard("shop:withdraw"));
             } catch (Exception e) {
