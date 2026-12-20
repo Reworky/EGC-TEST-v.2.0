@@ -51,6 +51,7 @@ public class SponsoredQuestsService {
     private final QuestService questService;
     private final EksiPicksService eksiPicksService;
     private final GameStageRewardService gameStageRewardService;
+    private final WithdrawBudgetService withdrawBudgetService;
 
     public List<Quest> activeQuests() {
         return questService.findAllSponsored().stream().filter(Quest::isActive).toList();
@@ -100,6 +101,7 @@ public class SponsoredQuestsService {
             Quest q = sb.getQuest();
             if (q == null || !q.isActive() || !seen.add(q.getId())) continue;
             if (!SponsorBalanceService.isSponsorBalanceQuest(q)) continue;
+            if (isBankCardApplication(q)) continue; // заявка на карту: деньги платит банк на карту, не в кошелёк клуба
             if (sb.getStatus() == SubmissionStatus.DRAFT && questService.isExpired(sb)) continue;
             if (sb.getBankDeclinedAt() != null) continue;
             sum += bankRub(user, List.of(q)) * 100L;
@@ -110,6 +112,17 @@ public class SponsoredQuestsService {
     /** Всё, что у игрока «В обработке»: обещанное по взятым квестам плюс ждущее подтверждения партнёра по засчитанным. */
     public long inProcessingUnits(AppUser user) {
         return questService.pendingClubExcash(user) + takenPromiseUnits(user);
+    }
+
+    /** Заявка на карту при замке вывода (схема «карта = вывод»): выплата банка идёт на карту игрока, в «В обработке» не показывается. */
+    public boolean isBankCardApplication(Quest q) {
+        try {
+            if (q == null || !withdrawBudgetService.lockOn()) return false;
+            PartnerMission pm = PartnerMissions.forQuest(q);
+            return pm != null && PartnerMissions.grantsPartner(pm) && withdrawBudgetService.missionBudgetRub(pm) > 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Есть ли среди квестов награда-скин (поле premium в ответе мини-аппу осталось с прежним именем). */

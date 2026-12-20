@@ -451,7 +451,7 @@ public class QuestController {
                     if (detailPm != null && latest.getMissionStep() <= 1 && latest.getCardActivatedOn() == null && latest.getPurchaseReportedOn() == null) {
                         builder.partnerManagerFlow(true);
                         try {
-                            builder.processingRub(sponsoredQuestsService.bankRub(user, java.util.List.of(quest)));
+                            builder.processingRub(sponsoredQuestsService.isBankCardApplication(quest) ? 0 : sponsoredQuestsService.bankRub(user, java.util.List.of(quest)));
                         } catch (Exception e) {
                             log.warn("processingRub failed for quest {}", quest.getId(), e);
                         }

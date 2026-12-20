@@ -13725,7 +13725,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 17.12.2026: строка встроена в карточку взятого квеста, отдельным сообщением идёт только у партнёрских шагов (sendMissionStep)
         String takenRub = "";
         try {
-            if (result.status() == QuestActionStatus.OK && sponsorBalanceService.applies(quest)) {
+            if (result.status() == QuestActionStatus.OK && sponsorBalanceService.applies(quest) && !sponsoredQuestsService.isBankCardApplication(quest)) {
                 long units = sponsoredQuestsService.bankRub(user, List.of(quest)) * 100L;
                 if (units > 0) takenRub = ru.gamebot.platform.service.RubleText.rub(units);
             }
