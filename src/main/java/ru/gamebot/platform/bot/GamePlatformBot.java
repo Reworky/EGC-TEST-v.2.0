@@ -12085,10 +12085,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (ugcCaseBannerAvailable()) buttons.add(keyboardFactory.callback("🎁 Скачать баннер: «Кейс» поверх ролика", "ugc:banner:k:" + quest.getId()));
         }
         if (prevQuestData != null) {
-            buttons.add(keyboardFactory.callback("⬅️ Предыдущий квест", prevQuestData));
+            buttons.add(keyboardFactory.callback("⬅️ Предыдущий", prevQuestData));
         }
         if (nextQuestData != null) {
-            buttons.add(keyboardFactory.callback("➡️ Следующий квест", nextQuestData));
+            buttons.add(keyboardFactory.callback("Следующий ➡️", nextQuestData));
         }
         if (allQuestsButton) {
             buttons.add(keyboardFactory.callback("🗺️ Все квесты", "menu:quests"));
@@ -12187,6 +12187,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + questRewardLineCompact(user, quest) + "\n\n"
                 + body;
         InlineKeyboardMarkup cardKeyboard = verticalWithBackMenu(buttons, backText, backData);
+        // 20.12.2026 (владелец): «Предыдущий» и «Следующий» - в одну строку (на месте первой из двух кнопок)
+        if (prevQuestData != null || nextQuestData != null) {
+            List<List<InlineKeyboardButton>> navRows = new ArrayList<>(cardKeyboard.getKeyboard());
+            List<InlineKeyboardButton> nav = new ArrayList<>();
+            int navPos = -1;
+            for (int i = 0; i < navRows.size(); i++) {
+                List<InlineKeyboardButton> row = navRows.get(i);
+                String d = row.size() == 1 ? row.get(0).getCallbackData() : null;
+                if (d != null && (d.equals(prevQuestData) || d.equals(nextQuestData))) {
+                    if (navPos < 0) navPos = i;
+                    nav.add(row.get(0));
+                    navRows.remove(i);
+                    i--;
+                }
+            }
+            if (navPos >= 0) {
+                navRows.add(navPos, nav);
+                cardKeyboard = keyboardFactory.rowsLayout(navRows);
+            }
+        }
         // 15.11.2026: у карточки спонсорского квеста - листание по всем спонсорским квестам (как у кейсов: ◀️ | N / M | ▶️ по кругу)
         if (backData != null && backData.startsWith("quests:sponsored:cat:")) {
             // Листание только внутри раздела, который открыл игрок (владелец 18.11.2026): из «Дебетовых карт» - только дебетовые, а не все спонсорские квесты
