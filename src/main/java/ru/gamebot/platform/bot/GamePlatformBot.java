@@ -2384,7 +2384,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
                                 ? List.of(
                                 List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")),
-                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "💳 Выбрать банк", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
+                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "🏦 Выбрать банк", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
                                 : List.of(
                                 List.of(keyboardFactory.callback("🎯 Спонсорские квесты", "quests:section:sponsored")),
@@ -31530,7 +31530,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sb.append("Доступно к выводу: 0 ₽\n");
                 addMyCardsButton(user, rows);
                 sb.append("\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком появится вывод.</i>");
-                rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
+                rows.add(List.of(keyboardFactory.callback("🏦 Выбрать банк", "wd:banks")));
             }
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
@@ -35216,7 +35216,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (budget <= 0) {
             title = "Вывод пока недоступен";
             text = "Лимит вывода открывает карта банка. Оформи бесплатную карту, и после подтверждения банком лимит вырастет.";
-            rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
+            rows.add(List.of(keyboardFactory.callback("🏦 Выбрать банк", "wd:banks")));
         } else if (amountUnits > balance) {
             title = "Не хватает рублей";
             text = "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(balance) + ", а нужно "
