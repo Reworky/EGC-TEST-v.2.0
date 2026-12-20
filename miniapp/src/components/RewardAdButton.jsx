@@ -46,7 +46,7 @@ export default function RewardAdButton({ placement, onRewarded }) {
   const showAd = useAdsgram({
     blockIds: [BLOCK_ID],
     onReward: () => {
-      setMessage('✅ Награда начислена!');
+      setMessage('Награда начислена');
       playParticles?.('streakBonus', 3000);
       setTimeout(() => {
         invalidateCache('wallet');

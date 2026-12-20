@@ -20,16 +20,16 @@ import '../pages/WalletPage.css';
 const CHEST_REROLL_STARS_PRICE = 15;
 
 const CHEST_PRIZES = [
-  { label: '🎉 250 EXC (джекпот)', chance: '2%' },
+  { label: '250 EXC (джекпот)', chance: '2%' },
   { label: '🎟️ Билет колеса фортуны', chance: '8%' },
-  { label: '✨ 75-125 EXC', chance: '25%' },
+  { label: '75-125 EXC', chance: '25%' },
   { label: '🪙 40-60 EXC', chance: '65%' },
 ];
 
 const CHEST_REROLL_PRIZES = [
-  { label: '🎉 2 000 EXC (джекпот)', chance: '5%' },
+  { label: '2 000 EXC (джекпот)', chance: '5%' },
   { label: '🎟️ 2 билета колеса фортуны', chance: '15%' },
-  { label: '✨ 400-600 EXC', chance: '40%' },
+  { label: '400-600 EXC', chance: '40%' },
   { label: '🪙 200-350 EXC', chance: '40%' },
 ];
 
@@ -47,7 +47,7 @@ function ChestPrizesModal({ price, onClose }) {
         onClick={e => e.stopPropagation()}
         style={{ maxWidth: 340, maxHeight: '80vh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}
       >
-        <div className="fund-modal-title">📋 Призы сундука дня</div>
+        <div className="fund-modal-title">Призы сундука дня</div>
         <p className="fund-modal-text" style={{ opacity: 0.6, marginTop: 0 }}>Бесплатно (раз в сутки):</p>
         {CHEST_PRIZES.map(p => (
           <p key={p.label} className="fund-modal-text">{p.label} — {p.chance}</p>
@@ -262,7 +262,7 @@ function DailyBonusPanel({ wallet, onChanged }) {
         </>
       )}
       {message && (
-        <div className={messageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{messageOk && '🎉 '}{message}</div>
+        <div className={messageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{message}</div>
       )}
       {bonusAd && <RewardAdButton placement="daily" onRewarded={onChanged} />}
     </div>
@@ -332,7 +332,7 @@ function ChestPanel({ wallet, onChanged }) {
       // Приз начисляется на сервере асинхронно (successful_payment от Telegram): ждём изменения баланса или билетов
       const fresh = await waitForWallet(f => f.coins > before.coins || f.tickets > before.tickets);
       if (fresh) {
-        let msg = '✅ Сундук открыт!';
+        let msg = 'Сундук открыт';
         const dCoins = fresh.coins - before.coins;
         const dTickets = fresh.tickets - before.tickets;
         if (dCoins > 0) msg += `\n+${dCoins} EXC`;
@@ -360,7 +360,7 @@ function ChestPanel({ wallet, onChanged }) {
         <button type="button" className="wl-btn" disabled={chestBusy} onClick={handleOpenChest}>{chestBusy ? 'Открываем...' : 'Открыть сундук'}</button>
       )}
       {chestMessage && (
-        <div className={chestMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{chestMessageOk && '🎉 '}{chestMessage}</div>
+        <div className={chestMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{chestMessage}</div>
       )}
       {chestMessageOk && <RewardAdButton placement="chest" onRewarded={onChanged} />}
       <div className="wl-row wl-split">
@@ -370,7 +370,7 @@ function ChestPanel({ wallet, onChanged }) {
         </button>
       </div>
       {rerollMessage && (
-        <div className={rerollMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{rerollMessageOk && '🎉 '}{rerollMessage}</div>
+        <div className={rerollMessageOk ? 'reward-pop wl-msg' : 'quest-message wl-msg'}>{rerollMessage}</div>
       )}
       {showChestPrizes && <ChestPrizesModal price={chestRerollPrice} onClose={() => setShowChestPrizes(false)} />}
     </div>
@@ -394,8 +394,8 @@ export default function DayRewardSheet({ kind, onClose, onChanged }) {
   }
 
   const title = kind === 'chest'
-    ? (wallet?.egcPass ? '🎁 Улучшенный сундук дня' : '🎁 Сундук дня')
-    : '🎁 Ежедневный бонус';
+    ? (wallet?.egcPass ? 'Улучшенный сундук дня' : 'Сундук дня')
+    : 'Ежедневный бонус';
 
   return createPortal(
     <div className="sheet-overlay" onClick={onClose}>

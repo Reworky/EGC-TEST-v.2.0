@@ -54,7 +54,7 @@ export default function DailyTasksCard({ refreshKey, onClaimed }) {
   return (
     <div className="ref-progress-card dt-card">
       <div className="dt-head">
-        <span className="dt-title">📋 Задания дня</span>
+        <span className="dt-title">Задания дня</span>
         <span className="dt-count">{data.doneCount}/3</span>
       </div>
       <div className="dt-list">
@@ -67,14 +67,14 @@ export default function DailyTasksCard({ refreshKey, onClaimed }) {
         ))}
       </div>
       <div className="dt-reward">
-        🎁 За все три — Награда дня: +{data.rewardExc} EXC и 🎟️ {data.rewardTickets} билет колеса
+        За все три: награда дня +{data.rewardExc} EXC и {data.rewardTickets} билет колеса
       </div>
       {data.ready && (
         <button className="quest-btn" disabled={busy} onClick={handleClaim}>
-          {busy ? 'Секунду...' : '🎁 Забрать награду дня'}
+          {busy ? 'Загрузка...' : 'Забрать награду дня'}
         </button>
       )}
-      {data.claimed && !message && <div className="dt-claimed">✅ Получено. Новые — завтра.</div>}
+      {data.claimed && !message && <div className="dt-claimed">Получено. Новые задания завтра.</div>}
       {message && <div className={`dt-message ${messageOk ? 'ok' : ''}`}>{message}</div>}
       {messageOk && <RewardAdButton placement="dtasks" onRewarded={onClaimed} />}
       {sheet && <DayRewardSheet kind={sheet} onClose={() => setSheet(null)} onChanged={() => { setLocalKey(k => k + 1); onClaimed?.(); }} />}

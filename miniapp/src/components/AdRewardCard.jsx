@@ -16,7 +16,7 @@ function AdSlotView({ label, remaining, dailyCap, busy, message, onClick }) {
   return (
     <div className="quest-card q-ads" style={{ marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <span className="quest-cat-badge ads">🎬 {label}</span>
+        <span className="quest-cat-badge ads">{label}</span>
       </div>
 
       <div className="quest-top">
@@ -78,7 +78,7 @@ function AdsgramSlot({ blockId, label, placement, onRewarded }) {
   const showAd = useAdsgram({
     blockIds: [blockId],
     onReward: () => {
-      setMessage('✅ Награда начислена!');
+      setMessage('Награда начислена');
       playParticles?.('streakBonus', 3000);
       setTimeout(() => {
         invalidateCache('wallet');
@@ -119,7 +119,7 @@ function TelegaSlot({ adBlockUuid, label, placement, onRewarded }) {
   const showAd = useTelegaAds({
     adBlockUuid,
     onReward: () => {
-      setMessage('✅ Награда начислена!');
+      setMessage('Награда начислена');
       playParticles?.('streakBonus', 3000);
       setTimeout(() => {
         invalidateCache('wallet');
