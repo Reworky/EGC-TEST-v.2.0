@@ -2045,6 +2045,19 @@ public class QuestService {
     /** Состояние заказа карты банка-партнёра для экрана «Вывод» (20.12.2026): NONE - заявок нет, ORDERED - есть заявка, банк ещё не подтвердил и не отказал. */
     public enum CardOrderState { NONE, ORDERED }
 
+    /** Статус банка для экрана «Выбрать банк»: PAID - карта подтверждена, ORDERED - ждёт банка, DECLINED - банк отказал, иначе "". */
+    @Transactional(readOnly = true)
+    public String bankStatus(AppUser user, PartnerMission pm) {
+        boolean ordered = false;
+        boolean declined = false;
+        for (QuestSubmission s : questSubmissionRepository.findNotCancelledByUserAndGame(user.getId(), pm.gameName())) {
+            if (s.getBonusPaidAt() != null) return "PAID";
+            if (s.getStatus() == SubmissionStatus.DRAFT) continue;
+            if (s.getBankDeclinedAt() != null) declined = true; else ordered = true;
+        }
+        return ordered ? "ORDERED" : declined ? "DECLINED" : "";
+    }
+
     /** Банки, по которым у игрока есть заявка без подтверждения и без отказа (для экрана «Вывод»). */
     @Transactional(readOnly = true)
     public List<PartnerMission> cardOrderedMissions(AppUser user) {

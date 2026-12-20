@@ -2384,6 +2384,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendSponsorWithdrawalMethodChoice(user);
             return;
         }
+        if (data.equals("wd:banks")) {
+            answerSilently(callbackQuery.getId());
+            sendBankChoiceScreen(user);
+            return;
+        }
+        if (data.startsWith("wd:bank:")) {
+            answerSilently(callbackQuery.getId());
+            String bankKey = data.substring("wd:bank:".length());
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.ALL.stream()
+                    .filter(m -> m.key().equals(bankKey)).findFirst().orElse(null);
+            List<Quest> bankQuests = pm == null ? List.of() : questService.findActiveByGameName(pm.gameName());
+            if (bankQuests.isEmpty()) {
+                sendBankChoiceScreen(user);
+            } else {
+                sendQuestCard(user, bankQuests.get(0).getId(), "wd:banks", "⬅️ Назад", null);
+            }
+            return;
+        }
         if (data.equals("spwd:rub") || data.equals("spwd:ton")) {
             answerSilently(callbackQuery.getId());
             if (!sponsorBalanceService.enabled() || user.getSponsorCoins() <= 0) {
@@ -31039,6 +31057,48 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Экран «Вывод» при включённом замке (тексты согласованы с владельцем 20.12.2026). */
+    /** Экран «Выбрать банк» (макет владельца 20.12.2026): все банки с суммой, которую открывает их карта; игрок выбирает любой. */
+    private void sendBankChoiceScreen(AppUser user) {
+        try {
+            long balanceRub = Math.max(0, user.getSponsorCoins()) / 100L;
+            record BankRow(String key, String label, long rub, String status) {}
+            List<BankRow> open = new ArrayList<>();
+            List<BankRow> done = new ArrayList<>();
+            for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+                long rub = withdrawBudgetService.missionBudgetRub(pm);
+                if (rub <= 0 || questService.findActiveByGameName(pm.gameName()).isEmpty()) continue;
+                String label = pm.listLabel() == null ? pm.key() : pm.listLabel();
+                if (label.length() > 24) label = label.substring(0, 23).trim() + "…";
+                String status = questService.bankStatus(user, pm);
+                (status.isEmpty() ? open : done).add(new BankRow(pm.key(), label, rub, status));
+            }
+            open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
+            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            for (BankRow b : open) {
+                String star = balanceRub > 0 && b.rub() >= balanceRub ? "⭐ " : "";
+                rows.add(List.of(keyboardFactory.callback(star + b.label() + " · откроет " + fmtExc(b.rub()) + " ₽", "wd:bank:" + b.key())));
+            }
+            for (BankRow b : done) {
+                String tag = switch (b.status()) {
+                    case "PAID" -> "✅ карта подтверждена";
+                    case "ORDERED" -> "⏳ ждёт подтверждения";
+                    default -> "🚫 недоступен";
+                };
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · " + tag, "wd:bank:" + b.key())));
+            }
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
+            sendText(user.getTelegramId(),
+                    "💳 <b>Выбери банк</b>\n\nНакоплено: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n"
+                            + "<blockquote><i>Оформи карту любого банка из списка, и после подтверждения банком откроется вывод. Чем больше открывает банк, тем больше можно вывести сразу.</i></blockquote>"
+                            + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
+                    keyboardFactory.rowsLayout(rows));
+        } catch (Exception e) {
+            log.error("Bank choice screen failed for {}", user.getTelegramId(), e);
+            alertAdminsPlain("⚠️ Ошибка экрана «Выбрать банк»: игрок " + user.getTelegramId() + ": " + escape(String.valueOf(e.getMessage())));
+            sendText(user.getTelegramId(), "⚠️ Не вышло, попробуйте позже.", backMenuKeyboard("menu:myrub"));
+        }
+    }
+
     private void sendCardLockWithdrawScreen(AppUser user) {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
@@ -31050,7 +31110,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
             if (balance > available) sb.append("\n<i>Остальное останется на балансе и откроется с новой картой.</i>");
             if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
-            rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "quests:section:sponsored")));
+            rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
             List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
             if (!ordered.isEmpty()) {
@@ -31063,7 +31123,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sb.append("\n<i>✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает</i>\n\n<i>Пока ждёшь, можно копить дальше, баланс никуда не денется.</i>");
             } else {
                 sb.append("Доступно к выводу: 0 ₽\n\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком откроется вывод.</i>");
-                rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "quests:section:sponsored")));
+                rows.add(List.of(keyboardFactory.callback("💳 Выбрать банк", "wd:banks")));
             }
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
