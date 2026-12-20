@@ -32328,6 +32328,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** UGC: только пока за ролики платим в EXCASH (в тексте рубли). */
     public boolean sendUgcOffer(AppUser user) {
+        if (true) return false; // UGC скрыт из меню (20.12.2026), предложение новичкам не шлём
         if (!ugcPilotService.isActive()) return false;
         return sendOffer(user, "🤳 <b>Снимай ролики о клубе</b>\n\n"
                 + "До " + ugcMaxRub() + " ₽ за ролик: сумма зависит от просмотров. До 500 просмотров платим 3 000 EXC. В ролике нужны наш баннер и твоя реферальная ссылка.",
@@ -37883,7 +37884,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
         rows.add(List.of(vpnMenuButton(user)));
-        rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
+        // 20.12.2026 (владелец): вкладка UGC скрыта из главного меню, вернём позже
+        // rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
         if (userService.dailyTasksEnabled()) {
             rows.add(List.of(keyboardFactory.callback(dailyTasksMenuLabel(user), "menu:dtasks")));
         }
