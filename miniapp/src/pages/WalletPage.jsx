@@ -781,13 +781,6 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
     );
   }
 
-  const sponsorUpsell = wallet.sponsoredPrizeRub > 0 && (
-    <button type="button" className="wl-card wl-upsell" onClick={() => navigate('/quests?section=sponsored')}>
-      <span>💎 До <b>{wallet.sponsoredPrizeRub.toLocaleString('ru-RU')} ₽</b> за спонсорские квесты</span>
-      <span className="wl-link">Открыть ›</span>
-    </button>
-  );
-
   // Пока вывод EXC закрыт, сервер не примет заявку в EXC: вместо формы показываем, что осталось (рубли это не касается)
   if (!sponsor && (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0 || codesMissing(wallet))) {
     const hoursOnly = wallet.withdrawalHoursLeft > 0 && wallet.withdrawalHoursLeft < 24;
@@ -818,7 +811,6 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
             <button type="button" className="wl-btn wl-btn-ghost" onClick={() => setCodeInfo(false)}>Закрыть</button>
           </WalletSheet>
         )}
-        {sponsorUpsell}
         <PayoutFeedCard />
       </>
     );
@@ -878,7 +870,6 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       ) : (sponsor && wallet.cardLock && (wallet.withdrawBudgetRub || 0) <= 0) ? null : (
         <WithdrawForm key={`${source}-${method}`} wallet={wallet} onDone={handleDone} sponsor={sponsor} method={method} />
       )}
-      {sponsorUpsell}
       <PayoutFeedCard />
     </>
   );
