@@ -214,7 +214,7 @@ function ClassicWheel({ onBack, onOpenAds }) {
       {/* Header */}
       <div className="wheel-header">
         <BackButton label="Назад" onClick={onBack} />
-        <h1>🎰 Колесо фортуны</h1>
+        <h1>Колесо фортуны</h1>
         <div className="wheel-chips">
           <div className="wheel-chip">
             <span>🎟</span>
@@ -242,14 +242,14 @@ function ClassicWheel({ onBack, onOpenAds }) {
         {spinning
           ? '⏳ Крутится...'
           : canSpin
-            ? '🎰 Крутить  −1 🎟'
-            : status?.tickets === 0 ? '🎟 Нет билетов' : '🚫 Лимит исчерпан'}
+            ? 'Крутить · −1 билет'
+            : status?.tickets === 0 ? 'Нет билетов' : 'Лимит исчерпан'}
       </button>
 
       {/* Result */}
       {result && (
         <BorderBeamCard className="wheel-result">
-          <div className="wheel-result-prize">🎊 {result.label}</div>
+          <div className="wheel-result-prize">{result.label}</div>
           {result.type === 'EXC' && (
             <div className="wheel-result-sub" style={{ color: '#fbbf24' }}>
               +{result.excAmount.toLocaleString('ru')} EXC зачислено
@@ -257,29 +257,29 @@ function ClassicWheel({ onBack, onOpenAds }) {
           )}
           {result.type === 'BOOST_24H' && (
             <div className="wheel-result-sub" style={{ color: '#38bdf8' }}>
-              ⚡ XP-буст активирован на 24 часа
+              XP-буст активирован на 24 часа
             </div>
           )}
           {result.type === 'AVATAR_FRAME' && (
             <div className="wheel-result-sub" style={{ color: '#fbbf24' }}>
-              ✨ Рамка применена к профилю
+              Рамка применена к профилю
             </div>
           )}
         </BorderBeamCard>
       )}
 
       {result && adsOpen && (
-        <button type="button" className="quest-btn wheel-to-ads" onClick={onOpenAds}>👑 К колесу за рекламу →</button>
+        <button type="button" className="quest-btn wheel-to-ads" onClick={onOpenAds}>К колесу за рекламу →</button>
       )}
 
       {/* Error */}
       {error && (
-        <div className="wheel-error">⚠️ {error}</div>
+        <div className="wheel-error">{error}</div>
       )}
 
       {/* How to get tickets */}
       <div className="wheel-section">
-        <div className="wheel-section-title">Как получить билеты 🎟</div>
+        <div className="wheel-section-title">Как получить билеты</div>
         <div className="wheel-tickets-grid">
           {[
             { icon: '🎯', title: 'Выполнить квест', sub: 'см. на карточке квеста' },
@@ -363,12 +363,12 @@ export default function WheelPage() {
   return (
     <div className="wheel-page">
       <div className="wheel-header">
-        <h1>🎰 Колесо фортуны</h1>
+        <h1>Колесо фортуны</h1>
       </div>
       <div className="wheel-hub">
         <HubTile
           meta={WHEEL_SECTIONS.classic}
-          subtitle={`Крутите за билеты · до 1 000 EXC${tickets != null ? ` · 🎟 ${tickets}` : ''}`}
+          subtitle={`Крути за билеты · до 1 000 EXC${tickets != null ? ` · 🎟 ${tickets}` : ''}`}
           onClick={() => open('classic')}
         />
         <HubTile

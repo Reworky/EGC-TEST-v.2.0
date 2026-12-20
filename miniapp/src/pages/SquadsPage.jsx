@@ -116,7 +116,7 @@ function Goal({ squad }) {
         <b>Цель недели</b>
         {squad.goalEligible ? (
           <>
-            <div className="sq-muted">{squad.goalReached ? '✅ Готово! Начислим в понедельник' : `Ещё ${left} ${plural(left, 'квест', 'квеста', 'квестов')}`}</div>
+            <div className="sq-muted">{squad.goalReached ? 'Готово. Начислим в понедельник' : `Ещё ${left} ${plural(left, 'квест', 'квеста', 'квестов')}`}</div>
             <div className="sq-muted"><span className="sq-prize">+{squad.goalBonus} EXC</span> каждому с квестом</div>
           </>
         ) : (
@@ -239,7 +239,7 @@ function SquadCard({ squad, onChanged, onGone }) {
       <Cover squadId={squad.id} hasFlag={squad.hasFlag} title={squad.name}
         chips={[`👥 ${squad.members.length}`, streak > 0 && `🔥 ${days(streak)}`, `⚡ ${fmt(squad.weeklyXp)} XP`]} />
       <Goal squad={squad} />
-      {squad.weeklyBonusPoints > 0 && <div className="sq-note">🎉 В рейтинге +{fmt(squad.weeklyBonusPoints)} за приглашённых</div>}
+      {squad.weeklyBonusPoints > 0 && <div className="sq-note">В рейтинге +{fmt(squad.weeklyBonusPoints)} за приглашённых</div>}
 
       <button type="button" className="sq-btn sq-btn-gold" onClick={() => openInvite(squad)}>Пригласить в отряд</button>
       <div className="sq-code">

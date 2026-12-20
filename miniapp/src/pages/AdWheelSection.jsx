@@ -230,7 +230,7 @@ export default function AdWheelSection({ onBack }) {
         const s = await getAdWheelStatus();
         setStatus(s);
         if (s.spins > spinsBeforeAdRef.current) {
-          setMessage('✅ Просмотр засчитан — спин ваш!');
+          setMessage('Просмотр засчитан, спин твой');
           playParticles?.('streakBonus', 2500);
           setWaiting(false);
           return;
@@ -338,11 +338,11 @@ export default function AdWheelSection({ onBack }) {
   } else if (waiting) {
     button = { text: '⏳ Засчитываем просмотр...', onClick: null, cls: 'awl-btn' };
   } else if (spins > 0) {
-    button = { text: `👑 Крутить бесплатно · осталось ${spins}`, onClick: handleSpin, cls: 'awl-btn awl-btn--gold' };
+    button = { text: `Крутить бесплатно · осталось ${spins}`, onClick: handleSpin, cls: 'awl-btn awl-btn--gold' };
   } else if (viewsLeft > 0) {
-    button = { text: '🎬 Смотреть ролик — получить спин', onClick: handleWatch, cls: 'awl-btn awl-btn--watch' };
+    button = { text: 'Смотреть ролик и получить спин', onClick: handleWatch, cls: 'awl-btn awl-btn--watch' };
   } else if (status) {
-    button = { text: '🚫 Ролики на сегодня закончились', onClick: null, cls: 'awl-btn' };
+    button = { text: 'Ролики на сегодня закончились', onClick: null, cls: 'awl-btn' };
   } else {
     button = { text: '…', onClick: null, cls: 'awl-btn' };
   }
@@ -351,7 +351,7 @@ export default function AdWheelSection({ onBack }) {
     <div className="awl-page">
       <div className="awl-header">
         <BackButton label="Назад" onClick={onBack} />
-        <h1>👑 Колесо за рекламу</h1>
+        <h1>Колесо за рекламу</h1>
         <div className="awl-chips">
           <div className="awl-chip"><span>🎫</span><span>Спинов: <strong>{status ? spins : '…'}</strong></span></div>
           <div className="awl-chip"><span>🎬</span><span>Роликов сегодня: <strong>{status ? viewsLeft : '…'}</strong></span></div>
@@ -377,13 +377,13 @@ export default function AdWheelSection({ onBack }) {
 
       {untilGuarantee && (
         <div className="awl-guarantee">
-          🛡 От 100 EXC или билет — максимум через {untilGuarantee} {untilGuarantee === 1 ? 'спин' : untilGuarantee < 5 ? 'спина' : 'спинов'}
+          От 100 EXC или билет — максимум через {untilGuarantee} {untilGuarantee === 1 ? 'спин' : untilGuarantee < 5 ? 'спина' : 'спинов'}
         </div>
       )}
 
       {result && (
         <BorderBeamCard className="awl-result">
-          <div className="awl-result-title">{result.jackpot ? '👑 ДЖЕКПОТ!' : '🎊 Ваш приз'}</div>
+          <div className="awl-result-title">{result.jackpot ? 'Джекпот' : 'Твой приз'}</div>
           <div className="awl-result-prize">{result.label}</div>
           <div className="awl-result-sub">
             {result.type === 'TICKET' ? 'Билет уже в разделе «Колесо фортуны»' : 'EXC зачислены на баланс'}
