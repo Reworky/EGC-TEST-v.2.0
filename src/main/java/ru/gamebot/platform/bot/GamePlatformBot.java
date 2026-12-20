@@ -14606,7 +14606,36 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "Бесплатный порог в 10 000 EXC исчерпан. Чтобы обменивать дальше, оформи карту банка-партнёра: квест в «Спонсорских квестах».";
     }
 
+    /** Экран обмена в схеме «фарм + карта партнёра» (макет согласован с владельцем 20.12.2026): без лимитов ранга и условий, курс 1 000 EXC = 10 ₽. */
+    private void sendExcConvertScreenFarm(AppUser user) {
+        long coins = Math.max(0, user.getCoins());
+        double ratio = withdrawalRatioFor(user, Math.max(coins, 1), false);
+        long rub = (long) Math.floor(coins * ratio / 100.0);
+        boolean canConvert = coins >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC && rub > 0;
+        StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
+        sb.append(unifiedBalanceBlock(user)).append("\n\n");
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (canConvert) {
+            sb.append("Доступно для обмена: ").append(fmtExc(coins)).append(" EXC → ").append(fmtExc(rub)).append(" ₽\n");
+            sb.append("Курс: 1 000 EXC = 10 ₽\n\n");
+            sb.append("<blockquote><i>Рубли попадут на рублёвый баланс. От 1 000 EXC.</i></blockquote>");
+            rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
+            rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
+        } else {
+            sb.append("Курс: 1 000 EXC = 10 ₽\n\n");
+            sb.append("<blockquote><i>Для обмена нужно от 1 000 EXC. Не хватает ещё ")
+                    .append(fmtExc(Math.max(0, ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC - coins))).append(" EXC.</i></blockquote>");
+        }
+        rows.add(List.of(keyboardFactory.callback("💵 Мои рубли", "menu:myrub")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
     private void sendExcConvertScreen(AppUser user) {
+        if (withdrawBudgetService.lockOn()) {
+            sendExcConvertScreenFarm(user);
+            return;
+        }
         long remaining = convertCap(user);
         long coins = user.getCoins();
         long gateRoom = convertGateRoomExc(user);
