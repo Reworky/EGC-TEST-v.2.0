@@ -12515,9 +12515,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<String[]> blocks = splitQuestBlocks(questService.personalizeInstruction(quest.getInstruction(), telegramId));
         StringBuilder out = new StringBuilder();
         int n = 0;
+        boolean cardOnlyScheme = isBankCardQuest(quest);
+        java.util.regex.Pattern oldReward = java.util.regex.Pattern.compile("(?iu)(скин|steam|excash|выбери награду|награда придёт|от клуба|получи \\d[\\d\\s]*₽)");
         for (String[] b : blocks) {
             String title = b[0].replaceFirst("^\\d\\uFE0F?\\u20E3\\s*", "").trim();
             if (title.isEmpty() || title.toLowerCase(java.util.Locale.ROOT).contains("менеджер")) continue;
+            // схема «карта = вывод»: шаги про выбор награды/скина/выплату клуба из старой механики не показываем
+            if (cardOnlyScheme && oldReward.matcher(b[0] + (b.length > 1 ? " " + b[1] : "")).find()) continue;
             StringBuilder body = new StringBuilder();
             if (b.length > 1) {
                 for (String sentence : b[1].replaceAll("https?://\\S+", "").trim().split("(?<=[.!?])\\s+")) {
@@ -12530,6 +12534,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (out.length() > 0) out.append("\n\n");
             out.append((char) ('0' + n)).append("\uFE0F\u20E3 ").append(escape(title));
             if (body.length() > 0) out.append("\n").append(escape(body.toString()));
+        }
+        if (n >= 2 && cardOnlyScheme) {
+            ru.gamebot.platform.service.PartnerMission pmEnd = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+            long limitRub = pmEnd == null ? 0 : withdrawBudgetService.missionBudgetRub(pmEnd);
+            String endText = (pmEnd != null && pmEnd.bankRewardRub() > 0 ? "Банк выплатит " + fmtExc(pmEnd.bankRewardRub()) + " ₽ на карту, а л" : "Л")
+                    + "имит вывода увеличится" + (limitRub > 0 ? " на " + fmtExc(limitRub) + " ₽." : ".");
+            out.append("\n\n").append((char) ('0' + n + 1)).append("\uFE0F\u20E3 Когда банк подтвердит карту\n").append(escape(endText));
         }
         return n >= 2 ? out.toString() : null;
     }
@@ -12602,8 +12613,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (pm.managerProofText() != null && pm.managerProofText().contains(", пришли менеджеру")) {
                     clause = pm.managerProofText().substring(0, pm.managerProofText().indexOf(", пришли менеджеру"));
                 }
-                sb.append(takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
-                        .append("\n\n🎯 <b>").append(pm.missionTitle()).append("</b>\n\n")
+                sb.append(isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка создана</b>" : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
+                        .append("\n\n🎯 <b>").append(isBankCardQuest(sub.getQuest()) ? "Карта: " + escape(pm.shortTitle()) : pm.missionTitle()).append("</b>\n\n")
                         .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
                         ;
                 String detailed = bankDetailedSteps(sub.getQuest(), user.getTelegramId());
@@ -12637,7 +12648,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", currentQuestBackData(user)),
-                keyboardFactory.callback("📂 Мои квесты", myQuestsCallbackFor(sub.getQuest())), keyboardFactory.callback("🏠 Меню", "menu:main")));
+                keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), myQuestsCallbackFor(sub.getQuest())), keyboardFactory.callback("🏠 Меню", "menu:main")));
         if (banner != null && getClass().getResource("/" + banner) != null) {
             sendResourceBanner(user.getTelegramId(), banner, sb.toString(), keyboardFactory.rowsLayout(rows));
         } else {
@@ -13832,7 +13843,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (isManualPartnerSponsored(freshQuest) && freshQuest.getInstruction() != null && !freshQuest.getInstruction().isBlank()) {
             // Партнёрский квест (ОТП Карта): вместо общего «заходите в игру» - подробные шаги, каждый отдельной цитатой
-            sendMissionStep(user, freshQuest, submission, 1, "🚀 <b>Квест взят!</b>", takenRub);
+            sendMissionStep(user, freshQuest, submission, 1, isBankCardQuest(freshQuest) ? "💳 <b>Заявка создана!</b>" : "🚀 <b>Квест взят!</b>", takenRub);
             return isOtpMissionQuest(freshQuest) && isManagerFlowMission(submission); // только эта ветка выводит строку «В обработке»
         }
         if (isGameOfferQuest(freshQuest)) {

@@ -67,14 +67,18 @@ function splitQuestBlocks(text) {
 
 // Подробные шаги банковского квеста после «Взять» (как в боте, bankDetailedSteps): шаги с «менеджер» в заголовке и ссылки убираем, остальное перенумеровываем.
 // null - шагов меньше двух (тогда показываем прежние два коротких пункта).
-function bankDetailedSteps(instruction) {
+const OLD_REWARD_STEP = /(скин|steam|excash|выбери награду|награда придёт|от клуба|получи \d[\d\s]*₽)/i;
+function bankDetailedSteps(instruction, farm) {
   const out = [];
   for (const b of splitQuestBlocks(instruction)) {
+    // схема «карта = вывод»: шаги про выбор награды/скина и выплату клуба из старой механики не показываем
+    if (farm && OLD_REWARD_STEP.test(`${b.head} ${b.body || ''}`)) continue;
     const head = b.head.replace(/^\d\uFE0F?\u20E3\s*/, '').trim();
     if (!head || /менеджер/i.test(head)) continue;
     const body = (b.body || '').replace(/https?:\/\/\S+/g, '').split(/(?<=[.!?])\s+/).filter(x => x.trim() && !/менеджер/i.test(x)).join(' ').trim();
     out.push({ head, body });
   }
+  if (farm && out.length >= 2) out.push({ head: 'Когда банк подтвердит карту', body: 'Лимит вывода увеличится.' });
   return out.length >= 2 ? out.slice(0, 9) : null;
 }
 const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
@@ -495,11 +499,11 @@ function QuestActions({ quest, detail, onChanged }) {
             <div className="quest-go-hint-title">
               {detail.processingRub > 0
                 ? `✅ Квест активен! +${detail.processingRub.toLocaleString('ru-RU')} ₽ добавлены в «В обработке»!`
-                : '✅ Квест активен!'}
+                : (farmBank ? '💳 Заявка создана!' : '✅ Квест активен!')}
             </div>
             <div className="quest-go-hint-text">
               {(() => {
-                const steps = bankDetailedSteps(detail.instruction);
+                const steps = bankDetailedSteps(detail.instruction, farmBank);
                 if (steps) {
                   return steps.map((st, i) => (
                     <p key={i}><b>{KEYCAPS[i]} {st.head}</b>{st.body ? <><br />{st.body}</> : null}</p>
