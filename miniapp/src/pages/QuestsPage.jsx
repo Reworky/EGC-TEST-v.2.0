@@ -273,7 +273,7 @@ function GoLink({ detail }) {
 function GoPlayHint({ gameName, auto }) {
   return (
     <div className="quest-go-hint">
-      <div className="quest-go-hint-title">🎮 Запускай {gameName ? `«${gameName}»` : 'игру'} и выполняй!</div>
+      <div className="quest-go-hint-title">Запускай {gameName ? `«${gameName}»` : 'игру'} и выполняй задание</div>
       <div className="quest-go-hint-text">
         {auto ? 'Квест уже идёт, прогресс засчитается сам.' : 'Потом отправь отчёт здесь.'}
       </div>
@@ -331,8 +331,8 @@ function lastStepAt(target) {
 
 function stepHint(progress, target) {
   const left = target - progress;
-  if (progress >= lastStepAt(target)) return `🔥 Последний шаг — осталось ${left}`;
-  if (progress * 2 >= target) return `✅ Половина пути пройдена — осталось ${left}`;
+  if (progress >= lastStepAt(target)) return `Последний шаг: осталось ${left}`;
+  if (progress * 2 >= target) return `Половина пути: осталось ${left}`;
   return `Осталось ${left}`;
 }
 
@@ -463,7 +463,7 @@ function QuestActions({ quest, detail, onChanged }) {
       return (
         <div>
           {seatsLine}
-          <div className="quest-status quest-status-pending">😔 Мест больше нет.</div>
+          <div className="quest-status quest-status-pending">Мест больше нет.</div>
         </div>
       );
     }
@@ -472,16 +472,16 @@ function QuestActions({ quest, detail, onChanged }) {
         <div className="quest-submit-form">
           {seatsLine}
           <div className="quest-go-hint">
-            <div className="quest-go-hint-title">📢 Подпишитесь на канал</div>
+            <div className="quest-go-hint-title">Подпишись на канал</div>
             <div className="quest-go-hint-text">Потом «Я подписался» — награда сразу.</div>
           </div>
           {detail.channelUrl && (
             <button className="quest-btn quest-btn-outline" disabled={busy} onClick={() => openChannel(detail.channelUrl)}>
-              📢 Открыть канал
+              Открыть канал
             </button>
           )}
           <button className="quest-btn" disabled={busy} onClick={handleChannelCheck}>
-            {busy ? 'Проверяем...' : '✅ Я подписался'}
+            {busy ? 'Проверяем...' : 'Я подписался'}
           </button>
           {message && <div className="quest-message">{message}</div>}
         </div>
@@ -498,8 +498,8 @@ function QuestActions({ quest, detail, onChanged }) {
           <div className="quest-go-hint">
             <div className="quest-go-hint-title">
               {detail.processingRub > 0
-                ? `✅ Квест активен! +${detail.processingRub.toLocaleString('ru-RU')} ₽ добавлены в «В обработке»!`
-                : (farmBank ? '💳 Заявка создана!' : '✅ Квест активен!')}
+                ? `Квест активен. +${detail.processingRub.toLocaleString('ru-RU')} ₽ добавлены в «В обработке»`
+                : (farmBank ? 'Заявка создана' : 'Квест активен')}
             </div>
             <div className="quest-go-hint-text">
               {(() => {
@@ -538,7 +538,7 @@ function QuestActions({ quest, detail, onChanged }) {
     if (status === 'REJECTED') {
       return (
         <div>
-          <div className="quest-status quest-status-pending">❌ Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}.</div>
+          <div className="quest-status quest-status-pending">Квест не засчитан{detail.moderatorComment ? `: ${detail.moderatorComment}` : ''}.</div>
         </div>
       );
     }
@@ -563,7 +563,7 @@ function QuestActions({ quest, detail, onChanged }) {
           <i className="ti ti-circle-check"></i> {note}
         </div>
         <button className="quest-btn" disabled={busy} onClick={handleTake}>
-          {busy ? 'Секунду...' : 'Пройти ещё раз'}
+          {busy ? 'Загрузка...' : 'Пройти ещё раз'}
         </button>
         {message && <div className="quest-message">{message}</div>}
       </div>
@@ -668,7 +668,7 @@ function QuestActions({ quest, detail, onChanged }) {
         <ChannelGate onDone={handleTake} />
       ) : (
         <button className="quest-btn" disabled={busy} onClick={handleTake}>
-          {busy ? 'Секунду...' : detail.missionQuest ? (farmBank ? '💳 Оформить карту: мне 18+, я из РФ' : '🚀 Взять: мне 18+, я из РФ') : (farmBank ? '💳 Оформить карту' : takeReward ? `Взять · ${takeReward}` : 'Взять квест')}
+          {busy ? 'Загрузка...' : detail.missionQuest ? (farmBank ? 'Оформить карту: мне 18+, я из РФ' : 'Взять квест: мне 18+, я из РФ') : (farmBank ? 'Оформить карту' : takeReward ? `Взять · ${takeReward}` : 'Взять квест')}
         </button>
       )}
       {message && (
@@ -1188,7 +1188,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                     <button type="button" className={rewardSort === 'asc' ? 'active' : ''} onClick={() => setRewardSort('asc')}>Награда ↑</button>
                   </div>
                 )}
-                {list.length === 0 && <div className="quest-empty-section">👀 Скоро здесь появятся новые задания.</div>}
+                {list.length === 0 && <div className="quest-empty-section">Пока заданий нет.</div>}
                 {list.map(q => (
                   <QuestCard key={q.id} q={q} expanded={expanded} onToggle={onToggle} details={details} onDetailChanged={handleSponsorDetailChanged} />
                 ))}
@@ -1197,7 +1197,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
           })()}
           {/* Запасной вид, пока бэкенд без разделов (старая версия): плоский список, как раньше */}
           {!sponsorOverview && !sponsoredLoading && !failed.sponsored && sponsoredQuests.length === 0 && (
-            <div className="quest-empty-section">👀 Спонсорские квесты появятся скоро</div>
+            <div className="quest-empty-section">Спонсорских квестов пока нет</div>
           )}
           {!sponsorOverview && !sponsoredLoading && sponsoredQuests.length > 0 && (
             <div className="category-section">
@@ -1330,9 +1330,9 @@ function MyQuestsView({ expanded, details, onToggle, onDetailChanged, kind, onKi
       {error && <LoadFailed text="Список не обновился." onRetry={reload} />}
       {shownQuests.length === 0 && (
         <div className="my-empty">
-          📭 {kind === 'sponsored'
-            ? 'Пусто. Возьмите: «Все квесты» → «Спонсоры».'
-            : 'Пусто. Возьмите квест во «Все квесты».'}
+          {kind === 'sponsored'
+            ? 'Пока пусто. Возьми квест: «Все квесты» → «Спонсоры».'
+            : 'Пока пусто. Возьми квест в «Все квесты».'}
         </div>
       )}
       {shownQuests.map(m => {
@@ -1486,7 +1486,7 @@ function TournamentView() {
         </p>
         {(isReg || isActive) && (
           <p className="quest-desc" style={{ margin: '0 0 8px' }}>
-            {isActive ? '🔥 Идёт турнир: больше всех квестов — победа.' : '📋 Идёт регистрация!'}<br />
+            {isActive ? '🔥 Идёт турнир: больше всех квестов — победа.' : 'Идёт регистрация.'}<br />
             🥇 1 место — 60% призового фонда<br />
             🥈-🥉 2–10 места — остаток фонда поровну
           </p>
@@ -1509,7 +1509,7 @@ function TournamentView() {
             onClose={() => setConfirmJoin(false)}
           />
         )}
-        {tournament.entered && <div className="quest-status quest-status-approved" style={{ marginTop: 16 }}>✅ Вы зарегистрированы!</div>}
+        {tournament.entered && <div className="quest-status quest-status-approved" style={{ marginTop: 16 }}>Вы зарегистрированы</div>}
 
         {(tournament.entered || isActive) && (
           <>
