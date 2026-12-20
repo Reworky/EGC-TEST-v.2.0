@@ -6671,7 +6671,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private String finalTextFor(ru.gamebot.platform.service.PartnerMission pm, QuestSubmission sub) {
-        if (skinlessSub(sub)) return "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту. Вывод открыт: «💵 Мои рубли».";
+        if (skinlessSub(sub)) return isBankCardQuest(sub == null ? null : sub.getQuest())
+                ? "🏆 <b>Банк подтвердил карту</b>\n\nЛимит вывода увеличен, вывести можно через «💵 Мои рубли»."
+                : "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту. Вывод открыт: «💵 Мои рубли».";
         if (skinTakenAsMoney(pm, sub)) {
             long rub = ru.gamebot.platform.service.QuestSkinService.skinRub(pm);
             return "🏆 <b>Миссия выполнена!</b>\n\nНаграда получена деньгами:\n💵 <b>" + ru.gamebot.platform.service.RubleText.rub(rub * 100L)
@@ -8864,7 +8866,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (pm == null) return;
             String text;
             InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
-                    List.of(keyboardFactory.callback("▶️ Открыть миссию", "myquest:view:" + event.getSubmissionId()))));
+                    List.of(keyboardFactory.callback(isBankCardQuest(remSub.getQuest()) ? "▶️ Открыть заявку" : "▶️ Открыть миссию", "myquest:view:" + event.getSubmissionId()))));
             switch (event.getKind()) {
                 case ru.gamebot.platform.event.OtpMissionReminderEvent.KIND_DEADLINE -> {
                     long days = Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), event.getDate()));
@@ -12888,7 +12890,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(),
                     first ? "✅ <b>Спасибо!</b> Проверим выплату банка и " + bonusGive(pm, sub) + ". Мы напишем тебе."
                             : "✅ Мы уже проверяем выплату банка. Напишем, как только " + (bonusIsItem(pm, sub) ? "отправим подарок." : "начислим " + fmtExc(bonusFor(pm, sub)) + " EXC."),
-                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("▶️ Открыть миссию", "myquest:view:" + submissionId)))));
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback(isBankCardQuest(sub.getQuest()) ? "▶️ Открыть заявку" : "▶️ Открыть миссию", "myquest:view:" + submissionId)))));
         } catch (Exception e) {
             log.warn("Partner bank claim failed for submission {}", submissionId, e);
         }
@@ -21505,7 +21507,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Игроку по миссии «ОТП Карта»: «вернули на доработку» (можно исправить) или «отклонён» (окончательно), с кнопкой на экран миссии. */
     private void notifyOtpReportDecision(QuestSubmission submission, boolean finalReject) {
-        InlineKeyboardButton open = keyboardFactory.callback("▶️ Открыть миссию", "myquest:view:" + submission.getId());
+        InlineKeyboardButton open = keyboardFactory.callback(isBankCardQuest(submission.getQuest()) ? "▶️ Открыть заявку" : "▶️ Открыть миссию", "myquest:view:" + submission.getId());
         String comment = escape(submission.getModeratorComment() == null ? "" : submission.getModeratorComment());
         notifyUser(submission.getUser().getTelegramId(),
                 finalReject ? "❌ <b>Отчёт отклонён</b>\n\n" + comment + "\n\nНаграда не начисляется. Если считаешь это ошибкой, напиши менеджеру."
