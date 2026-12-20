@@ -10638,6 +10638,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final String[][] SPONSOR_CATEGORIES = ru.gamebot.platform.service.SponsoredQuestsService.CATEGORIES.stream()
             .map(c -> new String[]{c.key(), c.label(), c.title()}).toArray(String[][]::new);
 
+    /** Разделы на экране «Спонсорские квесты». Схема «фарм + карта» (20.12.2026, владелец): банки, кредитки и связь из списка убраны,
+     *  к ним ведёт только экран «Вывод» (кнопка «Выбрать банк»); новичок до первого квеста карту не видит. */
+    private String[][] visibleSponsorCategories() {
+        if (!withdrawBudgetService.lockOn()) return SPONSOR_CATEGORIES;
+        return java.util.Arrays.stream(SPONSOR_CATEGORIES)
+                .filter(c -> !("debit".equals(c[0]) || "credit".equals(c[0]) || "mobile".equals(c[0])))
+                .toArray(String[][]::new);
+    }
+
     /** Раздел спонсорского квеста (правило - в SponsoredQuestsService, общее с мини-аппом). */
     private String sponsoredCategory(Quest q) {
         return ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(q);
@@ -10690,7 +10699,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private List<Quest> sponsoredQuestsInDisplayOrder() {
         List<Quest> all = activeSponsoredQuests();
         List<Quest> out = new ArrayList<>();
-        for (String[] c : SPONSOR_CATEGORIES) {
+        for (String[] c : visibleSponsorCategories()) {
             for (Quest q : all) if (c[0].equals(sponsoredCategory(q))) out.add(q);
         }
         return out;
@@ -11081,7 +11090,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // На кнопке разделов - число активных квестов внутри (15.11.2026, просьба владельца)
         // 20.12.2026 (владелец): «Игровые партнёры» снова в «Спонсорских квестах», из «Игровых квестов» убраны.
         List<Quest> activeNow = activeSponsoredQuests();
-        for (String[] c : SPONSOR_CATEGORIES) {
+        for (String[] c : visibleSponsorCategories()) {
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
             // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал (у «Игровых партнёров» с 08.12 - огонь 🔥)
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
@@ -11096,7 +11105,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         InlineKeyboardButton refreshBtn = keyboardFactory.callback("🔄 Обновить баланс", "quests:section:sponsored"); // экран пересобирается с актуальным балансом
         long sum = sponsoredBankRub(user, sponsoredNotDone(user, activeNow));
         // 01.12.2026 (текст владельца): в той же фразе максимум, который игрок ещё может забрать за все невыполненные квесты (скины - по сумме из карточки)
-        String prize = sum > 0
+        String prize = sum > 0 && !withdrawBudgetService.lockOn() // при схеме «фарм + карта» общая сумма «до N ₽» включала банки и скины: не показываем
                 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(sum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" // неразрывные пробелы: сумма не рвётся на две строки
                 : "";
         // 15.11.2026: баннер раздела (золотой билет с алмазом, пушистый Экси, вариант 1, одобрен владельцем)

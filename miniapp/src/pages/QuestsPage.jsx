@@ -738,6 +738,7 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
 
   // что показать слева: скин, баннер площадки UGC, значок игрового партнёра или значок задания
   const art = skinCard ? { image: `/sponsored/skins/${partnerKey}.webp`, wideArt: true }
+    : farm && partnerKey ? { image: '/sponsored/debit.webp', emoji: '💳', wideArt: true, photoArt: true }
     : isUgc ? { image: UGC_BANNERS[String(q.platform || '').toLowerCase()], emoji: '🤳', wideArt: true, photoArt: true }
     : q.sponsored && !partnerKey && GAME_BANNERS[q.gameName] ? { image: GAME_BANNERS[q.gameName], emoji: '🎮', wideArt: true, photoArt: true }
     : { emoji: q.sponsored ? (partnerKey ? '💳' : '🎮') : questIcon(q.title) };
@@ -946,10 +947,13 @@ function GameCard({ name, active, onClick }) {
   );
 }
 
+const BANK_CATS = ['debit', 'credit', 'mobile'];
+
 function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSection, onSectionChange, onCollapse }) {
   const [activeSection, setActiveSection] = useState(initialSection === 'sponsored' ? 'sponsored' : 'gaming');
   useEffect(() => { onSectionChange?.(activeSection); }, [activeSection]);
-  const [sponsorCategory, setSponsorCategory] = useState(null);
+  const [searchParams] = useSearchParams();
+  const [sponsorCategory, setSponsorCategory] = useState(searchParams.get('cat') === 'banks' ? 'banks' : null);
   // «Игровые партнёры»: сортировка по награде, сначала большие (desc) или сначала малые (asc)
   const [rewardSort, setRewardSort] = useState('desc');
   // Раздел открывается с начала страницы, а не с места, где игрок листал список разделов
@@ -1080,17 +1084,19 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             <>
               {(() => {
                 // Главный экран «Спонсоров», вариант 3 (03.12.2026): строка с суммой и прогрессом, разделы - крупные карточки-картинки
-                const cats = sponsorOverview.categories.filter(c => c.count > 0);
+                const cats = sponsorOverview.categories.filter(c => c.count > 0 && !(farmMode && BANK_CATS.includes(c.key)));
                 const total = cats.reduce((n, c) => n + c.count, 0);
                 const hasDone = cats.length > 0 && cats.every(c => c.done != null);
                 const doneAll = hasDone ? cats.reduce((n, c) => n + c.done, 0) : 0;
                 return (
                   <>
                     <div className="sp-top">
+                      {!farmMode && (
                       <div>
                         <div className="sp-top-label">Можно получить</div>
                         <div className="sp-top-sum">{sponsorOverview.prizeRub > 0 ? `до ${sponsorOverview.prizeRub.toLocaleString('ru-RU')} ₽` : 'Всё получено'}</div>
                       </div>
+                      )}
                       <div className="sp-top-side">
                         <div className="sp-top-label">{hasDone ? 'выполнено' : 'квестов'}</div>
                         <b>{hasDone ? `${doneAll} из ${total}` : total}</b>
@@ -1124,8 +1130,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             </>
           )}
           {sponsorCategory && sponsorOverview && (() => {
-            const cat = sponsorOverview.categories.find(c => c.key === sponsorCategory);
-            let list = sponsoredQuests.filter(q => q.sponsorCategory === sponsorCategory);
+            // «banks» - виртуальный раздел: дебетовые и кредитные карты, открывается только из кошелька (кнопка «Выбрать банк»)
+            const isBanks = sponsorCategory === 'banks';
+            const cat = isBanks ? { key: 'banks', title: 'Выбери банк', prizeRub: 0, premium: false } : sponsorOverview.categories.find(c => c.key === sponsorCategory);
+            let list = sponsoredQuests.filter(q => isBanks ? (q.sponsorCategory === 'debit' || q.sponsorCategory === 'credit') : q.sponsorCategory === sponsorCategory);
             const sortable = sponsorCategory === 'games';
             if (sortable) {
               // Максимум награды в рублях: из подписи «до 54 ₽» / «87,21 ₽», иначе из суммы квеста
