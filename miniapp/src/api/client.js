@@ -404,6 +404,11 @@ export async function getFundRatioPercent() {
   return cached('fundRatio', async () => { const { data } = await api.get('/api/stats'); return data.healthRatioPercent; });
 }
 
+// Магазин закрыт (вкладка «Магазин» и страница EGC Pass скрыты).
+export async function getShopClosed() {
+  return cached('shopClosed', async () => { const { data } = await api.get('/api/stats'); return !!data.shopClosed; });
+}
+
 export async function getWallet() {
   return cached('wallet', async () => { const { data } = await api.get('/api/wallet'); return data; });
 }

@@ -21,6 +21,7 @@ public class StatsController {
     private final QuestService questService;
     private final HealthRatioService healthRatioService;
     private final ClubEarningsService clubEarningsService;
+    private final ru.gamebot.platform.service.ShopClosureService shopClosureService;
 
     @GetMapping
     public ClubStatsDto stats() {
@@ -32,6 +33,7 @@ public class StatsController {
                 .totalExcIssued(questService.sumAllIssuedCoins())
                 .topGame(questService.topGameName())
                 .healthRatioPercent((int) Math.round(healthRatioService.getCurrentRatio() * 100))
+                .shopClosed(shopClosureService.closed())
                 .payoutPoolRub(healthRatioService.getPayoutPoolRub())
                 .earnRegularMedianExc(earnings.regularMedianExc())
                 .earnRegularTopExc(earnings.regularTopExc())

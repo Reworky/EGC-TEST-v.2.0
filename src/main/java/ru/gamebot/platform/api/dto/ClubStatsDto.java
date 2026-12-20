@@ -12,6 +12,8 @@ public class ClubStatsDto {
     private long totalExcIssued;
     private String topGame;
     private int healthRatioPercent;
+    /** Магазин закрыт (ShopClosureService): мини-апп прячет вкладку «Магазин». */
+    private boolean shopClosed;
     private long payoutPoolRub;
     /** Раздел «Сколько зарабатывают в клубе»: 0 - не показывать. */
     private long earnRegularMedianExc;

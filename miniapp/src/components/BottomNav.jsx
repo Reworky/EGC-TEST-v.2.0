@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { getShopClosed } from '../api/client';
 import './BottomNav.css';
 
 const icons = {
@@ -41,7 +43,7 @@ const wheelIcon = (
   </svg>
 );
 
-const tabs = [
+const allTabs = [
   { to: '/quests', icon: icons.quests, label: 'Квесты' },
   { to: '/wheel', icon: wheelIcon, label: 'Колесо' },
   { to: '/shop', icon: icons.shop, label: 'Магазин' },
@@ -50,6 +52,9 @@ const tabs = [
 ];
 
 export default function BottomNav() {
+  const [shopClosed, setShopClosed] = useState(false);
+  useEffect(() => { getShopClosed().then(setShopClosed).catch(() => {}); }, []);
+  const tabs = allTabs.filter(t => !(shopClosed && t.to === '/shop'));
   return (
     <nav className="bottom-nav">
       {tabs.map(t => (

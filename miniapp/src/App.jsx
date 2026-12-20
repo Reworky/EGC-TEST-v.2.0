@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { authMiniApp, getProfile, getQuestBoost, getWallet, getGames, getShopItems, getMyQuests, getSponsoredOverview, getSponsoredQuests, invalidateCache, tokenUsable } from './api/client';
+import { authMiniApp, getProfile, getQuestBoost, getWallet, getGames, getShopItems, getMyQuests, getSponsoredOverview, getSponsoredQuests, invalidateCache, tokenUsable, getShopClosed } from './api/client';
 import { save } from './utils/savedData';
 import InterstitialAd from './components/InterstitialAd';
 import { useTelegram } from './hooks/useTelegram';
@@ -144,6 +144,8 @@ function MaintenanceScreen({ onRetry }) {
 export default function App() {
   const { initData } = useTelegram();
   const [ready, setReady] = useState(false);
+  const [shopClosed, setShopClosed] = useState(false);
+  useEffect(() => { if (ready) getShopClosed().then(setShopClosed).catch(() => {}); }, [ready]);
   const [error, setError] = useState(null);
   const [offline, setOffline] = useState(false);
   const [noContext, setNoContext] = useState(false);
@@ -249,13 +251,13 @@ export default function App() {
           <Route path="/" element={<Navigate to="/quests" replace />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/quests" element={<QuestsPage />} />
-          <Route path="/shop" element={<ShopPage />} />
+          <Route path="/shop" element={shopClosed ? <Navigate to="/quests" replace /> : <ShopPage />} />
           <Route path="/top" element={<LeaderboardPage />} />
           <Route path="/referrals" element={<ReferralsPage />} />
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="/polls" element={<PollsPage />} />
           <Route path="/support" element={<SupportPage />} />
-          <Route path="/egcpass" element={<EgcPassPage />} />
+          <Route path="/egcpass" element={shopClosed ? <Navigate to="/quests" replace /> : <EgcPassPage />} />
           <Route path="/battlepass" element={<Navigate to="/egcpass" replace />} />
           <Route path="/squads" element={<SquadsPage />} />
           <Route path="/wheel" element={<WheelPage />} />

@@ -136,6 +136,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final QuestService questService;
     private final ru.gamebot.platform.service.PartnerUnlockService partnerUnlockService;
     private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
+    private final ru.gamebot.platform.service.ShopClosureService shopClosureService;
     private final ru.gamebot.platform.service.AbandonedQuestService abandonedQuestService;
     private final ru.gamebot.platform.service.ProofStatsService proofStatsService;
     private final QuestPackService questPackService;
@@ -831,6 +832,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/entrylink") || text.startsWith("/entrylink ")) && isEffectiveAdmin(user)) {
             handleEntryLinkCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/shopclose") || text.startsWith("/shopclose ")) && isEffectiveAdmin(user)) {
+            handleShopCloseCommand(user, text.trim());
             return;
         }
 
@@ -1821,6 +1827,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if ("accel:want".equals(data)) {
             handleAcceleratorWant(callbackQuery, user);
+            return;
+        }
+        if (shopClosureService.closed() && isShopCallback(data)) {
+            answerSilently(callbackQuery.getId());
+            sendShopClosed(user);
             return;
         }
         if (data.startsWith("gemcancel:")) {
@@ -10004,6 +10015,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
+            new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
             new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
             new AdminCommand("wbudget", "show [ID]|set КЛЮЧ|default СУММА|give ID СУММА", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
@@ -30906,6 +30918,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     // ───────────────────────── Схема «фарм + карта партнёра» (20.12.2026): замок вывода и бюджет ─────────────────────────
 
+    /** Колбэки магазина, Бустов, EGC Pass и доната: при закрытом магазине вместо них - экран «Магазин закрыт». Вывод и обмен (shop:withdraw, shop:ranks) остаются. */
+    private static boolean isShopCallback(String data) {
+        if (data == null) return false;
+        if (data.equals("shop:withdraw") || data.equals("shop:ranks") || data.equals("sink:noop")) return false;
+        return data.equals("menu:cat:shop") || data.equals("menu:shop") || data.equals("menu:sink")
+                || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("case:") || data.startsWith("skin:")
+                || data.startsWith("gemdonate:") || data.startsWith("gemstars:") || data.startsWith("gemstarsfull:")
+                || data.startsWith("gemrub:") || data.startsWith("gemrubok:") || data.startsWith("gemhyb:") || data.startsWith("gemhybok:");
+    }
+
+    /** Текст согласован с владельцем 20.12.2026. */
+    private void sendShopClosed(AppUser user) {
+        sendText(user.getTelegramId(), "🛍 <b>Магазин закрыт</b>\n\nТеперь в клубе квесты, обмен EXC на рубли и вывод на карту банка-партнёра.\n\nНакопленные EXC и рубли остаются у тебя.",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
+                        List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub")),
+                        List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+    }
+
+    private void handleShopCloseCommand(AppUser admin, String text) {
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
+        if (sub.equals("on") || sub.equals("off")) shopClosureService.set(sub.equals("on"));
+        sendText(admin.getTelegramId(), "🛍 Магазин, Бусты и EGC Pass: <b>" + (shopClosureService.closed() ? "ЗАКРЫТЫ" : "открыты") + "</b>\n\n"
+                + "Закрыть: <code>/shopclose on</code>, открыть: <code>/shopclose off</code>. Уже оплаченный EGC Pass работает до конца срока.", null);
+    }
+
     private void handleCardLockCommand(AppUser admin, String text) {
         String[] parts = text.split("\\s+");
         String sub = parts.length > 1 ? parts[1].toLowerCase() : "status";
@@ -37607,10 +37646,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 🔔 про ежедневный бонус теперь на «Заданиях дня»; в кошельке он лишь когда задания выключены.
         String walletLabel = !userService.dailyTasksEnabled() && userService.isDailyBonusAvailable(user) ? "💰 Кошелёк 🔔" : "💰 Кошелёк";
-        rows.add(List.of(
-                keyboardFactory.callback(walletLabel, "menu:balance"),
-                keyboardFactory.callback("🛍️ Магазин", "menu:cat:shop")
-        ));
+        if (shopClosureService.closed()) {
+            rows.add(List.of(keyboardFactory.callback(walletLabel, "menu:balance")));
+        } else {
+            rows.add(List.of(
+                    keyboardFactory.callback(walletLabel, "menu:balance"),
+                    keyboardFactory.callback("🛍️ Магазин", "menu:cat:shop")
+            ));
+        }
         // Стрим-пакет (03.12.2026): кнопка только у действующих стримеров-партнёров
         try {
             if (streamerPartnerService.isActivePartner(user.getTelegramId())) {

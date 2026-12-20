@@ -36,6 +36,7 @@ public class RewardService {
     private final UserService userService;
     private final SinkShopService sinkShopService;
     private final WithdrawBudgetService withdrawBudgetService;
+    private final ShopClosureService shopClosureService;
     private final HealthRatioService healthRatioService;
     private final ShopLimitService shopLimitService;
     private final EntityManager entityManager;
@@ -401,6 +402,9 @@ public class RewardService {
         // вывода и позволяло взять старый курс (аудит вывода 2026-10-03).
         if (!rewardItem.isActive() || rewardItem.isComingSoon()) {
             throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
+        }
+        if (shopClosureService.closed() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory()) && !"Кастомизация".equals(rewardItem.getCategory())) {
+            throw new IllegalArgumentException(ShopClosureService.MESSAGE);
         }
         if (fromSponsor && withdrawBudgetService.lockOn() && !"Кастомизация".equals(rewardItem.getCategory())) {
             throw WithdrawBudgetService.closedMethod();

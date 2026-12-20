@@ -55,12 +55,14 @@ public class SinkShopService {
 
     private final AppUserRepository appUserRepository;
     private final ExcTransactionService excTx;
+    private final ShopClosureService shopClosureService;
     private final ru.gamebot.platform.domain.repository.ExcTransferRepository excTransferRepository;
 
     /** Реролл квеста отключён 2026-10-10: механики «заменить набор квестов» в проекте никогда не было - покупка только списывала EXC (13 покупок за 90 дн.).
      *  Вернуть можно, когда появится реальная замена набора; до тех пор покупать нельзя ни в боте, ни в мини-апп (оба пути идут через этот метод). */
     @Transactional
     public void purchaseReroll(AppUser user) {
+        requireShopOpen();
         if (true) {
             throw new IllegalArgumentException("Реролл квеста временно недоступен. EXC не списаны.");
         }
@@ -76,6 +78,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseBoost(AppUser user) {
+        requireShopOpen();
         purchaseExcBoostTimed(user, 24);
     }
 
@@ -99,6 +102,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseInsurance(AppUser user) {
+        requireShopOpen();
         refreshLocked(user);
         if (user.isRetryInsuranceActive()) {
             throw new IllegalStateException("Страховка уже активна.");
@@ -110,6 +114,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseXpBoost(AppUser user, int hours) {
+        requireShopOpen();
         refreshLocked(user);
         if (isXpBoostActive(user)) {
             throw new IllegalArgumentException("XP-буст уже активен.");
@@ -128,6 +133,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseExcBoostTimed(AppUser user, int hours) {
+        requireShopOpen();
         refreshLocked(user);
         if (isExcBoostActive(user)) {
             throw new IllegalArgumentException("EXC-буст уже активен.");
@@ -146,6 +152,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseDoubleBoost(AppUser user, int hours) {
+        requireShopOpen();
         refreshLocked(user);
         if (isXpBoostActive(user)) {
             throw new IllegalArgumentException("XP-буст уже активен. Сначала дождитесь окончания.");
@@ -168,6 +175,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseExtraSlot(AppUser user) {
+        requireShopOpen();
         refreshLocked(user);
         if (user.isPermanentExtraSlot()) {
             throw new IllegalArgumentException("У вас уже есть доп. слот квеста навсегда — покупать временный не нужно.");
@@ -204,6 +212,7 @@ public class SinkShopService {
 
     @Transactional
     public void purchaseCooldownRemoval(AppUser user) {
+        requireShopOpen();
         refreshLocked(user);
         int dailyRemovals = getDailyCount(user.getDailyCooldownRemovals(), user.getDailyCooldownDate());
         if (dailyRemovals >= maxDailyCooldownRemovals(user)) {
@@ -222,6 +231,7 @@ public class SinkShopService {
 
     @Transactional
     public boolean purchaseGiftBoost(AppUser sender, AppUser recipient) {
+        requireShopOpen();
         if (sender.getId() != null && recipient.getId() != null && !sender.getId().equals(recipient.getId())) {
             // Порядок блокировок по id: два игрока, дарящие друг другу одновременно, не должны взаимно заблокироваться.
             AppUser first = sender.getId() < recipient.getId() ? sender : recipient;
@@ -385,6 +395,10 @@ public class SinkShopService {
 
     /** Прибавка к лимиту вывода/трат владельцу EGC Pass, EXC в месяц (любой ранг). */
     public static final long PASS_WITHDRAWAL_LIMIT_BONUS_EXC = 10_000;
+
+    private void requireShopOpen() {
+        if (shopClosureService.closed()) throw new IllegalArgumentException(ShopClosureService.MESSAGE);
+    }
     /** Прежний множитель (до 25.10.2026) - только для подписок, истекающих раньше PASS_LEGACY_LIMIT_UNTIL. Чтобы отключить сразу, поставить дату в прошлом. */
     public static final int PASS_LEGACY_LIMIT_MULTIPLIER = 5;
     private static final LocalDateTime PASS_LEGACY_LIMIT_UNTIL = LocalDateTime.of(2026, 1, 1, 0, 0); // 06.11.2026 (решение владельца): прежний множитель x5 отключён у всех сразу (была 2026-11-24), у Pass единое правило: ранг + 10 000 EXC
