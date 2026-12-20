@@ -86,7 +86,7 @@ function sponsorUiOn(wallet) {
 
 const WITHDRAW_NO_ANSWER = 'Не получили ответ. Прежде чем повторять, проверь «Мои заявки».';
 
-function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
+function BalanceView({ wallet, onChanged, onRefresh, onWithdraw, withdrawSlot }) {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [showRanks, setShowRanks] = useState(false);
@@ -118,7 +118,7 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
   // rubSoon есть только у нового сервера: «Скоро придёт» по постбекам партнёров; со старым ботом карточка остаётся прежней
   const rubSoon = Array.isArray(wallet.rubSoon) ? wallet.rubSoon : null;
   const rubSoonSum = rubSoon ? rubSoon.reduce((sum, r) => sum + r.units, 0) : 0;
-  const rublesCard = showRubles && (wallet.sponsorCoins > 0
+  const rublesCard = showRubles && (wallet.cardLock || wallet.sponsorCoins > 0
     || (rubSoon ? rubSoonSum > 0 || wallet.rubEarnedTotal > 0 : wallet.sponsorPendingExcash > 0));
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
   // Схема «фарм + карта» (20.12.2026): курс постоянный, без рангов, лимитов и партнёрского сравнения; вывод открывает карта банка
@@ -129,7 +129,6 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
       {convertDone && (
         <div className="wl-card fw-done" role="status" onClick={() => setConvertDone(null)}>
           <b>✅ {convertDone}</b>
-          {wallet.cardLock && <button type="button" className="wl-btn wl-btn-gold" onClick={e => { e.stopPropagation(); onWithdraw(true); }}>Перейти к выводу</button>}
         </div>
       )}
       <div className="wl-pockets-head">
@@ -223,7 +222,10 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
             </div>
           </div>
           {wallet.cardLock ? (
-            <div className="wl-pocket-row"><span>Открыто к выводу</span><span>{(wallet.withdrawBudgetRub || 0) > 0 ? `${wallet.withdrawBudgetRub.toLocaleString('ru-RU')} ₽` : 'после карты банка'}</span></div>
+            <>
+              <div className="wl-pocket-row"><span>Лимит вывода</span><span>{(wallet.withdrawBudgetRub || 0).toLocaleString('ru-RU')} ₽</span></div>
+              <div className="wl-pocket-row"><span>Можно вывести сейчас</span><span className="fw-ok">{Math.min(Math.floor((wallet.sponsorCoins || 0) / 100), wallet.withdrawBudgetRub || 0).toLocaleString('ru-RU')} ₽</span></div>
+            </>
           ) : (
             <>
               <div className="wl-pocket-row"><span>Лимит месяца</span><span>без лимита</span></div>
@@ -242,14 +244,15 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
           ) : wallet.sponsorPendingExcash > 0 && (
             <div className="wl-vio">⏳ Ждёт подтверждения партнёра: +{rub(wallet.sponsorPendingExcash)}</div>
           )}
-          <div className="wl-pocket-btns">
+          {!wallet.cardLock && <div className="wl-pocket-btns">
             <button type="button" className="wl-btn wl-btn-vio" disabled={!wallet.cardLock && wallet.sponsorCoins < MIN_WITHDRAWAL} onClick={() => onWithdraw(true)}>
               {!wallet.cardLock && wallet.sponsorCoins < MIN_WITHDRAWAL ? `От ${rub(MIN_WITHDRAWAL)}` : 'Вывести'}
             </button>
             <button type="button" className="wl-btn wl-btn-ghost" onClick={() => navigate('/quests?section=sponsored')}>Заработать</button>
-          </div>
+          </div>}
         </div>
       )}
+      {wallet.cardLock && withdrawSlot}
 
       <DailyTasksCard
         refreshKey={`${wallet.coins}-${wallet.dailyBonusAvailable}-${wallet.chestAvailable}`}
@@ -610,7 +613,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
 
 // Вывод при схеме «карта = лимит»: форма открыта всегда, отказ объясняет причину и ведёт, куда нажать
 const DEST_KEY = 'egc_wd_dest';
-function FarmWithdrawView({ wallet, onChanged, onMine }) {
+function FarmWithdrawView({ wallet, onChanged, onMine, embedded = false }) {
   const navigate = useNavigate();
   const [amount, setAmount] = useState('');
   const [dest, setDest] = useState(() => { try { return localStorage.getItem(DEST_KEY) || ''; } catch { return ''; } });
@@ -685,19 +688,21 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
   }
 
   return (
-    <div className="wl-stack">
-      <div className="wl-pocket wl-pocket-rub">
-        <div className="wl-pocket-top">
-          <span className="wl-coin wl-coin-rub">₽</span>
-          <div className="wl-grow">
-            <div className="wl-pocket-label">Рубли</div>
-            <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
+    <div className={embedded ? 'wl-stack wl-stack-in' : 'wl-stack'} id="wl-withdraw">
+      {!embedded && (
+        <div className="wl-pocket wl-pocket-rub">
+          <div className="wl-pocket-top">
+            <span className="wl-coin wl-coin-rub">₽</span>
+            <div className="wl-grow">
+              <div className="wl-pocket-label">Рубли</div>
+              <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
+            </div>
           </div>
+          <div className="wl-pocket-row"><span>Лимит вывода</span><span>{R(budget)}</span></div>
+          <div className="wl-pocket-row"><span>Можно вывести сейчас</span><span className="fw-ok">{R(canNow)}</span></div>
+          <button type="button" className="wl-btn wl-btn-ghost" onClick={() => { setConvertInitial(''); setConvertOpen(true); }}>Обменять EXC на рубли</button>
         </div>
-        <div className="wl-pocket-row"><span>Лимит вывода</span><span>{R(budget)}</span></div>
-        <div className="wl-pocket-row"><span>Можно вывести сейчас</span><span className="fw-ok">{R(canNow)}</span></div>
-        <button type="button" className="wl-btn wl-btn-ghost" onClick={() => { setConvertInitial(''); setConvertOpen(true); }}>Обменять EXC на рубли</button>
-      </div>
+      )}
       {exchanged && <div className="wl-card fw-done" role="status" onClick={() => setExchanged(null)}><b>✅ {exchanged}</b></div>}
 
       {done && (
@@ -709,6 +714,7 @@ function FarmWithdrawView({ wallet, onChanged, onMine }) {
       )}
 
       <div className="wl-form fw-form">
+        <div className="wl-label">Вывести рубли</div>
         <div className="wl-input">
           <input type="text" inputMode="numeric" aria-label="Сумма" placeholder="Сколько рублей вывести" value={amount}
             onChange={e => { setAmount(e.target.value); setRefusal(null); }} />
@@ -1096,13 +1102,21 @@ export default function WalletPage() {
 
   useEffect(() => { reload(); }, []);
   // Системная «Назад» из «Вывода» и «Моих заявок» ведёт на «Баланс»
-  useTelegramBack(view !== 'balance', () => switchTab('balance'));
+  // При замке вывода «Баланс» и «Вывод» - один экран «Кошелёк»: форма вывода идёт под рублями
+  const merged = !!wallet?.cardLock;
+  const shown = merged && view === 'withdraw' ? 'balance' : view;
+  useTelegramBack(shown !== 'balance', () => switchTab('balance'));
+  useEffect(() => {
+    if (merged && new URLSearchParams(window.location.search).get('section') === 'withdraw') {
+      setTimeout(() => document.getElementById('wl-withdraw')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    }
+  }, [merged]);
 
   return (
     <div className="quests-page shop-page">
       <div className="view-toggle">
-        <button className={`view-tab ${view === 'balance' ? 'active' : ''}`} onClick={() => switchTab('balance')}>Баланс</button>
-        <button className={`view-tab ${view === 'withdraw' ? 'active' : ''}`} onClick={() => { setSponsorFirst(false); switchTab('withdraw'); }}>Вывод</button>
+        <button className={`view-tab ${shown === 'balance' ? 'active' : ''}`} onClick={() => switchTab('balance')}>{merged ? 'Кошелёк' : 'Баланс'}</button>
+        {!merged && <button className={`view-tab ${view === 'withdraw' ? 'active' : ''}`} onClick={() => { setSponsorFirst(false); switchTab('withdraw'); }}>Вывод</button>}
         <button className={`view-tab ${view === 'mine' ? 'active' : ''}`} onClick={() => switchTab('mine')}>Мои заявки</button>
       </div>
 
@@ -1110,10 +1124,9 @@ export default function WalletPage() {
         <LoadFailed text={wallet ? 'Не удалось обновить баланс.' : 'Не удалось загрузить кошелёк.'} onRetry={reload} />
       )}
       {view !== 'mine' && wallet === null && <WalletPlaceholder saved={saved} failed={!!error} />}
-      {view === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} onWithdraw={preferRubles => { setSponsorFirst(preferRubles); switchTab('withdraw'); }} />}
-      {view === 'withdraw' && wallet && (wallet.cardLock
-        ? <FarmWithdrawView wallet={wallet} onChanged={reload} onMine={() => switchTab('mine')} />
-        : <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />)}
+      {shown === 'balance' && wallet && <BalanceView wallet={wallet} onChanged={reload} onRefresh={refresh} onWithdraw={preferRubles => { setSponsorFirst(preferRubles); switchTab('withdraw'); }}
+        withdrawSlot={merged ? <FarmWithdrawView embedded wallet={wallet} onChanged={reload} onMine={() => switchTab('mine')} /> : null} />}
+      {shown === 'withdraw' && wallet && <WithdrawView wallet={wallet} onChanged={reload} initialSponsor={sponsorFirst} />}
       {view === 'mine' && <MyWithdrawalsView onWalletChanged={reload} />}
     </div>
   );
