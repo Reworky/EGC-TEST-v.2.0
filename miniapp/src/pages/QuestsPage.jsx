@@ -1036,7 +1036,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
     <>
       <QuestBoostBanner />
 
-      <div className="view-toggle quest-section-tabs">
+      {!(fromWithdraw && sponsorCategory === 'banks') && <div className="view-toggle quest-section-tabs">
         {QUEST_SECTIONS.map(s => (
           <button
             key={s.key}
@@ -1046,7 +1046,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             {s.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {activeSection === 'gaming' && (
         <>
@@ -1162,7 +1162,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
             }
             return (
               <div className="category-section">
-                <button className="sponsor-back" onClick={leaveSponsorCategory}>{fromWithdraw && sponsorCategory === 'banks' ? '← Вывод' : '← Разделы'}</button>
+                <button className="sponsor-back" onClick={leaveSponsorCategory}>{fromWithdraw && sponsorCategory === 'banks' ? '← Кошелёк' : '← Разделы'}</button>
                 <div className="sponsor-title">{cat?.title}</div>
                 {!farmMode && cat && (cat.prizeRub > 0 || cat.premium) && walletRub == null && (
                   <div className="sponsor-prize">
@@ -1560,14 +1560,14 @@ export default function QuestsPage() {
 
   return (
     <div className="quests-page">
-      <div className="view-toggle">
+      {!(searchParams.get('cat') === 'banks' && searchParams.get('from') === 'withdraw') && <div className="view-toggle">
         <button className={`view-tab ${view === 'all' ? 'active' : ''}`} onClick={() => switchView('all')}>
           Все квесты
         </button>
         <button className={`view-tab ${view === 'mine' ? 'active' : ''}`} onClick={() => switchView('mine')}>
           Мои квесты
         </button>
-      </div>
+      </div>}
 
       {view === 'all' && <AllQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} initialSection={initialSection} onSectionChange={setAllSection} onCollapse={() => setExpanded(null)} />}
       {view === 'mine' && <MyQuestsView expanded={expanded} details={details} onToggle={toggleExpand} onDetailChanged={loadDetail} kind={myKind} onKindChange={setMyKind} />}
