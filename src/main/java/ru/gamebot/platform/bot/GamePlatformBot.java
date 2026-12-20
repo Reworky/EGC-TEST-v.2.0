@@ -322,11 +322,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void setupMenuButton() {
         try {
-            execute(org.telegram.telegrambots.meta.api.methods.menubutton.SetChatMenuButton.builder()
-                    .menuButton(new org.telegram.telegrambots.meta.api.objects.menubutton.MenuButtonCommands())
-                    .build());
-            log.info("Chat menu button set to commands list");
-        } catch (TelegramApiException e) {
+            // Прямой вызов Bot API: у классов MenuButton* в библиотеке закрытые конструкторы
+            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("https://api.telegram.org/bot" + getBotToken() + "/setChatMenuButton"))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"menu_button\":{\"type\":\"commands\"}}"))
+                    .timeout(java.time.Duration.ofSeconds(15))
+                    .build();
+            java.net.http.HttpResponse<String> resp = java.net.http.HttpClient.newHttpClient()
+                    .send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+            log.info("Chat menu button set to commands list: HTTP {}", resp.statusCode());
+        } catch (Exception e) {
             log.warn("Failed to set chat menu button", e);
         }
     }
