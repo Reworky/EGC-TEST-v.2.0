@@ -1,3 +1,4 @@
+import { useFarmMode } from '../hooks/useFarmMode';
 import { rub } from '../utils/rub';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -676,6 +677,7 @@ function QuestActions({ quest, detail, onChanged }) {
 }
 
 function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
+  const farm = useFarmMode();
   const fundRatio = useFundRatio();
   // Статус берём из уже подгруженного детейла квеста, если он есть (details обновляется сразу после
   // взятия/сдачи отчёта), иначе — из общего списка квестов игры (details ещё не запрашивался). Без этого
@@ -710,9 +712,10 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
   const plaqueReward = submissionStatus === 'APPROVED' ? null : mainRewardLabel({ ...q, ...(details[q.id] || {}) });
   const rewards = skinCard ? skinPrizeLines(q, bonusItem, skinCard) : (
         <div className="q3-reward">
-          {q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
-          {q.bonusItem && <span className="reward-xp">🎁 {q.bonusItem.replace(' на 1 месяц', '')}</span>}
-          {!(q.rewardCoins === 0 && q.bankRewardRub > 0) && !(q.gameOfferReward && submissionStatus === 'APPROVED') && (
+          {farm && partnerKey && <span className="reward-exc">💳 Откроет вывод на карту</span>}
+          {!(farm && partnerKey) && q.bankRewardRub > 0 && <span className="reward-exc">💳 {q.bankRewardRub.toLocaleString('ru-RU')} ₽ от банка</span>}
+          {!(farm && partnerKey) && q.bonusItem && <span className="reward-xp">🎁 {q.bonusItem.replace(' на 1 месяц', '')}</span>}
+          {!(farm && partnerKey) && !(q.rewardCoins === 0 && q.bankRewardRub > 0) && !(q.gameOfferReward && submissionStatus === 'APPROVED') && (
           q.gameOfferReward
             ? <span className="reward-exc">💎 {q.gameOfferReward}</span>
             : q.sponsorReward
@@ -1105,10 +1108,10 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                               <b className="sp-cat-title">{c.title}</b>
                               <span className="sp-cat-left">
                                 {left === 0 ? <span className="sp-cat-done">✓ Всё выполнено</span>
-                                  : <>{left != null ? `осталось ${left}` : `${c.count} ${pluralQuests(c.count)}`}{c.premium && <span className="sp-cat-chip">скины</span>}</>}
+                                  : <>{left != null ? `осталось ${left}` : `${c.count} ${pluralQuests(c.count)}`}{c.premium && !farmMode && <span className="sp-cat-chip">скины</span>}</>}
                               </span>
                               </span>
-                              {c.prizeRub > 0 && left !== 0 && <span className="sp-cat-sum">до {c.prizeRub.toLocaleString('ru-RU')} ₽</span>}
+                              {!farmMode && c.prizeRub > 0 && left !== 0 && <span className="sp-cat-sum">до {c.prizeRub.toLocaleString('ru-RU')} ₽</span>}
                             </span>
                           </button>
                         );
@@ -1141,15 +1144,15 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
               <div className="category-section">
                 <button className="sponsor-back" onClick={leaveSponsorCategory}>← Разделы</button>
                 <div className="sponsor-title">{cat?.title}</div>
-                {cat && (cat.prizeRub > 0 || cat.premium) && walletRub == null && (
+                {!farmMode && cat && (cat.prizeRub > 0 || cat.premium) && walletRub == null && (
                   <div className="sponsor-prize">
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
                   </div>
                 )}
                 {walletRub != null && (
-                  <div className={`sponsor-balance${(cat?.prizeRub > 0 || cat?.premium) ? '' : ' single'}`}>
+                  <div className={`sponsor-balance${(!farmMode && (cat?.prizeRub > 0 || cat?.premium)) ? '' : ' single'}`}>
                     <div><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
-                    {(cat?.prizeRub > 0 || cat?.premium) && (
+                    {!farmMode && (cat?.prizeRub > 0 || cat?.premium) && (
                       <div className="sponsor-balance-prize">
                         <span>Можно получить</span>
                         <b>{cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : 'скины CS2'}</b>
@@ -1500,6 +1503,7 @@ function TournamentView() {
 }
 
 export default function QuestsPage() {
+  const farmMode = useFarmMode();
   const [searchParams] = useSearchParams();
   const initialSection = searchParams.get('section');
   // ?view=mine - переход сразу в «Мои квесты» (карточка «Квесты» в профиле)

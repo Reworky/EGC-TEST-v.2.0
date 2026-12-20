@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, invalidateCache } from '../api/client';
+import { getProfile, getWallet, getAvatarUrl, equipFrame, getStarsPrices, getShopClosed, invalidateCache } from '../api/client';
 import { RANKS_DATA } from '../data/ranks';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { RANK_STYLES, DEFAULT_RANK, FRAME_IMAGES, FRAME_SIZES } from '../data/playerLook';
@@ -33,7 +33,7 @@ const loadProfileView = () => getProfile()
 let lastRubles = null;
 const loadProfileWallet = () => getWallet().then(w => {
   lastRubles = { units: w.sponsorCoins || 0, show: !!(w.sponsorBalanceEnabled || w.sponsorCoins > 0) };
-  return pick(w, ['coins', 'monthlyWithdrawalLimit', 'remainingWithdrawalLimit']);
+  return pick(w, ['coins', 'monthlyWithdrawalLimit', 'remainingWithdrawalLimit', 'cardLock']);
 });
 
 // Минимальный вывод в «копейках EXC»: 5 000 = 50 ₽, как в кошельке
@@ -215,9 +215,11 @@ export default function ProfilePage() {
   const [showRanks, setShowRanks] = useState(false);
   const [showFrames, setShowFrames] = useState(false);
   const [passPrice, setPassPrice] = useState(null);
+  const [shopClosed, setShopClosed] = useState(false);   // схема «фарм + карта»: Pass и магазин закрыты
 
   useEffect(() => {
     getStarsPrices().then(p => { if (p?.EGC_PASS) setPassPrice(p.EGC_PASS); }).catch(() => {});
+    getShopClosed().then(setShopClosed).catch(() => {});
   }, []);
 
   const profile = profileState.data && (equippedFrame ? { ...profileState.data, avatarFrameImage: equippedFrame } : profileState.data);
@@ -301,11 +303,11 @@ export default function ProfilePage() {
         <div className="p3-pocket p3-pocket-exc">
           <div className="p3-pocket-top"><span className="p3-coin">E</span>За игры</div>
           <div className={`p3-sum${coins >= 1000000 ? ' p3-sum-long' : ''}`}><AnimatedNumber value={coins} flashColor="#F5A623" /><small>EXC</small></div>
-          <button type="button" className="p3-btn p3-btn-gold" onClick={() => navigate('/wallet?section=withdraw')}>Вывести</button>
+          <button type="button" className="p3-btn p3-btn-gold" onClick={() => navigate('/wallet?section=withdraw')}>{wallet?.cardLock ? 'Обменять' : 'Вывести'}</button>
         </div>
         {(rubles || rublesLoading) && (
           <div className="p3-pocket p3-pocket-rub">
-            <div className="p3-pocket-top"><span className="p3-coin p3-coin-rub">₽</span>За спонсоров</div>
+            <div className="p3-pocket-top"><span className="p3-coin p3-coin-rub">₽</span>Рубли</div>
             <div className="p3-sum">{rubles ? rub(rubles.units) : '…'}</div>
             {rubles && rubles.units < MIN_WITHDRAWAL_UNITS
               ? <button type="button" className="p3-btn p3-btn-vio" onClick={() => navigate('/quests?section=sponsored')}>Заработать</button>
@@ -313,10 +315,10 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
-      <div className="p3-limit">
+      {!wallet?.cardLock && <div className="p3-limit">
         <span>{monthly > 0 ? `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')} из ${monthly.toLocaleString('ru-RU')}` : `Лимит вывода EXC: ${remaining.toLocaleString('ru-RU')}`}</span>
         <span className="p3-track"><span style={{ width: `${withdrawPct}%`, background: '#22c55e' }} /></span>
-      </div>
+      </div>}
 
       {/* ── Квесты и серия ── */}
       <div className="p3-stats">
@@ -344,14 +346,14 @@ export default function ProfilePage() {
 
       {/* ── Разделы кнопками; EGC Pass - только здесь ── */}
       <div className="p3-menu">
-        <button type="button" className="p3-link p3-link-pass" onClick={() => navigate('/egcpass')}>
+        {!shopClosed && <button type="button" className="p3-link p3-link-pass" onClick={() => navigate('/egcpass')}>
           <b>{profile.hasEgcPass ? `EGC Pass активен до ${profile.egcPassActiveUntil}` : `EGC Pass${passPrice ? ` · ${passPrice} ⭐` : ''}`}</b>
           <small>
             {profile.hasEgcPass
               ? `Бонус +10% в этом месяце: ${(profile.egcPassBoostUsedThisMonth ?? 0).toLocaleString('ru-RU')} / ${(profile.egcPassBoostMonthlyCap ?? 0).toLocaleString('ru-RU')} EXC`
               : 'Бонусы к EXC, XP и выводу'}
           </small>
-        </button>
+        </button>}
         {[['/referrals', 'Рефералы'], ['/squads', 'Отряды'], ['/top', 'Рейтинг'], ['/support', 'Поддержка']].map(([path, label]) => (
           <button key={path} type="button" className="p3-link" onClick={() => navigate(path)}><b>{label}</b></button>
         ))}

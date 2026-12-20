@@ -121,6 +121,8 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
   const rublesCard = showRubles && (wallet.sponsorCoins > 0
     || (rubSoon ? rubSoonSum > 0 || wallet.rubEarnedTotal > 0 : wallet.sponsorPendingExcash > 0));
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
+  // Схема «фарм + карта» (20.12.2026): курс постоянный, без рангов, лимитов и партнёрского сравнения; вывод открывает карта банка
+  const farm = !!wallet.cardLock;
 
   return (
     <>
@@ -143,7 +145,7 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
           </div>
         </div>
         {(() => {
-          const showPartner = wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100
+          const showPartner = !farm && wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100
             && wallet.coins * (100 - wallet.withdrawalRatioPercent) / 100 / 100 >= 1;
           return (
             <div className={`wl-compare${showPartner ? '' : ' single'}`}>
@@ -167,14 +169,24 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
             <br /><button type="button" className="wl-link" onClick={() => navigate('/quests?section=sponsored')}>Спонсорские квесты ›</button>
           </div>
         )}
-        {!(wallet.excConvert && wallet.partnerGateClosed) && (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
+        {!farm && !(wallet.excConvert && wallet.partnerGateClosed) && (wallet.withdrawalQuestsLeft > 0 || wallet.withdrawalDaysLeft > 0) && (
           <div className="wl-vio">
             {wallet.withdrawalQuestsLeft > 0
               ? `🔓 До вывода: квесты ${3 - wallet.withdrawalQuestsLeft}/3${wallet.withdrawalDaysLeft > 0 ? ` · ещё ${withdrawalWaitText(wallet)}` : ''}`
               : `🔓 Вывод откроется сам через ${withdrawalWaitText(wallet)}`}
           </div>
         )}
-        {wallet.coins < MIN_WITHDRAWAL ? (
+        {farm ? (
+          <>
+            <div className="wl-pocket-row"><span>Курс</span><span>1 000 EXC = 10 ₽</span></div>
+            {wallet.coins < MIN_CONVERT && (
+              <>
+                <div className="wl-pocket-row"><span>До обмена</span><span>ещё {(MIN_CONVERT - wallet.coins).toLocaleString('ru-RU')} EXC</span></div>
+                <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, Math.round(wallet.coins * 100 / MIN_CONVERT))}%` }} /></div>
+              </>
+            )}
+          </>
+        ) : wallet.coins < MIN_WITHDRAWAL ? (
           <>
             <div className="wl-pocket-row"><span>До вывода</span><span>ещё {(MIN_WITHDRAWAL - wallet.coins).toLocaleString('ru-RU')} EXC</span></div>
             <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, Math.round(wallet.coins * 100 / MIN_WITHDRAWAL))}%` }} /></div>
@@ -204,8 +216,14 @@ function BalanceView({ wallet, onChanged, onRefresh, onWithdraw }) {
               <div className="wl-pocket-sum">{rub(wallet.sponsorCoins)}</div>
             </div>
           </div>
-          <div className="wl-pocket-row"><span>Лимит месяца</span><span>без лимита</span></div>
-          <div className="wl-bar"><i style={{ width: '100%' }} /></div>
+          {wallet.cardLock ? (
+            <div className="wl-pocket-row"><span>Открыто к выводу</span><span>{(wallet.withdrawBudgetRub || 0) > 0 ? `${wallet.withdrawBudgetRub.toLocaleString('ru-RU')} ₽` : 'после карты банка'}</span></div>
+          ) : (
+            <>
+              <div className="wl-pocket-row"><span>Лимит месяца</span><span>без лимита</span></div>
+              <div className="wl-bar"><i style={{ width: '100%' }} /></div>
+            </>
+          )}
           {rubSoon ? (
             <>
               <div className="wl-pocket-row"><span>Ожидает подтверждения</span><span>{rub(rubSoonSum)}</span></div>
@@ -328,15 +346,16 @@ function ConvertSheet({ wallet, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const sending = useRef(false);
-  const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
-  const max = Math.max(0, Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
+  const farm = !!wallet.cardLock;
+  const ratio = farm ? 100 : (wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent);
+  const max = Math.max(0, farm ? wallet.coins : Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
   const amt = parseAmount(amount, false);
   const rubles = Math.floor(amt * ratio / 100 / 100);
   function problem() {
     if (!amt) return 'Введите сумму числом.';
     if (amt < MIN_CONVERT) return 'Минимум для обмена: 1 000 EXC.';
     if (amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
-    if (amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
+    if (!farm && amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
     return null;
   }
 
@@ -359,7 +378,7 @@ function ConvertSheet({ wallet, onClose, onDone }) {
   }
 
   const partnerRub = Math.floor(amt / 100);
-  const showPartner = ratio < 100 && wallet.partnerCompare !== false;
+  const showPartner = !farm && ratio < 100 && wallet.partnerCompare !== false;
   const chips = [1000, 5000, 10000].filter(v => v <= max);
   const limitPct = wallet.monthlyWithdrawalLimit > 0 ? Math.min(100, Math.round(wallet.remainingWithdrawalLimit * 100 / wallet.monthlyWithdrawalLimit)) : 0;
 
@@ -394,9 +413,9 @@ function ConvertSheet({ wallet, onClose, onDone }) {
       )}
       <div className="cv-info">
         <div className="cv-row"><span>Баланс</span><b>{wallet.coins.toLocaleString('ru-RU')} EXC</b></div>
-        <div className="cv-row"><span>Курс</span><b>{ratio}%</b></div>
-        <div className="cv-row"><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')}</b></div>
-        <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>
+        <div className="cv-row"><span>Курс</span><b>{farm ? '1 000 EXC = 10 ₽' : `${ratio}%`}</b></div>
+        {!farm && <div className="cv-row"><span>Доступно по рангу</span><b>{wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} из {wallet.monthlyWithdrawalLimit.toLocaleString('ru-RU')}</b></div>}
+        {!farm && <div className="wl-bar wl-bar-gold"><i style={{ width: `${Math.max(2, limitPct)}%` }} /></div>}
       </div>
       {showPartner && (
         <div className="cv-partner">🤝 С картой банка-партнёра курс 100%{amt > 0 ? ` → ≈ ${partnerRub.toLocaleString('ru-RU')} ₽` : ''}</div>
@@ -426,7 +445,9 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
 
   const amt = parseAmount(amount, sponsor);
   // Рубли выводят только целыми: «Всё» оставляет копейки на балансе
-  const max = Math.max(0, sponsor ? wallet.sponsorCoins - wallet.sponsorCoins % 100 : Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
+  const budgetUnits = wallet.cardLock ? Math.max(0, (wallet.withdrawBudgetRub || 0) * 100) : null;
+  const wholeRub = wallet.sponsorCoins - wallet.sponsorCoins % 100;
+  const max = Math.max(0, sponsor ? (budgetUnits != null ? Math.min(wholeRub, budgetUnits) : wholeRub) : Math.min(wallet.coins, wallet.remainingWithdrawalLimit));
   const ratio = wallet.withdrawalRatioPercent ?? wallet.healthRatioPercent;
 
   useEffect(() => {
@@ -449,6 +470,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
     if (amt < MIN_WITHDRAWAL) return sponsor ? 'Минимум для вывода: 50 ₽.' : 'Минимальная сумма вывода — 5 000 EXC.';
     if (sponsor && amt % 100 !== 0) return 'Выводим только целые рубли. Копейки останутся на балансе.';
     if (sponsor && amt > wallet.sponsorCoins) return `Недостаточно баланса. Доступно: ${rub(wallet.sponsorCoins)}.`;
+    if (sponsor && budgetUnits != null && amt > budgetUnits) return `Сейчас можно вывести до ${rub(budgetUnits)}. Больше откроет карта ещё одного банка.`;
     if (!sponsor && amt > wallet.coins) return `Недостаточно EXC. Баланс: ${wallet.coins.toLocaleString('ru-RU')} EXC.`;
     if (!sponsor && amt > wallet.remainingWithdrawalLimit) return `Превышен месячный лимит. Доступно: ${wallet.remainingWithdrawalLimit.toLocaleString('ru-RU')} EXC.`;
     const dest = destination.trim();
@@ -511,7 +533,7 @@ function WithdrawForm({ wallet, onDone, sponsor, method }) {
         {!sponsor && wallet.partnerCompare && wallet.withdrawalRatioPercent != null && wallet.withdrawalRatioPercent < 100 && (
           <>🤝 Партнёр: 100%{amt > 0 ? ` → ≈ ${Math.round(amt / 100).toLocaleString('ru-RU')} ₽` : ''} · </>
         )}
-        {sponsor ? 'целые рубли · мин. 50 ₽, без лимита' : `курс ${ratio}% · мин. 5 000 EXC`}
+        {sponsor ? (wallet.cardLock ? 'целые рубли · мин. 50 ₽' : 'целые рубли · мин. 50 ₽, без лимита') : `курс ${ratio}% · мин. 5 000 EXC`}
       </div>
       <div className="wl-input">
         <input type="text" value={destination} autoCapitalize="none" autoCorrect="off" aria-label={ton ? 'Адрес кошелька' : 'Реквизиты'}
@@ -642,8 +664,16 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {done && (
         <div ref={doneRef} className="reward-pop" role="status" style={{ margin: '10px 16px' }}>✅ {done}</div>
       )}
+      {sponsor && wallet.cardLock && (wallet.withdrawBudgetRub || 0) <= 0 && (
+        <div className="wl-hero">
+          <div className="wl-lock-title">💳 Вывод откроет карта банка</div>
+          <p className="sheet-hint">Оформи бесплатную карту любого банка из списка. Когда банк подтвердит её, откроется вывод на твою карту.</p>
+          <button type="button" className="wl-btn wl-btn-gold" onClick={() => navigate('/quests?section=sponsored')}>Выбрать банк</button>
+        </div>
+      )}
       {sponsor && (() => {
-        const whole = wallet.sponsorCoins - wallet.sponsorCoins % 100;
+        const whole0 = wallet.sponsorCoins - wallet.sponsorCoins % 100;
+        const whole = wallet.cardLock ? Math.min(whole0, Math.max(0, (wallet.withdrawBudgetRub || 0) * 100)) : whole0;
         const cents = wallet.sponsorCoins % 100;
         return (
           <div className="wl-avail">
@@ -676,10 +706,10 @@ function WithdrawView({ wallet, onChanged, initialSponsor }) {
       {sponsorEmpty ? !done && (
         <div className="wl-card" style={{ textAlign: 'center' }}>
           <b>На балансе пока 0 ₽</b>
-          <div className="wl-muted">Даётся за спонсорские квесты. Вывод 100%, без лимитов.</div>
+          <div className="wl-muted">{wallet.cardLock ? 'Рубли появляются после обмена EXC.' : 'Даётся за спонсорские квесты. Вывод 100%, без лимитов.'}</div>
           <button type="button" className="wl-btn" onClick={() => navigate('/quests?section=sponsored')}>🎯 Спонсорские квесты</button>
         </div>
-      ) : (
+      ) : (sponsor && wallet.cardLock && (wallet.withdrawBudgetRub || 0) <= 0) ? null : (
         <WithdrawForm key={`${source}-${method}`} wallet={wallet} onDone={handleDone} sponsor={sponsor} method={method} />
       )}
       {sponsorUpsell}
