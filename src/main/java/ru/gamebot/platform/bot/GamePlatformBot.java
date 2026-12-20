@@ -14703,8 +14703,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(), "⚠️ Минимум для обмена - 1 000 EXC, и не больше, чем доступно по рангу и на балансе.", backMenuKeyboard("shop:withdraw"));
             return;
         }
-        sendText(user.getTelegramId(),
-                "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>",
+        String confirmText = withdrawBudgetService.lockOn()
+                ? "🔄 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<blockquote><i>1 000 EXC = 10 ₽. Рубли попадут на рублёвый баланс.</i></blockquote>"
+                : "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>";
+        sendText(user.getTelegramId(), confirmText,
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
                         List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
