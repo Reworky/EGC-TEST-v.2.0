@@ -12270,7 +12270,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка");
-            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? ". " : "").append("+").append(fmtExc(budgetRub)).append(" ₽ к лимиту");
+            // 20.12.2026 (владелец): «1 000 ₽ от банка и 850 ₽ к лимиту», без точки между частями
+            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? " и " + fmtExc(budgetRub) : "+" + fmtExc(budgetRub)).append(" ₽ к лимиту");
             else if (pm.bankRewardRub() <= 0) sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
         }
@@ -12285,9 +12286,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!places.isEmpty()) sb.append(places).append("\n");
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
         sb.append("<b>Что сделать</b>\n<blockquote expandable>");
-        sb.append("1. ").append(escape(info[0])).append(" по ссылке после «Взять». Без VPN, иначе банк может не засчитать.\n");
+        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после «Оформить карту»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
         // 17.12.2026 (владелец): до «Взять» шаги общими словами, без сумм и сроков; подробная инструкция - после «Взять»
-        sb.append("2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
+        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Оформить карту».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
         sb.append("3. ");
         if (cardOnly) {
             sb.append("Когда банк подтвердит карту, твой лимит вывода увеличится");
@@ -12372,8 +12373,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 StringBuilder extra = new StringBuilder();
                 if (skinlessSub(null)) {
                     long budgetRub = withdrawBudgetService.missionBudgetRub(descMission);
-                    extra.append("\n\n🏆 ").append(descMission.bankRewardRub() > 0 ? "Банк платит " + fmtExc(descMission.bankRewardRub()) + " ₽. " : "")
-                            .append(budgetRub > 0 ? "+" + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
+                    extra.append("\n\n🏆 ").append(descMission.bankRewardRub() > 0 ? fmtExc(descMission.bankRewardRub()) + " ₽ от банка" + (budgetRub > 0 ? " и " : ". ") : "")
+                            .append(budgetRub > 0 ? (descMission.bankRewardRub() > 0 ? "" : "+") + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
                     desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
                 } else {
                 if (withdrawalTiersEnabled()) {
