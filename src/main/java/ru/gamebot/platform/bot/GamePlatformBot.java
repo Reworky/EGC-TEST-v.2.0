@@ -12266,7 +12266,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (info == null) return null;
         boolean cardOnly = skinlessSub(null);
         String clubShort = pm.bonusItem().replaceAll("\\s+или скин\\s.*$", " или скин");
-        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n\n💰 <b>Награда: ");
+        StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n\n💰 <b>").append(cardOnly ? "" : "Награда: ");
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка");
