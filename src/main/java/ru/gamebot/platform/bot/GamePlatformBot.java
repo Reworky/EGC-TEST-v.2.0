@@ -315,21 +315,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         notifyAdminsStartup();
     }
 
-    /** Постоянная кнопка "Открыть" рядом с полем ввода — запускает Mini App напрямую, без пункта меню. */
+    /** Кнопка рядом с полем ввода. 20.12.2026 (владелец): кнопку «Открыть» (мини-апп) убрали, вместо неё обычная кнопка «Меню» со списком команд.
+     *  Telegram не умеет скрывать кнопку совсем. Вернуть мини-апп: MenuButtonWebApp с url https://experience-gaming-club.pages.dev и текстом «Открыть». */
     private void setupMenuButton() {
         try {
-            org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo webAppInfo =
-                    new org.telegram.telegrambots.meta.api.objects.webapp.WebAppInfo();
-            webAppInfo.setUrl("https://experience-gaming-club.pages.dev");
-            org.telegram.telegrambots.meta.api.objects.menubutton.MenuButtonWebApp menuButton =
-                    org.telegram.telegrambots.meta.api.objects.menubutton.MenuButtonWebApp.builder()
-                            .text("Открыть")
-                            .webAppInfo(webAppInfo)
-                            .build();
             execute(org.telegram.telegrambots.meta.api.methods.menubutton.SetChatMenuButton.builder()
-                    .menuButton(menuButton)
+                    .menuButton(new org.telegram.telegrambots.meta.api.objects.menubutton.MenuButtonCommands())
                     .build());
-            log.info("Chat menu button configured to open Mini App");
+            log.info("Chat menu button set to commands list");
         } catch (TelegramApiException e) {
             log.warn("Failed to set chat menu button", e);
         }
