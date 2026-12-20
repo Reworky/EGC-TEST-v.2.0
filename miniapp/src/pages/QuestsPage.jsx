@@ -1169,7 +1169,7 @@ function AllQuestsView({ expanded, details, onToggle, onDetailChanged, initialSe
                     🎁 В этом разделе: {cat.prizeRub > 0 ? `до ${cat.prizeRub.toLocaleString('ru-RU')} ₽` : ''}{cat.premium ? `${cat.prizeRub > 0 ? ', включая ' : ''}скины CS2 в Steam` : ''}
                   </div>
                 )}
-                {walletRub != null && (
+                {walletRub != null && !(isBanks && fromWithdraw) && (
                   <div className={`sponsor-balance${(!farmMode && (cat?.prizeRub > 0 || cat?.premium)) ? '' : ' single'}`}>
                     <div><span>Твой баланс</span><b>{rub(walletRub)}</b></div>
                     {!farmMode && (cat?.prizeRub > 0 || cat?.premium) && (
