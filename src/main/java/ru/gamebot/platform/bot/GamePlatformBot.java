@@ -6270,7 +6270,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sendText(user.getTelegramId(),
                 "🎮 <b>Добро пожаловать в EGC!</b>\n\n"
-                        + "✅ Тебе начислено <b>200 EXC</b> за регистрацию — это твой стартовый капитал.\n",
+                        + "✅ Тебе начислено <b>" + WELCOME_BONUS_EXC + " EXC</b> за регистрацию — это твой стартовый капитал.\n",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("Отлично, что дальше? →", "onboarding:guide"))
                 )));
@@ -6377,7 +6377,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final String ONBOARDING_V2_SETTING = "onboarding.v2.enabled";
     private static final String FIRST_QUEST_FREE_SETTING = "onboarding.first_quest_free.enabled";
     private static final long FIRST_WITHDRAWAL_EXC = 5_000;
-    private static final long WELCOME_BONUS_EXC = 200;
+    private static final long WELCOME_BONUS_EXC = ru.gamebot.platform.service.UserService.WELCOME_BONUS_EXC;
     private static final long STARTER_ALERT_GAP_MS = 6 * 60 * 60 * 1000L;
 
     private record StarterGame(String code, String button, String game, String defaultTitles) {}
@@ -32870,7 +32870,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + "Выполни 3 квеста и проведи 3 дня в клубе — получишь <b>+3 000 EXC</b>.\n"
                             + "Проще всего начать с Brawl Stars: прогресс засчитывается сам."
                     : switch (event.getNotificationNumber()) {
-                case 1 -> "🎮 <b>У тебя уже 200 EXC</b>\n\n"
+                case 1 -> "🎮 <b>У тебя уже " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\n"
                         + "Первый квест займёт около 5 минут." + (game == null ? "" : " Сейчас чаще всего берут <b>" + escape(game) + "</b>.");
                 case 2 -> null; // 14.11.2026 (владелец): напоминание «Скриншоты нужны не всегда» убрано совсем
                 default -> "🔔 <b>Последнее напоминание</b>\n\n"

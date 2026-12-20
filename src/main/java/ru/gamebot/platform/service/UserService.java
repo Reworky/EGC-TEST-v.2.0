@@ -473,6 +473,9 @@ public class UserService {
         return appUserRepository.save(user);
     }
 
+    /** Приветственный бонус за регистрацию (20.12.2026, решение владельца: 1 000 EXC вместо 200). */
+    public static final long WELCOME_BONUS_EXC = 1_000;
+
     @Transactional
     public boolean applyWelcomeBonus(AppUser user) {
         AppUser fresh = appUserRepository.findByIdForUpdate(user.getId()).orElse(null);
@@ -484,7 +487,7 @@ public class UserService {
         // Приветственный бонус заменяет ежедневный в день регистрации (ежедневный на этот день уже «занят»), поэтому и задание дня «забрать ежедневный бонус»
         // засчитываем, иначе у новичка в первый день сундук заданий недостижим (найдено 23.10.2026 по жалобе игрока)
         markDailyTask(fresh, DAILY_TASK_BONUS);
-        excTx.creditExc(fresh, 200, ExcTransactionService.WELCOME_BONUS, "Приветственный бонус за регистрацию");
+        excTx.creditExc(fresh, WELCOME_BONUS_EXC, ExcTransactionService.WELCOME_BONUS, "Приветственный бонус за регистрацию");
         return true;
     }
 
