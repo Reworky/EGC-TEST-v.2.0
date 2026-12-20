@@ -9020,6 +9020,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendBalance(AppUser user, String backData) {
+        sendBalance(user, backData, "");
+    }
+
+    /** notice - строка над заголовком «Кошелёк» (например, результат обмена EXC), HTML уже экранирован. */
+    private void sendBalance(AppUser user, String backData, String notice) {
         double ratio = healthRatioService.getCurrentRatio();
         int ratioPercent = (int) Math.round(ratio * 100);
         long effectiveQuestReward = healthRatioService.applyRatio(100);
@@ -9055,7 +9060,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
         sendResourceBanner(user.getTelegramId(), "wallet_banner.jpg",
-                "👛 <b>Кошелёк</b>\n\n"
+                notice + "👛 <b>Кошелёк</b>\n\n"
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user) + "\n"
@@ -14917,11 +14922,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
                 AppUser after = userService.findByTelegramId(user.getTelegramId()).orElse(fresh);
-                sendText(user.getTelegramId(),
-                        "✅ <b>Обмен выполнен</b>\n\n🪙 −" + String.format("%,d", amount).replace(',', ' ') + " EXC\n💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(units)
-                                + "</b>\n\n<blockquote>Рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(after.getSponsorCoins()) + "</b></blockquote>",
-                        null);
-                sendBalance(after); // 20.12.2026 (владелец): после обмена показываем «Кошелёк»
+                // 20.12.2026 (владелец): после обмена - один экран «Кошелёк» с результатом обмена сверху
+                sendBalance(after, "menu:main", "✅ <b>Обмен выполнен</b>: 🪙 −" + String.format("%,d", amount).replace(',', ' ') + " EXC → 💵 <b>+"
+                        + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
             } catch (IllegalArgumentException e) {
                 sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard("shop:withdraw"));
             } catch (Exception e) {
