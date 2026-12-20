@@ -8768,12 +8768,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), isBankCardQuest(sub.getQuest()) ? "menu:myrub" : "menu:myquests")));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
-                        text = "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n" + rewardLine;
+                        text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку.\n\n" : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n") + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                     }
                     default -> {
-                        text = "💳 <b>Карта ждёт оформления</b>\n\nТы взял квест «" + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
+                        text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 Оформить карту", applyUrl)));
                     }
                 }
@@ -8786,7 +8786,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     rows.add(List.of(partnerManagerButton(pm, sub, "💬 Написать менеджеру", head, "помогите с квестом на карту, что делать дальше")));
                 }
                 case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
-                    text = "Квест на карту ещё ждёт тебя: " + reward + ". Продолжим?";
+                    text = (isBankCardQuest(sub.getQuest()) ? "Заявка на карту ещё ждёт тебя: " : "Квест на карту ещё ждёт тебя: ") + reward + ". Продолжим?";
                     rows.add(List.of(partnerManagerButton(pm, sub, "💬 Продолжить в чате", head, need)));
                     rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                 }
@@ -32642,13 +32642,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void sendBankQuestReminder(QuestSubmission sub, ru.gamebot.platform.service.PartnerMission pm, int step) {
         AppUser user = sub.getUser();
         String reward = escape(promoRewardText(user, sub.getQuest()));
+        boolean card = isBankCardQuest(sub.getQuest());
         String text = step == 1
-                ? "💳 <b>Квест на карту ждёт тебя</b>\n\nТы взял квест «" + escape(pm.shortTitle()) + "». Награда: " + reward + ".\n\n"
-                        + "Если уже оформил заявку, ничего делать не нужно. Если ещё нет, открой квест и проверь условия."
-                : "💳 <b>Нужна помощь с квестом?</b>\n\n«" + escape(pm.shortTitle()) + "», награда: " + reward + ".\n\n"
+                ? (card ? "💳 <b>Заявка на карту ждёт тебя</b>\n\nТы оформляешь «" : "💳 <b>Квест на карту ждёт тебя</b>\n\nТы взял квест «") + escape(pm.shortTitle()) + "». Награда: " + reward + ".\n\n"
+                        + (card ? "Если уже оформил заявку, ничего делать не нужно. Если ещё нет, открой заявку и проверь условия."
+                                : "Если уже оформил заявку, ничего делать не нужно. Если ещё нет, открой квест и проверь условия.")
+                : (card ? "💳 <b>Нужна помощь с заявкой?</b>" : "💳 <b>Нужна помощь с квестом?</b>") + "\n\n«" + escape(pm.shortTitle()) + "», награда: " + reward + ".\n\n"
                         + "Если что-то не получается, напиши менеджеру.";
         sendPromo(user.getTelegramId(), text, List.of(
-                keyboardFactory.callback("▶️ Открыть квест", "myquest:view:" + sub.getId()),
+                keyboardFactory.callback(card ? "▶️ Открыть заявку" : "▶️ Открыть квест", "myquest:view:" + sub.getId()),
                 partnerManagerButton(pm, sub, "💬 Вопрос менеджеру", "Вопрос по квесту «Миссия: " + pm.missionTitle() + "»", "помогите с оформлением карты")));
     }
 
