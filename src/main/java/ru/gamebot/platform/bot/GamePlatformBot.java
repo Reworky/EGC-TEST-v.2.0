@@ -5852,7 +5852,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendHelpCategory(AppUser user) {
         sendMenuCategory(user, "🆘 <b>Помощь</b>", List.of(
-                List.of(keyboardFactory.callback("💡 Откуда берутся деньги", "menu:moneyloop")),
                 List.of(keyboardFactory.callback("🎬 Как это работает", "welcome:r:1")),
                 List.of(keyboardFactory.callback("❓ FAQ — частые вопросы", "menu:faq")),
                 List.of(keyboardFactory.callback("📋 Правила клуба", "menu:rules")),
@@ -6286,8 +6285,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             {"🎮 <b>Играй и получай EXC</b>\n\n"
                     + "Бери квесты по своим играм: CS2, PUBG PC, Brawl Stars, Clash Royale и другим.\n\n"
                     + "За каждый засчитанный квест приходят EXC и опыт."},
-            {"💸 <b>EXC превращаются в реальные вещи</b>\n\n"
-                    + "Выводи на карту, в звёзды Telegram или трать в магазине наград на донат для своей игры."},
+            {"💸 <b>EXC превращаются в рубли</b>\n\n"
+                    + "<blockquote>Меняй EXC на рубли: <b>1 000 EXC = 10 ₽</b>. Рубли переводятся тебе на карту.</blockquote>"},
             {"💎 <b>Спонсорские квесты</b>\n\n"
                     + "Есть и особые квесты от партнёров: за простые действия там платят реальными деньгами, в разы больше, чем за игровые.\n\n"
                     + "Раздел «Спонсорские квесты» в главном меню.\n\n"
@@ -6318,8 +6317,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Единственный слайд новичка (27.11.2026, текст владельца); три прежних слайда остались только в «🎬 Как это работает» (режим r). */
     private static final String[][] NEWBIE_SLIDES = {
             {"👋 <b>Привет, я Экси!</b>\n\n"
-                    + "В EGC можно получать награды за задания партнёров и за квесты в играх.\n\n"
-                    + "Деньги, скины CS2, донат: у каждого квеста своя награда, она написана на карточке."}};
+                    + "Играй в квесты, копи EXC и меняй их на рубли.\n\n"
+                    + "<i>Награда у каждого квеста своя, она написана на карточке.</i>"}};
 
     private void sendWelcomeSlide(AppUser user, String mode, int n) {
         boolean newbie = "f".equals(mode);
@@ -7439,8 +7438,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Квесты с автопроверкой засчитываются сразу.\n"
                 + "Остальные проверит модератор в течение 24 часов — после одобрения EXC и XP зачислятся автоматически.\n\n"
                 + "4️⃣ <b>Выведи деньги</b>\n"
-                + "Раздел 🛍️ Магазин наград → Вывод EXC.\n"
-                + "Минимум для вывода — <b>5 000 EXC</b>. Доступен вывод в рубли или TON. Звёзды Telegram — в Магазине наград.\n\n"
+                + "<i>«💰 Кошелёк», «🔄 Обменять EXC», от 1 000 EXC. Рубли выводятся на карту через «💵 Мои рубли».</i>\n\n"
                 + "5️⃣ <b>Приглашай друзей</b>\n"
                 + "Раздел 🤝 Рефералы → получи ссылку.\n"
                 + "Ты будешь получать <b>10% от EXC</b> друга, пока он активен (квест хотя бы раз в 14 дней).\n\n"
@@ -15570,7 +15568,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String framesCsv = user.getOwnedFramesCsv();
         sb.append("🖼️ <b>Рамки аватара</b>\n");
         if (framesCsv == null || framesCsv.isBlank()) {
-            sb.append("Пока нет ни одной — загляните в Магазин 🛍️\n");
+            sb.append("Пока нет ни одной.\n");
         } else {
             String equipped = user.getAvatarFrameImage();
             sb.append(Arrays.stream(framesCsv.split(","))
@@ -15609,7 +15607,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         sb.append("<b>Активные усиления</b>\n");
         if (active.isEmpty()) {
-            sb.append("Сейчас ничего не активно — загляните в Магазин 🛍️");
+            sb.append("Сейчас ничего не активно.");
         } else {
             sb.append(String.join("\n", active));
         }
@@ -39271,7 +39269,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             dm.setChatId(telegramUserId.toString());
             dm.setParseMode("HTML");
             dm.setText("✅ <b>Заявка принята, Геймер</b>\n\n"
-                    + "💰 Играй в игры и получай за это награды: выполняй квесты, зарабатывай EXC и рубли, трать в магазине клуба или выводи.\n\n"
+                    + "Играй в игры и получай за это награды: выполняй квесты, копи EXC и меняй их на рубли.\n\n"
                     + "👇 Выбери игру и возьми первый квест.");
             dm.setReplyMarkup(keyboardFactory.rowsLayout(rows));
             execute(dm);
