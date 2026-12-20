@@ -1521,8 +1521,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.getData().put("cs2LinkPurpose", "profile");
             session.setState(SessionState.CS2_STEAM_INPUT);
             sendText(user.getTelegramId(),
-                    "🎮 Введите ваш SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).\n\n"
-                            + "⚠️ В настройках приватности Steam «Игровая статистика» должна быть выставлена на «Все» (Public) — без неё статистика не видна боту.",
+                    "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
+                            + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
+                            + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
+                            + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
                     cancelKeyboard());
             return;
         }
@@ -3790,8 +3792,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 session.getData().put("cs2LinkPurpose", "profile");
                 session.setState(SessionState.CS2_STEAM_INPUT);
                 sendText(user.getTelegramId(),
-                        "🎮 Введите ваш SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).\n\n"
-                                + "⚠️ В настройках приватности Steam «Игровая статистика» должна быть выставлена на «Все» (Public) — без неё статистика не видна боту.",
+                        "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
+                                + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
+                                + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
+                                + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
                         cancelKeyboard());
             }
             case "pubg_link" -> {
