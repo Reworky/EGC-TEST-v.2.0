@@ -31513,7 +31513,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             addMyCardsButton(user, rows);
             rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
         } else {
-            rows.add(List.of(keyboardFactory.callback("💸 Вывести", "spwd:start")));
             List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
             if (!ordered.isEmpty()) {
                 sb.append("Доступно к выводу: 0 ₽\n\n");
