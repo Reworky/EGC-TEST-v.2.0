@@ -2219,6 +2219,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 QuestSubmission cancelled = questService.cancelSubmission(submissionId, user);
                 log.info("[QuestCancel] done: submission={}, status now={}", submissionId, cancelled.getStatus());
+                if (isBankCardQuest(cancelled.getQuest())) {
+                    // заявка на карту - не квест: после отмены возвращаем в «Вывод», где живут «Мои карты»
+                    sendText(user.getTelegramId(), "✅ Заявка на карту отменена.", null);
+                    sendMyRubles(user);
+                    return;
+                }
                 sendMySubmissions(user, cancelled.getQuest() != null && isSponsoredKind(cancelled.getQuest()) ? "sponsored" : null);
                 sendText(user.getTelegramId(), "✅ Квест отменён.", null);
             } catch (Exception e) {
@@ -2399,16 +2405,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendBankChoiceScreen(user);
             return;
         }
-        if (data.startsWith("wd:bank:")) {
+        if (data.startsWith("wd:bank:") || data.startsWith("wd:bankc:")) {
             answerSilently(callbackQuery.getId());
-            String bankKey = data.substring("wd:bank:".length());
+            boolean fromCards = data.startsWith("wd:bankc:"); // открыто из «Мои карты» - «Назад» ведёт туда же
+            String bankKey = data.substring(fromCards ? "wd:bankc:".length() : "wd:bank:".length());
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.ALL.stream()
                     .filter(m -> m.key().equals(bankKey)).findFirst().orElse(null);
             List<Quest> bankQuests = pm == null ? List.of() : questService.findActiveByGameNameAnySponsor(pm.gameName());
             if (bankQuests.isEmpty()) {
                 sendBankChoiceScreen(user);
             } else {
-                sendQuestCard(user, bankQuests.get(0).getId(), "wd:banks", "⬅️ Назад", null);
+                sendQuestCard(user, bankQuests.get(0).getId(), fromCards ? "wd:cards" : "wd:banks", "⬅️ Назад", null);
             }
             return;
         }
@@ -31389,7 +31396,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sb.append("\n").append("PAID".equals(c.status()) ? "Подтверждена " : "Заявка от ").append(c.since().format(df));
             }
             sb.append("\n");
-            rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bank:" + c.pm().key())));
+            rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
         }
         if (cards.isEmpty()) sb.append("\nЗаявок на карты пока нет.");
         if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
