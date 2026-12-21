@@ -6548,7 +6548,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = fresh
                 ? "<b>Добро пожаловать в EGC!</b>\n\n"
-                        + "✅ Тебе начислено <b>" + WELCOME_BONUS_EXC + " EXC</b> — это твой стартовый капитал.\n\n"
+                        + "✅ Тебе начислено <b>" + fmtExc(WELCOME_BONUS_EXC) + " EXC</b> — это твой стартовый капитал.\n\n"
                 : "🎮 <b>Давай начнём с первого квеста</b>\n\n";
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
@@ -7487,7 +7487,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendStarterQuestCard(AppUser user, Quest quest) {
         clearOnboardingBrowseBack(user);
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.STARTER_CARD);
-        long reward = quest.getRewardCoins();
+        long reward = displayRewardCoins(user, quest); // реальная награда с бустом новичка и бонусом уровня, как на карточке квеста
         String description = quest.getDescription() == null ? "" : escape(trim(quest.getDescription(), 300)) + "\n\n";
         String duration = quest.getDurationText() == null || quest.getDurationText().isBlank() ? "" : "⏱ Срок: " + escape(quest.getDurationText()) + "\n";
         String starterCode = STARTER_GAMES.stream().filter(g -> g.game().equalsIgnoreCase(quest.getGameName()))
