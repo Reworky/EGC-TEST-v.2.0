@@ -9078,11 +9078,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
     }
 
-    /** « (⏳ +1 300 ₽)» напротив лимита вывода (21.12.2026, владелец): сколько лимита ждёт подтверждения банков (заявки «банк проверяет»); пусто, если таких нет. */
+    /** « (⏳ +1 300 ₽)» напротив лимита вывода (21.12.2026, владелец): сколько лимита ждёт подтверждения банков (взятые и поданные заявки); пусто, если таких нет. */
     private String limitPendingBrackets(AppUser user) {
         try {
             long rub = 0;
-            for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status())) rub += c.rub();
+            for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status()) || "DRAFT".equals(c.status())) rub += c.rub(); // взятые и поданные заявки (владелец 21.12: взял 2 задания - скобки пустые)
             return rub > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(rub * 100L) + ")" : "";
         } catch (Exception e) {
             log.warn("limitPendingBrackets failed for {}", user.getTelegramId(), e);
