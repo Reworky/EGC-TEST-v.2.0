@@ -31539,15 +31539,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd.MM");
         for (MyCardRow c : cards) {
             String label = c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel();
-            String icon = switch (c.status()) { case "PAID" -> "✅"; case "ORDERED" -> "⏳"; case "DRAFT" -> "📝"; default -> "🚫"; };
+            String icon = switch (c.status()) { case "PAID" -> "✅"; case "ORDERED" -> "⏳"; case "DRAFT" -> "💳"; default -> "🚫"; };
             String date = c.since() == null ? "" : c.since().format(df);
             sb.append("\n<b>").append(escape(label)).append("</b>").append("DECLINED".equals(c.status()) ? "" : " · +" + fmtExc(c.rub()) + " ₽").append("\n");
             switch (c.status()) {
-                case "PAID" -> sb.append("🟩 Карта подтверждена").append(date.isEmpty() ? "" : " " + date).append("\nЛимит увеличен.");
-                case "ORDERED" -> sb.append("🟦 Заявка взята → 🟨 Банк проверяет → ⬜ Подтверждена\n")
+                case "PAID" -> sb.append("✅ Карта подтверждена").append(date.isEmpty() ? "" : " " + date).append("\nЛимит увеличен.");
+                case "ORDERED" -> sb.append("✅ Заявка взята → ⏳ Банк проверяет → ▫️ Подтверждена\n")
                         .append(date.isEmpty() ? "" : "Заявка от " + date + ". ").append("Банк отвечает обычно за несколько дней, мы напишем сами.");
-                case "DRAFT" -> sb.append("🟦 Заявка взята → ⬜ Банк проверяет → ⬜ Подтверждена\nОсталось оформить карту по ссылке: нажми на карту ниже.");
-                default -> sb.append("🟥 Банк не одобрил. Выбери другую карту.");
+                case "DRAFT" -> sb.append("✅ Заявка взята → ▫️ Банк проверяет → ▫️ Подтверждена\nОсталось оформить карту по ссылке: нажми на карту ниже.");
+                default -> sb.append("❌ Банк не одобрил. Выбери другую карту.");
             }
             sb.append("\n");
             rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
