@@ -13575,7 +13575,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private long displayRewardCoins(AppUser user, Quest quest) {
         QuestService.RewardPreview real = gameRewardPreview(user, quest);
-        if (real != null) return Math.max(0, real.coins() - real.egcPassBonusCoins());
+        if (real != null) {
+            long base = Math.max(0, real.coins() - real.egcPassBonusCoins());
+            // + бонус уровня к наградам (+N%), его добавляет единая точка начисления (UserService.previewReward) поверх итога квеста
+            return base + base * userService.getExcBonusPercent(user.getXp() + real.xp()) / 100;
+        }
         if (quest.isRepeatableNoCooldownEligible()) {
             return questService.computeReward(user, quest).coins();
         }
