@@ -6546,9 +6546,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("❓ Как это работает", "onboarding:guide")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
-        String head = fresh
-                ? "✅ <b>Тебе начислено " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\n"
-                : "🎮 <b>Выбери игру</b>\n\n";
+        String head = "🎮 <b>Выбери игру</b>\n\n"; // о подарке уже сказано на экране «Как тут всё устроено»: второй раз не повторяем
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
