@@ -64,7 +64,7 @@ public class QuestService {
                 .orElse(false);
     }
 
-    private static final int FARM_SAME_QUEST_COOLDOWN_HOURS = 0; // 21.12.2026 (владелец): в «фарме без стен» кулдаунов нет совсем (было 2 ч)
+    private static final int FARM_SAME_QUEST_COOLDOWN_MINUTES = 30; // 21.12.2026 (владелец): повтор того же квеста в «фарме без стен» через 30 минут (было 2 ч)
 
     /** Множитель XP за игровые квесты в режиме «без стен» (20.12.2026, владелец): без пауз и слотов XP копится в разы быстрее,
      *  поэтому ранги замедляем. Настройка farm.xp.factor (0.01-1), по умолчанию 0.33; на спонсорские и UGC-квесты не действует,
@@ -90,10 +90,15 @@ public class QuestService {
         return Math.max(1, Math.round(base * farmXpFactor()));
     }
 
-    private int cooldownHours(Quest quest, AppUser user) {
+    /** Кулдаун на повтор того же квеста в минутах: в «фарме без стен» 30, иначе часы * 60. */
+    private int cooldownMinutes(Quest quest, AppUser user) {
         if (!"UGC".equalsIgnoreCase(quest.getGameName()) && farmNoWalls()) {
-            return FARM_SAME_QUEST_COOLDOWN_HOURS;
+            return FARM_SAME_QUEST_COOLDOWN_MINUTES;
         }
+        return cooldownHours(quest, user) * 60;
+    }
+
+    private int cooldownHours(Quest quest, AppUser user) {
         if (isOnboarding(user)) {
             return ONBOARDING_SAME_QUEST_COOLDOWN_HOURS;
         }
@@ -110,7 +115,7 @@ public class QuestService {
     }
     /** Реальный кулдаун на повтор квеста для игрока в часах (4 у новичка, 12 у UGC, иначе 24) - для уведомления «кулдаун снят» в нужный момент. */
     public int cooldownHoursFor(AppUser user, Quest quest) {
-        return cooldownHours(quest, user);
+        return cooldownMinutes(quest, user) / 60;
     }
 
     private static final int REFERRAL_BONUS_PERCENT = 10;
@@ -501,10 +506,9 @@ public class QuestService {
     public boolean isSameQuestCooldownActive(AppUser user, Quest quest) {
         Optional<LocalDateTime> lastApproved = questSubmissionRepository
                 .findLastApprovedDateByUserAndQuest(user, quest);
-        if (lastApproved.isPresent() && LocalDateTime.now().isBefore(lastApproved.get().plusHours(cooldownHours(quest, user)))) {
+        if (lastApproved.isPresent() && LocalDateTime.now().isBefore(lastApproved.get().plusMinutes(cooldownMinutes(quest, user)))) {
             return true;
         }
-        if (farmNoWalls() && !"UGC".equalsIgnoreCase(quest.getGameName())) return false; // фарм без стен: и отмена не держит повтор
         // Fix 5: cancelled submissions also block retake for 1h to prevent cancel-retake abuse
         Optional<QuestSubmission> lastCancelled = questSubmissionRepository
                 .findTopByUserAndQuestOrderByCreatedAtDesc(user, quest);
@@ -528,7 +532,7 @@ public class QuestService {
         Optional<LocalDateTime> lastApproved = questSubmissionRepository
                 .findLastApprovedDateByUserAndGameAndCategory(user, quest.getGameName(), quest.getCategory());
         return lastApproved.isPresent()
-                && LocalDateTime.now().isBefore(lastApproved.get().plusHours(cooldownHours(quest, user)));
+                && LocalDateTime.now().isBefore(lastApproved.get().plusMinutes(cooldownMinutes(quest, user)));
     }
 
     /** Есть ли у игрока сейчас хоть один квест с активным кулдауном (повтор того же квеста или общий кулдаун игры). Квесты «без стен»,
@@ -570,17 +574,17 @@ public class QuestService {
     /** Точный остаток кулдауна в минутах, округлённый вверх (0 = нет кулдауна): берётся более поздний из кулдауна ЭТОГО квеста и общего кулдауна игры,
      *  чтобы игрок увидел время, когда квест реально станет доступен (заявка поддержки #242: «сделайте точное время до снятия кулдауна»). */
     public long getCooldownMinutesLeft(AppUser user, Quest quest) {
-        int cd = cooldownHours(quest, user);
+        int cd = cooldownMinutes(quest, user);
         LocalDateTime now = LocalDateTime.now();
         long best = 0;
         Optional<LocalDateTime> lastApproved = questSubmissionRepository.findLastApprovedDateByUserAndQuest(user, quest);
-        if (lastApproved.isPresent() && now.isBefore(lastApproved.get().plusHours(cd))) {
-            best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastApproved.get().plusHours(cd)) + 59) / 60);
+        if (lastApproved.isPresent() && now.isBefore(lastApproved.get().plusMinutes(cd))) {
+            best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastApproved.get().plusMinutes(cd)) + 59) / 60);
         }
         Optional<LocalDateTime> lastGame = farmNoWalls() ? Optional.empty() : questSubmissionRepository
                 .findLastApprovedDateByUserAndGameAndCategory(user, quest.getGameName(), quest.getCategory());
-        if (lastGame.isPresent() && now.isBefore(lastGame.get().plusHours(cd))) {
-            best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastGame.get().plusHours(cd)) + 59) / 60);
+        if (lastGame.isPresent() && now.isBefore(lastGame.get().plusMinutes(cd))) {
+            best = Math.max(best, (java.time.temporal.ChronoUnit.SECONDS.between(now, lastGame.get().plusMinutes(cd)) + 59) / 60);
         }
         return best;
     }
@@ -589,9 +593,9 @@ public class QuestService {
     public long getCooldownHoursLeft(AppUser user, Quest quest) {
         Optional<LocalDateTime> lastApproved = questSubmissionRepository
                 .findLastApprovedDateByUserAndQuest(user, quest);
-        int cd = cooldownHours(quest, user);
+        int cd = cooldownMinutes(quest, user);
         if (lastApproved.isPresent()) {
-            LocalDateTime until = lastApproved.get().plusHours(cd);
+            LocalDateTime until = lastApproved.get().plusMinutes(cd);
             if (LocalDateTime.now().isBefore(until)) {
                 // Округляем ВВЕРХ (не ChronoUnit.HOURS.between — оно отбрасывает остаток часа и
                 // может занизить показанное время ожидания, особенно заметно на коротких окнах
@@ -603,7 +607,7 @@ public class QuestService {
         Optional<LocalDateTime> lastGame = questSubmissionRepository
                 .findLastApprovedDateByUserAndGameAndCategory(user, quest.getGameName(), quest.getCategory());
         if (lastGame.isPresent()) {
-            LocalDateTime until = lastGame.get().plusHours(cd);
+            LocalDateTime until = lastGame.get().plusMinutes(cd);
             if (LocalDateTime.now().isBefore(until)) {
                 // Округляем ВВЕРХ (не ChronoUnit.HOURS.between — оно отбрасывает остаток часа и
                 // может занизить показанное время ожидания, особенно заметно на коротких окнах
@@ -857,7 +861,7 @@ public class QuestService {
                 if (sinkShopService.hasCooldownBypass(lockedUser, quest.getGameName())) {
                     sinkShopService.consumeCooldownBypass(lockedUser, quest.getGameName());
                 } else {
-                    return QuestActionResult.of(QuestActionStatus.SAME_QUEST_COOLDOWN, cooldownHours(quest, lockedUser) * 60L);
+                    return QuestActionResult.of(QuestActionStatus.SAME_QUEST_COOLDOWN, cooldownMinutes(quest, lockedUser));
                 }
             } else if (isCooldownActive(lockedUser, quest)) {
                 if (sinkShopService.hasCooldownBypass(lockedUser, quest.getGameName())) {
