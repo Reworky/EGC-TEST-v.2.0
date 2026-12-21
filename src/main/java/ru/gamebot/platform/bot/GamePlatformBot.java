@@ -2364,6 +2364,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendBalance(user);
             return;
         }
+        if (data.startsWith("wdst:")) {
+            handleStarsLimitCallback(callbackQuery, user, session, data.substring("wdst:".length()));
+            return;
+        }
         if (data.equals("spwd:start") || data.equals("spwd:menu")) {
             // Вывод со спонсорского баланса (18.11.2026): вход с экрана «Баланс» и «Назад» с ввода суммы
             answerSilently(callbackQuery.getId());
@@ -5413,6 +5417,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case TRANSFER_EXC_RECIPIENT -> handleTransferRecipientInput(user, session, text);
             case TRANSFER_EXC_AMOUNT -> handleTransferAmountInput(user, session, text);
             case WITHDRAWAL_INPUT -> handleWithdrawalInput(user, session, text);
+            case STARS_WD_USERNAME -> handleStarsUsernameInput(user, session, text);
             case WITHDRAWAL_BANK -> handleWithdrawalBank(user, session, text);
             case WITHDRAWAL_DETAILS -> handleWithdrawalDetails(user, session, text);
             case WITHDRAWAL_TON_AMOUNT -> handleWithdrawalTonAmount(user, session, text);
@@ -31596,7 +31601,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (budget <= 0) {
             sb.append("\nЧтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра,\nбанк подтвердит, и лимит вырастет\nна выбранную сумму.\n");
         }
-        if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
+        if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+            sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
+            rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
+        }
+        rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list"))); // 21.12.2026 (владелец): кнопка у всех и всегда
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
         if (!cards.isEmpty()) {
             rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
@@ -31605,6 +31614,173 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    // ───────────────────────── Звёзды за рубли в пределах лимита вывода (21.12.2026, владелец) ─────────────────────────
+    // wdst:list - выбор пакета; wdst:p:<id> - пакет выбран, спрашиваем @username; wdst:ok - подтверждение. Отказы - всплывающим окном (alert).
+
+    private static final String STARS_WD_ITEM_KEY = "wdst_item";
+    private static final String STARS_WD_USER_KEY = "wdst_user";
+    private static final int STARS_WD_MAX_PACKAGE = 500;
+
+    private static int starsInPackage(RewardItem item) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*звёзд", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher((item.getDescription() == null ? "" : item.getDescription()) + " " + (item.getTitle() == null ? "" : item.getTitle()));
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+    }
+
+    private long starsSpendableUnits(AppUser user) {
+        return Math.max(0, Math.min(Math.max(0, user.getSponsorCoins()), withdrawBudgetService.budgetUnits(user.getId())));
+    }
+
+    /** Почему нельзя купить пакет сейчас (текст для всплывающего окна) или null - можно. */
+    private String starsPackageBlock(AppUser user, RewardItem item) {
+        if (!settingEnabled("wd.stars.rub.enabled")) return "Звёзды сейчас недоступны.\nПопробуй позже.";
+        long price = rewardService.sponsorPriceFor(user, item);
+        long balance = Math.max(0, user.getSponsorCoins());
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        if (balance < price) {
+            return "Не хватает рублей: нужно " + ru.gamebot.platform.service.RubleText.rub(price)
+                    + ", на балансе " + ru.gamebot.platform.service.RubleText.rub(balance) + ".";
+        }
+        if (budget < price) {
+            return "Не хватает лимита: нужно " + ru.gamebot.platform.service.RubleText.rub(price)
+                    + ", доступно " + ru.gamebot.platform.service.RubleText.rub(budget)
+                    + ".\nЛимит растёт с каждой подтверждённой картой.";
+        }
+        if (rewardService.hasWithdrawalTodayOrPending(user)) {
+            return "Вывод и звёзды: одна заявка в сутки.\nДождись, пока предыдущая закроется.";
+        }
+        return null;
+    }
+
+    private List<RewardItem> starsPackages() {
+        return rewardService.findByPurchaseGroup("telegram_stars").stream()
+                .filter(i -> starsInPackage(i) > 0 && starsInPackage(i) <= STARS_WD_MAX_PACKAGE)
+                .sorted(java.util.Comparator.comparingInt(GamePlatformBot::starsInPackage))
+                .toList();
+    }
+
+    private void sendStarsPackages(AppUser user) {
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        List<InlineKeyboardButton> pair = new ArrayList<>();
+        for (RewardItem item : starsPackages()) {
+            pair.add(keyboardFactory.callback(starsInPackage(item) + " ⭐ · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)), "wdst:p:" + item.getId()));
+            if (pair.size() == 2) { rows.add(pair); pair = new ArrayList<>(); }
+        }
+        if (!pair.isEmpty()) rows.add(pair);
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(),
+                "⭐ <b>Купить звёзды</b>\n\nМожно потратить: <b>" + ru.gamebot.platform.service.RubleText.rub(starsSpendableUnits(user))
+                        + "</b>\n(из лимита вывода)\n\nВыбери пакет:",
+                keyboardFactory.rowsLayout(rows));
+    }
+
+    private void handleStarsLimitCallback(CallbackQuery cb, AppUser user, UserSession session, String sub) {
+        if (!sponsorBalanceService.enabled() || !withdrawBudgetService.lockOn()) {
+            answerSilently(cb.getId());
+            sendBalance(user);
+            return;
+        }
+        if ("list".equals(sub)) {
+            answerSilently(cb.getId());
+            session.reset();
+            sendStarsPackages(user);
+            return;
+        }
+        if (sub.startsWith("p:")) {
+            RewardItem item = rewardService.getRewardItem(parseLong(sub.substring(2)));
+            String block = starsPackageBlock(user, item);
+            if (block != null) {
+                if (!alert(cb.getId(), block)) sendText(user.getTelegramId(), "⚠️ " + block, backMenuKeyboard("wdst:list"));
+                return;
+            }
+            if (!isActivelySubscribedFresh(user)) {
+                answerSilently(cb.getId());
+                sendCommunityActivationPrompt(user, "⭐ Чтобы купить звёзды, подпишись на канал клуба.");
+                return;
+            }
+            answerSilently(cb.getId());
+            session.reset();
+            session.getData().put(STARS_WD_ITEM_KEY, String.valueOf(item.getId()));
+            session.setState(SessionState.STARS_WD_USERNAME);
+            sendText(user.getTelegramId(),
+                    "⭐ <b>" + starsInPackage(item) + " звёзд · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)) + "</b>\n\n"
+                            + "Напиши свой @username\nв Telegram, туда придут звёзды.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "wdst:list"), keyboardFactory.callback("❌ Отмена", "common:cancel")))));
+            return;
+        }
+        if ("ok".equals(sub)) {
+            Long itemId = parseLong(session.getData().getOrDefault(STARS_WD_ITEM_KEY, ""));
+            String username = session.getData().get(STARS_WD_USER_KEY);
+            if (itemId == null || username == null) {
+                answerSilently(cb.getId());
+                sendStarsPackages(user);
+                return;
+            }
+            RewardItem item = rewardService.getRewardItem(itemId);
+            String block = starsPackageBlock(user, item);
+            if (block != null) {
+                if (!alert(cb.getId(), block)) sendText(user.getTelegramId(), "⚠️ " + block, backMenuKeyboard("wdst:list"));
+                return;
+            }
+            long price = rewardService.sponsorPriceFor(user, item);
+            try {
+                RewardRequest req = rewardService.createRewardRequest(user, item, "@" + username, true);
+                session.reset();
+                answerSilently(cb.getId());
+                sendText(user.getTelegramId(),
+                        "✅ <b>Заявка на звёзды принята</b>\n\n"
+                                + "Номер заявки: <b>В-" + reqDisplayId(req) + "</b>\n"
+                                + "⭐ " + starsInPackage(item) + " звёзд → @" + escape(username) + "\n"
+                                + "Спишется: <b>" + ru.gamebot.platform.service.RubleText.rub(price) + "</b>\n\n"
+                                + "Звёзды придут\nв течение 24 часов.\n\n"
+                                + "↩️ Пока заявка «⏳ Ожидает»,\nеё можно отменить в «Мои заявки\nна вывод», рубли и лимит вернутся.",
+                        withdrawalRequestsKeyboard());
+                try {
+                    notifyAdminsAboutWithdrawal(user, req);
+                } catch (Exception e) {
+                    log.error("Stars (rub) request {} created, but admin notification failed", req.getId(), e);
+                }
+            } catch (ru.gamebot.platform.service.BlockedDestinationException blocked) {
+                answerSilently(cb.getId());
+                sendDestinationBlocked(user, keyboardFactory.callback("⬅️ Назад", "wdst:list"));
+            } catch (IllegalArgumentException e) {
+                if (!alert(cb.getId(), e.getMessage())) sendText(user.getTelegramId(), "⚠️ " + e.getMessage(), backMenuKeyboard("wdst:list"));
+            } catch (Exception e) {
+                log.error("Stars (rub) purchase failed for {}", user.getTelegramId(), e);
+                alertAdminsPlain("⚠️ Звёзды за рубли: ошибка создания заявки у игрока <code>" + user.getTelegramId() + "</code>: " + escape(String.valueOf(e.getMessage())));
+                if (!alert(cb.getId(), "Не получилось оформить заявку.\nПопробуй ещё раз чуть позже.")) {
+                    sendText(user.getTelegramId(), "⚠️ Не получилось оформить заявку. Попробуй ещё раз чуть позже.", backMenuKeyboard("wdst:list"));
+                }
+            }
+        }
+    }
+
+    private void handleStarsUsernameInput(AppUser user, UserSession session, String text) {
+        String name = text == null ? "" : text.trim().replaceFirst("^@", "").replaceFirst("^https?://t\\.me/", "");
+        if (!name.matches("[A-Za-z][A-Za-z0-9_]{4,31}")) {
+            sendText(user.getTelegramId(), "⚠️ Это не похоже на @username.\nНапример: <code>@egc_player</code>",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "wdst:list"), keyboardFactory.callback("❌ Отмена", "common:cancel")))));
+            return;
+        }
+        Long itemId = parseLong(session.getData().getOrDefault(STARS_WD_ITEM_KEY, ""));
+        if (itemId == null) {
+            session.reset();
+            sendStarsPackages(user);
+            return;
+        }
+        RewardItem item = rewardService.getRewardItem(itemId);
+        session.getData().put(STARS_WD_USER_KEY, name);
+        session.setState(SessionState.NONE);
+        long price = rewardService.sponsorPriceFor(user, item);
+        sendText(user.getTelegramId(),
+                "<b>Проверь заявку</b>\n\n"
+                        + "⭐ " + starsInPackage(item) + " звёзд\n"
+                        + "👤 @" + escape(name) + "\n"
+                        + "💸 Спишется: <b>" + ru.gamebot.platform.service.RubleText.rub(price) + "</b>\n\n"
+                        + "Лимит вывода тоже\nуменьшится на " + ru.gamebot.platform.service.RubleText.rub(price) + ".",
+                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("✅ Подтвердить", "wdst:ok"), keyboardFactory.callback("⬅️ Назад", "wdst:list")))));
     }
 
     /** «Мои рубли» (11.12.2026, макет владельца): «Скоро придёт» (только суммы по постбекам партнёров), доступно для вывода, заработано за всё время. Сроки партнёра не показываем. */

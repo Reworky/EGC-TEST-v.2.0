@@ -406,7 +406,9 @@ public class RewardService {
         if (shopClosureService.closed() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory()) && !"Кастомизация".equals(rewardItem.getCategory())) {
             throw new IllegalArgumentException(ShopClosureService.MESSAGE);
         }
-        if (fromSponsor && withdrawBudgetService.lockOn() && !"Кастомизация".equals(rewardItem.getCategory())) {
+        // 21.12.2026 (владелец): при замке вывода звёзды Telegram за рубли открыты - в пределах лимита вывода (бюджет списывается ниже и возвращается при отмене/отказе)
+        boolean starsFromLimit = fromSponsor && withdrawBudgetService.lockOn() && "telegram_stars".equals(rewardItem.getPurchaseGroup());
+        if (fromSponsor && withdrawBudgetService.lockOn() && !starsFromLimit && !"Кастомизация".equals(rewardItem.getCategory())) {
             throw WithdrawBudgetService.closedMethod();
         }
         // Кейсы и скины CS2 (24.11.2026): ссылка обмена Steam проверяется до списания EXC - по ней автовыдача отправляет предмет
@@ -495,6 +497,11 @@ public class RewardService {
         }
 
         long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
+        long starsBudgetSpent = 0;
+        if (starsFromLimit) {
+            withdrawBudgetService.spend(lockedUser, price); // не хватает лимита - исключение с понятным текстом, ничего не списано
+            starsBudgetSpent = price;
+        }
         if (fromSponsor) {
             excTx.creditSponsor(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка за рубли: " + rewardItem.getTitle());
         } else {
@@ -524,6 +531,7 @@ public class RewardService {
         // а effectivePrice меняется вместе с Health Ratio, так что позже (при отмене/отклонении) без
         // этого снимка невозможно узнать, сколько было списано именно в этот раз.
         request.setPaidPriceCoins(price);
+        request.setBudgetSpentUnits(starsBudgetSpent);
         if (userData != null && !userData.isBlank()) {
             request.setPayoutDetails(userData);
         }
