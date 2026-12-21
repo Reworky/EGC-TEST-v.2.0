@@ -12494,8 +12494,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 StringBuilder extra = new StringBuilder();
                 if (skinlessSub(null)) {
                     long budgetRub = withdrawBudgetService.missionBudgetRub(descMission);
-                    extra.append("\n\n🏆 ").append(descMission.bankRewardRub() > 0 ? fmtExc(descMission.bankRewardRub()) + " ₽ от банка" + (budgetRub > 0 ? " и " : ". ") : "")
-                            .append(budgetRub > 0 ? "+" + fmtExc(budgetRub) + " ₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
+                    extra.append("\n\n🏆 ").append(budgetRub > 0 ? "+" + fmtExc(budgetRub) + "\u00A0₽ к лимиту" : "После подтверждения банком лимит вывода увеличится");
+                    if (descMission.bankRewardRub() > 0) extra.append("\n\n🎁 Бонусом банк начислит тебе\n").append(fmtExc(descMission.bankRewardRub())).append("\u00A0₽ на карту за заказ.");
                     desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
                 } else {
                 if (withdrawalTiersEnabled()) {
