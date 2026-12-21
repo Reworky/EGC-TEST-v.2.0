@@ -2507,7 +2507,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!excConvertMode() && rewardService.hasWithdrawalTodayOrPending(user)) {
                 sendText(user.getTelegramId(),
                     "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
-                        + "Следующую заявку можно создать через 24 часа после предыдущей.",
+                        + "Следующую заявку можно создать\nчерез 24 часа после предыдущей.",
                     withdrawalRequestsKeyboard(lockedBack));
                 return;
             }
@@ -12373,25 +12373,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!places.isEmpty()) sb.append(places).append("\n");
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
         sb.append("<b>Что сделать</b>\n<blockquote expandable>");
-        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после кнопки «Увеличить лимит»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
+        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке\nпосле кнопки «Увеличить лимит».\n" : " по ссылке\nпосле «Взять».\n") + "Без VPN, иначе банк\nможет не засчитать.\n");
         // 17.12.2026 (владелец): до «Взять» шаги общими словами, без сумм и сроков; подробная инструкция - после «Взять»
-        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после кнопки «Увеличить лимит».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
+        sb.append(cardOnly ? "2. Пользуйся картой по условиям\nбанка: что именно сделать,\nпокажем после кнопки\n«Увеличить лимит».\n" : "2. Пользуйся картой по условиям\nбанка: что именно сделать,\nпокажем после «Взять».\n");
         sb.append("3. ");
         if (cardOnly) {
-            sb.append("Когда банк подтвердит карту, твой лимит вывода увеличится");
+            sb.append("Когда банк подтвердит карту,\nтвой лимит вывода увеличится");
         } else if (pm.bankRewardRub() > 0) {
-            sb.append("Банк выплатит свою часть, затем выбери награду клуба: ");
+            sb.append("Банк выплатит свою часть,\nзатем выбери награду клуба:\n");
         } else if (compRub > 0) {
-            sb.append("Когда банк подтвердит, мы вернём часть за покупку на баланс, а ты выберешь награду клуба: ");
+            sb.append("Когда банк подтвердит, мы вернём\nчасть за покупку на баланс,\nа ты выберешь награду клуба:\n");
         } else {
-            sb.append("Когда банк подтвердит, выбери награду клуба: ");
+            sb.append("Когда банк подтвердит,\nвыбери награду клуба:\n");
         }
         sb.append(cardOnly ? "" : escape(pm.bonusItem())).append(".</blockquote>\n");
         sb.append("\n<b>Кому подходит</b>\n<blockquote expandable>");
         // 21.12.2026 (владелец): «мне 18+, я из РФ» убрано с кнопки карты - условие всегда есть в карточке
         if (cardOnly && !info[2].matches("(?s).*\\d\\d\\s*\\+.*")) sb.append("18+, паспорт РФ, живёшь в России.\n\n");
         if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
-        sb.append("🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.</blockquote>");
+        sb.append("🔒 Паспорт и коды из СМС нам\nне нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
     }
 
@@ -15402,7 +15402,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             amount = parseWithdrawalAmount(text, spTon);
         } catch (NumberFormatException | ArithmeticException e) {
-            sendText(user.getTelegramId(), spTon ? "⚠️ Введи сумму в рублях, например: <b>100</b>" : "⚠️ Введите сумму числом, например: <b>5000</b>", cancelKeyboard());
+            sendText(user.getTelegramId(), spTon ? "⚠️ Введи сумму в рублях,\nнапример: <b>100</b>" : "⚠️ Введите сумму числом, например: <b>5000</b>", cancelKeyboard());
             return;
         }
         if (amount < 5000) {
@@ -15410,7 +15410,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (spTon && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
-            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY + "\n\nВведи сумму без копеек, например: <b>100</b>", cancelKeyboard());
+            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY.replace(". ", ".\n") + "\n\nВведи сумму без копеек,\nнапример: <b>100</b>", cancelKeyboard());
             return;
         }
         long remaining = spTon ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(user);
@@ -15572,7 +15572,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.reset();
             sendText(user.getTelegramId(),
                 "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
-                    + "Следующую заявку можно создать через 24 часа после предыдущей.",
+                    + "Следующую заявку можно создать\nчерез 24 часа после предыдущей.",
                 withdrawalRequestsKeyboard("menu:balance"));
             return;
         }
@@ -24677,7 +24677,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String method = isStarsWithdrawal(req) ? "Telegram Stars (@" + starsUsername(req) + ")"
                 : isCryptoWithdrawal(req) ? cryptoMethodLabel(req.getPayoutDetails()) : "рубли (СБП)";
         String caption = "✅ <b>Вывод выполнен</b>\n\n"
-                + "<b>" + amountText(rewardService.actualPaidPrice(req), req.isFromSponsor()) + "</b> · " + method + "\n"
+                + "<b>" + (isStarsWithdrawal(req) ? payoutAmountText(req) : amountText(rewardService.actualPaidPrice(req), req.isFromSponsor())) + "</b> · " + method + "\n"
                 + "Заявка <b>В-" + reqDisplayId(req) + "</b>\n\n"
                 + "Если выплата не пришла,\nнапиши в поддержку.";
         // Мягкий мост в чат и подсказки - только после ПЕРВОЙ выплаты игрока (число оплаченных уже включает эту)
@@ -31549,7 +31549,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "ORDERED" -> sb.append("✅ Заявка взята\n⏳ Банк проверяет\n▫️ Подтверждена\n")
                         .append(date.isEmpty() ? "" : "Заявка от " + date + ".\n").append("Банк отвечает за несколько дней,\nмы напишем сами.");
                 case "DRAFT" -> sb.append("✅ Заявка взята\n▫️ Банк проверяет\n▫️ Подтверждена\nОсталось оформить карту,\nнажми на неё ниже.");
-                default -> sb.append("❌ Банк не одобрил. Выбери другую карту.");
+                default -> sb.append("❌ Банк не одобрил.\nВыбери другую карту.");
             }
             sb.append("\n");
             rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
@@ -31703,7 +31703,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (!isActivelySubscribedFresh(user)) {
                 answerSilently(cb.getId());
-                sendCommunityActivationPrompt(user, "⭐ Чтобы купить звёзды, подпишись на канал клуба.");
+                sendCommunityActivationPrompt(user, "⭐ Чтобы купить звёзды,\nподпишись на канал клуба.");
                 return;
             }
             answerSilently(cb.getId());
@@ -31757,7 +31757,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 log.error("Stars (rub) purchase failed for {}", user.getTelegramId(), e);
                 alertAdminsPlain("⚠️ Звёзды за рубли: ошибка создания заявки у игрока <code>" + user.getTelegramId() + "</code>: " + escape(String.valueOf(e.getMessage())));
                 if (!alert(cb.getId(), "Не получилось оформить заявку.\nПопробуй ещё раз чуть позже.")) {
-                    sendText(user.getTelegramId(), "⚠️ Не получилось оформить заявку. Попробуй ещё раз чуть позже.", backMenuKeyboard("wdst:list"));
+                    sendText(user.getTelegramId(), "⚠️ Не получилось оформить заявку.\nПопробуй ещё раз чуть позже.", backMenuKeyboard("wdst:list"));
                 }
             }
         }
@@ -35498,7 +35498,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             amount = parseWithdrawalAmount(text, spRub);
         } catch (NumberFormatException | ArithmeticException e) {
-            sendText(user.getTelegramId(), spRub ? "⚠️ Введи сумму в рублях, например: <b>100</b>" : "⚠️ Введите сумму числом, например: <b>5000</b>", cancelKeyboard());
+            sendText(user.getTelegramId(), spRub ? "⚠️ Введи сумму в рублях,\nнапример: <b>100</b>" : "⚠️ Введите сумму числом, например: <b>5000</b>", cancelKeyboard());
             return;
         }
         if (amount < 5000) {
@@ -35506,7 +35506,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (spRub && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
-            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY + "\n\nВведи сумму без копеек, например: <b>100</b>", cancelKeyboard());
+            sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY.replace(". ", ".\n") + "\n\nВведи сумму без копеек,\nнапример: <b>100</b>", cancelKeyboard());
             return;
         }
         if (spRub && withdrawBudgetService.lockOn() && sendWithdrawRefusalIfAny(user, amount)) {
@@ -35759,13 +35759,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (bank == null || bank.isBlank()) {
             // сессия потеряла шаг с банком (рестарт бота, старое сообщение) - возвращаем на выбор суммы
             session.reset();
-            sendText(user.getTelegramId(), "⚠️ Не вижу название банка. Начните вывод заново.", backMenuKeyboard("shop:withdraw"));
+            sendText(user.getTelegramId(), "⚠️ Не вижу название банка.\nНачни вывод заново.", backMenuKeyboard("shop:withdraw"));
             return;
         }
         String digits = text.replaceAll("\\D", "");
         if (digits.length() < 10 || digits.length() > 11 || (digits.length() == 11 && !(digits.startsWith("7") || digits.startsWith("8")))) {
             sendText(user.getTelegramId(),
-                    "⚠️ Не похоже на номер телефона. Введите номер в формате <code>+7 900 123 45 67</code> (10–11 цифр):",
+                    "⚠️ Не похоже на номер телефона.\nВведи номер в формате\n<code>+7 900 123 45 67</code>\n(10–11 цифр):",
                     cancelKeyboard());
             return;
         }
@@ -35776,7 +35776,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.reset();
             sendText(user.getTelegramId(),
                 "⚠️ <b>Лимит: 1 заявка на вывод в сутки.</b>\n\n"
-                    + "Следующую заявку можно создать через 24 часа после предыдущей.",
+                    + "Следующую заявку можно создать\nчерез 24 часа после предыдущей.",
                 withdrawalRequestsKeyboard("menu:balance"));
             return;
         }
@@ -35807,7 +35807,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "Сумма: <b>" + amountText(amount, spDetails) + "</b>\n"
                     + "К выплате: <b>~" + withdrawalReq.getFixedRubValue() + " ₽</b>" + bonusNote(withdrawalReq) + "\n\n"
                     + "Перевод придёт в течение 24 часов.\n\n"
-                    + "↩️ Пока заявка «⏳ Ожидает»,\nеё можно отменить в «Мои заявки на вывод»,\n" + (spDetails ? "рубли" : "EXC") + " вернутся на баланс."
+                    + "↩️ Пока заявка «⏳ Ожидает»,\nеё можно отменить в «Мои заявки\nна вывод», " + (spDetails ? "рубли" : "EXC") + " вернутся\nна баланс."
                     + (rewardService.withdrawalPriorityNote(user).isEmpty() ? "" : "\n\n" + rewardService.withdrawalPriorityNote(user).trim()),
                 withdrawalRequestsKeyboard());
             notifyAdminsAboutWithdrawal(user, withdrawalReq);
