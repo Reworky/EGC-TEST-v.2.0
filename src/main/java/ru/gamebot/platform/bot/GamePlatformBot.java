@@ -14729,7 +14729,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "\n🔗 " + escape(referralLink) + "\n\n"
                         + (referralGoalBlock(user).isEmpty() ? "" : referralGoalBlock(user) + "\n")
                         + "👥 Друзей: <b>" + user.getInvitedFriends() + "</b>\n"
-                        + "💎 Заработано с друзей: <b>" + earned + " EXC</b>"
+                        + "💎 Заработано с друзей: <b>" + fmtExc(earned) + " EXC</b>"
                         + friendBadgeProgress + "\n\n"
                         + "<blockquote expandable><b>Как это работает</b>\n"
                         + "1. Друг вступает в клуб: тебе <b>+300 EXC</b>, ему <b>+500 EXC</b>.\n"
@@ -14746,7 +14746,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendReferralFriendsList(AppUser user) {
         List<AppUser> friends = userService.findReferredFriends(user.getTelegramId());
         if (friends.isEmpty()) {
-            sendText(user.getTelegramId(), "👥 <b>Мои друзья</b>\n\nВы пока никого не пригласили.",
+            sendText(user.getTelegramId(), "👥 <b>Мои друзья</b>\n\nТы пока никого не пригласил.",
                     backMenuKeyboard("menu:referrals"));
             return;
         }
@@ -14781,14 +14781,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 int invited = rowUser != null ? rowUser.getInvitedFriends() : 0;
                 sb.append(i + 1).append(". ").append(name)
                         .append(" — 👥 ").append(invited)
-                        .append(" (+").append(earned).append(" EXC)")
+                        .append(" (+").append(fmtExc(earned)).append(" EXC)")
                         .append(isMe ? " 👈" : "").append("\n");
             }
             if (myRank == -1) {
                 for (int i = 5; i < rows.size(); i++) {
                     if (((Long) rows.get(i)[0]).equals(user.getId())) {
                         sb.append("\n").append(i + 1).append(". ").append(nickLink(user, displayUserName(user)))
-                                .append(" - ваше место");
+                                .append(" — твоё место");
                         break;
                     }
                 }
