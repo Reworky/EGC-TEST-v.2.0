@@ -6376,9 +6376,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             {"💸 <b>EXC превращаются в рубли</b>\n\n"
                     + "<blockquote>Меняй EXC на рубли: <b>1 000 EXC = 10 ₽</b>. Рубли переводятся тебе на карту.</blockquote>"},
             {"💎 <b>Спонсорские квесты</b>\n\n"
-                    + "Есть и особые квесты от партнёров: за простые действия там платят реальными деньгами, в разы больше, чем за игровые.\n\n"
-                    + "Раздел «Спонсорские квесты» в главном меню.\n\n"
-                    + "Заглядывай, новые задания появляются часто."}};
+                    + "Особые квесты от партнёров: за простые действия там платят рублями.\n\n"
+                    + "Они открывают лимит вывода: сколько рублей можно вывести на карту.\n\n"
+                    + "Раздел «Спонсорские квесты» в главном меню, новые задания появляются часто."}};
 
     /** Счётчики воронки слайдов в app_settings (welcome.stat.shown / s2 / s3 / done / skip): сколько новичков дошло до какого слайда. Читать: scripts/check-welcome-stories.sql. */
     /** Воронка новичка: игрок первый раз дошёл до шага (вкладка «🧭 Воронка новичка» в Аналитике). Никогда не мешает боту. */
@@ -6511,7 +6511,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<b>Как тут всё устроено</b>\n\n"
                 + "<blockquote>🎮 <b>Играй</b>\nБерёшь квест в своей игре и играешь как обычно. За каждый квест приходят EXC.</blockquote>\n"
                 + "<blockquote>🔄 <b>Обменивай</b>\nEXC меняешь на рубли: <b>1 000 EXC = 10 ₽</b>.</blockquote>\n"
-                + "<blockquote>💳 <b>Выводи</b>\nРубли переводишь себе на карту.</blockquote>\n\n"
+                + "<blockquote>💳 <b>Выводи</b>\nРубли переводишь себе на карту в пределах лимита вывода. Лимит растёт за спонсорские квесты.</blockquote>\n\n"
                 + "<i>С какой игры начнём?</i>";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("🎮 Выбрать игру", "onboarding:games")),
@@ -6548,7 +6548,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = "🎮 <b>Выбери игру</b>\n\n"; // о подарке уже сказано на экране «Как тут всё устроено»: второй раз не повторяем
         String pickerText = head
-                + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
+                + "🎯 <b>Первая цель: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC (" + fmtExc(FIRST_WITHDRAWAL_EXC / 100) + " ₽)</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
                 + unifiedBalanceBlock(user) + processingBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса и «В обработке»
                 + "<b>Для какой игры хочешь взять квест?👇</b>";
@@ -7504,7 +7504,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "2️⃣ <b>Играй как обычно</b>\n<i>Я сам считаю прогресс.</i>\n\n"
                         + "3️⃣ <b>Получи EXC</b>\n<i>Придут через пару минут после выполнения.</i>\n\n"
                         + "4️⃣ <b>Обменяй на рубли</b>\n<i>«💰 Кошелёк», «🔄 Обменять EXC», от 1 000 EXC.</i>\n\n"
-                        + "5️⃣ <b>Выведи себе на карту</b>\n<i>Рубли переводятся на твою карту.</i>\n\n"
+                        + "5️⃣ <b>Выведи себе на карту</b>\n<i>В пределах лимита вывода.</i>\n\n"
                         + "<blockquote expandable>Игровой тег или ID я спрошу один раз, потом повторять не придётся. Если у квеста нужен отчёт, пришли скриншот через «📂 Мои квесты».</blockquote>",
                 keyboardFactory.rowsLayout(guideRows));
     }
