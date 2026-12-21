@@ -1536,17 +1536,25 @@ public class ChannelContentService {
         }
     }
 
+    /** Ник призёра в посте «Итоги недели»: со ссылкой на личку в Telegram (21.12.2026, владелец), если у игрока есть публичный username; без него - просто ник. */
+    private static String hallNick(HallOfFameEvent.HallEntry en) {
+        String nick = esc(publicNick(en.nickname()));
+        String u = en.username();
+        if (u == null || !u.matches("[A-Za-z0-9_]{4,32}")) return nick;
+        return "<a href=\"https://t.me/" + u + "\">" + nick + "</a>";
+    }
+
     private String hallOfFameText(List<HallOfFameEvent.HallEntry> top3, LeagueWeekEvent leagues) {
         // Вид поста согласован владельцем 07.12.2026 (живая подача): в шапке сюжет с чемпионом, следом тройка, лиги одной строкой, приглашение без вопроса
         StringBuilder sb = new StringBuilder();
         HallOfFameEvent.HallEntry champion = top3.stream().filter(en -> en.rank() == 1).findFirst().orElse(top3.get(0));
-        sb.append("🏆 <b>").append(esc(publicNick(champion.nickname()))).append(" вынес всех за неделю: ").append(num(champion.weeklyXp()))
+        sb.append("🏆 <b>").append(hallNick(champion)).append(" вынес всех за неделю: ").append(num(champion.weeklyXp()))
           .append(" XP и звание чемпиона клуба!</b>\n\n");
         List<HallOfFameEvent.HallEntry> rest = top3.stream().filter(en -> en != champion).toList();
         if (!rest.isEmpty()) {
             sb.append("Следом идут:\n");
             for (HallOfFameEvent.HallEntry en : rest) {
-                sb.append(en.rank() == 2 ? "🥈" : "🥉").append(" <b>").append(esc(publicNick(en.nickname()))).append("</b> - ").append(num(en.weeklyXp())).append(" XP\n");
+                sb.append(en.rank() == 2 ? "🥈" : "🥉").append(" <b>").append(hallNick(en)).append("</b> - ").append(num(en.weeklyXp())).append(" XP\n");
             }
             sb.append("\n");
         }
@@ -1559,7 +1567,7 @@ public class ChannelContentService {
             sb.append("\n");
             if (leagues.getTotalPrize() > 0) sb.append("Лиги выплатили <b>").append(num(leagues.getTotalPrize())).append(" EXC</b> 🔥\n\n");
         }
-        sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(esc(publicNick(champion.nickname()))).append("</b>!");
+        sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(hallNick(champion)).append("</b>!");
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n🤩 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">ВЗЯТЬ КВЕСТ</a>");
         }
