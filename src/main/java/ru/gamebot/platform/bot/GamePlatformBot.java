@@ -12384,7 +12384,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append(cardOnly ? "" : escape(pm.bonusItem())).append(".</blockquote>\n");
         sb.append("\n<b>Кому подходит</b>\n<blockquote expandable>");
         // 21.12.2026 (владелец): «мне 18+, я из РФ» убрано с кнопки карты - условие всегда есть в карточке
-        if (cardOnly && !info[2].contains("18")) sb.append("18+, паспорт РФ, живёшь в России.\n\n");
+        if (cardOnly && !info[2].matches("(?s).*\\d\\d\\s*\\+.*")) sb.append("18+, паспорт РФ, живёшь в России.\n\n");
         if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
         sb.append("🔒 Паспорт и коды из СМС нам не нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
