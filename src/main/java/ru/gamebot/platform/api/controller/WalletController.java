@@ -528,7 +528,7 @@ public class WalletController {
             java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd.MM");
             for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
                 long rub = withdrawBudgetService.missionBudgetRub(pm);
-                if (!ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) || rub <= 0) continue;
+                if (rub <= 0) continue; // 21.12.2026: любая карта с бюджетом, не только ОТП (как в боте)
                 var app = questService.bankApplication(user, pm);
                 if (app.status().isEmpty()) continue;
                 java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();

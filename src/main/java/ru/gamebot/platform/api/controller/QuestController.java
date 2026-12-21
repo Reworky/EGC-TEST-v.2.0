@@ -795,7 +795,7 @@ public class QuestController {
                 .filter(s -> {
                     if (!cardLock) return true;
                     ru.gamebot.platform.service.PartnerMission bpm = ru.gamebot.platform.service.PartnerMissions.forQuest(s.getQuest());
-                    return !(bpm != null && ru.gamebot.platform.service.PartnerMissions.grantsPartner(bpm) && withdrawBudgetService.missionBudgetRub(bpm) > 0);
+                    return !(bpm != null && withdrawBudgetService.missionBudgetRub(bpm) > 0); // 21.12.2026: как в боте (isBankCardQuest) - любая карта с бюджетом
                 })
                 .map(s -> {
                     AutoVerifyProgress progress = computeAutoVerifyProgress(s.getQuest(), s);

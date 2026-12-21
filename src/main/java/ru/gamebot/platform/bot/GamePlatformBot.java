@@ -31502,7 +31502,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private List<MyCardRow> myCardRows(AppUser user) {
         List<MyCardRow> list = new ArrayList<>();
         for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
-            if (!ru.gamebot.platform.service.PartnerMissions.grantsPartner(pm) || withdrawBudgetService.missionBudgetRub(pm) <= 0) continue;
+            if (withdrawBudgetService.missionBudgetRub(pm) <= 0) continue; // 21.12.2026: любая карта с бюджетом (как isBankCardQuest), раньше только ОТП - заявки на другие банки пропадали и из «Моих квестов», и из «Мои карты»
             var app = questService.bankApplication(user, pm);
             if (app.status().isEmpty()) continue;
             list.add(new MyCardRow(pm, app.status(), app.since(), withdrawBudgetService.missionBudgetRub(pm)));
