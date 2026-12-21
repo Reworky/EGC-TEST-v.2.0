@@ -6161,7 +6161,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         sendText(user.getTelegramId(),
-                "🪙 <b>Реферальный бонус: +" + referral.invitedBonus() + " EXC</b> уже на балансе!\n\n"
+                "🪙 <b>Реферальный бонус: +" + fmtExc(referral.invitedBonus()) + " EXC</b> уже на балансе!\n\n"
                         + "Ещё <b>3 000 EXC</b> придут, когда выполнишь 3 квеста и пройдёт 3 дня в клубе.",
                 null);
     }
@@ -33418,8 +33418,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             String msg = inviterNick != null
                     ? "🎁 <b>Тебя пригласил " + escape(inviterNick) + "</b>\n\n"
-                            + "Выполни 3 квеста и проведи 3 дня в клубе — получишь <b>+3 000 EXC</b>.\n"
-                            + "Проще всего начать с Brawl Stars: прогресс засчитывается сам."
+                            + "Выполни 3 квеста и проведи 3 дня в клубе — получишь <b>+3 000 EXC</b>."
                     : switch (event.getNotificationNumber()) {
                 case 1 -> "🎮 <b>У тебя уже " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\n"
                         + "Первый квест займёт около 5 минут." + (game == null ? "" : " Сейчас чаще всего берут <b>" + escape(game) + "</b>.");
