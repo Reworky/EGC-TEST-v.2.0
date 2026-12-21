@@ -12388,11 +12388,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder("💳 <b>").append(escape(pm.shortTitle())).append("</b>\n\n💰 <b>").append(cardOnly ? "" : "Награда: ");
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
-            if (pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка");
-            // 20.12.2026 (владелец): «1 000 ₽ от банка и 850 ₽ к лимиту», без точки между частями
-            if (budgetRub > 0) sb.append(pm.bankRewardRub() > 0 ? " и +" : "+").append(fmtExc(budgetRub)).append(" ₽ к лимиту");
-            else if (pm.bankRewardRub() <= 0) sb.append("увеличит лимит вывода");
+            // 21.12.2026 (владелец): в заголовке только лимит, бонус банка отдельной строкой под ним
+            if (budgetRub > 0) sb.append("+").append(fmtExc(budgetRub)).append("\u00A0₽ к лимиту");
+            else sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
+            if (pm.bankRewardRub() > 0) sb.append("🎁 Бонусом банк начислит тебе\n").append(fmtExc(pm.bankRewardRub())).append("\u00A0₽ на карту за заказ.\n\n");
         }
         if (!cardOnly && pm.bankRewardRub() > 0) sb.append(fmtExc(pm.bankRewardRub())).append(" ₽ от банка + ");
         // 17.12.2026 (владелец): возврат за покупку (УБРиР, ПСБ, Фора) входит в итог на кнопке, значит показываем его и в карточке
