@@ -15866,7 +15866,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String text = "🚫 <b>Заявка отменена пользователем</b>\n\n"
                 + "👤 " + usernameStr + " (<b>" + escape(user.getNickname()) + "</b>)\n"
                 + "🎁 <b>" + escape(req.getRewardItem().getTitle()) + "</b>\n"
-                + "🪙 " + rewardService.actualPaidPrice(req) + " EXC возвращено";
+                + "🪙 " + reqAmt(req) + " возвращено";
         for (Long adminId : adminService.allModeratorIds()) {
             sendText(adminId, text, null);
         }
@@ -20815,7 +20815,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             for (RewardRequest r : rewardService.findPendingWithdrawals()) {
                 String icon = isStarsWithdrawal(r) ? "⭐" : isCryptoWithdrawal(r) ? "💎" : "💸";
-                items.add(new InboxItem(r.getCreatedAt(), icon, "Вывод В-" + reqDisplayId(r) + " " + trim(r.getUser().getNickname(), 14) + " — " + rewardService.actualPaidPrice(r) + " EXC",
+                items.add(new InboxItem(r.getCreatedAt(), icon, "Вывод В-" + reqDisplayId(r) + " " + trim(r.getUser().getNickname(), 14) + " — " + reqAmt(r),
                         "mod:withdrawal:req:" + r.getId()));
                 withdrawals++;
             }
@@ -23286,7 +23286,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + playerHeader(requester) + "\n"
                 + "🪙 Баланс сейчас: <b>" + fmtExc(requester.getCoins()) + " EXC</b>\n\n"
                 + "🎁 Награда: <b>" + escape(req.getRewardItem().getTitle()) + "</b> (" + escape(req.getRewardItem().getCategory() == null ? "—" : req.getRewardItem().getCategory()) + ")\n"
-                + "🪙 Цена: <b>" + fmtExc(rewardService.actualPaidPrice(req)) + " EXC</b>"
+                + "🪙 Цена: <b>" + reqAmt(req) + "</b>"
                 + withdrawalSourceLine(req)
                 + dataLine + "\n"
                 + "🛍 Траты в магазине: <b>" + fmtExc(shopSpent) + " / " + fmtExc(shopLimit) + " EXC</b> в этом месяце\n"
@@ -23371,7 +23371,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String who = username != null && username.matches("[A-Za-z0-9_]{4,32}")
                 ? "<a href=\"https://t.me/" + username + "\">" + nick + "</a>" : nick;
         String text = "🎁 <b>Ещё одна награда ушла игроку:</b> <b>" + who + "</b> получил <b>" + escape(req.getRewardItem().getTitle()) + "</b> за <b>"
-                + rewardService.actualPaidPrice(req) + " EXC</b> 🔥";
+                + reqAmt(req) + "</b> 🔥";
         if (receiptCaption != null && !receiptCaption.isBlank()) {
             text += "\n\n" + escape(receiptCaption.trim());
         }
@@ -23572,7 +23572,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String created = req.getCreatedAt() == null ? ""
                         : req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")) + " · ";
                 rows.add(List.of(keyboardFactory.callback(
-                        created + passMark + "В-" + reqDisplayId(req) + " " + uname + " — " + rewardService.actualPaidPrice(req) + " EXC",
+                        created + passMark + "В-" + reqDisplayId(req) + " " + uname + " — " + reqAmt(req),
                         callbackPrefix + req.getId())));
             }
         }
@@ -24328,7 +24328,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String nick = escape(req.getUser().getNickname());
                 if (nick.length() > 12) nick = nick.substring(0, 12) + "…";
                 sb.append(statusEmoji).append(" <b>В-").append(reqDisplayId(req)).append("</b> ")
-                  .append(type).append(" ").append(rewardService.actualPaidPrice(req)).append(" EXC")
+                  .append(type).append(" ").append(reqAmt(req))
                   .append(" | ").append(nick).append(" (").append(escape(uname)).append(")")
                   .append(" | ").append(req.getCreatedAt().format(fmt)).append("\n");
             }
@@ -24435,7 +24435,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadge + "\n\n"
                         + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
+                        + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
                         + withdrawalSourceLine(req)
                         + detailsLine + "\n"
@@ -24601,7 +24601,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendPayoutConfirmedCard(AppUser admin, RewardRequest req, boolean isModFlow) {
         AppUser player = req.getUser();
-        long exc = rewardService.actualPaidPrice(req);
+        String excTxt = reqAmt(req);
         String withdrawalsCallback = isModFlow ? "mod:withdrawals" : "admin:withdrawals";
 
         String usernameStr = player.getTelegramUsername() != null
@@ -24614,12 +24614,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String withdrawLine;
         if (isStarsWithdrawal(req)) {
             String denom = req.getRewardItem().getTitle().replaceAll(".*- ", "");
-            withdrawLine = exc + " EXC → " + denom;
+            withdrawLine = excTxt + " → " + denom;
         } else if (isCryptoWithdrawal(req)) {
             java.math.BigDecimal tonAmount = exchangeRateService.rubToTon(java.math.BigDecimal.valueOf(rubForLine));
-            withdrawLine = exc + " EXC → ~" + tonAmount + " GRAM";
+            withdrawLine = excTxt + " → ~" + tonAmount + " GRAM";
         } else {
-            withdrawLine = exc + " EXC → " + rubForLine + " ₽";
+            withdrawLine = excTxt + " → " + rubForLine + " ₽";
         }
 
         String text = "🎉 <b>Перевод выполнен!</b>\n\n"
@@ -24721,6 +24721,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Сумма для игрока: спонсорский баланс - рублями, игровой - в EXC. */
+    /** Сумма заявки для показа: рубли для заявок со спонсорского баланса (там единицы по 100 на рубль), иначе EXC (21.12.2026: раньше единицы шли в список как «EXC»). */
+    private String reqAmt(RewardRequest req) {
+        long v = rewardService.actualPaidPrice(req);
+        return req.isFromSponsor() ? ru.gamebot.platform.service.RubleText.rub(v) : fmtExc(v) + " EXC";
+    }
+
     private static String amountText(long amount, boolean fromSponsor) {
         return fromSponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : amount + " EXC";
     }
@@ -25522,7 +25528,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Ожидают: <b>").append(pending.size()).append("</b> заявок на <b>").append(totalExc).append(" EXC</b> (заявки «в работе» не затрагиваются).\n\n");
             for (RewardRequest r : pending.subList(0, Math.min(15, pending.size()))) {
                 sb.append("• В-").append(reqDisplayId(r)).append(" · ").append(escape(r.getUser().getNickname()))
-                        .append(" · ").append(rewardService.actualPaidPrice(r)).append(" EXC\n");
+                        .append(" · ").append(reqAmt(r)).append("\n");
             }
             if (pending.size() > 15) {
                 sb.append("…и ещё ").append(pending.size() - 15).append("\n");
@@ -31899,7 +31905,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         sb.append("💸 <b>История выводов</b>\n")
           .append("👤 <b>").append(escape(displayUserName(target))).append("</b> (ID: ").append(telegramId).append(")\n")
-          .append("📊 Месячный лимит: <b>").append(monthlyLimit).append(" EXC</b>\n\n");
+          .append(withdrawBudgetService.lockOn()
+                  ? "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId())) + "</b>\n\n"
+                  : "📊 Месячный лимит: <b>" + monthlyLimit + " EXC</b>\n\n");
 
         if (all.isEmpty()) {
             sb.append("Заявок на вывод нет.");
@@ -31937,7 +31945,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     boolean countable = st == ru.gamebot.platform.domain.enums.RewardRequestStatus.APPROVED
                             || st == ru.gamebot.platform.domain.enums.RewardRequestStatus.PENDING
                             || st == ru.gamebot.platform.domain.enums.RewardRequestStatus.IN_PROGRESS;
-                    if (countable) monthTotal += exc;
+                    if (countable && !r.isFromSponsor()) monthTotal += exc;
 
                     String rubStr = "";
                     String pd = r.getPayoutDetails();
@@ -31949,7 +31957,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     }
                     String displayId = r.getDisplayId() != null ? "В-" + r.getDisplayId() : "В-" + r.getId();
                     sb.append(statusIcon).append(" <b>").append(displayId).append("</b>")
-                      .append(" | ").append(exc).append(" EXC")
+                      .append(" | ").append(reqAmt(r))
                       .append(rubStr)
                       .append(" — ").append(statusName);
                     if (r.getAdminComment() != null && !r.getAdminComment().isBlank()) {
@@ -31957,7 +31965,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     }
                     sb.append("\n");
                 }
-                sb.append("📦 Итого за месяц: <b>").append(monthTotal).append(" / ").append(monthlyLimit).append(" EXC</b>\n\n");
+                if (!withdrawBudgetService.lockOn()) sb.append("📦 Итого за месяц: <b>").append(monthTotal).append(" / ").append(monthlyLimit).append(" EXC</b>\n\n");
+                else sb.append("\n");
             }
         }
 
@@ -36415,7 +36424,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         String text = "💸 <b>Новая заявка на вывод EXC В-" + reqDisplayId(req) + "</b>\n\n"
                 + playerHeader(user) + "\n"
-                + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
+                + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
                 + "📦 Тип: <b>" + escape(req.getRewardItem().getTitle()) + "</b>"
                 + withdrawalSourceLine(req)
                 + (req.getBonusAmountRub() > 0
@@ -38035,7 +38044,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadgeMod + "\n\n"
                         + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + rewardService.actualPaidPrice(req) + (req.isFromSponsor() ? " EXCASH" : " EXC") + "</b>\n"
+                        + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
                         + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
                         + withdrawalSourceLine(req)
                         + detailsLine + "\n"
