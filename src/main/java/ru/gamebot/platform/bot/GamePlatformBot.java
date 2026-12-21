@@ -2381,7 +2381,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + (withdrawBudgetService.lockOn()
                                 ? "Рубли появляются, когда ты меняешь EXC: 1 000 EXC = 10 ₽.\n\n"
                                 + (withdrawBudgetService.budgetUnits(user.getId()) > 0
-                                ? "Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ". Эта сумма растёт с каждой картой банка."
+                                ? "Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ". Он растёт с каждой картой банка."
                                 : "Вывести рубли можно после того, как банк подтвердит карту.")
                                 : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
@@ -6659,14 +6659,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendBankApprovedSimple(AppUser target, long grantedRub, String extra) {
         AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
         long bal = Math.max(0, fresh.getSponsorCoins());
-        String text = "🏆 <b>Банк подтвердил карту</b>\n\n+" + fmtExc(grantedRub) + " ₽ к лимиту вывода.\n\n"
-                + (bal > 0
-                ? "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(bal) + ": их можно вывести.\nЧтобы вывести больше, обменяй EXC на рубли."
-                : "На рублёвом балансе пока 0 ₽.\nОбменяй EXC на рубли (1 000 EXC = 10 ₽), и их можно будет вывести.")
+        long budgetNow = withdrawBudgetService.budgetUnits(fresh.getId());
+        long budgetBefore = Math.max(0, budgetNow - grantedRub * 100L);
+        long can = Math.min(budgetNow, bal);
+        String text = "✅ <b>Карта подтверждена</b>\n\nБанк подтвердил твою карту.\n\n"
+                + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budgetBefore) + " → " + ru.gamebot.platform.service.RubleText.rub(budgetNow) + "</b>\n"
+                + "Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>"
+                + (bal > can ? "\n\n<i>Остальное на балансе станет доступно с новой картой.</i>"
+                : bal == 0 ? "\n\n<i>Рублёвый баланс пока 0 ₽: обменяй EXC на рубли (1 000 EXC = 10 ₽), и их можно будет вывести.</i>" : "")
                 + (extra == null ? "" : extra);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (bal > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(bal), "spwd:start")));
-        rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        if (can > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(can), "spwd:start")));
+        else rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        rows.add(List.of(keyboardFactory.callback("💳 Мои карты", "wd:cards")));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(target.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
     }
@@ -9069,7 +9074,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long balance = Math.max(0, user.getSponsorCoins());
         long can = Math.max(0, Math.min(budget, balance - balance % 100));
-        return "💳 Открыто для вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+        return "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
                 + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
     }
 
@@ -12400,9 +12405,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!places.isEmpty()) sb.append(places).append("\n");
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
         sb.append("<b>Что сделать</b>\n<blockquote expandable>");
-        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после кнопки «Получить к лимиту»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
+        sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке после кнопки «Оформить карту»." : " по ссылке после «Взять».") + " Без VPN, иначе банк может не засчитать.\n");
         // 17.12.2026 (владелец): до «Взять» шаги общими словами, без сумм и сроков; подробная инструкция - после «Взять»
-        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после кнопки «Получить к лимиту».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
+        sb.append(cardOnly ? "2. Пользуйся картой по условиям банка: что именно сделать, покажем после кнопки «Оформить карту».\n" : "2. Пользуйся картой по условиям банка: что именно сделать, покажем после «Взять».\n");
         sb.append("3. ");
         if (cardOnly) {
             sb.append("Когда банк подтвердит карту, твой лимит вывода увеличится");
@@ -12737,7 +12742,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (pm.managerProofText() != null && pm.managerProofText().contains(", пришли менеджеру")) {
                     clause = pm.managerProofText().substring(0, pm.managerProofText().indexOf(", пришли менеджеру"));
                 }
-                sb.append(isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка создана</b>" : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
+                sb.append(isBankCardQuest(sub.getQuest()) ? "📝 <b>Заявка взята</b>\n\nОсталось оформить карту на сайте банка: нажми кнопку ниже." : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
                         .append("\n\n🎯 <b>").append(isBankCardQuest(sub.getQuest()) ? "Карта: " + escape(pm.shortTitle()) : pm.missionTitle()).append("</b>\n\n")
                         .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
                         ;
@@ -12746,10 +12751,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     // подробная инструкция после «Взять» (владелец, 17.12.2026): полные шаги квеста, ссылка - кнопкой «Оформить карту»
                     sb.append(detailed).append("</blockquote>");
                 } else {
-                    sb.append("1️⃣ Нажми кнопку «💳 " + cardLimitLabel(sub.getQuest()) + "»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
+                    sb.append("1️⃣ Нажми кнопку «" + (isBankCardQuest(sub.getQuest()) ? "🔗 Открыть сайт банка" : "💳 " + cardLimitLabel(sub.getQuest())) + "»: откроется страница с выбором, ").append(escape(step1Tail)).append("\n\n")
                             .append("2️⃣ ").append(escape(clause)).append(skinWaitTail(pm)).append("</blockquote>");
                 }
-                rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
+                rows.add(List.of(keyboardFactory.url(isBankCardQuest(sub.getQuest()) ? "🔗 Открыть сайт банка" : "💳 " + cardLimitLabel(sub.getQuest()), ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId()))));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.APPLY_SHOWN);
             } else {
                 // 20.11.2026 (владелец: «для каждого спонсорского квеста»): тот же вид из двух шагов у квестов без онлайн-заявки (Т-Банк, Т-Мобайл): ссылку на оформление присылает менеджер
@@ -14388,7 +14393,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             ru.gamebot.platform.service.PartnerMission pm = q == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(q);
             long b = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
-            if (b > 0) return "Получить +" + fmtExc(b) + " ₽ к лимиту";
+            if (b > 0) return "Оформить карту";
         } catch (Exception ignored) { }
         return "Оформить карту";
     }
@@ -15662,7 +15667,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return "💵 Доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>"
                     + (waiting > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(waiting) + ")" : "") + "\n"
                     + (withdrawBudgetService.lockOn()
-                    ? "✅ Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + " · минимум "
+                    ? "✅ Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + " · минимум "
                     : "✅ Без лимита · минимум ") + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
         }
         long balance = user.getCoins();
@@ -23721,7 +23726,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final String CARDS_BC_LAST_KEY = "cardsbc.last";
     private static final String CARDS_BC_TEXT = "💳 <b>Теперь можно оформить карту</b>\n\n"
             + "Если ты пытался выполнить квест по карте, но не открывался сайт, теперь можно, починили.\n\n"
-            + "Открой квест и нажми кнопку «💳 Получить к лимиту».";
+            + "Открой квест и нажми кнопку «💳 Оформить карту».";
 
     private InlineKeyboardMarkup cardsBroadcastKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
@@ -31473,20 +31478,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (BankRow b : open) {
-                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + fmtExc(b.rub()) + " ₽ к лимиту", "wd:bank:" + b.key())));
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + fmtExc(b.rub()) + " ₽", "wd:bank:" + b.key())));
             }
             for (BankRow b : done) {
                 String tag = switch (b.status()) {
-                    case "PAID" -> "✅ карта подтверждена";
-                    case "ORDERED" -> "⏳ ждёт подтверждения";
+                    case "PAID" -> "✅ подтверждена";
+                    case "ORDERED" -> "⏳ банк проверяет";
                     default -> "🚫 недоступен";
                 };
                 rows.add(List.of(keyboardFactory.callback(b.label() + " · " + tag, "wd:bank:" + b.key())));
             }
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
             sendText(user.getTelegramId(),
-                    "💳 <b>Выбери банк</b>\n\nНакоплено: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n\n"
-                            + "<blockquote><i>Оформи карту банка из списка. Когда банк подтвердит её, лимит вывода увеличится на указанную сумму.\nДве карты увеличивают лимит вдвойне: суммы складываются.</i></blockquote>"
+                    "➕ <b>Увеличить лимит</b>\n\nОформи карту банка. Когда банк её подтвердит, лимит вывода вырастет на сумму справа.\n\n<i>Две карты дают сумму обеих.</i>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
@@ -31528,76 +31532,79 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long available = Math.min(budget, balance);
         List<MyCardRow> cards = myCardRows(user);
-        StringBuilder sb = new StringBuilder("💳 <b>Мои карты</b>\n\n<b>Открыто для вывода: ")
-                .append(ru.gamebot.platform.service.RubleText.rub(budget)).append("</b>\nДоступно к выводу: ")
-                .append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
+        StringBuilder sb = new StringBuilder("💳 <b>Мои карты</b>\n\nЛимит вывода: <b>")
+                .append(ru.gamebot.platform.service.RubleText.rub(budget)).append("</b> · Можно вывести: <b>")
+                .append(ru.gamebot.platform.service.RubleText.rub(available)).append("</b>\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd.MM");
         for (MyCardRow c : cards) {
             String label = c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel();
             String icon = switch (c.status()) { case "PAID" -> "✅"; case "ORDERED" -> "⏳"; case "DRAFT" -> "📝"; default -> "🚫"; };
-            String line = switch (c.status()) {
-                case "PAID" -> "Подтверждена · +" + fmtExc(c.rub()) + " ₽ к лимиту";
-                case "ORDERED" -> "Ждёт подтверждения банка · +" + fmtExc(c.rub()) + " ₽ к лимиту";
-                case "DRAFT" -> "Заявка не завершена · +" + fmtExc(c.rub()) + " ₽ к лимиту";
-                default -> "Банк отказал";
-            };
-            sb.append("\n").append(icon).append(" <b>").append(escape(label)).append("</b>\n").append(line);
-            if (c.since() != null && !"DECLINED".equals(c.status())) {
-                sb.append("\n").append("PAID".equals(c.status()) ? "Подтверждена " : "Заявка от ").append(c.since().format(df));
+            String date = c.since() == null ? "" : c.since().format(df);
+            sb.append("\n<b>").append(escape(label)).append("</b>").append("DECLINED".equals(c.status()) ? "" : " · +" + fmtExc(c.rub()) + " ₽").append("\n");
+            switch (c.status()) {
+                case "PAID" -> sb.append("🟩 Карта подтверждена").append(date.isEmpty() ? "" : " " + date).append("\nЛимит увеличен.");
+                case "ORDERED" -> sb.append("🟦 Заявка взята → 🟨 Банк проверяет → ⬜ Подтверждена\n")
+                        .append(date.isEmpty() ? "" : "Заявка от " + date + ". ").append("Банк отвечает обычно за несколько дней, мы напишем сами.");
+                case "DRAFT" -> sb.append("🟦 Заявка взята → ⬜ Банк проверяет → ⬜ Подтверждена\nОсталось оформить карту по ссылке: нажми на карту ниже.");
+                default -> sb.append("🟥 Банк не одобрил. Выбери другую карту.");
             }
             sb.append("\n");
             rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
         }
         if (cards.isEmpty()) sb.append("\nЗаявок на карты пока нет.");
         if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
-        rows.add(List.of(keyboardFactory.callback("💳 Оформить ещё карту", "wd:banks")));
+        rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
-    private void sendCardLockWithdrawScreen(AppUser user) {
-        sendCardLockWithdrawScreen(user, "");
+    /** Три числа вывода одинаково на всех экранах (макет владельца 21.12.2026): Баланс, Лимит вывода, Можно вывести сейчас. */
+    private String withdrawNumbersBlock(long balance, long budget) {
+        long available = Math.min(budget, balance);
+        return "Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(balance) + "</b>\n"
+                + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+                + "Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n";
+    }
+
+    /** Короткая строка статуса карты для экрана «Вывод». */
+    private String cardStatusShort(MyCardRow c) {
+        String label = escape(c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel());
+        return switch (c.status()) {
+            case "PAID" -> "✅ <b>" + label + "</b> · подтверждена · +" + fmtExc(c.rub()) + " ₽";
+            case "ORDERED" -> "⏳ <b>" + label + "</b> · банк проверяет · +" + fmtExc(c.rub()) + " ₽";
+            case "DRAFT" -> "📝 <b>" + label + "</b> · осталось оформить карту · +" + fmtExc(c.rub()) + " ₽";
+            default -> "🟥 <b>" + label + "</b> · банк не одобрил";
+        };
     }
 
     private void sendCardLockWithdrawScreen(AppUser user, String notice) {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
-        long maxRub = withdrawBudgetService.maxBudgetRub();
-        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\nНакоплено: ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("\n");
+        long available = Math.min(budget, balance);
+        List<MyCardRow> cards = new ArrayList<>();
+        try { cards = myCardRows(user); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
+        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n").append(withdrawNumbersBlock(balance, budget));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (budget > 0) {
-            long available = Math.min(budget, balance);
-            sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
-            if (balance > available) sb.append("\n<i>Остальное останется на балансе и станет доступно с новой картой.</i>");
-            else if (balance < budget) {
-                sb.insert(sb.indexOf("Доступно к выводу"), "Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(budget) + "\n");
-                sb.append("\nХочешь вывести больше? Обменяй EXC на рубли.");
-                rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
-            }
-            if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
-            addMyCardsButton(user, rows);
-            rows.add(List.of(keyboardFactory.callback("💳 Открыть ещё", "wd:banks")));
-        } else {
-            List<ru.gamebot.platform.service.PartnerMission> ordered = questService.cardOrderedMissions(user);
-            if (!ordered.isEmpty()) {
-                sb.append("Доступно к выводу: 0 ₽\n\n");
-                for (ru.gamebot.platform.service.PartnerMission pm : ordered) {
-                    long rub = withdrawBudgetService.missionBudgetRub(pm);
-                    if (rub > 0) sb.append("+").append(fmtExc(rub)).append(" ₽ к лимиту после подтверждения банка (").append(escape(pm.listLabel())).append(")\n");
-                }
-                addMyCardsButton(user, rows);
-                boolean review = false;
-                try { review = !partnerHoldService.held(user.getTelegramId()).isEmpty(); } catch (Exception ignored) { }
-                sb.append("\n<i>✅ Заявка отправлена → ").append(review ? "✅" : "⏳").append(" Банк рассматривает</i>\n\n<i>Пока ждёшь, можно копить дальше, баланс никуда не денется.</i>");
-            } else {
-                sb.append("Доступно к выводу: 0 ₽\n");
-                addMyCardsButton(user, rows);
-                sb.append("\n<i>Выводить можно на карту банка-партнёра.\nОформи её по нашей ссылке, и после подтверждения банком появится вывод.</i>");
-                rows.add(List.of(keyboardFactory.callback("🏦 Выбрать банк", "wd:banks")));
-            }
+        if (budget > 0 && balance > available) {
+            sb.append("\n<i>Остальные ").append(ru.gamebot.platform.service.RubleText.rub(balance - available))
+                    .append(" ждут: лимит растёт с каждой подтверждённой картой.</i>\n");
+        } else if (budget <= 0) {
+            sb.append("\nРубли у тебя уже есть, они никуда не денутся.\nЧтобы вывести их, открой лимит: оформи карту банка-партнёра. Банк подтвердит, и лимит вырастет на сумму карты.\n");
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")));
+        if (!cards.isEmpty()) {
+            sb.append("\n<b>Мои карты</b>\n");
+            for (int i = 0; i < cards.size() && i < 5; i++) sb.append(cardStatusShort(cards.get(i))).append("\n");
+            if (cards.size() > 5) sb.append("и ещё ").append(cards.size() - 5).append("\n");
+        }
+        if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
+        rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
+        if (!cards.isEmpty()) {
+            rows.add(List.of(keyboardFactory.callback("💳 Мои карты · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        } else {
+            rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        }
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 

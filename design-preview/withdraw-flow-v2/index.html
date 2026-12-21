@@ -1,0 +1,115 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вывод: макет для согласования</title>
+<style>
+body{margin:0;background:#e9eef3;font:15px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:#111}
+h1{font-size:20px;margin:20px 20px 4px}p.lead{margin:0 20px 16px;color:#556}
+.row{display:flex;flex-wrap:wrap;gap:22px;padding:0 20px 30px;align-items:flex-start}
+.col{width:340px}.cap{font-weight:600;margin:0 0 6px}.note{font-size:12.5px;color:#556;margin:6px 2px 0}
+.bub{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 1px rgba(0,0,0,.1);white-space:pre-wrap}
+.bub b{font-weight:700}.q{border-left:3px solid #4a90d9;padding-left:8px;color:#333;margin:4px 0;display:block}
+.kb{margin-top:4px;display:flex;flex-direction:column;gap:4px}.kr{display:flex;gap:4px}
+.k{flex:1;background:rgba(60,80,110,.78);color:#fff;border-radius:10px;padding:9px 6px;text-align:center;font-size:14px}
+.k.new{outline:2px solid #ffb300}
+.chip{display:inline-block;background:#ffb300;color:#000;border-radius:8px;padding:0 6px;font-size:11px;margin-left:6px}
+.ok{color:#1a8a3a}.wait{color:#b57a00}.dim{color:#778}
+</style>
+<h1>Вывод рублей: что увидит игрок (макет, код не менялся)</h1>
+<p class="lead">Три числа везде называются одинаково: <b>Баланс</b>, <b>Лимит вывода</b>, <b>Можно вывести</b>. Жёлтая рамка = новое или изменённое.</p>
+<div class="row">
+
+<div class="col"><p class="cap">1. «Вывод»: лимит открыт, есть карты</p>
+<div class="bub"><b>💵 Вывод</b>
+
+Баланс: <b>1 200 ₽</b>
+Лимит вывода: <b>500 ₽</b>
+Можно вывести сейчас: <b>500 ₽</b>
+
+<i>Остальные 700 ₽ ждут: лимит растёт с каждой подтверждённой картой.</i>
+
+<b>Мои карты</b>
+<span class="ok">✅ ОТП Банк</span> · подтверждена · +500 ₽
+<span class="wait">⏳ УБРиР</span> · банк проверяет · +500 ₽</div>
+<div class="kb"><div class="kr"><div class="k">💸 Вывести 500 ₽</div></div>
+<div class="kr"><div class="k new">➕ Увеличить лимит</div></div>
+<div class="kr"><div class="k new">💳 Мои карты · 2</div><div class="k">🔄 Обменять EXC</div></div>
+<div class="kr"><div class="k">⬅️ Назад</div><div class="k">🏠 Меню</div></div></div>
+<p class="note">Сейчас вместо этого: «Накоплено / Открыто для вывода / Доступно к выводу» и кнопки «Открыть ещё», «Мои карты».</p></div>
+
+<div class="col"><p class="cap">2. «Вывод»: лимит ещё 0</p>
+<div class="bub"><b>💵 Вывод</b>
+
+Баланс: <b>1 200 ₽</b>
+Лимит вывода: <b>0 ₽</b>
+Можно вывести сейчас: <b>0 ₽</b>
+
+Рубли у тебя уже есть, они никуда не денутся.
+Чтобы вывести их, открой лимит: оформи карту банка-партнёра. Банк подтвердит, и лимит вырастет на сумму карты.
+
+<span class="q">ОТП Банк · +500 ₽ к лимиту
+УБРиР · +500 ₽ к лимиту</span></div>
+<div class="kb"><div class="kr"><div class="k new">➕ Открыть лимит: выбрать карту</div></div>
+<div class="kr"><div class="k">🔄 Обменять EXC</div></div>
+<div class="kr"><div class="k">⬅️ Назад</div><div class="k">🏠 Меню</div></div></div>
+<p class="note">Сейчас: «Выводить можно на карту банка-партнёра, оформи её по нашей ссылке» и ещё один другой экран «ноль» по кнопке «Вывести».</p></div>
+
+<div class="col"><p class="cap">3. «Увеличить лимит»: выбор банка</p>
+<div class="bub"><b>➕ Увеличить лимит</b>
+
+Оформи карту банка. Когда банк её подтвердит, лимит вывода вырастет на сумму справа.
+
+<i>Две карты дают сумму обеих.</i></div>
+<div class="kb"><div class="kr"><div class="k">ОТП Банк · +500 ₽</div></div>
+<div class="kr"><div class="k">ВТБ · +500 ₽</div></div>
+<div class="kr"><div class="k">ПСБ · +500 ₽</div></div>
+<div class="kr"><div class="k dim">✅ УБРиР · подтверждена</div></div>
+<div class="kr"><div class="k">⬅️ Назад</div></div></div>
+<p class="note">Сумма справа одинаково называется «к лимиту» везде. Банки с готовой заявкой внизу, со статусом.</p></div>
+
+<div class="col"><p class="cap">4. Карточка банка (один шаг вместо двух)</p>
+<div class="bub"><b>💳 Дебетовая карта УБРиР</b>
+<b>+500 ₽ к лимиту вывода</b>
+
+<b>Что сделать</b>
+<span class="q">1. Оформи карту по кнопке ниже. Без VPN.
+2. Активируй её и оплати покупку от 1 000 ₽.
+3. Банк подтвердит, лимит вырастет.</span>
+<b>Кому подходит</b>
+<span class="q">18+, паспорт РФ, живёшь в России.</span>
+🔒 Паспорт и коды из СМС нам не нужны.</div>
+<div class="kb"><div class="kr"><div class="k new">💳 Оформить карту <span class="chip">1 шаг</span></div></div>
+<div class="kr"><div class="k">⬅️ Назад</div></div></div>
+<p class="note">Сейчас: «Получить к лимиту» → ещё экран «Квест активен» → ещё «Оформить карту». Здесь одна кнопка: нажатие открывает сайт банка, а заявку мы записываем сами. (Нужна доработка ссылки-перехода, проверю отдельно.)</p></div>
+
+<div class="col"><p class="cap">5. «Мои карты»: статус каждой заявки</p>
+<div class="bub"><b>💳 Мои карты</b>
+
+Лимит вывода: <b>500 ₽</b> · Можно вывести: <b>500 ₽</b>
+
+<b>ОТП Банк</b> · +500 ₽
+<span class="ok">🟩 Карта подтверждена 14.12</span>
+Лимит увеличен.
+
+<b>УБРиР</b> · +500 ₽
+🟦 Заявка взята → <span class="wait">🟨 Банк проверяет</span> → ⬜ Подтверждена
+Заявка от 19.12. Банк отвечает обычно за несколько дней, мы напишем сами.
+
+<b>ПСБ</b> · +500 ₽
+🟦 Заявка взята → ⬜ Банк проверяет → ⬜ Подтверждена
+Осталось оформить карту по ссылке.</div>
+<div class="kb"><div class="kr"><div class="k">💸 Вывести 500 ₽</div></div>
+<div class="kr"><div class="k new">➕ Увеличить лимит</div></div>
+<div class="kr"><div class="k">⬅️ Назад</div><div class="k">🏠 Меню</div></div></div>
+<p class="note">Если банк отказал: «🟥 Банк не одобрил. Выбери другую карту» и кнопка «Другая карта». Нажатие на карту открывает её карточку.</p></div>
+
+<div class="col"><p class="cap">6. Уведомление, когда банк подтвердил</p>
+<div class="bub"><b>✅ Карта подтверждена</b>
+
+УБРиР подтвердил твою карту.
+
+Лимит вывода: <b>500 ₽ → 1 000 ₽</b>
+Можно вывести сейчас: <b>1 000 ₽</b></div>
+<div class="kb"><div class="kr"><div class="k">💸 Вывести 1 000 ₽</div></div>
+<div class="kr"><div class="k">💳 Мои карты</div></div></div>
+<p class="note">Показывает, что изменилось в числах, и сразу ведёт к выводу.</p></div>
+
+</div></html>
