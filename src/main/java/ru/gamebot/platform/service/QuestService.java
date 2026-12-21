@@ -64,7 +64,7 @@ public class QuestService {
                 .orElse(false);
     }
 
-    private static final int FARM_SAME_QUEST_COOLDOWN_MINUTES = 30; // 21.12.2026 (владелец): повтор того же квеста в «фарме без стен» через 30 минут (было 2 ч)
+    private static final int FARM_SAME_QUEST_COOLDOWN_MINUTES = 30; // 21.12.2026 (владелец): повтор квеста с проверкой модератором в «фарме без стен» через 30 минут (было 2 ч); автопроверяемые - без паузы
 
     /** Множитель XP за игровые квесты в режиме «без стен» (20.12.2026, владелец): без пауз и слотов XP копится в разы быстрее,
      *  поэтому ранги замедляем. Настройка farm.xp.factor (0.01-1), по умолчанию 0.33; на спонсорские и UGC-квесты не действует,
@@ -93,9 +93,15 @@ public class QuestService {
     /** Кулдаун на повтор того же квеста в минутах: в «фарме без стен» 30, иначе часы * 60. */
     private int cooldownMinutes(Quest quest, AppUser user) {
         if (!"UGC".equalsIgnoreCase(quest.getGameName()) && farmNoWalls()) {
-            return FARM_SAME_QUEST_COOLDOWN_MINUTES;
+            return isStatsVerified(quest) ? 0 : FARM_SAME_QUEST_COOLDOWN_MINUTES;
         }
         return cooldownHours(quest, user) * 60;
+    }
+
+    /** Квест проверяется автоматически по статистике игры (Brawl/Clash/Royale/Dota/CS2/PUBG): засчитываются только новые матчи, повторить одно и то же нельзя. */
+    private static boolean isStatsVerified(Quest quest) {
+        return quest.getBrawlVerifyType() != null || quest.getClashVerifyType() != null || quest.getClashRoyaleVerifyType() != null
+                || quest.getDotaVerifyType() != null || quest.getCs2VerifyType() != null || quest.getPubgVerifyType() != null;
     }
 
     private int cooldownHours(Quest quest, AppUser user) {
@@ -509,6 +515,7 @@ public class QuestService {
         if (lastApproved.isPresent() && LocalDateTime.now().isBefore(lastApproved.get().plusMinutes(cooldownMinutes(quest, user)))) {
             return true;
         }
+        if (farmNoWalls() && isStatsVerified(quest)) return false; // 21.12.2026: у автопроверяемых квестов в фарме лимитов нет совсем
         // Fix 5: cancelled submissions also block retake for 1h to prevent cancel-retake abuse
         Optional<QuestSubmission> lastCancelled = questSubmissionRepository
                 .findTopByUserAndQuestOrderByCreatedAtDesc(user, quest);
