@@ -1569,7 +1569,7 @@ public class ChannelContentService {
         }
         sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(hallNick(champion)).append("</b>!");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n<b>📲 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">ВЗЯТЬ КВЕСТ</a></b>");
+            sb.append("\n\n<b>📲 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
         }
         return sb.toString();
     }
