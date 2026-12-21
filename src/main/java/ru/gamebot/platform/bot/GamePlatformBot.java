@@ -31610,8 +31610,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
+            rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list"))); // 21.12.2026 (владелец): звёзды рядом с выводом, только когда есть что выводить; при нулевом лимите - один путь «Открыть лимит»
         }
-        rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list"))); // 21.12.2026 (владелец): кнопка у всех и всегда
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
         if (!cards.isEmpty()) {
             rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
