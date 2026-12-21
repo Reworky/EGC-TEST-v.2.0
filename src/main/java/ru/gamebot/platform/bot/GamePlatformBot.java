@@ -6226,7 +6226,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long hoursWaiting = java.time.Duration.between(oldest, java.time.LocalDateTime.now()).toHours();
         String text = "⏰ <b>Заявки на вступление в канал копятся</b>\n\n"
                 + "Ожидают решения: <b>" + pending.size() + "</b>, самая старая — " + hoursWaiting + " ч.\n"
-                + "Пока заявка висит, человек не может взять квест и получить стартовый бонус +200 EXC.";
+                + "Пока заявка висит, человек не может взять квест (стартовый бонус " + fmtExc(WELCOME_BONUS_EXC) + " EXC у него уже на балансе).";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("✅ Принять всех (" + pending.size() + ")", "admin:joinreq:approveall")),
                 List.of(keyboardFactory.callback("📥 Посмотреть заявки", "admin:joinreq"))
