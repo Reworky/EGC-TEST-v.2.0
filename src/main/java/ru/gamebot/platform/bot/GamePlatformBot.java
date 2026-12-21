@@ -6665,8 +6665,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String text = "✅ <b>Карта подтверждена</b>\n\nБанк подтвердил твою карту.\n\n"
                 + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budgetBefore) + " → " + ru.gamebot.platform.service.RubleText.rub(budgetNow) + "</b>\n"
                 + "Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>"
-                + (bal > can ? "\n\n<i>Остальное на балансе станет доступно с новой картой.</i>"
-                : bal == 0 ? "\n\n<i>Рублёвый баланс пока 0 ₽: обменяй EXC на рубли (1 000 EXC = 10 ₽), и их можно будет вывести.</i>" : "")
+                + (bal > can ? "\n\n<i>Остальное станет доступно\nс новой картой.</i>"
+                : bal == 0 ? "\n\n<i>Рублёвый баланс пока 0 ₽,\nобменяй EXC на рубли\n(1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽),\nи их можно будет вывести.</i>" : "")
                 + (extra == null ? "" : extra);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (can > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(can), "spwd:start")));
@@ -12742,7 +12742,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (pm.managerProofText() != null && pm.managerProofText().contains(", пришли менеджеру")) {
                     clause = pm.managerProofText().substring(0, pm.managerProofText().indexOf(", пришли менеджеру"));
                 }
-                sb.append(isBankCardQuest(sub.getQuest()) ? "📝 <b>Заявка взята</b>\n\nОсталось оформить карту на сайте банка: нажми кнопку ниже." : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
+                sb.append(isBankCardQuest(sub.getQuest()) ? "📝 <b>Заявка взята</b>\n\nОсталось оформить карту\nна сайте банка,\nнажми кнопку ниже." : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
                         .append("\n\n🎯 <b>").append(isBankCardQuest(sub.getQuest()) ? "Карта: " + escape(pm.shortTitle()) : pm.missionTitle()).append("</b>\n\n")
                         .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
                         ;
@@ -14997,7 +14997,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (canConvert) {
             sb.append("Доступно для обмена: ").append(fmtExc(coins)).append(" EXC → ").append(fmtExc(rub)).append(" ₽\n");
             sb.append("Курс: 1 000 EXC = 10 ₽\n\n");
-            sb.append("<blockquote><i>Рубли попадут на рублёвый баланс. От 1 000 EXC.</i></blockquote>");
+            sb.append("<blockquote><i>Рубли попадут на рублёвый\nбаланс, обмен от 1\u00A0000\u00A0EXC.</i></blockquote>");
             rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
             rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
         } else {
@@ -31490,7 +31490,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
             sendText(user.getTelegramId(),
-                    "➕ <b>Увеличить лимит</b>\n\nОформи карту банка. Когда банк её подтвердит, лимит вывода вырастет на сумму справа.\n\n<i>Две карты дают сумму обеих.</i>"
+                    "➕ <b>Увеличить лимит</b>\n\nОформи карту банка,\nкогда банк подтвердит,\nлимит вырастет на сумму справа.\n\n<i>Две карты дают сумму обеих.</i>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
@@ -31544,9 +31544,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\n<b>").append(escape(label)).append("</b>").append("DECLINED".equals(c.status()) ? "" : " · +" + fmtExc(c.rub()) + " ₽").append("\n");
             switch (c.status()) {
                 case "PAID" -> sb.append("✅ Карта подтверждена").append(date.isEmpty() ? "" : " " + date).append("\nЛимит увеличен.");
-                case "ORDERED" -> sb.append("✅ Заявка взята → ⏳ Банк проверяет → ▫️ Подтверждена\n")
-                        .append(date.isEmpty() ? "" : "Заявка от " + date + ". ").append("Банк отвечает обычно за несколько дней, мы напишем сами.");
-                case "DRAFT" -> sb.append("✅ Заявка взята → ▫️ Банк проверяет → ▫️ Подтверждена\nОсталось оформить карту по ссылке: нажми на карту ниже.");
+                case "ORDERED" -> sb.append("✅ Заявка взята\n⏳ Банк проверяет\n▫️ Подтверждена\n")
+                        .append(date.isEmpty() ? "" : "Заявка от " + date + ".\n").append("Банк отвечает за несколько дней,\nмы напишем сами.");
+                case "DRAFT" -> sb.append("✅ Заявка взята\n▫️ Банк проверяет\n▫️ Подтверждена\nОсталось оформить карту,\nнажми на неё ниже.");
                 default -> sb.append("❌ Банк не одобрил. Выбери другую карту.");
             }
             sb.append("\n");
@@ -31593,9 +31593,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget > 0 && balance > available) {
             sb.append("\n<i>Остальные ").append(ru.gamebot.platform.service.RubleText.rub(balance - available))
-                    .append(" ждут: лимит растёт с каждой подтверждённой картой.</i>\n");
+                    .append(" ждут,\nлимит растёт с каждой\nподтверждённой картой.</i>\n");
         } else if (budget <= 0) {
-            sb.append("\nРубли у тебя уже есть, они никуда не денутся.\nЧтобы вывести их, открой лимит: оформи карту банка-партнёра. Банк подтвердит, и лимит вырастет на сумму карты.\n");
+            sb.append("\nЧтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра,\nбанк подтвердит, и лимит вырастет\nна выбранную сумму.\n");
         }
         if (budget <= 0 && cards.isEmpty()) {
             try {
