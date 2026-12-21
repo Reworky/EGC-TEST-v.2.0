@@ -15072,13 +15072,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long amount = Math.min(excAmount, Math.min(user.getCoins(), remaining));
         String gate = convertGateBlock(user, amount);
         if (gate != null) {
-            sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard("shop:withdraw"));
+            sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
             return;
         }
         double ratio = withdrawalRatioFor(user, amount, false);
         long rub = (long) Math.floor(amount * ratio / 100.0);
         if (amount < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC || rub <= 0) {
-            sendText(user.getTelegramId(), "⚠️ Минимум для обмена: 1\u00A0000\u00A0EXC,\nи не больше, чем доступно.", backMenuKeyboard("shop:withdraw"));
+            sendText(user.getTelegramId(), "⚠️ Минимум для обмена: 1\u00A0000\u00A0EXC,\nи не больше, чем доступно.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
             return;
         }
         String confirmText = withdrawBudgetService.lockOn()
@@ -15088,7 +15088,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), confirmText,
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                        List.of(keyboardFactory.callback("⬅️ Назад", (withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
     private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
@@ -15100,7 +15100,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendExcConvertConfirm(user, Math.min(user.getCoins(), convertCap(user)));
         } else if ("custom".equals(action)) {
             session.setState(SessionState.CONVERT_INPUT);
-            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять?\nМинимум 1\u00A0000, напиши число.", backMenuKeyboard("shop:withdraw"));
+            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять?\nМинимум 1\u00A0000, напиши число.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
         } else if (action.startsWith("do:")) {
             long amount = parseLongSafe(action.substring(3));
             try {
@@ -15651,7 +15651,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private InlineKeyboardMarkup withdrawalAmountBackKeyboard(AppUser user) {
         return sponsorWd(user)
-                ? keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "spwd:menu"))))
+                ? keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "menu:myrub" : "spwd:menu"))))
                 : withdrawalAmountBackKeyboard();
     }
 
@@ -15830,7 +15830,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         sb.append("\n💡 <i>Отменить можно, пока заявка\n«⏳ Ожидает»: нажми «Отменить»\nпод нужной заявкой,\nEXC вернутся на баланс.\n\nКогда заявку взяли в обработку (🔄),\nотмена только через поддержку.</i>");
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "shop:withdraw")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "menu:myrub" : "shop:withdraw")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -35303,7 +35303,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             return false;
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "spwd:menu")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")));
         sendText(user.getTelegramId(), "⚠️ <b>" + title + "</b>\n\n" + text, keyboardFactory.rowsLayout(rows));
         return true;
     }
