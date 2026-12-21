@@ -7719,7 +7719,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long activePolls = pollService.findActive().size();
         String clubLabel = activePolls > 0 ? "👥 Клуб (" + activePolls + ")" : "👥 Клуб";
         // 21.12.2026 (вариант Б): «Вывод» и «Рейтинг», «Отряд» и «Фортуна», «Редактировать» и «Помощь»; «Все ранги» и «Соцсети» - одним рядом
-        profileRows.add(List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub"), keyboardFactory.callback("🏆 Рейтинг", "menu:rating")));
+        profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating"))); // 21.12.2026 (владелец): кнопки «Вывод» в профиле нет
         profileRows.add(List.of(keyboardFactory.callback("⚔️ Отряд", "menu:squads"), keyboardFactory.callback(fortuneLabel, "menu:cat:fortune")));
         List<InlineKeyboardButton> moreRow = new ArrayList<>();
         moreRow.add(keyboardFactory.callback("📊 Все ранги", "profile:ranks"));
