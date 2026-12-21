@@ -9074,8 +9074,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long balance = Math.max(0, user.getSponsorCoins());
         long can = Math.max(0, Math.min(budget, balance - balance % 100));
-        return "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+        return "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>" + limitPendingBrackets(user) + "\n"
                 + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
+    }
+
+    /** « (⏳ +1 300 ₽)» напротив лимита вывода (21.12.2026, владелец): сколько лимита ждёт подтверждения банков (заявки «банк проверяет»); пусто, если таких нет. */
+    private String limitPendingBrackets(AppUser user) {
+        try {
+            long rub = 0;
+            for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status())) rub += c.rub();
+            return rub > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(rub * 100L) + ")" : "";
+        } catch (Exception e) {
+            log.warn("limitPendingBrackets failed for {}", user.getTelegramId(), e);
+            return "";
+        }
     }
 
     /** Подсказка в подтверждении обмена: хватит ли лимита, чтобы сразу вывести полученные рубли. */
@@ -31561,10 +31573,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Три числа вывода одинаково на всех экранах (макет владельца 21.12.2026): Баланс, Лимит вывода, Можно вывести сейчас. */
-    private String withdrawNumbersBlock(long balance, long budget) {
+    private String withdrawNumbersBlock(long balance, long budget, String limitPending) {
         long available = Math.min(budget, balance);
         return "Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(balance) + "</b>\n"
-                + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+                + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>" + limitPending + "\n"
                 + "Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n";
     }
 
@@ -31589,7 +31601,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long available = Math.min(budget, balance);
         List<MyCardRow> cards = new ArrayList<>();
         try { cards = myCardRows(user); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
-        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n").append(withdrawNumbersBlock(balance, budget));
+        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n").append(withdrawNumbersBlock(balance, budget, limitPendingBrackets(user)));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget > 0 && balance > available) {
             sb.append("\n<i>Остальные ").append(ru.gamebot.platform.service.RubleText.rub(balance - available))
