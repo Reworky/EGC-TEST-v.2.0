@@ -2380,7 +2380,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + (withdrawBudgetService.lockOn()
                                 ? "Рубли появляются, когда ты меняешь EXC: 1 000 EXC = 10 ₽.\n\n"
                                 + (withdrawBudgetService.budgetUnits(user.getId()) > 0
-                                ? "Открыто банками: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ". Эта сумма растёт с каждой картой банка."
+                                ? "Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ". Эта сумма растёт с каждой картой банка."
                                 : "Вывести рубли можно после того, как банк подтвердит карту.")
                                 : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
@@ -9037,7 +9037,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long balance = Math.max(0, user.getSponsorCoins());
         long can = Math.max(0, Math.min(budget, balance - balance % 100));
-        return "💳 Открыто банками: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
+        return "💳 Открыто для вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>\n"
                 + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
     }
 
@@ -15630,7 +15630,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return "💵 Доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>"
                     + (waiting > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(waiting) + ")" : "") + "\n"
                     + (withdrawBudgetService.lockOn()
-                    ? "✅ Открыто банками: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + " · минимум "
+                    ? "✅ Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + " · минимум "
                     : "✅ Без лимита · минимум ") + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "\n\n";
         }
         long balance = user.getCoins();
@@ -31478,7 +31478,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long available = Math.min(budget, balance);
         List<MyCardRow> cards = myCardRows(user);
-        StringBuilder sb = new StringBuilder("💳 <b>Мои карты</b>\n\n<b>Открыто банками: ")
+        StringBuilder sb = new StringBuilder("💳 <b>Мои карты</b>\n\n<b>Открыто для вывода: ")
                 .append(ru.gamebot.platform.service.RubleText.rub(budget)).append("</b>\nДоступно к выводу: ")
                 .append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
@@ -31521,7 +31521,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Доступно к выводу: ").append(ru.gamebot.platform.service.RubleText.rub(available)).append("\n");
             if (balance > available) sb.append("\n<i>Остальное останется на балансе и станет доступно с новой картой.</i>");
             else if (balance < budget) {
-                sb.insert(sb.indexOf("Доступно к выводу"), "Открыто банками: " + ru.gamebot.platform.service.RubleText.rub(budget) + "\n");
+                sb.insert(sb.indexOf("Доступно к выводу"), "Открыто для вывода: " + ru.gamebot.platform.service.RubleText.rub(budget) + "\n");
                 sb.append("\nХочешь вывести больше? Обменяй EXC на рубли.");
                 rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
             }
