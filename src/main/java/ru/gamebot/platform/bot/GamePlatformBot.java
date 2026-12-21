@@ -13476,7 +13476,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (quest.getParticipantLimit() == null || quest.getParticipantLimit() <= 0) return "";
         // Автоподписка (проверка канала) или ручной спонсорский квест с реальным оплаченным лимитом (10 000 - заглушка старых квестов)
         if (quest.getChannelCheckChatId() == null && !(quest.isSponsored() && quest.getParticipantLimit() < 10_000)) return "";
-        long left = Math.max(0, quest.getParticipantLimit() - questService.countApprovedByQuest(quest));
+        long left = Math.max(0, quest.getParticipantLimit() - questService.countOccupiedByQuest(quest));
         return "👥 Осталось мест: <b>" + left + "</b> из " + quest.getParticipantLimit() + "\n";
     }
 

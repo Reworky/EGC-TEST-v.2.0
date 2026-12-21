@@ -681,7 +681,7 @@ public class QuestService {
     public QuestSubmission createDraftSubmission(AppUser user, Quest quest) {
         // Fix 1: enforce participant limit
         if (quest.getParticipantLimit() != null && quest.getParticipantLimit() > 0) {
-            long approved = questSubmissionRepository.countApprovedByQuest(quest);
+            long approved = countOccupiedByQuest(quest);
             if (approved >= quest.getParticipantLimit()) {
                 throw new IllegalArgumentException("Квест закрыт — набор участников завершён (" + quest.getParticipantLimit() + "/" + quest.getParticipantLimit() + ").");
             }
@@ -778,7 +778,7 @@ public class QuestService {
         // успевает списаться ниже до самого создания заявки, так что игрок ещё и терял час впустую
         // на каждую попытку (реальный кейс: тикет поддержки #176, 2026-09-15).
         if (quest.getParticipantLimit() != null && quest.getParticipantLimit() > 0
-                && questSubmissionRepository.countApprovedByQuest(quest) >= quest.getParticipantLimit()) {
+                && countOccupiedByQuest(quest) >= quest.getParticipantLimit()) {
             return QuestActionResult.of(QuestActionStatus.PARTICIPANT_LIMIT_REACHED, 0);
         }
         if (quest.getBrawlVerifyType() != null && user.getBrawlStarsTag() == null) {
@@ -1872,7 +1872,7 @@ public class QuestService {
             }
         }
         return quest.getParticipantLimit() != null && quest.getParticipantLimit() > 0
-                && questSubmissionRepository.countApprovedByQuest(quest) >= quest.getParticipantLimit();
+                && countOccupiedByQuest(quest) >= quest.getParticipantLimit();
     }
 
     /** Квесты «подпишись на канал» по этому чату (для событий chat_member). */
@@ -2232,6 +2232,13 @@ public class QuestService {
 
     public long countApprovedByQuest(Quest quest) {
         return questSubmissionRepository.countApprovedByQuest(quest);
+    }
+
+    /** Сколько мест занято: у заявок на карты банков (партнёрские миссии) - по взятым заявкам, у остальных квестов - по выполненным. */
+    public long countOccupiedByQuest(Quest quest) {
+        return PartnerMissions.forQuest(quest) != null
+                ? questSubmissionRepository.countTakenByQuest(quest)
+                : questSubmissionRepository.countApprovedByQuest(quest);
     }
 
     public long countApprovedSponsoredByUser(AppUser user) {

@@ -100,6 +100,10 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT COUNT(s) FROM QuestSubmission s WHERE s.quest = :quest AND s.status = 'APPROVED'")
     long countApprovedByQuest(@Param("quest") Quest quest);
 
+    /** Места, занятые заявками на карту (21.12.2026, владелец): разные игроки со взятой, поданной или подтверждённой заявкой, без отказов банка. */
+    @Query("SELECT COUNT(DISTINCT s.user.id) FROM QuestSubmission s WHERE s.quest = :quest AND s.status IN ('DRAFT','PENDING','NEEDS_INFO','APPROVED') AND s.bankDeclinedAt IS NULL")
+    long countTakenByQuest(@Param("quest") Quest quest);
+
     /** Сколько EXC начислено по одобренным заявкам квестов сезонного события (затраты события для потолка questBudgetExc). */
     @Query("SELECT COALESCE(SUM(s.awardedCoins), 0) FROM QuestSubmission s WHERE s.quest.eventCode = :eventCode AND s.status = 'APPROVED'")
     long sumAwardedCoinsByEventCode(@Param("eventCode") String eventCode);
