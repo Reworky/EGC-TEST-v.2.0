@@ -119,7 +119,7 @@ public class SponsoredQuestsService {
         try {
             if (q == null || !withdrawBudgetService.lockOn()) return false;
             PartnerMission pm = PartnerMissions.forQuest(q);
-            return pm != null && PartnerMissions.grantsPartner(pm) && withdrawBudgetService.missionBudgetRub(pm) > 0;
+            return pm != null && withdrawBudgetService.missionBudgetRub(pm) > 0; // 21.12.2026: любая карта с бюджетом (как isBankCardQuest в боте), раньше только ОТП
         } catch (Exception e) {
             return false;
         }

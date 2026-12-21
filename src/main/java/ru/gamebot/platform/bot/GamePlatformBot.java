@@ -8799,7 +8799,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> {
                         text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ.\n\n" + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getQuest()), applyUrl)));
-                        rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), isBankCardQuest(sub.getQuest()) ? "menu:myrub" : "menu:myquests")));
+                        rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), isBankCardQuest(sub.getQuest()) ? "wd:cards" : "menu:myquests")));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
                         text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку.\n\n" : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n") + rewardLine;
@@ -13910,7 +13910,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (freshQuest.getChannelCheckUrl() != null) {
             buttons.add(keyboardFactory.url("📢 Открыть канал", freshQuest.getChannelCheckUrl()));
         }
-        buttons.add(keyboardFactory.callback("📂 Мои квесты", myQuestsCallbackFor(freshQuest)));
+        buttons.add(keyboardFactory.callback(isBankCardQuest(freshQuest) ? "💳 Мои карты" : "📂 Мои квесты", myQuestsCallbackFor(freshQuest)));
         buttons.add(keyboardFactory.callback("🏠 Меню", "menu:main"));
         if (isEffectiveAdmin(user)) {
             buttons.add(keyboardFactory.callback("✏️ Правка", "admin:quest:" + questId));
@@ -14459,7 +14459,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Куда ведёт «📂 Мои квесты» с экрана конкретного квеста: у спонсорского - список спонсорских (без слотов), у остальных - общий. */
     private String myQuestsCallbackFor(Quest quest) {
-        if (isBankCardQuest(quest)) return "menu:myrub";
+        if (isBankCardQuest(quest)) return "wd:cards"; // 21.12.2026 (владелец): сразу список карт, а не экран «Вывод»
         return quest != null && isGameOfferQuest(quest) ? "myquests:list:game"
                 : quest != null && isSponsoredKind(quest) ? "myquests:list:sponsored"
                 : quest != null && QuestService.isUgcQuest(quest) ? "myquests:list:ugc" : "menu:myquests";
