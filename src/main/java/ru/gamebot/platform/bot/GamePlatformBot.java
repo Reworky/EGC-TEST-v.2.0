@@ -2387,7 +2387,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
                                 ? List.of(
                                 List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")),
-                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "➕ Открыть лимит: выбрать карту", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
+                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "📋 Мои заявки" : "➕ Открыть лимит: выбрать карту", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
                                 : List.of(
                                 List.of(keyboardFactory.callback("🎯 Спонсорские квесты", "quests:section:sponsored")),
@@ -6671,7 +6671,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (can > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(can), "spwd:start")));
         else rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
-        rows.add(List.of(keyboardFactory.callback("💳 Мои карты", "wd:cards")));
+        rows.add(List.of(keyboardFactory.callback("📋 Мои заявки", "wd:cards")));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(target.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
     }
@@ -13915,7 +13915,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (freshQuest.getChannelCheckUrl() != null) {
             buttons.add(keyboardFactory.url("📢 Открыть канал", freshQuest.getChannelCheckUrl()));
         }
-        buttons.add(keyboardFactory.callback(isBankCardQuest(freshQuest) ? "💳 Мои карты" : "📂 Мои квесты", myQuestsCallbackFor(freshQuest)));
+        buttons.add(keyboardFactory.callback(isBankCardQuest(freshQuest) ? "📋 Мои заявки" : "📂 Мои квесты", myQuestsCallbackFor(freshQuest)));
         buttons.add(keyboardFactory.callback("🏠 Меню", "menu:main"));
         if (isEffectiveAdmin(user)) {
             buttons.add(keyboardFactory.callback("✏️ Правка", "admin:quest:" + questId));
@@ -14413,7 +14413,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private String myQuestsLabelFor(Quest q) {
-        return isBankCardQuest(q) ? "💳 Мои карты" : "📂 Мои";
+        return isBankCardQuest(q) ? "📋 Мои заявки" : "📂 Мои";
     }
 
     private boolean matchesMyQuestsKind(String kind, Quest q) {
@@ -31520,7 +31520,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void addMyCardsButton(AppUser user, List<List<InlineKeyboardButton>> rows) {
         try {
             int n = myCardRows(user).size();
-            if (n > 0) rows.add(List.of(keyboardFactory.callback("💳 Мои карты · " + n, "wd:cards")));
+            if (n > 0) rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + n, "wd:cards")));
         } catch (Exception e) {
             log.warn("addMyCardsButton failed for {}", user.getTelegramId(), e);
         }
@@ -31532,7 +31532,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long available = Math.min(budget, balance);
         List<MyCardRow> cards = myCardRows(user);
-        StringBuilder sb = new StringBuilder("💳 <b>Мои карты</b>\n\nЛимит вывода: <b>")
+        StringBuilder sb = new StringBuilder("📋 <b>Мои заявки</b>\n\nЛимит вывода: <b>")
                 .append(ru.gamebot.platform.service.RubleText.rub(budget)).append("</b> · Можно вывести: <b>")
                 .append(ru.gamebot.platform.service.RubleText.rub(available)).append("</b>\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
@@ -31615,15 +31615,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 log.warn("withdraw hub offers failed for {}", user.getTelegramId(), e);
             }
         }
-        if (!cards.isEmpty()) {
-            sb.append("\n<b>Мои карты</b>\n");
-            for (int i = 0; i < cards.size() && i < 5; i++) sb.append(cardStatusShort(cards.get(i))).append("\n");
-            if (cards.size() > 5) sb.append("и ещё ").append(cards.size() - 5).append("\n");
-        }
         if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
         if (!cards.isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("💳 Мои карты · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+            rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
         } else {
             rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
         }
