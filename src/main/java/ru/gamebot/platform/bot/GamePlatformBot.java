@@ -19260,7 +19260,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("⚔️ <b>Отряд «").append(escape(squad.getName())).append("»</b>").append(eventBannerLine()).append(eventSquadPoolLine()).append("\n\n");
         // Макет карточки отряда (26.10.2026, утверждён владельцем): статистика одной строкой, цель недели, состав и подсказки в цитате.
         int squadStreak = squadService.streakDays(squad);
-        sb.append("👥 <b>").append(members.size()).append("</b> · 📊 <b>")
+        sb.append("👥 <b>").append(members.size()).append("</b> из 50 · 📊 <b>")
                 .append(String.format("%,d", weeklyXp).replace(',', ' ')).append(" XP</b> за неделю")
                 .append(squadStreak > 0 ? " · 🔥 серия <b>" + squadStreak + "</b> дн." : "").append("\n\n");
         sb.append(squadGoalLines(squad, members.size())).append("\n");
@@ -19279,38 +19279,52 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (squad.getWeeklyBonusPoints() > 0) {
             sb.append("🎉 Бонус за рефералов: <b>+").append(squad.getWeeklyBonusPoints()).append(" очков</b>\n");
         }
-        sb.append("🎁 Топ-отряд каждую неделю делит <b>10 000 EXC</b>\n");
+        sb.append("🎁 Топ-отряд недели делит <b>10 000 EXC</b>\n");
         sb.append(squadMilestoneProgressLine(squad, members.size()).stripTrailing()).append("</blockquote>\n");
 
+        // 21.12.2026 (владелец, макет одобрен): на карточке только главное, управление капитана - отдельным экраном.
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback("📤 Пригласить друзей", "squad:invite")));
+        rows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "squad:leaderboard"),
+                keyboardFactory.callback("🔎 Каталог", "squad:catalog:0")));
         if (isCaptain) {
-            rows.add(List.of(keyboardFactory.callback("📤 Пригласить (ссылка)", "squad:invite")));
-            rows.add(List.of(keyboardFactory.callback(
-                    squad.isOpenRecruitment() ? "🔓 Набор открыт — закрыть" : "🔒 Набор закрыт — открыть для всех",
-                    "squad:recruit_toggle")));
             long pendingRequests = squadService.pendingRequestCount(squad);
-            if (pendingRequests > 0) {
-                rows.add(List.of(keyboardFactory.callback("📨 Заявки в отряд (" + pendingRequests + ")", "squad:reqs")));
-            }
-            if (squad.getFlagFileId() != null) {
-                rows.add(List.of(keyboardFactory.callback("🚩 Сменить флаг", "squad:flag_prompt"),
-                        keyboardFactory.callback("🗑 Убрать флаг", "squad:flag_remove")));
-            } else {
-                rows.add(List.of(keyboardFactory.callback("🚩 Загрузить флаг отряда", "squad:flag_prompt")));
-            }
-            if (members.size() > 1) {
-                rows.add(List.of(keyboardFactory.callback("👢 Исключить участника", "squad:kick_list")));
-            }
-            rows.add(List.of(keyboardFactory.callback("🔴 Расформировать отряд", "squad:disband_confirm")));
+            rows.add(List.of(keyboardFactory.callback("⚙️ Управление отрядом" + (pendingRequests > 0 ? " (" + pendingRequests + ")" : ""), "squad:manage")));
         } else {
             rows.add(List.of(keyboardFactory.callback("🚪 Покинуть отряд", "squad:leave_confirm")));
         }
-        rows.add(List.of(keyboardFactory.callback("🏆 Рейтинг отрядов", "squad:leaderboard")));
-        rows.add(List.of(keyboardFactory.callback("🔎 Каталог отрядов", "squad:catalog:0"),
-                keyboardFactory.callback("🔍 Поиск", "squad:search_prompt")));
         rows.add(backRow("menu:profile"));
 
         sendCardWithPhoto(user.getTelegramId(), squad.getFlagFileId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Экран «Управление отрядом» (только капитан, 21.12.2026): набор, заявки, флаг, исключение, расформирование. */
+    private void sendSquadManage(AppUser user) {
+        ru.gamebot.platform.domain.model.Squad squad = squadService.findByUser(user).orElse(null);
+        if (squad == null || !user.getTelegramId().equals(squad.getCaptainTelegramId())) {
+            sendSquadMenu(user);
+            return;
+        }
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback(squad.isOpenRecruitment() ? "🔒 Закрыть набор" : "🔓 Открыть набор", "squad:recruit_toggle")));
+        long pendingRequests = squadService.pendingRequestCount(squad);
+        if (pendingRequests > 0) {
+            rows.add(List.of(keyboardFactory.callback("📨 Заявки в отряд (" + pendingRequests + ")", "squad:reqs")));
+        }
+        if (squad.getFlagFileId() != null) {
+            rows.add(List.of(keyboardFactory.callback("🚩 Сменить флаг", "squad:flag_prompt"),
+                    keyboardFactory.callback("🗑 Убрать флаг", "squad:flag_remove")));
+        } else {
+            rows.add(List.of(keyboardFactory.callback("🚩 Загрузить флаг", "squad:flag_prompt")));
+        }
+        if (squadService.getMembers(squad).size() > 1) {
+            rows.add(List.of(keyboardFactory.callback("👢 Исключить участника", "squad:kick_list")));
+        }
+        rows.add(List.of(keyboardFactory.callback("🔴 Расформировать отряд", "squad:disband_confirm")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ К отряду", "menu:squads"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(), "⚙️ <b>Управление отрядом</b>\n\n"
+                + (squad.isOpenRecruitment() ? "Набор открыт: отряд виден в каталоге." : "Набор закрыт: вступить можно только по заявке."),
+                keyboardFactory.rowsLayout(rows));
     }
 
     /** Карточка с картинкой (флаг отряда): если текст влезает в подпись Telegram (1024 символа) — одним сообщением,
@@ -20101,13 +20115,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendSquadRequests(user);
                 answerSilently(callbackQuery.getId());
             }
+            case "manage" -> {
+                sendSquadManage(user);
+                answerSilently(callbackQuery.getId());
+            }
             case "recruit_toggle" -> {
                 try {
                     ru.gamebot.platform.domain.model.Squad current = squadService.findByUser(user).orElse(null);
                     boolean open = current == null || !current.isOpenRecruitment();
                     squadService.setRecruitment(user, open);
                     answer(callbackQuery.getId(), open ? "Набор открыт — отряд виден в каталоге" : "Набор закрыт");
-                    sendSquadMenu(user);
+                    sendSquadManage(user);
                 } catch (Exception e) {
                     answer(callbackQuery.getId(), e.getMessage());
                 }
@@ -20283,8 +20301,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ru.gamebot.platform.service.SquadService.GoalProgress goal = squadService.goalProgress(squad);
         if (!goal.eligible()) {
             int left = ru.gamebot.platform.service.SquadService.GOAL_MIN_MEMBERS - memberCount;
-            sb.append("🎯 Цель недели откроется при ").append(ru.gamebot.platform.service.SquadService.GOAL_MIN_MEMBERS)
-                    .append(" участниках: ещё ").append(left).append(" ").append(pluralPeople(left)).append("\n");
+            sb.append("🎯 Цель недели откроется, когда в отряде будет ").append(ru.gamebot.platform.service.SquadService.GOAL_MIN_MEMBERS)
+                    .append(" человека. Ещё ").append(left).append(".\n");
         } else {
             int filled = (int) Math.min(10, goal.target() == 0 ? 0 : goal.done() * 10 / goal.target());
             sb.append("🎯 Цель недели: <b>").append(goal.done()).append(" / ").append(goal.target()).append("</b>  ")
