@@ -2387,7 +2387,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
                                 ? List.of(
                                 List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")),
-                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "🏦 Выбрать банк", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
+                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "💳 Мои карты" : "➕ Открыть лимит: выбрать карту", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
                                 : List.of(
                                 List.of(keyboardFactory.callback("🎯 Спонсорские квесты", "quests:section:sponsored")),
@@ -31554,7 +31554,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (cards.isEmpty()) sb.append("\nЗаявок на карты пока нет.");
         if (available > 0) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
-        rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
+        boolean anyDeclined = cards.stream().anyMatch(c -> "DECLINED".equals(c.status()));
+        rows.add(List.of(keyboardFactory.callback(anyDeclined ? "🔁 Выбрать другую карту" : "➕ Увеличить лимит", "wd:banks")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -31591,6 +31592,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append(" ждут: лимит растёт с каждой подтверждённой картой.</i>\n");
         } else if (budget <= 0) {
             sb.append("\nРубли у тебя уже есть, они никуда не денутся.\nЧтобы вывести их, открой лимит: оформи карту банка-партнёра. Банк подтвердит, и лимит вырастет на сумму карты.\n");
+        }
+        if (budget <= 0 && cards.isEmpty()) {
+            try {
+                List<String[]> offers = new ArrayList<>();
+                for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+                    long rub = withdrawBudgetService.missionBudgetRub(pm);
+                    if (rub <= 0 || questService.findActiveByGameNameAnySponsor(pm.gameName()).isEmpty()) continue;
+                    offers.add(new String[]{String.valueOf(rub), escape(pm.listLabel() == null ? pm.key() : pm.listLabel())});
+                }
+                offers.sort((x, y) -> Long.compare(Long.parseLong(y[0]), Long.parseLong(x[0])));
+                if (!offers.isEmpty()) {
+                    sb.append("\n<blockquote>");
+                    for (int i = 0; i < offers.size() && i < 5; i++) sb.append(offers.get(i)[1]).append(" · +").append(fmtExc(Long.parseLong(offers.get(i)[0]))).append(" ₽ к лимиту\n");
+                    sb.append("</blockquote>\n");
+                }
+            } catch (Exception e) {
+                log.warn("withdraw hub offers failed for {}", user.getTelegramId(), e);
+            }
         }
         if (!cards.isEmpty()) {
             sb.append("\n<b>Мои карты</b>\n");
@@ -35289,7 +35308,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (budget <= 0) {
             title = "Вывод пока недоступен";
             text = "Лимит вывода открывает карта банка. Оформи бесплатную карту, и после подтверждения банком лимит вырастет.";
-            rows.add(List.of(keyboardFactory.callback("🏦 Выбрать банк", "wd:banks")));
+            rows.add(List.of(keyboardFactory.callback("➕ Открыть лимит: выбрать карту", "wd:banks")));
         } else if (amountUnits > balance) {
             title = "Не хватает рублей";
             text = "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(balance) + ", а нужно "
@@ -35299,7 +35318,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             title = "Сумма больше лимита";
             text = "Сейчас можно вывести до " + ru.gamebot.platform.service.RubleText.rub(budget) + ". Ты просишь "
                     + ru.gamebot.platform.service.RubleText.rub(amountUnits) + ". Больше откроет карта ещё одного банка.\n\nМожно ввести другую сумму сообщением.";
-            rows.add(List.of(keyboardFactory.callback("💳 Оформить ещё карту", "wd:banks")));
+            rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         } else {
             return false;
         }
