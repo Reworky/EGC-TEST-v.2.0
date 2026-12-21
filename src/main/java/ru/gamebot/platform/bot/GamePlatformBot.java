@@ -1302,7 +1302,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (user.isRegistrationCompleted()) {
                 try {
                     ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(user, squadInviteCode);
-                    sendText(user.getTelegramId(),
+                    sendCardWithPhoto(user.getTelegramId(), joinedSquad.getFlagFileId(),
                             "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
                                     + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                             null);
@@ -1438,7 +1438,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String code = startPayload.substring("squad_".length());
             try {
                 ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(user, code);
-                sendText(user.getTelegramId(),
+                sendCardWithPhoto(user.getTelegramId(), joinedSquad.getFlagFileId(),
                         "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
                                 + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                         backMenuKeyboard("menu:squads"));
@@ -6174,7 +6174,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             if (activated.getSquadId() == null) {
                 ru.gamebot.platform.domain.model.Squad joinedSquad = squadService.joinByInviteCode(activated, code);
-                sendText(activated.getTelegramId(),
+                sendCardWithPhoto(activated.getTelegramId(), joinedSquad.getFlagFileId(),
                         "⚔️ <b>Ты в отряде «" + escape(joinedSquad.getName()) + "»!</b>\n\n"
                                 + "Зарабатывайте XP вместе.\n\nТоп-отряд получает 10 000 EXC каждую неделю.",
                         backMenuKeyboard("menu:squads"));
@@ -19322,7 +19322,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("🔴 Расформировать отряд", "squad:disband_confirm")));
         rows.add(List.of(keyboardFactory.callback("⬅️ К отряду", "menu:squads"), keyboardFactory.callback("🏠 Меню", "menu:main")));
-        sendText(user.getTelegramId(), "⚙️ <b>Управление отрядом</b>\n\n"
+        sendCardWithPhoto(user.getTelegramId(), squad.getFlagFileId(), "⚙️ <b>Управление отрядом</b>\n\n"
                 + (squad.isOpenRecruitment() ? "Набор открыт: отряд виден в каталоге." : "Набор закрыт: вступить можно только по заявке."),
                 keyboardFactory.rowsLayout(rows));
     }
@@ -20501,7 +20501,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback(event.isApproved() ? "⚔️ Мой отряд" : "🔎 Найти отряд",
                         event.isApproved() ? "menu:squads" : "squad:catalog:0"))));
         try {
-            sendText(event.getApplicant().getTelegramId(), msg, keyboard);
+            sendCardWithPhoto(event.getApplicant().getTelegramId(), event.isApproved() ? event.getSquad().getFlagFileId() : null, msg, keyboard);
         } catch (Exception e) {
             log.warn("Failed to notify applicant {} about squad decision", event.getApplicant().getTelegramId(), e);
         }
@@ -20560,7 +20560,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ));
         for (ru.gamebot.platform.domain.model.AppUser member : event.getRewardedMembers()) {
             try {
-                sendText(member.getTelegramId(), msg, keyboard);
+                sendCardWithPhoto(member.getTelegramId(), event.getSquad().getFlagFileId(), msg, keyboard);
             } catch (Exception e) {
                 log.warn("Failed to notify squad member {} about goal reward", member.getTelegramId(), e);
             }
@@ -20572,9 +20572,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             ru.gamebot.platform.domain.model.Squad squad = squadService.joinByInviteCode(user, text.trim());
             userService.save(user);
-            sendText(user.getTelegramId(),
-                    "⚔️ <b>Вы вступили в отряд «" + escape(squad.getName()) + "»!</b>\n\n"
-                            + "Зарабатывайте XP вместе — топ-отряд получает 10 000 EXC каждую неделю!",
+            sendCardWithPhoto(user.getTelegramId(), squad.getFlagFileId(),
+                    "⚔️ <b>Ты в отряде «" + escape(squad.getName()) + "»!</b>\n\n"
+                            + "Зарабатывайте XP вместе: топ-отряд получает 10 000 EXC каждую неделю.",
                     backMenuKeyboard("menu:squads"));
         } catch (Exception e) {
             sendText(user.getTelegramId(), "⚠️ " + e.getMessage(), backMenuKeyboard("menu:squads"));
@@ -32895,7 +32895,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ));
         for (ru.gamebot.platform.domain.model.AppUser member : event.getMembers()) {
             try {
-                sendText(member.getTelegramId(), msg, keyboard);
+                sendCardWithPhoto(member.getTelegramId(), event.getSquad().getFlagFileId(), msg, keyboard);
             } catch (Exception e) {
                 log.warn("Failed to notify squad member {} about prize", member.getTelegramId(), e);
             }
