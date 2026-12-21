@@ -351,9 +351,9 @@ const needsAge = text => !!text && /указать возраст/.test(text);
 // «Мои карты» (20.12.2026, владелец): заявки на карты банков в разделе «Вывод», подтверждённые первыми.
 const CARD_STATUS = {
   PAID: { icon: '✅', text: 'Подтверждена' },
-  ORDERED: { icon: '⏳', text: 'Банк проверяет заявку' },
-  DRAFT: { icon: '📝', text: 'Осталось оформить карту' },
-  DECLINED: { icon: '🚫', text: 'Банк не одобрил, выбери другую карту' },
+  ORDERED: { icon: '⏳', text: 'Ждёт подтверждения банка' },
+  DRAFT: { icon: '📝', text: 'Заявка не завершена' },
+  DECLINED: { icon: '🚫', text: 'Банк отказал' },
 };
 function MyCards({ cards, onMore }) {
   if (!cards || cards.length === 0) return null;
@@ -366,13 +366,13 @@ function MyCards({ cards, onMore }) {
           <div key={c.key} style={{ margin: '10px 0' }}>
             <b>{st.icon} {c.label}</b>
             <p className="sheet-hint" style={{ margin: '2px 0 0' }}>
-              {st.text}{c.status !== 'DECLINED' ? ` · +${c.rub.toLocaleString('ru-RU')} ₽` : ''}
+              {st.text}{c.status !== 'DECLINED' ? ` · +${c.rub.toLocaleString('ru-RU')} ₽ к лимиту` : ''}
               {c.since && c.status !== 'DECLINED' ? ` · ${c.status === 'PAID' ? 'подтверждена' : 'заявка от'} ${c.since}` : ''}
             </p>
           </div>
         );
       })}
-      <button type="button" className="wl-btn wl-btn-gold" onClick={onMore}>Увеличить лимит</button>
+      <button type="button" className="wl-btn wl-btn-gold" onClick={onMore}>Оформить ещё карту</button>
     </div>
   );
 }
