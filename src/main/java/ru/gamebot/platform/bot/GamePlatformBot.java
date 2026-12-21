@@ -13863,7 +13863,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void offerPassForSlots(AppUser user, QuestService.QuestActionResult result) {
-        if (result.status() == QuestActionStatus.SLOTS_FULL && !sinkShopService.isEgcPassActive(user)) {
+        if (result.status() == QuestActionStatus.SLOTS_FULL && !sinkShopService.isEgcPassActive(user) && !shopClosureService.closed()) {
             sendText(user.getTelegramId(),
                     "⭐ <b>С EGC Pass у вас 3 слота квеста</b>\n\nМожно вести до трёх квестов одновременно, пока подписка активна.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⭐ Оформить EGC Pass", "sink:egc_pass")))));
@@ -13873,10 +13873,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Тексты окон отказа (одобрены владельцем 30.11.2026); null - этот случай показываем обычным сообщением (там нужны кнопки карточки). */
     private String takeRefusalAlert(Quest quest, QuestService.QuestActionResult result) {
         return switch (result.status()) {
-            case SLOTS_FULL -> "📂 Все слоты заняты\n\nЗаверши или отмени один из квестов.\n\nДополнительный слот стоит 3 500 EXC в разделе «Бусты».\n\nС EGC Pass доступно 3 слота.";
-            case TAKE_COOLDOWN -> "⏳ Небольшая пауза\n\nНовый квест можно взять через " + result.minutesLeft() + " мин.\n\nДополнительный слот и снятие кулдауна эту паузу не отменяют.";
+            case SLOTS_FULL -> "📂 Все слоты заняты\n\nЗаверши или отмени один из квестов." + (shopClosureService.closed() ? "" : "\n\nДополнительный слот стоит 3 500 EXC в разделе «Бусты».\n\nС EGC Pass доступно 3 слота.");
+            case TAKE_COOLDOWN -> "⏳ Небольшая пауза\n\nНовый квест можно взять через " + result.minutesLeft() + " мин.";
             case GAME_COOLDOWN -> "⏳ Квест пока недоступен\n\nКвест в этой игре откроется через " + DurationFormatter.formatExact(result.minutesLeft())
-                    + ".\n\nКулдаун можно снять за 3 000 EXC в «Предметах клуба».\n\nИли выбери другую игру.";
+                    + "." + (shopClosureService.closed() ? "" : "\n\nКулдаун можно снять за 3 000 EXC в «Предметах клуба».") + "\n\nИли выбери другую игру.";
             case SAME_QUEST_COOLDOWN -> "⏳ Ещё рано\n\nЭтот квест можно выполнять не чаще одного раза в " + DurationFormatter.format(result.minutesLeft()) + ".";
             case PARTICIPANT_LIMIT_REACHED -> "🔒 Набор закрыт\n\nЗаняты все места: " + quest.getParticipantLimit() + " из " + quest.getParticipantLimit() + ".\n\nВыбери другой квест.";
             case QUEST_INACTIVE -> quest.getChannelCheckChatId() != null && questService.isChannelCampaignClosed(quest)
@@ -14119,14 +14119,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case EARLY_ACCESS_LOCKED ->
                     "🔒 Этот квест пока недоступен. Попробуйте другой квест."; // ранний доступ EGC Pass выключен (EARLY_ACCESS_ENABLED=false), владелец 23.11.2026: обещаний подписчикам нет
             case SLOTS_FULL ->
-                    "📂 У вас уже есть активные квесты. Завершите или отмените один из них, либо купите доп. слот (3 500 EXC) в разделе «Бусты». С EGC Pass у вас будет 3 слота.";
+                    "📂 У тебя уже есть активные квесты. Заверши или отмени один из них." + (shopClosureService.closed() ? "" : " Можно купить доп. слот (3 500 EXC) в разделе «Бусты». С EGC Pass будет 3 слота.");
             case SAME_QUEST_COOLDOWN ->
                     "⏳ Этот квест можно выполнять не чаще 1 раза в " + DurationFormatter.format(result.minutesLeft()) + ".";
             case GAME_COOLDOWN ->
                     "⏳ Кулдаун активен. Повторный квест в этой игре доступен через " + DurationFormatter.formatExact(result.minutesLeft())
-                            + ".\n\n💡 Можно снять кулдаун за 3 000 EXC в разделе Предметы клуба или взять квест в другой игре. Слот и пауза между квестами на этот кулдаун не влияют: его снимает только «Снятие кулдауна» или квест в другой игре.";
+                            + (shopClosureService.closed() ? ".\n\n💡 Можно взять квест в другой игре."
+                            : ".\n\n💡 Можно снять кулдаун за 3 000 EXC в разделе Предметы клуба или взять квест в другой игре.");
             // Без фиксированного "раз в час" в тексте — порог для новичка короче (15 мин), не всегда час.
-            case TAKE_COOLDOWN -> "⏳ Новый квест можно будет взять чуть позже. Подождите ещё <b>" + result.minutesLeft() + " мин.</b>\nПауза между взятием квестов действует всегда: слот и снятие кулдауна её не отменяют.";
+            case TAKE_COOLDOWN -> "⏳ Новый квест можно будет взять чуть позже. Подожди ещё <b>" + result.minutesLeft() + " мин.</b>";
             case PARTICIPANT_LIMIT_REACHED ->
                     "🔒 Квест закрыт — набор участников завершён (" + quest.getParticipantLimit() + "/" + quest.getParticipantLimit() + "). Попробуйте другой квест.";
             case QUEST_INACTIVE -> quest.getChannelCheckChatId() != null && questService.isChannelCampaignClosed(quest)
@@ -21377,9 +21378,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "👁 Посмотри счётчик просмотров в ролике и выбери ступень кнопкой ниже";
         }
         QuestService.RewardPreview reward = questService.computeReward(submission.getUser(), submission.getQuest());
+        long withLevel = userService.previewReward(submission.getUser(), reward.xp(), reward.coins(), 0).totalExc(); // как при начислении: + бонус уровня
         StringBuilder sb = new StringBuilder("💰 К начислению: <b>")
-                .append(reward.xp()).append(" XP, ")
-                .append(reward.coins()).append(" EXC</b>");
+                .append(fmtExc(reward.xp())).append(" XP, ")
+                .append(fmtExc(withLevel)).append(" EXC</b>");
         if (reward.diminished()) {
             sb.append(" ⚠️ <i>снижено (лимит 3/нед по этому типу квеста)</i>");
         }
@@ -21564,7 +21566,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 sendOtpMission(submission.getUser(), submission.getQuest(), submission,
                         rewardGrant.totalExc() > 0 || rewardGrant.xp() > 0
-                                ? "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP" : null);
+                                ? "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b>" + starsNote(rewardGrant.totalExc()) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP" : null);
                 sendModerationQueue(callbackQuery.getFrom().getId());
                 answer(callbackQuery.getId(), "Заявка одобрена");
                 return;
@@ -21584,7 +21586,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + viewsLine
                             + pilotLine
                             // у ролика, целиком оплаченного в EXCASH, строки «+0 EXC · +0 XP» нет
-                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + fmtExc(excNow) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n")
+                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + fmtExc(excNow) + " EXC</b>" + starsNote(excNow) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n")
                             + formatExcBonusLine(rewardGrant)
                             + egcPassBonusLine(submission)
                             + firstQuestBonus
@@ -26174,8 +26176,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🕹️ Платформа: <b>" + escape(platformText) + "</b>\n"
                         + "👥 Лимит: <b>" + quest.getParticipantLimit() + "</b>\n"
                         + "🎮 Игра: <b>" + escape(quest.getGameName()) + "</b>\n"
-                        + "✨ XP: <b>+" + quest.getRewardXp() + "</b>\n"
-                        + "🪙 Монеты: <b>+" + quest.getRewardCoins() + "</b>\n"
+                        + "✨ XP: <b>+" + quest.getRewardXp() + "</b>" + (questService.farmNoWalls() && !quest.isSponsored() && questService.scaledXp(quest) != quest.getRewardXp() ? " (игроку +" + questService.scaledXp(quest) + ", фарм ×" + String.format("%.2f", questService.farmXpFactor()).replace('.', ',') + ")" : "") + "\n"
+                        + "🪙 Монеты: <b>+" + quest.getRewardCoins() + "</b> (базовая, без бустов)\n"
                         + (quest.getTicketReward() > 0 ? "🎟 Билеты: <b>+" + quest.getTicketReward() + "</b>\n" : "")
                         + conditionLine
                         + "📡 Статус: <b>" + (quest.isActive() ? "активен" : "скрыт") + "</b>",
@@ -32369,7 +32371,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pass = egcPassBonusLine(approved).stripTrailing();
         return "✅ <b>Квест засчитан</b>\n\n"
                 + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, " + game + "\n"
-                + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b> · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP"
+                + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)) + " · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP"
                 + (pass.isEmpty() ? "" : "\n" + pass)
                 + partnerCompareRewardLine(approved.getUser(), awardedCoinsOf(approved))
                 + chatBridgeAfterQuestLine(approved.getUser());
@@ -32851,7 +32853,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, подтверждено партнёром\n"
                     + (sponsorBalanceService.applies(approved.getQuest())
                         ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс"
-                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>")
+                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)))
                     + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim())
                     + chatBridgeAfterQuestLine(approved.getUser()), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
@@ -36242,7 +36244,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 notifyUser(approved.getUser().getTelegramId(),
                         "✅ <b>Квест засчитан</b>\n\n"
                         + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, одобрено автопроверкой\n"
-                        + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"
+                        + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b>" + starsNote(rewardGrant.totalExc()) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"
                         + formatExcBonusLine(rewardGrant)
                         + egcPassBonusLine(approved)
                         + firstQuestBonus
