@@ -31689,7 +31689,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // новые сверху: репозиторий уже отдаёт по убыванию даты (20.12.2026, владелец)
 
         String header = "📜 <b>История операций</b>\n"
-                + "💰 Баланс: <b>" + user.getCoins() + " EXC</b>\n"
+                + "💰 Баланс: <b>" + fmtExc(user.getCoins()) + " EXC</b>\n"
+                + (sponsorBalanceService.enabled() ? "💵 Рубли: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins())) + "</b>\n" : "")
                 + "Всего операций: <b>" + total + "</b>\n\n";
 
         if (items.isEmpty()) {
