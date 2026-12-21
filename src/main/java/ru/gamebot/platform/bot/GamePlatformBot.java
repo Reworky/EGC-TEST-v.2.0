@@ -6506,8 +6506,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         fn(user, ru.gamebot.platform.service.NewbieFunnelService.CHOICE_SHOWN);
         clearOnboardingBrowseBack(user);
         String text = (fresh
-                ? "🎁 <b>Привет, я Экси!</b>\n\nДарю тебе <b>" + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>. Они уже на балансе.\n\n"
-                : "👋 <b>Привет, это Экси!</b>\n\n")
+                ? "🎁 <b>Дарю тебе " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\nОни уже на балансе.\n\n"
+                : "")
                 + "<b>Как тут всё устроено</b>\n\n"
                 + "<blockquote>🎮 <b>Играй</b>\nБерёшь квест в своей игре и играешь как обычно. За каждый квест приходят EXC.</blockquote>\n"
                 + "<blockquote>🔄 <b>Обменивай</b>\nEXC меняешь на рубли: <b>1 000 EXC = 10 ₽</b>.</blockquote>\n"
@@ -6547,9 +6547,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("❓ Как это работает", "onboarding:guide")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = fresh
-                ? "<b>Добро пожаловать в EGC!</b>\n\n"
-                        + "✅ Тебе начислено <b>" + fmtExc(WELCOME_BONUS_EXC) + " EXC</b> — это твой стартовый капитал.\n\n"
-                : "🎮 <b>Давай начнём с первого квеста</b>\n\n";
+                ? "✅ <b>Тебе начислено " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\n"
+                : "🎮 <b>Выбери игру</b>\n\n";
         String pickerText = head
                 + "🎯 <b>Цель — первый вывод: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC</b>\n"
                 + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
@@ -6567,6 +6566,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return java.util.Arrays.stream(configured.split(";")).map(String::trim).filter(t -> !t.isEmpty()).toList();
     }
 
+    /** Старые кнопки onboarding:game:<код>: конкретный квест новичку не предлагаем (21.12.2026, владелец), открываем список квестов игры. */
     private void handleStarterGamePick(AppUser user, String code) {
         completeOnboarding(user);
         StarterGame game = STARTER_GAMES.stream().filter(g -> g.code().equals(code)).findFirst().orElse(null);
@@ -6574,22 +6574,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendGamingQuestGames(user);
             return;
         }
-        Quest quest = questService.findStarterQuest(game.game(), starterTitles(game)).orElse(null);
-        if (quest == null) {
-            Quest fallback = questService.findStarterFallback(game.game()).orElse(null);
-            alertStarterQuestMissing(game, fallback);
-            if (fallback != null) {
-                sendStarterQuestCard(user, fallback);
-                return;
-            }
-            sendText(user.getTelegramId(),
-                    "🎮 <b>" + escape(game.game()) + "</b> — выбери квест из списка:",
-                    keyboardFactory.rowsLayout(List.of(
-                            List.of(keyboardFactory.callback("🎯 Квесты: " + game.game(), "quests:game:" + encodeGameToken(game.game()))),
-                            List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:back")))));
-            return;
+        navCtx.set(new NavCtx(user.getTelegramId()));
+        try {
+            sendQuestList(user, game.game(), null, "onboarding:back");
+        } finally {
+            navCtx.remove();
         }
-        sendStarterQuestCard(user, quest);
     }
 
     /** Разовое расширение лимита вывода после выплаты банка (EXC): раньше равнялось бонусу в EXC (50 000), после перехода на Telegram Premium (12.11.2026) остаётся тем же. */
@@ -7482,60 +7472,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sb.append("Задать: <code>/firstquest bs название1;название2</code>\nВернуть по умолчанию: <code>/firstquest bs default</code>");
         sendText(admin.getTelegramId(), sb.toString(), null);
-    }
-
-    private void sendStarterQuestCard(AppUser user, Quest quest) {
-        clearOnboardingBrowseBack(user);
-        fn(user, ru.gamebot.platform.service.NewbieFunnelService.STARTER_CARD);
-        long reward = displayRewardCoins(user, quest); // реальная награда с бустом новичка и бонусом уровня, как на карточке квеста
-        String description = quest.getDescription() == null ? "" : escape(trim(quest.getDescription(), 300)) + "\n\n";
-        String duration = quest.getDurationText() == null || quest.getDurationText().isBlank() ? "" : "⏱ Срок: " + escape(quest.getDurationText()) + "\n";
-        String starterCode = STARTER_GAMES.stream().filter(g -> g.game().equalsIgnoreCase(quest.getGameName()))
-                .map(StarterGame::code).findFirst().orElse(null);
-        sendText(user.getTelegramId(),
-                "🎯 <b>Твой первый квест</b>\n\n"
-                        + "<b>" + escape(quest.getTitle()) + "</b> (" + escape(quest.getGameName()) + ")\n"
-                        + description
-                        + "🪙 Награда: <b>" + fmtExc(reward) + " EXC</b>" + starsNote(reward) + "\n"
-                        + duration
-                        + "✅ Прогресс засчитается автоматически\n\n"
-                        + "После награды: " + progressBar(user.getCoins() + reward, FIRST_WITHDRAWAL_EXC) + " "
-                        + fmtExc(Math.min(user.getCoins() + reward, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC до первого вывода",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("⚡ Взять квест", "quest:take:" + quest.getId())),
-                        List.of(keyboardFactory.callback("🗺️ Другие квесты", starterCode == null ? "onboarding:browse_all" : "onboarding:browse_all:game:" + starterCode)),
-                        List.of(keyboardFactory.callback("❓ Как это работает", "onboarding:guide")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:back")))));
-    }
-
-    /** Стартового квеста по игре сейчас нет среди активных (смена пачки/сезона/переименование). Если нашёлся запасной (самый лёгкий активный
-     *  квест игры с автопроверкой), новичок получает его, а админам один раз на каждую смену запасного квеста уходит информационное сообщение
-     *  без требования что-то делать. Если запасного нет, новичок видит обычный список, а админам раз в 6 часов уходит предупреждение. */
-    private void alertStarterQuestMissing(StarterGame game, Quest fallback) {
-        String text;
-        if (fallback != null) {
-            // С 22.10.2026 админам о подобранном запасном квесте больше не пишем (решение владельца: приходило после каждой регистрации).
-            // Запасной квест новичок получает как и раньше; предупреждение «нет стартового квеста» (ветка ниже) остаётся.
-            return;
-        } else {
-            long now = System.currentTimeMillis();
-            Long last = starterAlertSentAt.get(game.code());
-            if (last != null && now - last < STARTER_ALERT_GAP_MS) {
-                return;
-            }
-            starterAlertSentAt.put(game.code(), now);
-            text = "⚠️ <b>Нет стартового квеста: " + escape(game.game()) + "</b>\n\n"
-                    + "Ни один из квестов из списка (" + escape(String.join("; ", starterTitles(game))) + ") сейчас не активен, "
-                    + "и подходящего запасного (лёгкий квест с автопроверкой) тоже нет. Новичок, выбравший эту игру, видит обычный список квестов.\n"
-                    + "Задать список: <code>/firstquest " + game.code() + " название1;название2</code>.";
-        }
-        for (Long adminId : adminService.resolvedAdminIds()) {
-            try {
-                sendText(adminId, text, null);
-            } catch (Exception e) {
-                log.warn("Failed to send starter quest alert to admin {}", adminId, e);
-            }
-        }
     }
 
     /** Первый квест можно взять без подписки на канал (2026-10-10): подписку просим после первой награды. Только для
