@@ -11385,6 +11385,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean games = "games".equals(key);
         if (games) {
             head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
+        } else if (withdrawBudgetService.lockOn() && catLeft.stream().anyMatch(this::isBankCardQuest)) {
+            // 21.12.2026: при схеме «карта = лимит» сумма в разделе - прибавка к лимиту вывода по картам, а не старые «до N ₽» (награда банка + скины + EXC)
+            long limitSum = 0;
+            for (Quest lq : catLeft) {
+                if (!isBankCardQuest(lq)) continue;
+                ru.gamebot.platform.service.PartnerMission lpm = ru.gamebot.platform.service.PartnerMissions.forQuest(lq);
+                if (lpm != null) limitSum += withdrawBudgetService.missionBudgetRub(lpm);
+            }
+            if (limitSum > 0) head += "🎁 В этом разделе: до " + fmtExc(limitSum).replace(' ', '\u00A0') + "\u00A0₽ к лимиту.\n\n";
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
