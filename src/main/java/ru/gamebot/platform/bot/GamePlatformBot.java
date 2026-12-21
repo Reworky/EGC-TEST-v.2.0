@@ -13534,7 +13534,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "🏆 <b>до +" + fmtExc(ugcMaxCoins) + " EXC</b>" + starsNote(ugcMaxCoins)
                 : "🏆 <b>+" + fmtExc(coins) + " EXC</b>" + starsNote(coins);
         // У UGC-квестов XP нет: строку «+0 XP» не показываем
-        return rewardHead + (ugcMax && quest.getRewardXp() <= 0 ? "" : " · +" + questService.scaledXp(quest) + " XP")
+        return rewardHead + (ugcMax && quest.getRewardXp() <= 0 ? "" : " · +" + displayRewardXp(user, quest) + " XP")
                 + (tickets ? " · 🎟 +" + quest.getTicketReward() + " " + ticketsWord(quest.getTicketReward()) : "")
                 + rewardNote + egcPassRewardNote(user, quest);
     }
@@ -13556,7 +13556,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  (как и раньше). Для repeatableNoCooldownEligible-квестов (пилот "квесты без стен") — реально посчитанная
      *  кривой убывания сумма за СЛЕДУЮЩЕЕ прохождение этого игрока, а не фиксированная цифра, которая на практике
      *  может уже не совпадать с тем, что реально начислится после нескольких прохождений за окно. */
+    /** Реальная награда игрового квеста (21.12.2026, владелец): с бустами (старт новичка, личный, буст выходных) и недельным снижением, но без доли EGC Pass - её показывает отдельная строка. */
+    private QuestService.RewardPreview gameRewardPreview(AppUser user, Quest quest) {
+        try {
+            if (user == null || quest.isSponsored() || QuestService.isUgcQuest(quest) || isMissionQuest(quest)
+                    || !ru.gamebot.platform.config.GameRewardCut.isGame(quest.getGameName())) return null;
+            return questService.computeReward(user, quest);
+        } catch (Exception e) {
+            log.warn("gameRewardPreview failed for quest {}", quest.getId(), e);
+            return null;
+        }
+    }
+
+    private long displayRewardXp(AppUser user, Quest quest) {
+        QuestService.RewardPreview p = gameRewardPreview(user, quest);
+        return p == null ? questService.scaledXp(quest) : Math.max(0, p.xp() - p.egcPassXpBonus());
+    }
+
     private long displayRewardCoins(AppUser user, Quest quest) {
+        QuestService.RewardPreview real = gameRewardPreview(user, quest);
+        if (real != null) return Math.max(0, real.coins() - real.egcPassBonusCoins());
         if (quest.isRepeatableNoCooldownEligible()) {
             return questService.computeReward(user, quest).coins();
         }
@@ -14583,7 +14602,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + escape(submission.getUpdatedAt().format(DATE_TIME_FORMATTER)) + "\n\n"
                         + (QuestService.isUgcQuest(quest) && !quest.isSponsored()
                                 ? ugcMyCardRewardLine(submission)
-                                : "🏆 <b>+" + fmtExc(shownCoins) + " EXC</b>" + starsNote(shownCoins) + " · +" + questService.scaledXp(quest) + " XP")
+                                : "🏆 <b>+" + fmtExc(shownCoins) + " EXC</b>" + starsNote(shownCoins) + " · +" + displayRewardXp(user, quest) + " XP")
                         + (quest.getTicketReward() > 0 ? " · 🎟 +" + quest.getTicketReward() + " " + ticketsWord(quest.getTicketReward()) : "")
                         + weeklyNote + "\n"
                         + (heldNote.isEmpty() ? "" : heldNote)
