@@ -833,7 +833,8 @@ public class QuestController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
         try {
-            questService.cancelSubmission(submissionId, user);
+            QuestSubmission cancelledSub = questService.cancelSubmission(submissionId, user);
+            gamePlatformBot.notifyAdminsSponsoredQuestCancelled(user, cancelledSub, "мини-апп или сайт");
             return ResponseEntity.ok(QuestActionResponseDto.builder()
                     .success(true)
                     .status("CANCELLED")

@@ -2225,6 +2225,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 QuestSubmission cancelled = questService.cancelSubmission(submissionId, user);
                 log.info("[QuestCancel] done: submission={}, status now={}", submissionId, cancelled.getStatus());
+                notifyAdminsSponsoredQuestCancelled(user, cancelled, "бот");
                 if (isBankCardQuest(cancelled.getQuest())) {
                     // заявка на карту - не квест: после отмены возвращаем в «Вывод», где живут «Мои карты»
                     sendText(user.getTelegramId(), "✅ Заявка на карту отменена.", null);
@@ -7342,6 +7343,37 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         } catch (Exception e) {
             log.warn("Bank quest taken notification failed", e);
+        }
+    }
+
+    /** Админам: игрок сам отменил банковский/спонсорский квест (заявку на карту). Выключатель общий - /banktake. Любая ошибка глотается. */
+    public void notifyAdminsSponsoredQuestCancelled(AppUser player, QuestSubmission submission, String via) {
+        try {
+            if (!bankTakeAlertEnabled() || submission == null) return;
+            Quest quest = submission.getQuest();
+            if (quest == null) return;
+            boolean bank = ru.gamebot.platform.service.PartnerMissions.forQuest(quest) != null;
+            if (!bank && !quest.isSponsored()) return;
+            String src = player.getTrafficSourceCode() == null || player.getTrafficSourceCode().isBlank() ? "органика" : player.getTrafficSourceCode();
+            String who = "<a href=\"tg://user?id=" + player.getTelegramId() + "\">" + escape(String.valueOf(player.getNickname())) + "</a>"
+                    + (player.getTelegramUsername() != null && !player.getTelegramUsername().isBlank() ? " (@" + escape(player.getTelegramUsername()) + ")" : "")
+                    + ", ID " + player.getTelegramId();
+            String text = "↩️ <b>" + (bank ? "Отменён банковский квест" : "Отменён спонсорский квест") + "</b>\n"
+                    + "🎯 " + escape(quest.getTitle()) + "\n"
+                    + "📲 Где отменён: " + escape(via) + "\n"
+                    + "👤 " + who + "\n"
+                    + "📍 Источник: " + escape(src) + "\n"
+                    + "📋 Заявка №" + submission.getId() + "\n\n"
+                    + "<i>Игрок сам отменил заявку. Отключить: /banktake off</i>";
+            for (Long adminId : adminService.allAdminIds()) {
+                try {
+                    sendText(adminId, text, null);
+                } catch (Exception e) {
+                    log.warn("Bank quest cancelled notice failed for {}", adminId, e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Bank quest cancelled notification failed", e);
         }
     }
 
