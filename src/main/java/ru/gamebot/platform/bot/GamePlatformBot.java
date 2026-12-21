@@ -8706,7 +8706,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 answerSilently(callbackQuery.getId());
                 sendText(user.getTelegramId(),
                         "🎁 <b>Награда дня получена!</b>\n\n"
-                                + "🪙 <b>+" + result.exc() + " EXC</b>" + starsNote(result.exc()) + "\n"
+                                + "🪙 <b>+" + fmtExc(result.exc()) + " EXC</b>" + starsNote(result.exc()) + "\n"
                                 + "🎟️ <b>+" + result.tickets() + " билет колеса</b>\n\n"
                                 + "Новые задания — завтра. До встречи!",
                         keyboardFactory.rowsLayout(List.of(
@@ -21564,7 +21564,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             try {
                 sendOtpMission(submission.getUser(), submission.getQuest(), submission,
                         rewardGrant.totalExc() > 0 || rewardGrant.xp() > 0
-                                ? "🪙 <b>+" + rewardGrant.totalExc() + " EXC</b> · ✨ +" + rewardGrant.xp() + " XP" : null);
+                                ? "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP" : null);
                 sendModerationQueue(callbackQuery.getFrom().getId());
                 answer(callbackQuery.getId(), "Заявка одобрена");
                 return;
@@ -21584,7 +21584,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + viewsLine
                             + pilotLine
                             // у ролика, целиком оплаченного в EXCASH, строки «+0 EXC · +0 XP» нет
-                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + excNow + " EXC</b> · ✨ +" + rewardGrant.xp() + " XP\n")
+                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + fmtExc(excNow) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n")
                             + formatExcBonusLine(rewardGrant)
                             + egcPassBonusLine(submission)
                             + firstQuestBonus
@@ -32369,7 +32369,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String pass = egcPassBonusLine(approved).stripTrailing();
         return "✅ <b>Квест засчитан</b>\n\n"
                 + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, " + game + "\n"
-                + "🪙 <b>+" + awardedCoinsOf(approved) + " EXC</b> · ✨ +" + awardedXpOf(approved) + " XP"
+                + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b> · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP"
                 + (pass.isEmpty() ? "" : "\n" + pass)
                 + partnerCompareRewardLine(approved.getUser(), awardedCoinsOf(approved))
                 + chatBridgeAfterQuestLine(approved.getUser());
@@ -32851,7 +32851,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, подтверждено партнёром\n"
                     + (sponsorBalanceService.applies(approved.getQuest())
                         ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс"
-                        : "🪙 <b>+" + awardedCoinsOf(approved) + " EXC</b>")
+                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>")
                     + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim())
                     + chatBridgeAfterQuestLine(approved.getUser()), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
@@ -36242,7 +36242,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 notifyUser(approved.getUser().getTelegramId(),
                         "✅ <b>Квест засчитан</b>\n\n"
                         + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, одобрено автопроверкой\n"
-                        + "🪙 <b>+" + rewardGrant.totalExc() + " EXC</b> · ✨ +" + rewardGrant.xp() + " XP\n"
+                        + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"
                         + formatExcBonusLine(rewardGrant)
                         + egcPassBonusLine(approved)
                         + firstQuestBonus
