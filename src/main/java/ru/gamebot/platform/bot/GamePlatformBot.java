@@ -7729,21 +7729,31 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Берите чаще, зарабатывайте быстрее, пока действует бонус.\n\n"
                 : "";
 
-        // Макет профиля (26.10.2026, утверждён владельцем): без заголовка «Эта неделя» (число квестов общее), подписи сокращены.
+        // Макет профиля «Досье в три блока» (21.12.2026, вариант Б, утверждён владельцем): шапка, «Деньги», «Активность», остальное свёрнуто.
+        String moneyBlock = "";
+        try {
+            long balRub = Math.max(0, user.getSponsorCoins());
+            moneyBlock = "<b>Деньги</b>\n🪙 " + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC"
+                    + " (+" + excBonus + "% к наградам" + boostNote + ")\n"
+                    + (sponsorBalanceService.enabled() ? "💵 " + ru.gamebot.platform.service.RubleText.rub(balRub) + "\n" : "")
+                    + (withdrawBudgetService.lockOn()
+                    ? "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + "</b>" + limitPendingBrackets(user) + "\n"
+                    : "");
+        } catch (Exception e) {
+            log.warn("profile money block failed for {}", user.getTelegramId(), e);
+        }
+        String squadName = squadService.findByUser(user).map(sq -> escape(sq.getName())).orElse(null);
         String profileText = "🎮 <b>" + escape(user.getNickname()) + "</b>" + partnerStatusService.mark(user) + "\n"
                 + badgeLine
                 + egcPassLine
                 + (user.getProfileTitle() != null ? "🏅 " + escape(user.getProfileTitle()) + " - " : "") + "Ур. " + levelNum + " «" + levelName + "»\n"
                 + levelProgressBar(user) + "\n\n"
-                + "💰 <b>" + String.format("%,d", user.getCoins()).replace(',', ' ') + " EXC</b>"
-                + " (+" + excBonus + "% к наградам" + boostNote + ")\n"
-                + (healthRatioService.isPartner(user) ? "🏷 Статус: 🤝 <b>Партнёр</b> · курс 100%\n"
-                        : withdrawalTiersEnabled() && healthRatioService.isPartnerPending(user) ? "🏷 Статус: Стандарт · партнёрство включится после выплаты банка\n"
-                        : partnerCompareApplies(user) ? "🏷 Статус: Стандарт (курс " + Math.round(withdrawalRatioFor(user, 1, false) * 100) + "%)\n" : "")
-                + "\n"
-                + "✅ <b>" + user.getCompletedQuests() + "</b> " + pluralQuests(user.getCompletedQuests())
-                + " · 🔥 серия <b>" + user.getStreakDays() + "</b> дн."
-                + " · 🎟 <b>" + user.getTickets() + "</b>\n"
+                + moneyBlock + "\n"
+                + "<b>Активность</b>\n"
+                + "✅ " + user.getCompletedQuests() + " " + pluralQuests(user.getCompletedQuests())
+                + " · 🔥 " + user.getStreakDays() + " дн. · 🎟 " + user.getTickets() + "\n"
+                + "👥 Друзей: <b>" + user.getInvitedFriends() + "</b>"
+                + (squadName != null ? " · ⚔️ Отряд: <b>" + squadName + "</b>" : "") + "\n"
                 + vpnProfileLine(user)
                 + onboardingLine + "\n"
                 + "<blockquote expandable>" + onboardingDetails
@@ -7751,8 +7761,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "🎯 Жанры: <b>" + escape(displayValue(user.getInterestsCsv(), "не указаны")) + "</b>\n"
                 + "🎂 Возраст: <b>" + (user.getAge() != null ? user.getAge() : "не указан") + "</b>\n"
                 + "🌍 Страна: <b>" + escape(displayValue(user.getCountry(), "не указана")) + "</b>\n\n"
-                + "🏆 Достижения: " + escape(achievements) + "\n"
-                + "👥 Приглашено друзей: <b>" + user.getInvitedFriends() + "</b>\n\n"
+                + "🏆 Достижения: " + escape(achievements) + "\n\n"
                 + buildGameTagsBlock(user).stripTrailing() + "</blockquote>"
                 + incompleteHint;
 
@@ -7770,14 +7779,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : userService.isChestAvailable(user) ? "🍀 Фортуна 🔔" : "🍀 Фортуна";
         long activePolls = pollService.findActive().size();
         String clubLabel = activePolls > 0 ? "👥 Клуб (" + activePolls + ")" : "👥 Клуб";
-        profileRows.add(List.of(keyboardFactory.callback("⚔️ Отряд", "menu:squads")));
-        // 12.12.2026 (владелец): «Турнир», «Клуб» скрыты из профиля (код оставлен на будущее), «Цель клуба» переехала в «Задания дня»
-        profileRows.add(List.of(keyboardFactory.callback("🏆 Рейтинг", "menu:rating")));
-        profileRows.add(List.of(keyboardFactory.callback(fortuneLabel, "menu:cat:fortune")));
-        if (socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()) {
-            profileRows.add(List.of(keyboardFactory.callback("🌐 Соцсети", "quests:section:social")));
-        }
-        profileRows.add(List.of(keyboardFactory.callback("📊 Все ранги", "profile:ranks")));
+        // 21.12.2026 (вариант Б): «Вывод» и «Рейтинг», «Отряд» и «Фортуна», «Редактировать» и «Помощь»; «Все ранги» и «Соцсети» - одним рядом
+        profileRows.add(List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub"), keyboardFactory.callback("🏆 Рейтинг", "menu:rating")));
+        profileRows.add(List.of(keyboardFactory.callback("⚔️ Отряд", "menu:squads"), keyboardFactory.callback(fortuneLabel, "menu:cat:fortune")));
+        List<InlineKeyboardButton> moreRow = new ArrayList<>();
+        moreRow.add(keyboardFactory.callback("📊 Все ранги", "profile:ranks"));
+        if (socialTaskService.enabled() && !socialTaskService.tasks().isEmpty()) moreRow.add(keyboardFactory.callback("🌐 Соцсети", "quests:section:social"));
+        profileRows.add(moreRow);
         profileRows.add(List.of(keyboardFactory.callback("✏️ Редактировать", "profile:edit"), keyboardFactory.callback("🆘 Помощь", "menu:cat:help")));
         if (!MINIAPP_OFF) profileRows.add(List.of(keyboardFactory.webApp("🌐 Открыть Mini App", "https://experience-gaming-club.pages.dev")));
         profileRows.add(backRow("menu:main"));
