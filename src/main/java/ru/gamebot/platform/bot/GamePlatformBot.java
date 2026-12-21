@@ -31601,10 +31601,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (available > 0 && available < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\n<i>Минимум для вывода: ").append(ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)).append(".</i>\n");
         }
-        if (budget > 0 && balance - balance % 100 > available) {
-            sb.append("\n<i>Остальные ").append(ru.gamebot.platform.service.RubleText.rub(balance - balance % 100 - available))
-                    .append(" ждут,\nлимит растёт с каждой\nподтверждённой картой.</i>\n");
-        } else if (budget <= 0) {
+        if (budget <= 0) { // 21.12.2026 (владелец): строка «Остальные N ₽ ждут» убрана
             sb.append("\nЧтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра,\nбанк подтвердит, и лимит вырастет\nна выбранную сумму.\n");
         }
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
