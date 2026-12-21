@@ -15082,6 +15082,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendExcConvertConfirm(AppUser user, long excAmount) {
         long remaining = convertCap(user);
         long amount = Math.min(excAmount, Math.min(user.getCoins(), remaining));
+        // 21.12.2026: рубли целые (100 EXC = 1 ₽), остаток меньше 100 EXC не списываем - иначе он сгорал бы без рублей
+        if (withdrawBudgetService.lockOn()) amount -= amount % 100;
         String gate = convertGateBlock(user, amount);
         if (gate != null) {
             sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
@@ -15115,16 +15117,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(), "✍️ Сколько EXC обменять?\nМинимум 1\u00A0000, напиши число.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
         } else if (action.startsWith("do:")) {
             long amount = parseLongSafe(action.substring(3));
+            if (withdrawBudgetService.lockOn()) amount -= amount % 100; // как в подтверждении: не списываем EXC без рублей
             try {
                 AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
                 long remaining = convertCap(fresh);
                 if (amount <= 0 || amount > remaining || amount > fresh.getCoins()) {
-                    sendText(user.getTelegramId(), "⚠️ Сумма изменилась, начните обмен заново.", backMenuKeyboard("shop:withdraw"));
+                    sendText(user.getTelegramId(), "⚠️ Сумма изменилась,\nначни обмен заново.", backMenuKeyboard(withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw"));
                     return;
                 }
                 String gate = convertGateBlock(fresh, amount);
                 if (gate != null) {
-                    sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard("shop:withdraw"));
+                    sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard(withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw"));
                     return;
                 }
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
