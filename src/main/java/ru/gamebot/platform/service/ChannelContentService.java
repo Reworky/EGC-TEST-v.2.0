@@ -1548,8 +1548,8 @@ public class ChannelContentService {
         // Вид поста согласован владельцем 07.12.2026 (живая подача): в шапке сюжет с чемпионом, следом тройка, лиги одной строкой, приглашение без вопроса
         StringBuilder sb = new StringBuilder();
         HallOfFameEvent.HallEntry champion = top3.stream().filter(en -> en.rank() == 1).findFirst().orElse(top3.get(0));
-        sb.append("🏆 <b>").append(hallNick(champion)).append(" вынес всех за неделю: ").append(num(champion.weeklyXp()))
-          .append(" XP и звание чемпиона клуба!</b>\n\n");
+        sb.append("🏆 <b>").append(hallNick(champion)).append("</b> вынес всех за неделю: <b>").append(num(champion.weeklyXp()))
+          .append(" XP</b> и звание чемпиона клуба!\n\n");
         List<HallOfFameEvent.HallEntry> rest = top3.stream().filter(en -> en != champion).toList();
         if (!rest.isEmpty()) {
             sb.append("Следом идут:\n");
@@ -1569,7 +1569,7 @@ public class ChannelContentService {
         }
         sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(hallNick(champion)).append("</b>!");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n🤩 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">ВЗЯТЬ КВЕСТ</a>");
+            sb.append("\n\n<b>📲 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("\">ВЗЯТЬ КВЕСТ</a></b>");
         }
         return sb.toString();
     }
