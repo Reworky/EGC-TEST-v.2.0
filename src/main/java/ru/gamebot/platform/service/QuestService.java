@@ -64,7 +64,7 @@ public class QuestService {
                 .orElse(false);
     }
 
-    private static final int FARM_SAME_QUEST_COOLDOWN_HOURS = 2;
+    private static final int FARM_SAME_QUEST_COOLDOWN_HOURS = 0; // 21.12.2026 (владелец): в «фарме без стен» кулдаунов нет совсем (было 2 ч)
 
     /** Множитель XP за игровые квесты в режиме «без стен» (20.12.2026, владелец): без пауз и слотов XP копится в разы быстрее,
      *  поэтому ранги замедляем. Настройка farm.xp.factor (0.01-1), по умолчанию 0.33; на спонсорские и UGC-квесты не действует,
@@ -504,6 +504,7 @@ public class QuestService {
         if (lastApproved.isPresent() && LocalDateTime.now().isBefore(lastApproved.get().plusHours(cooldownHours(quest, user)))) {
             return true;
         }
+        if (farmNoWalls() && !"UGC".equalsIgnoreCase(quest.getGameName())) return false; // фарм без стен: и отмена не держит повтор
         // Fix 5: cancelled submissions also block retake for 1h to prevent cancel-retake abuse
         Optional<QuestSubmission> lastCancelled = questSubmissionRepository
                 .findTopByUserAndQuestOrderByCreatedAtDesc(user, quest);
