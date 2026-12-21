@@ -31579,6 +31579,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         };
     }
 
+    private void sendCardLockWithdrawScreen(AppUser user) {
+        sendCardLockWithdrawScreen(user, "");
+    }
+
     private void sendCardLockWithdrawScreen(AppUser user, String notice) {
         long balance = Math.max(0, user.getSponsorCoins());
         long budget = withdrawBudgetService.budgetUnits(user.getId());
