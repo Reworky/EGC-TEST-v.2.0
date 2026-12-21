@@ -45,6 +45,7 @@ public class GameStageRewardService {
             java.util.Map.entry("akmaira", new RussiaExtra("Акмайра", 1_800L)),
             java.util.Map.entry("zveromorf", new RussiaExtra("Звероморф", 1_800L)),
             java.util.Map.entry("nextrp", new RussiaExtra("Nextrp", 6_075L)),                      // 240 ₽ против 37,50 ₽: 72 ₽ и 11,25 ₽
+            java.util.Map.entry("yandexplus", new RussiaExtra("Яндекс Плюс", 7_500L)),             // новый 500 ₽ против вернувшегося 250 ₽: 150 ₽ и 75 ₽ (30%)
             java.util.Map.entry("zveromorfweb", new RussiaExtra("Звероморф в браузере", 720L)),   // 72 ₽ против 48 ₽: 21,60 ₽ и 14,40 ₽
              // 120 ₽ против 60 ₽: 36 ₽ и 18 ₽
             java.util.Map.entry("demonslayerandroid", new RussiaExtra("Охотник на Демонов на Android", 1_800L)),

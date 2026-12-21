@@ -3447,6 +3447,42 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Nextrp (landing), reward {} EXC", NEXTRP_REWARD_EXC);
         }
 
+        // ── Подписки и сервисы: Яндекс Плюс RU (Admitad), 21.12.2026 ──
+        // Выплата нам: новый пользователь 500 ₽, вернувшийся 250 ₽ (тариф «Купоны/кешбэк/витрины»). Игроку 30%: 150 ₽ и 75 ₽ (награда квеста 75 ₽, новому ещё 75 ₽ доплатой, как «Россия» у игр).
+        // Квест создаётся НЕАКТИВНЫМ и не включается сам: сначала письменное «да» менеджера Admitad на мотивированный трафик (правила оффера). Включает владелец в админке.
+        gameCatalogService.setDifficultyMode("Яндекс Плюс", "FLAT", YANDEXPLUS_REWARD_EXC, 0);
+        if (appSettingRepository.findById(YANDEXPLUS_CARD_KEY).isEmpty()) {
+            Quest yp = questRepository.findFirstByTitleAndGameName(YANDEXPLUS_TITLE, "Яндекс Плюс").orElse(null);
+            if (yp == null) {
+                yp = new Quest();
+                yp.setGameName("Яндекс Плюс");
+                yp.setTitle(YANDEXPLUS_TITLE);
+                yp.setParticipantLimit(100);
+                yp.setActive(false);
+                yp.setCreatedAt(LocalDateTime.now());
+            }
+            yp.setPlatform("Онлайн");
+            yp.setDurationDays(0);
+            yp.setDurationText("Бессрочно");
+            yp.setRewardXp(0);
+            yp.setRewardCoins(YANDEXPLUS_REWARD_EXC);
+            yp.setDescription("Подписка на Яндекс Музыку, Кинопоиск и Яндекс Книги. Оформи её по нашей ссылке: кешбэк на баланс начислим, когда партнёр подтвердит оформление.");
+            yp.setInstruction("Открой страницу подписки:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#yandexplus\n\n"
+                    + "1. Открой страницу подписки.\n"
+                    + "2. Оформи Яндекс Плюс на ней: новым первые 45 дней бесплатно.\n"
+                    + "3. Дождись подтверждения. Кешбэк придёт на баланс сам.");
+            yp.setRequirements("");
+            yp.setExternalAutoApprove(true);
+            yp.setExternalOfferId("yandexplus");
+            yp.setExternalNetwork("landing");
+            yp.setExternalTargetType("SUBSCRIPTION");
+            yp.setExternalMinPaymentRub(null);
+            questRepository.save(yp);
+            saveSetting(YANDEXPLUS_CARD_KEY);
+            log.info("[QuestSeeder] Subscription quest created (inactive): Яндекс Плюс, reward {} EXC", YANDEXPLUS_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Звероморф [SOI] в браузере (Admitad), 12.12.2026 ──
         // Одна цель «Подтверждённая регистрация»: Россия 72 ₽, остальные страны 48 ₽ (по диапазону 48-72 ₽ в кабинете). Игроку 30%: 14,40 ₽ - награда квеста, за Россию ещё 7,20 ₽ доплатой (GameStageRewardService). Тестовый лимит рекламодателя - 100 регистраций.
         // Правила те же, что у версии для Android: креативы согласовывать, таргет мужчины от 25 лет, Kadam и Teasernet запрещены, мобильный трафик запрещён.
@@ -5091,6 +5127,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String NEXTRP_TITLE = "Nextrp: зарегистрируйся и зайди в игру";
     private static final long NEXTRP_REWARD_EXC = 1_125L;
     private static final String NEXTRP_CARD_KEY = "nextrp.card.v1.done";
+    private static final String YANDEXPLUS_TITLE = "Яндекс Плюс";
+    private static final long YANDEXPLUS_REWARD_EXC = 7_500L;
+    private static final String YANDEXPLUS_CARD_KEY = "yandexplus.card.v1.done";
     private static final String ZVEROMORFWEB_TITLE = "Звероморф в браузере: зарегистрируйся и зайди в игру";
     private static final long ZVEROMORFWEB_REWARD_EXC = 1_440L;
     private static final String ZVEROMORFWEB_CARD_KEY = "zveromorfweb.card.v1.done";

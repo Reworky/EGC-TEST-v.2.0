@@ -33,16 +33,16 @@ public class SponsoredQuestsService {
             new Category("debit", "💳 Дебетовые карты", "Дебетовые карты"),
             new Category("credit", "🏦 Кредитные карты", "Кредитные карты"),
             new Category("mobile", "📱 Мобильная связь", "Мобильная связь"),
-            new Category("gigs", "💼 Подработка", "Подработка"));
+            new Category("services", "🛍️ Подписки и сервисы", "Подписки и сервисы")); // 21.12.2026 (владелец): вместо «Подработки»
 
     /** Раздел спонсорского квеста: партнёрские миссии банка - по ключу (Т-Мобайл - связь, Совкомбанк и ОТП кредитка - кредитные карты, остальные - дебетовые карты); остальные - по словам в названии
      *  («кредит», «подработ», «связь»/«SIM»/«тариф»/«Мегафон», «дебетов»); всё прочее (CPI-офферы, приложения, игры) - «Игровые партнёры». */
     public static String categoryOf(Quest q) {
+        if ("yandexplus".equals(q.getExternalOfferId())) return "services";
         PartnerMission pm = PartnerMissions.forQuest(q);
         if (pm != null) return "tmobile".equals(pm.key()) ? "mobile" : ("sovcom".equals(pm.key()) || "otpcredit".equals(pm.key()) || "tbankcredit".equals(pm.key()) || "vtbcredit".equals(pm.key())) ? "credit" : "debit";
         String t = ((q.getTitle() == null ? "" : q.getTitle()) + " " + (q.getGameName() == null ? "" : q.getGameName())).toLowerCase(java.util.Locale.ROOT);
         if (t.contains("кредит")) return "credit";
-        if (t.contains("подработ")) return "gigs";
         if (t.contains("связь") || t.contains("тариф") || t.contains("мегафон") || t.contains("оператор") || t.matches("(?s).*\\bsim\\b.*")) return "mobile";
         if (t.contains("дебетов")) return "debit";
         return "games";

@@ -11330,7 +11330,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long catSum = sponsoredBankRub(user, catLeft);
         boolean catPremium = sponsoredHasPremium(catLeft);
         boolean games = "games".equals(key);
-        if (games) {
+        boolean services = "services".equals(key);
+        if (services) {
+            // 21.12.2026 (владелец): раздел «Подписки и сервисы», текст одобрен
+            head = "🛍️ <b>Подписки и сервисы</b>\n\n" + balanceLine
+                    + "Оформляй подписки по нашим ссылкам\nи получай кешбэк рублями на баланс.\n\nТак тот же сервис обходится дешевле.\n\n"
+                    + (catSum > 0 ? "🎁 В этом разделе: до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n\n" : "");
+        } else if (games) {
             head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
         } else if (withdrawBudgetService.lockOn() && catLeft.stream().anyMatch(this::isBankCardQuest)) {
             // 21.12.2026: при схеме «карта = лимит» сумма в разделе - прибавка к лимиту вывода по картам, а не старые «до N ₽» (награда банка + скины + EXC)
@@ -11416,7 +11422,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             keyboard = keyboardFactory.rowsLayout(rows);
         }
         sendSponsorCategoryScreen(user.getTelegramId(), key,
-                head + (games ? "Выбери игру:" : "Выберите задание:") + legend,
+                head + (games ? "Выбери игру:" : services ? "Выбери задание:" : "Выберите задание:") + legend,
                 keyboard);
     }
 
@@ -11434,7 +11440,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String banner = switch (categoryKey) {
             case "debit" -> "sponsored_debit_banner.jpg";
             case "credit" -> "sponsored_credit_banner.jpg";
-            case "gigs" -> "sponsored_gigs_banner.jpg";
             case "mobile" -> "sponsored_mobile_banner.jpg";
             case "games" -> "sponsored_games_banner.jpg";
             default -> null;
@@ -12131,7 +12136,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
                 buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
             } else {
-                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "🚀 Взять", "quest:take:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "yandexplus".equals(quest.getExternalOfferId()) ? "💸 Взять кешбэк" : "🚀 Взять", "quest:take:" + questId));
             }
         }
         // Самая частая покупка в «Предметах» (95 за 90 дн., разбор 2026-10-07): предлагаем снятие кулдауна там, где игрок реально упёрся в паузу.
@@ -12142,7 +12147,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (hasActiveSubmission && !questClosed && isGameOfferQuest(quest)) {
             // Игровой оффер: персональная ссылка кнопкой (после «Взять»)
             String gameLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
-            if (gameLink != null) buttons.add(keyboardFactory.url("🔗 Открыть страницу игры", gameLink));
+            if (gameLink != null) buttons.add(keyboardFactory.url(gameLinkLabel(quest), gameLink));
         } else if (hasActiveSubmission && !questClosed && sponsoredGoLinkApplies(quest)) {
             // Спонсорский квест: ссылка на выполнение - кнопкой и только после «Взять»
             String goLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
@@ -13029,7 +13034,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage", "pointblank", "bladesoul", "allods", "atomicheart", "blackdesert", "ragnarok", "perfectworld", "zveromorf", "zveromorfweb", "nextrp");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage", "pointblank", "bladesoul", "allods", "atomicheart", "blackdesert", "ragnarok", "perfectworld", "zveromorf", "zveromorfweb", "nextrp", "yandexplus");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     /** Спонсорский квест со ссылкой в инструкции, которую показываем кнопкой после «Взять» (игровые офферы, подписка на канал и квесты банка с менеджером имеют свои кнопки). */
@@ -13056,9 +13061,43 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final java.util.regex.Pattern ANY_LINK_PATTERN = java.util.regex.Pattern.compile(
             "https?://\\S+|\\b(?:[a-z0-9-]+\\.)+(?:online|ru|com|net|org|io|me|club|app|site|link|su|gg|pro|xyz|top|co|tv|cc|ly|games|game|store|shop|world|fun|click|website|space|live|tech|info|biz|ink|one)\\b(?:[/?#]\\S*)?", java.util.regex.Pattern.CASE_INSENSITIVE);
 
+    /** Подпись кнопки со ссылкой у игрового оффера: у подписки Яндекс Плюс - «страница подписки» (21.12.2026). */
+    private static String gameLinkLabel(Quest quest) {
+        return "yandexplus".equals(quest.getExternalOfferId()) ? "🔗 Открыть страницу подписки" : "🔗 Открыть страницу игры";
+    }
+
+    private static long yandexPlusExtraExc() {
+        ru.gamebot.platform.service.GameStageRewardService.RussiaExtra e = ru.gamebot.platform.service.GameStageRewardService.RUSSIA_EXTRAS.get("yandexplus");
+        return e == null ? 0 : e.exc();
+    }
+
+    /** Пояснение под «Квест активен» для Яндекс Плюса (текст владельца 21.12.2026). */
+    private String yandexPlusMaxNote(AppUser user, Quest quest) {
+        long base = displayRewardCoins(user, quest);
+        return "⚠️ Это максимальный кешбэк за квест. Итоговую сумму и зачисление определяет партнёр.\n"
+                + "Новому пользователю " + rubWithKopecks(base + yandexPlusExtraExc()) + " ₽, вернувшемуся " + rubWithKopecks(base) + " ₽.";
+    }
+
+    /** Карточка квеста «Яндекс Плюс» до «Взять» (макет владельца 21.12.2026): кешбэк, суммы, шаги и условия цитатами; маркировка рекламы - на афише. */
+    private String yandexPlusCardText(long baseCoins, String notice, String activeDeadline, String statusLine) {
+        String newRub = rubWithKopecks(baseCoins + yandexPlusExtraExc());
+        String oldRub = rubWithKopecks(baseCoins);
+        StringBuilder sb = new StringBuilder();
+        if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
+        sb.append("<b>💳 Яндекс Плюс</b>\n");
+        sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
+        sb.append("\n<b>💸 Кешбэк до ").append(newRub).append(" ₽</b>\n\n")
+                .append("Оформи подписку по нашей ссылке,\nи мы вернём часть на твой баланс.\n\n")
+                .append("<b>Сколько вернём</b>\n<blockquote>Новому пользователю: ").append(newRub).append(" ₽\nВернувшемуся: ").append(oldRub).append(" ₽</blockquote>\n")
+                .append("<b>Что сделать</b>\n<blockquote>1. Нажми «Взять» и открой\nстраницу подписки.\n2. Оформи Яндекс Плюс на ней:\nновым первые 45 дней бесплатно.\n3. Дождись подтверждения.\nКешбэк придёт на баланс сам.</blockquote>\n")
+                .append("<b>Кому подходит</b>\n<blockquote>Новым пользователям и тем, у кого\nпрошлая подписка закончилась\nбольше 30 дней назад, один раз на аккаунт.\n⏳ Подтверждение партнёра\nможет занять некоторое время.</blockquote>");
+        return sb.toString();
+    }
+
     /** Текст карточки игрового оффера (под баннером, подпись фото до 1024 символов): заголовок, «игра · платформа · география», награда без XP, суть и шаги из условий квеста. */
     private String gameOfferCardText(AppUser user, Quest quest, String notice, String activeDeadline, String statusLine) {
         long coins = displayRewardCoins(user, quest);
+        if ("yandexplus".equals(quest.getExternalOfferId())) return yandexPlusCardText(coins, notice, activeDeadline, statusLine);
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
@@ -13416,6 +13455,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(quest) && "ragnarok".equals(quest.getExternalOfferId()) && getClass().getResource("/ragnarok_quest_banner.jpg") != null) return "ragnarok_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "perfectworld".equals(quest.getExternalOfferId()) && getClass().getResource("/perfectworld_quest_banner.jpg") != null) return "perfectworld_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "zveromorf".equals(quest.getExternalOfferId()) && getClass().getResource("/zveromorf_quest_banner.jpg") != null) return "zveromorf_quest_banner.jpg";
+        if (isGameOfferQuest(quest) && "yandexplus".equals(quest.getExternalOfferId()) && getClass().getResource("/yandexplus_quest_banner.jpg") != null) return "yandexplus_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "nextrp".equals(quest.getExternalOfferId()) && getClass().getResource("/nextrp_quest_banner.jpg") != null) return "nextrp_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "zveromorfweb".equals(quest.getExternalOfferId()) && getClass().getResource("/zveromorfweb_quest_banner.jpg") != null) return "zveromorfweb_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "allods".equals(quest.getExternalOfferId()) && getClass().getResource("/allods_quest_banner.jpg") != null) return "allods_quest_banner.jpg";
@@ -13894,7 +13934,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (isGameOfferQuest(freshQuest)) {
             // Игровой оффер: сразу после «Взять» - персональная ссылка кнопкой первой строкой
             String gameLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
-            if (gameLink != null) buttons.add(keyboardFactory.url("🔗 Открыть страницу игры", gameLink));
+            if (gameLink != null) buttons.add(keyboardFactory.url(gameLinkLabel(freshQuest), gameLink));
         } else if (sponsoredGoLinkApplies(freshQuest)) {
             String goLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
             if (goLink != null) buttons.add(keyboardFactory.url("🔗 Перейти к выполнению", goLink));
@@ -13983,14 +14023,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 // 17.12.2026 (макет владельца): сумма «В обработке» в заголовке, условия цитатой, награда и пояснение одним абзацем в конце
                 gameText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
-                        + "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n"
+                        + ("yandexplus".equals(freshQuest.getExternalOfferId())
+                                ? "Открой страницу подписки кнопкой ниже — кешбэк начислим после подтверждения партнёра.\n\n"
+                                : "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n")
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                         + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
                         + deadlineLine
                         // 17.12.2026 (владелец): шаги и пояснение про максимальную награду - раскрывающимися цитатами; «Награда: N ₽» из шагов убрана (сумма уже в заголовке)
                         + "\n📎 <b>Что нужно сделать:</b>\n<blockquote expandable>"
                         + escape(gameSteps.replaceAll("(?m)^\\s*Награда:.*$", "").replaceAll("\\n{3,}", "\n\n").trim()) + "</blockquote>\n\n"
-                        + "<blockquote expandable>" + TAKEN_MAX_NOTE + "</blockquote>";
+                        + "<blockquote expandable>" + ("yandexplus".equals(freshQuest.getExternalOfferId()) ? yandexPlusMaxNote(user, freshQuest) : TAKEN_MAX_NOTE) + "</blockquote>";
             }
             String gameBanner = questCardBanner(freshQuest);
             if (gameBanner != null) {
