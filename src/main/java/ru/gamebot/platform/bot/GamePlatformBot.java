@@ -15506,7 +15506,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Рублёвый вывод amount EXC в банк bank запрещён: сверх порога 10 000 EXC (за всё время, все способы) можно только в банк-партнёр, где игрок наш реферал (одобрен квест этого банка). Публичный: им пользуется и мини-апп. */
     public boolean rubDestinationBlocked(AppUser user, long amount, String bankText) {
-        if (withdrawalTiersEnabled()) return false;
+        // 23.12.2026 (владелец): при замке вывода сумму ограничивает лимит от карты, банк получателя любой
+        if (withdrawBudgetService.lockOn() || withdrawalTiersEnabled()) return false;
         if (rewardService.totalWithdrawnExc(user) + amount <= RUB_FREE_WITHDRAWAL_EXC) return false;
         if (anyCardUnlocked(user)) return false;
         java.util.Optional<ru.gamebot.platform.service.WithdrawalPartners.Bank> bank = ru.gamebot.platform.service.WithdrawalPartners.matchBank(bankText);
@@ -35948,7 +35949,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Шаг 1 вывода в рублях: запрос названия банка. */
     private void sendWithdrawalBankPrompt(AppUser user, long amount, long rubles, int ratioPercent) {
-        boolean partnerOnly = !withdrawalTiersEnabled() && rewardService.totalWithdrawnExc(user) + amount > RUB_FREE_WITHDRAWAL_EXC && !anyCardUnlocked(user);
+        boolean partnerOnly = !withdrawBudgetService.lockOn() && !withdrawalTiersEnabled() && rewardService.totalWithdrawnExc(user) + amount > RUB_FREE_WITHDRAWAL_EXC && !anyCardUnlocked(user);
         java.util.List<ru.gamebot.platform.service.WithdrawalPartners.Bank> partnerBanks = ru.gamebot.platform.service.WithdrawalPartners.ALL;
         String partnerNames = partnerBanks.stream().map(ru.gamebot.platform.service.WithdrawalPartners.Bank::genitive).collect(java.util.stream.Collectors.joining(", "));
         String partnerExample = partnerBanks.get(0).title();
