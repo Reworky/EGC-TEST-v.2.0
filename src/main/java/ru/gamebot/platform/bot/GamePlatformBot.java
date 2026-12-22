@@ -828,6 +828,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && (text.equals("/farmbc") || text.startsWith("/farmbc ")) && isEffectiveAdmin(user)) {
+            handleFarmBroadcastCommand(user, text.trim());
+            return;
+        }
+
         if (text != null && (text.equals("/vpnrefbc") || text.startsWith("/vpnrefbc ")) && isEffectiveAdmin(user)) {
             handleVpnRefBroadcastCommand(user, text.trim());
             return;
@@ -7953,6 +7958,50 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Текст рассылки «Лимиты на фарм убрали» (вариант 4, одобрен владельцем 22.12.2026). Кнопка ведёт в выбор игры. */
+    private static final String FARM_BROADCAST_TEXT = "<b>Лимиты на фарм убрали</b>\n\n"
+            + "Теперь квесты можно брать и закрывать без ограничений. Сколько наиграл, столько и заработал в EXC.\n\n"
+            + "EXC меняются на рубли прямо в «Кошельке» (от 1\u00A0000 EXC, курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся на карту банка-партнёра.\n\n"
+            + "Заходи в «Квесты», выбирай игру и вперёд.";
+
+    private InlineKeyboardMarkup farmBroadcastKeyboard() {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("🎯 Квесты", "quests:section:gaming")),
+                List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
+    }
+
+    /** /farmbc test - пример себе; /farmbc send - спросить подтверждение; /farmbc send go - запуск всем зарегистрированным. */
+    private void handleFarmBroadcastCommand(AppUser admin, String text) {
+        Long chatId = admin.getTelegramId();
+        String[] parts = text.split("\\s+");
+        String sub = parts.length > 1 ? parts[1].toLowerCase() : "";
+        if (!sub.equals("test") && !sub.equals("send")) {
+            sendText(chatId, "Формат: <code>/farmbc test</code> - пример себе, <code>/farmbc send</code> - запуск всем.", null);
+            return;
+        }
+        boolean noWalls = settingEnabled("farm.nowalls");
+        int audience = userService.allRegisteredUsers().size();
+        if (sub.equals("test")) {
+            sendText(chatId, FARM_BROADCAST_TEXT, farmBroadcastKeyboard());
+            sendText(chatId, "👆 Так увидит игрок.\n📊 Получателей: <b>" + audience + "</b>\n"
+                    + (noWalls ? "Фарм без стен включён, можно запускать: <code>/farmbc send</code>."
+                    : "⚠️ Фарм без стен выключен (farm.nowalls): текст был бы неправдой."), null);
+            return;
+        }
+        if (!noWalls) {
+            sendText(chatId, "⛔ Фарм без стен выключен (farm.nowalls = false): в тексте сказано «без ограничений». Сначала включите.", null);
+            return;
+        }
+        boolean confirmed = parts.length > 2 && parts[2].equalsIgnoreCase("go");
+        if (!confirmed) {
+            sendText(chatId, "⚠️ Рассылка уйдёт <b>" + audience + "</b> игрокам, остановить её нельзя. Подтверди: <code>/farmbc send go</code>", null);
+            return;
+        }
+        boolean queued = runBroadcastInBackground("farm", () -> broadcastToAll(FARM_BROADCAST_TEXT, farmBroadcastKeyboard()),
+                delivered -> sendText(chatId, "✅ Рассылка «Лимиты на фарм убрали» завершена. Получателей: <b>" + delivered + "</b>.", null));
+        sendText(chatId, queued ? "⏳ Рассылка встала в очередь: сейчас идёт другая." : "🚀 Рассылка запущена. Отчёт придёт, когда закончится.", null);
+    }
+
     private void handleVpnRefBroadcastCommand(AppUser admin, String text) {
         Long chatId = admin.getTelegramId();
         String[] parts = text.split("\\s+");
@@ -10242,6 +10291,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
+            new AdminCommand("farmbc", "test|send|send go", "Рассылка «Лимиты на фарм убрали» с кнопкой «Квесты»: test - пример себе, send go - всем (только при farm.nowalls)"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
             new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
