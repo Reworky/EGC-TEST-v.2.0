@@ -5905,7 +5905,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendMoneyLoopScreen(AppUser user) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💼 Спонсорские квесты", "quests:section:sponsored")));
-        rows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "ads:money")));
+        rows.add(List.of(keyboardFactory.callback("🎬 Забери EXC", "ads:money")));
         boolean fixedRate = withdrawBudgetService.lockOn();
         rows.add(List.of(keyboardFactory.callback(fixedRate ? "❓ Частые вопросы" : "❓ Что такое курс фонда", "menu:faq")));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -9134,7 +9134,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!userService.dailyTasksEnabled()) {
             balanceRows.add(List.of(keyboardFactory.callback(dailyBonusWalletLabel(user), "menu:daily")));
         }
-        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери халявные EXC", "wallet:section:ads")));
+        balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери EXC", "wallet:section:ads")));
         if (!partnerCompareLines(user, user.getCoins()).isEmpty()) addPartnerRow(balanceRows, user, "bl");
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
         // 15.11.2026 (владелец): у экрана баланса свой баннер «Кошелёк» (фон как у баннера магазина); длинный текст уходит под фото отдельным сообщением
