@@ -31525,7 +31525,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (mode.equals("on") || mode.equals("off")) {
                     withdrawBudgetService.saveSetting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY, mode.equals("on") ? "true" : "false");
                 }
-                boolean on = "true".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim());
+                boolean on = !"false".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim());
                 sendText(chatId, "💵 Лимит от спонсорских рублей: <b>" + (on ? "включён" : "выключен") + "</b>\n\n<code>/wbudget sponsor on</code> / <code>off</code>", null);
                 return;
             } else if (sub.equals("give") && parts.length >= 4) {

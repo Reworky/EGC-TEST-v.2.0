@@ -48,6 +48,7 @@ public class FlyerService {
     private final UserService userService;
     private final ExcTransactionService excTx;
     private final SponsorBalanceService sponsorBalanceService;
+    private final WithdrawBudgetService withdrawBudgetService;
     private final ObjectMapper objectMapper;
 
     @Value("${app.flyer-key:}")
@@ -373,6 +374,11 @@ public class FlyerService {
             rewardRepository.save(r);
             if (units > 0) {
                 excTx.creditSponsor(user, units, ExcTransactionService.FLYER_TASK, "Задание партнёра" + (t.task() == null ? "" : ": " + t.task()));
+                try {
+                    withdrawBudgetService.grantForSponsorQuest(user.getId(), null, units); // рубли за задание партнёра - и в лимит вывода (22.12.2026)
+                } catch (Exception e) {
+                    log.warn("Flyer task withdraw budget grant failed for {}", telegramId, e);
+                }
             }
             credited++;
             totalUnits += units;

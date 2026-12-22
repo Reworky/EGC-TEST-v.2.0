@@ -68,11 +68,11 @@ public class WithdrawBudgetService {
     public static final String SPONSOR_QUEST_KEY = "card.budget.sponsorquests";
 
     /** Рубли за спонсорские квесты в лимит вывода 1:1 (22.12.2026, владелец): деньги платит партнёр, поэтому заработанное на спонсорских можно вывести.
-     *  Выключатель app_settings 'card.budget.sponsorquests' = true (по умолчанию выключен). Квесты банковских карт сюда не входят: их бюджет открывает grantForMission.
+     *  Включено по умолчанию; выключатель app_settings 'card.budget.sponsorquests' = false. Квесты банковских карт сюда не входят: их бюджет открывает grantForMission.
      *  Только для новых начислений, задним числом лимит не выдаётся. units - в единицах баланса (100 = 1 ₽). */
     @Transactional
     public long grantForSponsorQuest(Long userId, String gameName, long units) {
-        if (units <= 0 || !"true".equalsIgnoreCase(String.valueOf(setting(SPONSOR_QUEST_KEY)).trim())) return 0;
+        if (units <= 0 || "false".equalsIgnoreCase(String.valueOf(setting(SPONSOR_QUEST_KEY)).trim())) return 0; // по умолчанию включено, выключает только явное false
         boolean bank = gameName != null && PartnerMissions.ALL.stream().anyMatch(m -> gameName.equals(m.gameName()));
         if (bank) return 0;
         appUserRepository.addWithdrawBudget(userId, units);
