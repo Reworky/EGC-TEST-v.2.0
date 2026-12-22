@@ -9110,13 +9110,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long coins = user.getCoins();
         long rub = Math.round(coins * ratio / 100.0);
         long min = ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
-        // Текст по правке владельца 18.11.2026: фраза «Баланса уже хватает на минимум» убрана; про минимум пишем, только если EXC не хватает
-        String minLine = coins >= min ? "" : " Минимум для вывода - " + fmtExc(min) + " EXC, осталось " + fmtExc(min - coins) + " EXC.";
         long spCoins = Math.max(0, user.getSponsorCoins());
         String balanceLine = sponsor
                 ? unifiedBalanceBlock(user) + "\n\nРубли выводятся 1 к 1."   // 17.12.2026 (владелец): единый вид баланса
                         + (spCoins >= min ? "" : " Минимум для вывода - " + ru.gamebot.platform.service.RubleText.rub(min) + ", осталось " + ru.gamebot.platform.service.RubleText.rub(min - spCoins) + ".")
-                : unifiedBalanceBlock(user) + "\n\nКурс фонда: " + ratioPercent + "%." + minLine;
+                : unifiedBalanceBlock(user) + "\n\nКурс фонда: " + ratioPercent + "%."; // 23.12.2026 (владелец): строка про минимум 5 000 EXC убрана
         List<List<InlineKeyboardButton>> lockedRows = new ArrayList<>();
         addSponsoredPrizeRow(lockedRows, user);
         if (dailyCodeGate.block(user) != null) {
