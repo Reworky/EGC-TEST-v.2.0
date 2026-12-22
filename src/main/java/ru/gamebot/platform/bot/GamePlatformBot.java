@@ -12794,7 +12794,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (bonusPaid && isBankCardQuest(sub.getQuest())) {
             long lim = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
             sb.append("✅ <b>Банк подтвердил карту</b>\n\n+").append(fmtExc(lim)).append(" ₽ к лимиту вывода.\n\nЧтобы вывести рубли, обменяй EXC на рубли: 1 000 EXC = 10 ₽.");
-            rows.add(List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+            rows.add(List.of(keyboardFactory.callback("💵 Вывести ₽", "menu:myrub"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
             banner = pm.finalBanner();
         } else if (bonusPaid) {
             sb.append(finalTextFor(pm, sub));
@@ -31689,7 +31689,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), "🛍 <b>Магазин закрыт</b>\n\nТеперь в клубе квесты, обмен EXC на рубли и вывод на карту банка-партнёра.\n\nНакопленные EXC и рубли остаются у тебя.",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
-                        List.of(keyboardFactory.callback("💵 Вывод", "menu:myrub")),
+                        List.of(keyboardFactory.callback("💵 Вывести ₽", "menu:myrub")),
                         List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
