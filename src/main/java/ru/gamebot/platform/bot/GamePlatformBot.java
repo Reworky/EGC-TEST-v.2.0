@@ -207,6 +207,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.SquadService squadService;
     private final ru.gamebot.platform.service.WheelService wheelService;
     private final ru.gamebot.platform.service.ExcWheelService excWheelService;
+    private final ru.gamebot.platform.service.TapService tapService;
     private final ru.gamebot.platform.service.WidgetService widgetService;
     private final ru.gamebot.platform.service.PlatformSnapshotService platformSnapshotService;
     private final ru.gamebot.platform.service.ClaudeVisionService claudeVisionService;
@@ -825,6 +826,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && (text.equals("/pulsethr") || text.startsWith("/pulsethr ")) && isEffectiveAdmin(user)) {
             handlePulseThresholdCommand(user, text.trim());
+            return;
+        }
+
+        if (text != null && (text.equals("/tap") || text.startsWith("/tap ")) && isEffectiveAdmin(user)) {
+            handleTapCommand(user, text.trim());
             return;
         }
 
@@ -7958,6 +7964,53 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    private static final String TAP_MINIAPP_URL = "https://experience-gaming-club.pages.dev";
+
+    /** /tap status|on|off|set exc N|energy N|regen X|daily N - тапалка для фарма EXC (выключена по умолчанию). */
+    private void handleTapCommand(AppUser admin, String text) {
+        Long chatId = admin.getTelegramId();
+        String[] p = text.split("\\s+");
+        String sub = p.length > 1 ? p[1].toLowerCase() : "status";
+        String reply;
+        switch (sub) {
+            case "on" -> {
+                tapService.put(ru.gamebot.platform.service.TapService.KEY_ENABLED, "true");
+                reply = "✅ Тапалка включена. Кнопка «Тапалка» появилась в «Игровых квестах».";
+            }
+            case "off" -> {
+                tapService.put(ru.gamebot.platform.service.TapService.KEY_ENABLED, "false");
+                reply = "⛔ Тапалка выключена: кнопка скрыта, тапы не принимаются.";
+            }
+            case "set" -> {
+                String key = p.length > 2 ? p[2].toLowerCase() : "";
+                String val = p.length > 3 ? p[3] : "";
+                String settingKey = switch (key) {
+                    case "exc" -> ru.gamebot.platform.service.TapService.KEY_EXC_PER_TAP;
+                    case "energy" -> ru.gamebot.platform.service.TapService.KEY_MAX_ENERGY;
+                    case "regen" -> ru.gamebot.platform.service.TapService.KEY_REGEN;
+                    case "daily" -> ru.gamebot.platform.service.TapService.KEY_DAILY_MAX;
+                    default -> null;
+                };
+                boolean valid = settingKey != null && val.matches(key.equals("regen") ? "\\d+([.,]\\d+)?" : "\\d+");
+                if (!valid) {
+                    reply = "Формат: <code>/tap set exc N</code> (EXC за тап), <code>energy N</code> (бак), <code>regen X</code> (энергии в секунду), <code>daily N</code> (потолок EXC в сутки, 0 - без потолка).";
+                } else {
+                    tapService.put(settingKey, val.replace(',', '.'));
+                    reply = "✅ Сохранено: " + key + " = " + escape(val);
+                }
+            }
+            default -> {
+                var st = tapService.status(admin);
+                reply = "👆 <b>Тапалка</b>: " + (tapService.enabled() ? "включена" : "выключена") + "\n\n"
+                        + "EXC за тап: <b>" + st.excPerTap() + "</b>\n"
+                        + "Бак энергии: <b>" + st.maxEnergy() + "</b>, восстановление: <b>" + st.regenPerSec() + "</b> в секунду\n"
+                        + "Суточный потолок: <b>" + (st.dailyMax() > 0 ? st.dailyMax() + " EXC" : "нет") + "</b>\n\n"
+                        + "<code>/tap on|off</code>, <code>/tap set exc|energy|regen|daily значение</code>";
+            }
+        }
+        sendText(chatId, reply, null);
+    }
+
     /** Текст рассылки «Лимиты на фарм убрали» (вариант 4, одобрен владельцем 22.12.2026). Кнопка ведёт в выбор игры. */
     private static final String FARM_BROADCAST_TEXT = "<b>🔥 Лимиты на фарм убрали!</b>\n\n"
             + "Теперь квесты можно брать и закрывать без ограничений!\n\n"
@@ -10292,6 +10345,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
+            new AdminCommand("tap", "status|on|off|set exc|energy|regen|daily N", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак энергии, восстановление, суточный потолок"),
             new AdminCommand("farmbc", "test|send|send go", "Рассылка «Лимиты на фарм убрали» с кнопкой «Квесты»: test - пример себе, send go - всем (только при farm.nowalls)"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
@@ -10789,6 +10843,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback(trim(game, 28), "quests:game:" + encodeGameToken(game))));
         }
         rows.add(List.of(keyboardFactory.callback(myQuestsLabel(user, "game"), "myquests:list:game")));
+        if (tapService.enabled()) rows.add(List.of(keyboardFactory.webApp("👆 Тапалка: фарм EXC", TAP_MINIAPP_URL)));
         rows.add(List.of(
                 keyboardFactory.callback("⬅️ Назад", back),
                 keyboardFactory.callback("🏠 Меню", "menu:main")
