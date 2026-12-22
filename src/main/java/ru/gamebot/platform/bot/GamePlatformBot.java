@@ -2007,6 +2007,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if ("myquests:list:sponsored".equals(data)) fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_MYQ);
+        if (data.startsWith("myquests:pg:")) {
+            // 22.12.2026: листание «Моих квестов» (myquests:pg:<раздел|all>:<страница>)
+            String[] pg = data.substring("myquests:pg:".length()).split(":");
+            sendMySubmissions(user, "all".equals(pg[0]) ? null : pg[0], (int) Math.max(0, parseLongSafe(pg.length > 1 ? pg[1] : "0")));
+            answerSilently(callbackQuery.getId());
+            return;
+        }
         if (data.startsWith("myquests:list:")) {
             sendMySubmissions(user, data.substring("myquests:list:".length()));
             answerSilently(callbackQuery.getId());
@@ -14471,6 +14478,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** «Мои квесты»: kind = null - все, "game" - только игровые, "sponsored" - только спонсорские (15.11.2026, владелец), "ugc" - только UGC (19.11.2026). */
     private void sendMySubmissions(AppUser user, String kind) {
+        sendMySubmissions(user, kind, 0);
+    }
+
+    private static final int MY_QUESTS_PAGE_SIZE = 10;
+
+    /** Подпись кнопки заявки в «Моих квестах»: у игровых партнёров - короткое название игры (как в разделе партнёров), у остальных - название квеста. */
+    private String myQuestButtonLabel(Quest q) {
+        String name = isGameOfferQuest(q) && q.getGameName() != null && !q.getGameName().isBlank() ? q.getGameName() : q.getTitle();
+        return "🎯 " + trim(name, 34);
+    }
+
+    private void sendMySubmissions(AppUser user, String kind, int pageIn) {
         if ("ugc".equals(kind) && denyIfUgcClosed(user)) return;
         List<QuestSubmission> submissions = questService.getUserSubmissions(user).stream()
                 .filter(sb -> matchesMyQuestsKind(kind, sb.getQuest()))
@@ -14480,23 +14499,40 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String title = "game".equals(kind) ? "Мои игровые квесты" : "sponsored".equals(kind) ? "Мои спонсорские квесты" : "ugc".equals(kind) ? "Мои UGC-квесты" : "Мои квесты";
         if (submissions.isEmpty()) {
             sendText(user.getTelegramId(),
-                    "📭 " + ("game".equals(kind) ? "У вас нет игровых квестов в работе." : "sponsored".equals(kind) ? "У вас нет спонсорских квестов в работе." : "ugc".equals(kind) ? "У вас нет UGC-квестов: ни в работе, ни на проверке." : "У вас нет квестов в работе.")
-                            + (slotsLineFor(user, kind).isEmpty() ? "" : "\n" + slotsLineFor(user, kind)) + "\n\nОткройте раздел квестов и возьмите первое задание.",
-                    backMenuKeyboard(listBack));
+                    "📭 " + ("game".equals(kind) ? "У тебя нет игровых квестов в работе." : "sponsored".equals(kind) ? "У тебя нет спонсорских квестов в работе." : "ugc".equals(kind) ? "У тебя нет UGC-квестов: ни в работе, ни на проверке." : "У тебя нет квестов в работе.")
+                            + (slotsLineFor(user, kind).isEmpty() ? "" : "\n" + slotsLineFor(user, kind)) + "\n\nОткрой раздел квестов и возьми первое задание.",
+                    // 22.12.2026 (владелец): на пустом экране кнопка перехода в раздел квестов
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("game".equals(kind) ? "🎮 Игровые квесты" : "ugc".equals(kind) ? "🤳 UGC-квесты" : "💎 Спонсорские квесты", listBack.equals("menu:main") ? "quests:section:sponsored" : listBack)),
+                            List.of(keyboardFactory.callback("⬅️ Назад", listBack), keyboardFactory.callback("🏠 Меню", "menu:main")))));
             return;
         }
 
+        int totalPages = (submissions.size() + MY_QUESTS_PAGE_SIZE - 1) / MY_QUESTS_PAGE_SIZE;
+        int page = Math.min(Math.max(0, pageIn), totalPages - 1);
+        List<QuestSubmission> pageItems = submissions.subList(page * MY_QUESTS_PAGE_SIZE, Math.min(submissions.size(), (page + 1) * MY_QUESTS_PAGE_SIZE));
         StringBuilder builder = new StringBuilder("📂 <b>" + title + "</b>\n").append(slotsLineFor(user, kind).isEmpty() ? "" : slotsLineFor(user, kind) + "\n").append("\n");
-        submissions.stream().limit(10).forEach(submission -> builder
+        pageItems.forEach(submission -> builder
                 .append("🎯 <b>").append(escape(submission.getQuest().getTitle())).append("</b>\n")
                 .append("📌 Статус: <b>").append("ugc".equals(kind) ? ugcStatusIcon(submission.getStatus()) : "").append(escape(humanStatus(submission.getStatus()))).append("</b>\n")
                 .append("🕒 Обновлено: <b>").append(escape(submission.getUpdatedAt().format(DATE_TIME_FORMATTER))).append("</b>\n\n"));
 
         List<InlineKeyboardButton> buttons = new ArrayList<>();
-        submissions.stream().limit(10).forEach(submission ->
-                buttons.add(keyboardFactory.callback("🎯 " + trim(submission.getQuest().getTitle(), 30), "myquest:view:" + submission.getId()))
+        pageItems.forEach(submission ->
+                buttons.add(keyboardFactory.callback(myQuestButtonLabel(submission.getQuest()), "myquest:view:" + submission.getId()))
         );
-        sendText(user.getTelegramId(), builder.toString(), verticalWithBackMenu(buttons, "⬅️ Назад", listBack));
+        InlineKeyboardMarkup listKeyboard = verticalWithBackMenu(buttons, "⬅️ Назад", listBack);
+        if (totalPages > 1) {
+            // 22.12.2026 (владелец): больше 10 заявок - листание, раньше остальные не показывались
+            String kindToken = kind == null ? "all" : kind;
+            List<List<InlineKeyboardButton>> pagedRows = new ArrayList<>(listKeyboard.getKeyboard());
+            pagedRows.add(pagedRows.size() - 1, List.of(
+                    keyboardFactory.callback("◀️", "myquests:pg:" + kindToken + ":" + Math.floorMod(page - 1, totalPages)),
+                    keyboardFactory.callback((page + 1) + " из " + totalPages, "noop"),
+                    keyboardFactory.callback("▶️", "myquests:pg:" + kindToken + ":" + Math.floorMod(page + 1, totalPages))));
+            listKeyboard = keyboardFactory.rowsLayout(pagedRows);
+        }
+        sendText(user.getTelegramId(), builder.toString(), listKeyboard);
     }
 
     /** Строка «Слоты квестов» только там, где слоты действуют: у спонсорских квестов нет слотов и лимитов (15.11.2026, владелец). */
