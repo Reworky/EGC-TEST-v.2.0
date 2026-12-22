@@ -9244,7 +9244,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
                     keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw"),
-                    keyboardFactory.callback("💵 Вывод", "menu:myrub")));   // 22.12.2026 (владелец): кнопка называется «Вывод», лимит и «можно вывести» показаны на её экране; 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
+                    keyboardFactory.callback("💵 Вывести ₽", "menu:myrub")));   // 23.12.2026 (владелец): кнопка называется «Вывести ₽», лимит и «можно вывести» показаны на её экране; 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
