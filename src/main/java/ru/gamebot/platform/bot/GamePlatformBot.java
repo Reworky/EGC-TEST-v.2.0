@@ -5608,7 +5608,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         // 18.12.2026 (владелец): «Магазин EGC» и «Магазин наград» объединены в один экран: сайт, бусты, пасс, рубли и вывод, заявки
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
-        rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
+        boolean limitShop = withdrawBudgetService.lockOn() && sponsorBalanceService.enabled();
+        if (limitShop) rows.add(List.of(keyboardFactory.callback("⭐ Telegram Stars", "wdst:list")));
+        rows.add(List.of(keyboardFactory.url(limitShop ? "🎮 Донат в игры, Steam и CS2 на сайте" : "🌐 Открыть магазин на сайте", siteShopUrl(user))));
         boolean shopBoosts = !shopClosureService.closed(); // Бусты и EGC Pass остаются закрытыми общим выключателем, даже когда магазин открыт по лимиту
         if (shopBoosts) {
             rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
@@ -5618,13 +5620,36 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "menu:myrub" : "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
                 + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
-                + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Вывести рубли можно в кошельке.\n\n"
-                + "EXC можно обменять на рубли там же.\n\n"
+                + (limitShop ? shopGoalBlock(user) : "")
+                + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Звёзды Telegram - прямо здесь. Всё списывается из лимита вывода.\n\n"
+                + "EXC можно обменять на рубли в кошельке.\n\n"
                 + (shopBoosts ? "<blockquote expandable>"
                 + "⚡ <b>Бусты</b> — ускорители и усиления в клубе\n"
                 + "⭐ <b>EGC Pass</b> — постоянные перки"
                 + "</blockquote>" : "");
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg", text, keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Полоска «Ближайшая награда» (вид прежнего «Магазина наград», 22.12.2026): цель - самый дешёвый пакет звёзд, прогресс - по сумме, которую можно потратить из лимита. */
+    private String shopGoalBlock(AppUser user) {
+        try {
+            long cheapest = -1;
+            for (RewardItem item : starsPackages()) {
+                long price = rewardService.sponsorPriceFor(user, item);
+                if (price > 0 && (cheapest < 0 || price < cheapest)) cheapest = price;
+            }
+            if (cheapest < 0) return "";
+            long spendable = starsSpendableUnits(user);
+            if (spendable >= cheapest) return "🎯 Лимита хватает на ближайшую награду. Выбирай ниже.\n\n";
+            int pct = (int) Math.min(100, Math.round(100.0 * Math.max(spendable, 0) / cheapest));
+            int filled = Math.min(10, pct / 10);
+            return "🎯 Ближайшая награда: <b>Telegram Stars</b>\n"
+                    + "▰".repeat(filled) + "▱".repeat(10 - filled) + " " + pct + "%\n"
+                    + "Осталось <b>" + ru.gamebot.platform.service.RubleText.rub(cheapest - spendable) + "</b> из " + ru.gamebot.platform.service.RubleText.rub(cheapest) + "\n\n";
+        } catch (Exception e) {
+            log.warn("shopGoalBlock failed for {}", user.getTelegramId(), e);
+            return "";
+        }
     }
 
     private byte[] loadShopBanner() throws Exception {
@@ -31756,17 +31781,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendStarsPackages(AppUser user) {
+        // 22.12.2026 (владелец): прежний вид экрана звёзд - баннер и столбик номиналов, цены в рублях из лимита вывода
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        List<InlineKeyboardButton> pair = new ArrayList<>();
         for (RewardItem item : starsPackages()) {
-            pair.add(keyboardFactory.callback(starsInPackage(item) + " ⭐ · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)), "wdst:p:" + item.getId()));
-            if (pair.size() == 2) { rows.add(pair); pair = new ArrayList<>(); }
+            rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐ · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)), "wdst:p:" + item.getId())));
         }
-        if (!pair.isEmpty()) rows.add(pair);
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
-        sendText(user.getTelegramId(),
-                "⭐ <b>Купить звёзды</b>\n\nМожно потратить: <b>" + ru.gamebot.platform.service.RubleText.rub(starsSpendableUnits(user))
-                        + "</b>\n(из лимита вывода)\n\nВыбери пакет:",
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendStarsBanner(user.getTelegramId(),
+                "⭐ <b>Telegram Stars</b>\n\n"
+                        + unifiedBalanceBlock(user) + "\n\n"
+                        + "Можно потратить: <b>" + ru.gamebot.platform.service.RubleText.rub(starsSpendableUnits(user)) + "</b> (из лимита вывода)\n\n"
+                        + "Выбери номинал👇",
                 keyboardFactory.rowsLayout(rows));
     }
 

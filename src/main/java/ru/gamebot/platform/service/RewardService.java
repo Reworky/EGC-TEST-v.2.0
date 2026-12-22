@@ -403,14 +403,13 @@ public class RewardService {
         if (!rewardItem.isActive() || rewardItem.isComingSoon()) {
             throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
         }
-        if (shopClosureService.closed() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory()) && !"Кастомизация".equals(rewardItem.getCategory())) {
+        // 22.12.2026 (владелец): при замке вывода магазин открывает лимит вывода (покупка за рубли списывает его 1:1), общий выключатель /shopclose тогда не действует
+        if (shopClosureService.closed() && !withdrawBudgetService.lockOn() && !WITHDRAWAL_CATEGORY.equals(rewardItem.getCategory()) && !"Кастомизация".equals(rewardItem.getCategory())) {
             throw new IllegalArgumentException(ShopClosureService.MESSAGE);
         }
-        // 21.12.2026 (владелец): при замке вывода звёзды Telegram за рубли открыты - в пределах лимита вывода (бюджет списывается ниже и возвращается при отмене/отказе)
-        boolean starsFromLimit = fromSponsor && withdrawBudgetService.lockOn() && "telegram_stars".equals(rewardItem.getPurchaseGroup());
-        if (fromSponsor && withdrawBudgetService.lockOn() && !starsFromLimit && !"Кастомизация".equals(rewardItem.getCategory())) {
-            throw WithdrawBudgetService.closedMethod();
-        }
+        // 21-22.12.2026 (владелец): при замке вывода покупки за рубли (звёзды Telegram, Steam, CS2 и др. из каталога наград) возможны только в пределах лимита вывода:
+        // лимит списывается 1:1 ниже и возвращается при отмене/отказе. Кастомизация (рамки) лимит не тратит.
+        boolean starsFromLimit = fromSponsor && withdrawBudgetService.lockOn() && !"Кастомизация".equals(rewardItem.getCategory()) && !"avatar_frame".equals(rewardItem.getPurchaseGroup());
         // Кейсы и скины CS2 (24.11.2026): ссылка обмена Steam проверяется до списания EXC - по ней автовыдача отправляет предмет
         if (Cs2CaseAutoIssueService.isAutoGroup(rewardItem.getPurchaseGroup()) && Cs2CaseAutoIssueService.parseTradeUrl(userData) == null) {
             throw new IllegalArgumentException("Неверная ссылка обмена Steam. Нужна ссылка вида steamcommunity.com/tradeoffer/new/?partner=…&token=… "
@@ -499,6 +498,12 @@ public class RewardService {
         long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
         long starsBudgetSpent = 0;
         if (starsFromLimit) {
+            long limitLeft = withdrawBudgetService.budgetUnits(lockedUser.getId());
+            if (limitLeft < price) {
+                throw new IllegalArgumentException(limitLeft <= 0
+                        ? "Покупки открываются после лимита вывода: оформи карту банка-партнёра."
+                        : "Не хватает лимита: нужно " + RubleText.rub(price) + ", доступно " + RubleText.rub(limitLeft) + ". Лимит растёт с каждой картой банка-партнёра.");
+            }
             withdrawBudgetService.spend(lockedUser, price); // не хватает лимита - исключение с понятным текстом, ничего не списано
             starsBudgetSpent = price;
         }
