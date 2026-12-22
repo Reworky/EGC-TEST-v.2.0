@@ -7959,11 +7959,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Текст рассылки «Лимиты на фарм убрали» (вариант 4, одобрен владельцем 22.12.2026). Кнопка ведёт в выбор игры. */
-    private static final String FARM_BROADCAST_TEXT = "<b>Лимиты на фарм убрали</b>\n\n"
+    private static final String FARM_BROADCAST_TEXT = "<b>🔥 Лимиты на фарм убрали!</b>\n\n"
             + "Теперь квесты можно брать и закрывать без ограничений!\n\n"
             + "Сколько наиграл, столько и заработал в EXC.\n\n"
-            + "EXC меняются на рубли прямо в «Кошельке» (от 1\u00A0000 EXC, курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся на карту банка или потратить на звёзды.\n\n"
-            + "<b>Заходи в «Квесты», выбирай игру и вперёд!</b>";
+            + "EXC меняются на рубли прямо в «Кошельке» (курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся на карту банка или можно потратить на звёзды ⭐️\n\n"
+            + "<b>Заходи в «Квесты», выбирай игру и вперёд!👇</b>";
 
     private InlineKeyboardMarkup farmBroadcastKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
