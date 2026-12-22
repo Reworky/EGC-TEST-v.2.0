@@ -2232,7 +2232,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendMyRubles(user);
                     return;
                 }
-                sendMySubmissions(user, cancelled.getQuest() != null && isSponsoredKind(cancelled.getQuest()) ? "sponsored" : null);
+                sendMySubmissions(user, isGamePartnerQuest(cancelled.getQuest()) ? "game" : cancelled.getQuest() != null && isSponsoredKind(cancelled.getQuest()) ? "sponsored" : null);
                 sendText(user.getTelegramId(), "✅ Квест отменён.", null);
             } catch (Exception e) {
                 log.error("Failed to cancel submission {}", submissionId, e);
@@ -14455,7 +14455,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (kind == null) return true;
         boolean ugc = QuestService.isUgcQuest(q) && !q.isSponsored();
         // 17.12.2026 (владелец): игровые партнёры живут в «Игровых квестах», значит и в «Моих» они игровые, а не спонсорские
-        boolean sponsoredList = isSponsoredKind(q) && !isGameOfferQuest(q);
+        boolean sponsoredList = isSponsoredKind(q) && !isGamePartnerQuest(q);
         if ("ugc".equals(kind)) return ugc;
         if ("sponsored".equals(kind)) return sponsoredList;
         return !sponsoredList && !ugc;
@@ -14497,9 +14497,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Куда ведёт «📂 Мои квесты» с экрана конкретного квеста: у спонсорского - список спонсорских (без слотов), у остальных - общий. */
+    /** Игровой партнёр для «Моих квестов» (22.12.2026, владелец): все квесты раздела «Игровые партнёры» (в т.ч. CPI-офферы и приложения),
+     *  а не только игры с лендинга. Банки, связь и кредитки остаются спонсорскими. */
+    private boolean isGamePartnerQuest(Quest q) {
+        return q != null && isSponsoredKind(q) && "games".equals(sponsoredCategory(q));
+    }
+
     private String myQuestsCallbackFor(Quest quest) {
         if (isBankCardQuest(quest)) return "wd:cards"; // 21.12.2026 (владелец): сразу список карт, а не экран «Вывод»
-        return quest != null && isGameOfferQuest(quest) ? "myquests:list:game"
+        return quest != null && isGamePartnerQuest(quest) ? "myquests:list:game"
                 : quest != null && isSponsoredKind(quest) ? "myquests:list:sponsored"
                 : quest != null && QuestService.isUgcQuest(quest) ? "myquests:list:ugc" : "menu:myquests";
     }

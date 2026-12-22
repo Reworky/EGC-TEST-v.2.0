@@ -806,7 +806,7 @@ public class QuestController {
                         .gameName(s.getQuest().getGameName())
                         .category(flatByGame.computeIfAbsent(s.getQuest().getGameName(), gameCatalogService::isFlat) ? null : s.getQuest().getCategory())
                         .externalAutoApprove(s.getQuest().isExternalAutoApprove())
-                        .sponsoredKind(s.getQuest().isSponsored() || s.getQuest().isExternalAutoApprove())
+                        .sponsoredKind((s.getQuest().isSponsored() || s.getQuest().isExternalAutoApprove()) && !"games".equals(ru.gamebot.platform.service.SponsoredQuestsService.categoryOf(s.getQuest())))
                         .bankRewardRub(java.util.Optional.ofNullable(ru.gamebot.platform.service.PartnerMissions.forQuest(s.getQuest())).map(ru.gamebot.platform.service.PartnerMission::bankRewardRub).orElse(0))
                         .brawlAutoVerify(s.getQuest().getBrawlVerifyType() != null || s.getQuest().getClashVerifyType() != null || s.getQuest().getClashRoyaleVerifyType() != null || s.getQuest().getDotaVerifyType() != null || s.getQuest().getCs2VerifyType() != null || s.getQuest().getPubgVerifyType() != null)
                         .autoVerifyProgress(progress.progress())
