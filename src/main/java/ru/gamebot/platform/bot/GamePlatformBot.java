@@ -9122,7 +9122,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
                     keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw"),
-                    keyboardFactory.callback("💵 Вывести рубли", "menu:myrub")));   // 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
+                    keyboardFactory.callback(withdrawBudgetService.lockOn() && withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "➕ Увеличить лимит" : "💵 Вывести рубли", "menu:myrub")));   // 22.12.2026 (владелец): при нулевом лимите кнопка зовёт увеличить лимит; 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
