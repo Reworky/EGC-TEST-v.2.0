@@ -52,6 +52,8 @@ public class RewardService {
     public static final int WITHDRAWAL_MIN_ACCOUNT_AGE_DAYS = 3;
     /** ...и после стольких одобренных квестов. Схема «зарегистрировался по приглашению, взял бонусы и вывел за час» не проходит. */
     public static final int WITHDRAWAL_MIN_APPROVED_QUESTS = 3;
+    /** Через сколько дней после регистрации открывается вывод (23.12.2026). */
+    public static final int WITHDRAWAL_UNLOCK_AGE_DAYS = 1;
 
     /** null — вывод доступен; иначе понятное игроку объяснение, чего не хватает. */
     public String withdrawalEligibilityBlock(AppUser user) {
@@ -61,22 +63,15 @@ public class RewardService {
         if (user.isWithdrawalFrozen()) {
             return "Вывод по вашему аккаунту временно приостановлен на проверку. Напишите в поддержку: мы разберёмся и сообщим результат.";
         }
-        StringBuilder missing = new StringBuilder();
-        if (user.getCreatedAt() != null && user.getCreatedAt().plusDays(WITHDRAWAL_MIN_ACCOUNT_AGE_DAYS).isAfter(LocalDateTime.now())) {
-            java.time.Duration left = java.time.Duration.between(LocalDateTime.now(), user.getCreatedAt().plusDays(WITHDRAWAL_MIN_ACCOUNT_AGE_DAYS));
-            long hours = Math.max(1, left.toHours() + (left.toMinutesPart() > 0 ? 1 : 0));
-            missing.append("подождать ещё ").append(hours >= 24 ? (hours / 24) + " дн. " + (hours % 24) + " ч." : hours + " ч.");
-        }
-        if (user.getCompletedQuests() < WITHDRAWAL_MIN_APPROVED_QUESTS) {
-            if (missing.length() > 0) missing.append(" и ");
-            int questsLeft = WITHDRAWAL_MIN_APPROVED_QUESTS - user.getCompletedQuests();
-            missing.append("выполнить ещё ").append(questsLeft).append(" ").append(questsWord(questsLeft));
-        }
+        // 23.12.2026 (владелец): вместо «3 дня и 3 квеста» остался только 1 день после регистрации.
+        // Константы WITHDRAWAL_MIN_* остаются порогом реферального бонуса (UserService).
         // 16.11.2026 (владелец): вывод открыт только при N кодах дня за 30 дней (DailyCodeGateService, N в настройке)
         String codeBlock = dailyCodeGate.block(user);
-        if (missing.length() == 0) return codeBlock;
-        return "Вывод открывается через " + WITHDRAWAL_MIN_ACCOUNT_AGE_DAYS + " дня после регистрации и после "
-                + WITHDRAWAL_MIN_APPROVED_QUESTS + " одобренных квестов.\nВам нужно: " + missing + "."
+        LocalDateTime openAt = user.getCreatedAt() == null ? null : user.getCreatedAt().plusDays(WITHDRAWAL_UNLOCK_AGE_DAYS);
+        if (openAt == null || !openAt.isAfter(LocalDateTime.now())) return codeBlock;
+        java.time.Duration left = java.time.Duration.between(LocalDateTime.now(), openAt);
+        long hours = Math.max(1, left.toHours() + (left.toMinutesPart() > 0 ? 1 : 0));
+        return "Вывод открывается через 1 день после регистрации.\nВам нужно: подождать ещё " + hours + " ч."
                 + (codeBlock == null ? "" : "\n\n" + codeBlock);
     }
 
@@ -105,19 +100,11 @@ public class RewardService {
     }
 
     public WithdrawalProgress withdrawalProgress(AppUser user) {
-        if (user.isWithdrawalFrozen()) return new WithdrawalProgress(0, 0, 0);
-        int questsLeft = Math.max(0, WITHDRAWAL_MIN_APPROVED_QUESTS - user.getCompletedQuests());
-        int daysLeft = 0;
-        int hoursLeft = 0;
-        if (user.getCreatedAt() != null) {
-            java.time.LocalDateTime openAt = user.getCreatedAt().plusDays(WITHDRAWAL_MIN_ACCOUNT_AGE_DAYS);
-            if (openAt.isAfter(LocalDateTime.now())) {
-                long minutes = java.time.Duration.between(LocalDateTime.now(), openAt).toMinutes();
-                daysLeft = (int) Math.max(1, (minutes + 24 * 60 - 1) / (24 * 60));
-                hoursLeft = (int) Math.max(1, (minutes + 59) / 60);
-            }
-        }
-        return new WithdrawalProgress(questsLeft, daysLeft, hoursLeft);
+        if (user.isWithdrawalFrozen() || user.getCreatedAt() == null) return new WithdrawalProgress(0, 0, 0);
+        LocalDateTime openAt = user.getCreatedAt().plusDays(WITHDRAWAL_UNLOCK_AGE_DAYS);
+        if (!openAt.isAfter(LocalDateTime.now())) return new WithdrawalProgress(0, 0, 0);
+        long minutes = java.time.Duration.between(LocalDateTime.now(), openAt).toMinutes();
+        return new WithdrawalProgress(0, 1, (int) Math.max(1, (minutes + 59) / 60));
     }
 
     public static String daysWordRu(int n) {
