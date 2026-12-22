@@ -2475,11 +2475,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             session.getData().put(SPONSOR_WD_KEY, "1");
-            if (data.endsWith(":rub") || withdrawBudgetService.lockOn()) {
+            if (data.endsWith(":rub")) {
                 startRubWithdrawal(user, session);
             } else {
-                session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);
-                sendWithdrawalTonAmountScreen(user);
+                startTonSponsorWithdrawal(user, session);
             }
             return;
         }
@@ -15133,10 +15132,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return false;
     }
 
+    /** Вывод рублей в GRAM (23.12.2026): при замке - в лимите от карты, с теми же 1 днём, номером и возрастом. */
+    private void startTonSponsorWithdrawal(AppUser user, UserSession session) {
+        if (withdrawBudgetService.lockOn()) {
+            if (withdrawBudgetService.budgetUnits(user.getId()) <= 0) {
+                sendCardLockWithdrawScreen(user);
+                return;
+            }
+            if (askPayoutPrerequisites(user, session, "spton")) return;
+        }
+        session.getData().put(SPONSOR_WD_KEY, "1");
+        session.setState(SessionState.WITHDRAWAL_TON_AMOUNT);
+        sendWithdrawalTonAmountScreen(user);
+    }
+
     /** Возврат к выводу после номера или возраста. */
     private void resumePayout(AppUser user, UserSession session, String resume) {
         if ("spstars".equals(resume)) {
             sendStarsPackages(user);
+            return;
+        }
+        if ("spton".equals(resume)) {
+            startTonSponsorWithdrawal(user, session);
             return;
         }
         session.getData().put(SPONSOR_WD_KEY, "1");
@@ -15654,6 +15671,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (spTon && amount % ru.gamebot.platform.service.RewardService.UNITS_PER_RUB != 0) {
             sendText(user.getTelegramId(), "⚠️ " + ru.gamebot.platform.service.RewardService.WHOLE_RUBLES_ONLY.replace(". ", ".\n") + "\n\nВведи сумму без копеек,\nнапример: <b>100</b>", cancelKeyboard());
+            return;
+        }
+        if (spTon && withdrawBudgetService.lockOn() && amount > withdrawBudgetService.budgetUnits(user.getId())) {
+            sendText(user.getTelegramId(), "⚠️ Сейчас можно вывести не больше " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ".", cancelKeyboard());
             return;
         }
         long remaining = spTon ? Long.MAX_VALUE : sinkShopService.getRemainingWithdrawalLimit(user);
@@ -31986,6 +32007,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
+            rows.add(List.of(keyboardFactory.callback("💎 Вывести в GRAM", "spwd:ton")));
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
         if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Получить звёзды", "wdst:list")));
@@ -35826,7 +35848,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (reconfirmed) {
             sendText(user.getTelegramId(), "✅ <b>Номер подтверждён</b>\n\nТеперь можно продолжить вывод или покупку.", null);
         }
-        if ("sprub".equals(pendingWithdrawal) || "spstars".equals(pendingWithdrawal)) {
+        if ("sprub".equals(pendingWithdrawal) || "spstars".equals(pendingWithdrawal) || "spton".equals(pendingWithdrawal)) {
             resumePayout(user, session, pendingWithdrawal);
         } else if ("rub".equals(pendingWithdrawal)) {
             session.setState(SessionState.WITHDRAWAL_INPUT);

@@ -1134,12 +1134,11 @@ public class RewardService {
     /** fromSponsor: оплата со спонсорского баланса (18.11.2026): без месячного лимита, порога и «курса дня»; проверки аккаунта (телефон, возраст, квесты, заморозка, 1 заявка в сутки, общий адрес) остаются. */
     @Transactional
     public RewardRequest createTonWithdrawalRequest(AppUser user, long excAmount, long rubles, long fixedRubUsed, String tonWallet, boolean fromSponsor) {
-        if (fromSponsor && withdrawBudgetService.lockOn()) throw WithdrawBudgetService.closedMethod();
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
         if (fromSponsor) {
-            String sponsorBlock = sponsorWithdrawalBlock(lockedUser);
+            String sponsorBlock = rubPayoutBlock(lockedUser);
             if (sponsorBlock != null) throw new IllegalArgumentException(sponsorBlock);
         } else {
             checkWithdrawalAllowed(lockedUser);
@@ -1185,7 +1184,13 @@ public class RewardService {
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
         long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, excAmount) : 0;
+        long budgetSpent = 0;
         if (fromSponsor) {
+            // 23.12.2026 (владелец): вывод в GRAM - в том же лимите от карты банка, что и вывод на карту
+            if (withdrawBudgetService.lockOn()) {
+                withdrawBudgetService.spend(lockedUser, excAmount);
+                budgetSpent = excAmount;
+            }
             excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → TON");
         } else {
             sinkShopService.recordWithdrawal(lockedUser, excAmount);
@@ -1197,6 +1202,7 @@ public class RewardService {
 
         RewardRequest request = new RewardRequest();
         request.setFromSponsor(fromSponsor);
+        request.setBudgetSpentUnits(budgetSpent); // возвращается в лимит при отмене и отказе
         request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);
         request.setRewardItem(saved);
