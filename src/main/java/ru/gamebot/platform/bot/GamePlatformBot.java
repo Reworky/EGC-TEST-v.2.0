@@ -2466,7 +2466,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (data.equals("spwd:rub") || data.equals("spwd:ton")) {
             answerSilently(callbackQuery.getId());
-            if (!sponsorBalanceService.enabled() || user.getSponsorCoins() <= 0) {
+            if (!sponsorBalanceService.enabled() || (user.getSponsorCoins() <= 0 && !(data.endsWith(":ton") && withdrawBudgetService.lockOn()))) {
                 sendBalance(user);
                 return;
             }
@@ -15137,6 +15137,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (withdrawBudgetService.lockOn()) {
             if (withdrawBudgetService.budgetUnits(user.getId()) <= 0) {
                 sendCardLockWithdrawScreen(user);
+                return;
+            }
+            long can = withdrawableUnits(Math.max(0, user.getSponsorCoins()), withdrawBudgetService.budgetUnits(user.getId()));
+            if (can < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+                sendText(user.getTelegramId(), "💎 Вывод в GRAM - от " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
+                        + ".\nСейчас можно вывести " + ru.gamebot.platform.service.RubleText.rub(can) + ".", backMenuKeyboard("menu:myrub"));
                 return;
             }
             if (askPayoutPrerequisites(user, session, "spton")) return;
@@ -32007,10 +32013,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
-            rows.add(List.of(keyboardFactory.callback("💎 Вывести в GRAM", "spwd:ton")));
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
-        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Получить звёзды", "wdst:list")));
+        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Получить звёзды", "wdst:list"), keyboardFactory.callback("💎 Вывести GRAM", "spwd:ton")));
         rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         // 22.12.2026 (владелец): «Обменять EXC» с экрана «Вывод» убрана - обмен есть в «Кошельке» (предыдущий экран)
         if (!cards.isEmpty()) {
