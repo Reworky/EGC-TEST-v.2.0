@@ -173,12 +173,30 @@ public class FlyerService {
                 if (sig == null || sig.isBlank()) continue;
                 CompletedTask ct = new CompletedTask(sig, t.path("task").asText(null), t.path("price").asDouble(0), t.path("status").asText(""));
                 out.add(ct);
+                logUnusualOnce(telegramId, ct);
                 if ("waiting".equalsIgnoreCase(ct.status())) rememberWaiting(telegramId, ct);
             }
         } catch (Exception e) {
             log.warn("[Flyer] get_completed_tasks failed for {}: {}", telegramId, e.getMessage());
         }
         return out;
+    }
+
+    private final java.util.Set<String> loggedStatuses = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 22.12.2026: задания, за которые игрок не получит рубли сейчас (не complete или нулевая цена), пишем в лог один раз на подпись и статус:
+     *  по логу видно, какие типы заданий Flyer (посты, просмотры, буст) он отдаёт и почему награда не пришла. */
+    private void logUnusualOnce(Long telegramId, CompletedTask ct) {
+        try {
+            boolean complete = "complete".equalsIgnoreCase(ct.status());
+            if (complete && ct.price() > 0) return;
+            if (loggedStatuses.size() > 5000) loggedStatuses.clear();
+            if (loggedStatuses.add(ct.signature() + "|" + ct.status())) {
+                log.info("[Flyer] task not paid now: user={} status={} price={} task='{}' sig={}", telegramId, ct.status(), ct.price(), ct.task(), ct.signature());
+            }
+        } catch (Exception ignored) {
+            // логирование не должно ломать проверку
+        }
     }
 
     /** Ожидающее задание (подписка на канал платится через сутки) - запоминаем, чтобы довести до оплаты по check_task. Сбой записи не должен мешать проверке. */
