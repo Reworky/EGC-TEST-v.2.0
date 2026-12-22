@@ -31605,7 +31605,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cards.isEmpty()) sb.append("\nЗаявок на карты пока нет.");
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available), "spwd:start")));
         boolean anyDeclined = cards.stream().anyMatch(c -> "DECLINED".equals(c.status()));
-        rows.add(List.of(keyboardFactory.callback(anyDeclined ? "🔁 Выбрать другую карту" : "➕ Увеличить лимит", "wd:banks")));
+        // 22.12.2026 (владелец): «Увеличить лимит» из «Моих заявок» убрана; «Выбрать другую карту» остаётся после отказа банка
+        if (anyDeclined) rows.add(List.of(keyboardFactory.callback("🔁 Выбрать другую карту", "wd:banks")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
