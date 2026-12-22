@@ -7749,8 +7749,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(chatId, "🔐 Кэшбэк за VPN сейчас выключен.", backMenuKeyboard("menu:main"));
             return;
         }
-        if (action.equals("open") || action.equals("open:shop")) {
-            String openBack = action.equals("open:shop") ? "menu:cat:shop" : "menu:main"; // из магазина «Назад» возвращает в магазин
+        if (action.equals("open") || action.equals("open:shop") || action.equals("open:svc")) {
+            String openBack = action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : "menu:main"; // из магазина «Назад» возвращает в магазин, из «Подписок и сервисов» - в раздел
             sendResourceBanner(chatId, "vpn_banner.jpg", "🔐 <b>Привет, это Экси</b>\n\n"
                     + "Нужен VPN? Подключай LiteVPN по кнопке ниже и выбирай любой тариф.\n\n"
                     + "Потом возвращайся ко мне, и я верну часть потраченных тобой денег, от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
@@ -11216,7 +11216,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 20.12.2026 (владелец): «Игровые партнёры» снова в «Спонсорских квестах», из «Игровых квестов» убраны.
         List<Quest> activeNow = activeSponsoredQuests();
         for (String[] c : visibleSponsorCategories()) {
-            long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
+            long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count() + ("services".equals(c[0]) && vpnCashbackService.enabled() ? 1 : 0); // VPN с кэшбэком - позиция раздела «Подписки и сервисы»
             if ("services".equals(c[0]) && inside == 0) continue; // 22.12.2026 (владелец): пока Яндекс Плюс выключен, пустой раздел «Подписки и сервисы» не показываем
             // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал (у «Игровых партнёров» с 08.12 - огонь 🔥)
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
@@ -11355,7 +11355,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String gamesBack = sessionService.get(user.getTelegramId()).getData().get(GAME_PARTNERS_BACK_KEY);
             if (gamesBack != null && !gamesBack.isBlank()) listBack = gamesBack;
         }
-        if (quests.isEmpty()) {
+        boolean vpnInServices = services && vpnCashbackService.enabled();
+        if (quests.isEmpty() && !vpnInServices) {
             sendSponsorCategoryScreen(user.getTelegramId(), key,
                     head + "👀 Скоро здесь появятся новые задания.",
                     backMenuKeyboard(listBack));
@@ -11404,6 +11405,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String legend = (anyInProgress || anyDone)
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
+        // 22.12.2026 (владелец): VPN с кэшбэком - первой строкой в «Подписках и сервисах»
+        if (vpnInServices) buttons.add(0, keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:svc"));
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", listBack);
         if (games && !freshIds.isEmpty()) {
             // Переключатель порядка: первой строкой над списком, только пока есть новые, которые игрок ещё не брал
@@ -38482,7 +38485,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 06.12.2026 (владелец): порядок - Игровые квесты, Спонсорские, VPN, UGC
         rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
-        rows.add(List.of(vpnMenuButton(user)));
+        // 22.12.2026 (владелец): VPN с кэшбэком перенесён в «Спонсорские квесты» → «Подписки и сервисы»; пока кэшбэк выключен, прежняя кнопка VPN остаётся
+        if (!vpnCashbackService.enabled()) rows.add(List.of(vpnMenuButton(user)));
         // 20.12.2026 (владелец): вкладка UGC скрыта из главного меню, вернём позже
         // rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
         if (userService.dailyTasksEnabled()) {
