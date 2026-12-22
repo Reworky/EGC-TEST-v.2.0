@@ -9161,7 +9161,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Подсказка в подтверждении обмена: хватит ли лимита, чтобы сразу вывести полученные рубли. */
     private String exchangeLimitHint(AppUser user, long rubUnitsGained) {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
-        if (budget <= 0) return "\n\n💳 Чтобы вывести рубли,\nнужна карта банка.";
+        if (budget <= 0) return ""; // 23.12.2026 (владелец): при нулевом лимите про карту здесь не пишем
         long total = Math.max(0, user.getSponsorCoins()) + rubUnitsGained;
         return total > budget
                 ? "\n\nВывести сразу можно до " + ru.gamebot.platform.service.RubleText.rub(budget) + ",\nостальное после новой карты."
@@ -15314,7 +15314,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         String confirmText = withdrawBudgetService.lockOn()
-                ? "🔄 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<blockquote><i>1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽,\nрубли попадут на рублёвый баланс.</i></blockquote>"
+                ? "🔄 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<blockquote><i>1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽, рубли попадут на рублёвый баланс.</i></blockquote>"
                 + exchangeLimitHint(user, rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)
                 : "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>";
         sendText(user.getTelegramId(), confirmText,
