@@ -31820,6 +31820,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendStarsPackages(AppUser user) {
         // 22.12.2026 (владелец): прежний вид экрана звёзд - баннер и столбик номиналов, цены в рублях из лимита вывода
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (starsPackages().isEmpty()) { // пакетов нет в каталоге: не оставляем игрока на пустом экране
+            sendText(user.getTelegramId(), "⭐ <b>Звёзды Telegram</b>\n\nСейчас пакетов нет.\nЗагляни позже.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+            return;
+        }
         for (RewardItem item : starsPackages()) {
             rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐", "wdst:p:" + item.getId())));
         }
