@@ -5602,15 +5602,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendShopCategory(AppUser user) {
+        // 22.12.2026 (владелец): магазина товаров за рубли в боте нет (правила Telegram: в боте оплата только звёздами или GRAM). При замке вывода остаётся только экран Telegram Stars
+        if (withdrawBudgetService.lockOn() && sponsorBalanceService.enabled()) {
+            sendStarsPackages(user);
+            return;
+        }
         // Макет владельца 23.11.2026: «Магазин EGC», баланс, строки «что где», четыре кнопки столбиком; «Предметы» переименованы в «Бусты».
         // Battle Pass и EGC Pass объединены в один продукт (2026-09-24) - один пункт «EGC Pass». Экран открывается правкой того же сообщения (sendResourceBanner).
         String passLabel = sinkShopService.isEgcPassActive(user) ? "⭐ EGC Pass ✅" : "⭐ EGC Pass";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         // 18.12.2026 (владелец): «Магазин EGC» и «Магазин наград» объединены в один экран: сайт, бусты, пасс, рубли и вывод, заявки
         partnerQuestFunnelService.shopOpened(user.getTelegramId()); // вкладка аналитики «Экономика и выплаты»: сколько игроков открывают магазин
-        boolean limitShop = withdrawBudgetService.lockOn() && sponsorBalanceService.enabled();
-        if (limitShop) rows.add(List.of(keyboardFactory.callback("⭐ Telegram Stars", "wdst:list")));
-        rows.add(List.of(keyboardFactory.url(limitShop ? "🎮 Донат в игры, Steam и CS2 на сайте" : "🌐 Открыть магазин на сайте", siteShopUrl(user))));
+        rows.add(List.of(keyboardFactory.url("🌐 Открыть магазин на сайте", siteShopUrl(user))));
         boolean shopBoosts = !shopClosureService.closed(); // Бусты и EGC Pass остаются закрытыми общим выключателем, даже когда магазин открыт по лимиту
         if (shopBoosts) {
             rows.add(List.of(keyboardFactory.callback("⚡ Бусты", "menu:sink")));
@@ -5620,7 +5623,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "menu:myrub" : "menu:main"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String text = "🛍️ <b>Магазин EGC</b>\n\n"
                 + unifiedBalanceBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса
-                + (limitShop ? shopGoalBlock(user) : "")
                 + "Покупки за рубли - на нашем сайте: донат в игры, Steam и многое другое. Звёзды Telegram - прямо здесь. Всё списывается из лимита вывода.\n\n"
                 + "EXC можно обменять на рубли в кошельке.\n\n"
                 + (shopBoosts ? "<blockquote expandable>"
@@ -5628,28 +5630,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "⭐ <b>EGC Pass</b> — постоянные перки"
                 + "</blockquote>" : "");
         sendResourceBanner(user.getTelegramId(), "shop-banner.jpg", text, keyboardFactory.rowsLayout(rows));
-    }
-
-    /** Полоска «Ближайшая награда» (вид прежнего «Магазина наград», 22.12.2026): цель - самый дешёвый пакет звёзд, прогресс - по сумме, которую можно потратить из лимита. */
-    private String shopGoalBlock(AppUser user) {
-        try {
-            long cheapest = -1;
-            for (RewardItem item : starsPackages()) {
-                long price = rewardService.sponsorPriceFor(user, item);
-                if (price > 0 && (cheapest < 0 || price < cheapest)) cheapest = price;
-            }
-            if (cheapest < 0) return "";
-            long spendable = starsSpendableUnits(user);
-            if (spendable >= cheapest) return "🎯 Лимита хватает на ближайшую награду. Выбирай ниже.\n\n";
-            int pct = (int) Math.min(100, Math.round(100.0 * Math.max(spendable, 0) / cheapest));
-            int filled = Math.min(10, pct / 10);
-            return "🎯 Ближайшая награда: <b>Telegram Stars</b>\n"
-                    + "▰".repeat(filled) + "▱".repeat(10 - filled) + " " + pct + "%\n"
-                    + "Осталось <b>" + ru.gamebot.platform.service.RubleText.rub(cheapest - spendable) + "</b> из " + ru.gamebot.platform.service.RubleText.rub(cheapest) + "\n\n";
-        } catch (Exception e) {
-            log.warn("shopGoalBlock failed for {}", user.getTelegramId(), e);
-            return "";
-        }
     }
 
     private byte[] loadShopBanner() throws Exception {
@@ -31724,8 +31704,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
-        // 22.12.2026 (владелец): «Магазин» открыт только при лимите вывода больше нуля и стоит рядом со звёздами
-        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list"), keyboardFactory.callback("🛍️ Магазин", "menu:cat:shop")));
+        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list")));
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
         // 22.12.2026 (владелец): «Обменять EXC» с экрана «Вывод» убрана - обмен есть в «Кошельке» (предыдущий экран)
         if (!cards.isEmpty()) {
@@ -31786,7 +31765,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (RewardItem item : starsPackages()) {
             rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐ · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)), "wdst:p:" + item.getId())));
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:shop"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendStarsBanner(user.getTelegramId(),
                 "⭐ <b>Telegram Stars</b>\n\n"
                         + unifiedBalanceBlock(user) + "\n\n"
