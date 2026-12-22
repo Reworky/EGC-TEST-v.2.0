@@ -852,6 +852,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && text.equals("/farmcheck") && isEffectiveAdmin(user)) {
+            sendFarmCheck(user);
+            return;
+        }
+
         if (text != null && (text.equals("/wbudget") || text.startsWith("/wbudget ")) && isEffectiveAdmin(user)) {
             handleWithdrawBudgetCommand(user, text.trim());
             return;
@@ -10240,6 +10245,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
             new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
             new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
+            new AdminCommand("farmcheck", "", "Проверка пути игрока: все ли выключатели фарма, обмена, лимита, вывода и звёзд включены правильно, где путь обрывается"),
             new AdminCommand("wbudget", "show [ID]|set КЛЮЧ СУММА|give ID СУММА|sponsor on/off", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
@@ -31503,6 +31509,49 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + (on ? "Рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра; обмен EXC на рубли свободный; TON, звёзды и покупки за рубли закрыты."
                       : "Работает прежний порядок. Бюджет за карты при этом копится.")
                 + "\n\nСуммы по банкам: <code>/wbudget show</code>. Включить: <code>/cardlock on</code>, выключить: <code>/cardlock off</code>.", null);
+    }
+
+    /** Админ-проверка (22.12.2026): цепочка «квесты -> EXC -> рубли -> лимит -> вывод/звёзды» работает только при правильных выключателях; показывает, где она обрывается. */
+    private void sendFarmCheck(AppUser admin) {
+        StringBuilder sb = new StringBuilder("🩺 <b>Проверка пути игрока</b>\n\n");
+        int problems = 0;
+        boolean sponsor = sponsorBalanceService.enabled();
+        boolean lock = withdrawBudgetService.lockOn();
+        boolean nowalls = questService.farmNoWalls();
+        boolean stars = settingEnabled("wd.stars.rub.enabled");
+        boolean convert = !"false".equalsIgnoreCase(String.valueOf(appSettingValue("exc.convert.enabled")));
+        boolean shopClosed = shopClosureService.closed();
+        boolean sponsorLimit = !"false".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim());
+        String[][] rows = {
+                {"Фарм без стен (farm.nowalls)", nowalls ? "1" : "0", "квесты упираются в кулдауны и слоты: в app_settings farm.nowalls должно быть не false"},
+                {"Рублёвый баланс (sponsor.balance.enabled)", sponsor ? "1" : "0", "нет рублей, обмена, «Вывода» и звёзд: в app_settings sponsor.balance.enabled = true"},
+                {"Замок вывода по карте (card.lock)", lock ? "1" : "0", "без замка обмен закрыт «партнёрским порогом», а лимит не работает: /cardlock on"},
+                {"Обмен EXC на рубли (exc.convert.enabled)", convert ? "1" : "0", "кнопка обмена не работает: в app_settings exc.convert.enabled не должно быть false"},
+                {"Звёзды за рубли (wd.stars.rub.enabled)", stars ? "1" : "0", "экран звёзд выдаёт «недоступны»: в app_settings wd.stars.rub.enabled не должно быть false"},
+                {"Лимит от спонсорских рублей и Flyer", sponsorLimit ? "1" : "0", "заработанное на спонсорских не выведешь: /wbudget sponsor on"},
+        };
+        for (String[] r : rows) {
+            boolean ok = "1".equals(r[1]);
+            if (!ok) problems++;
+            sb.append(ok ? "✅ " : "❌ ").append(r[0]);
+            if (!ok) sb.append("\n    → ").append(r[2]);
+            sb.append("\n");
+        }
+        sb.append("ℹ️ Магазин (shop.closed): ").append(shopClosed ? "закрыт" : "открыт").append(" (Бусты и EGC Pass закрыты, если закрыт)\n\n");
+        sb.append("<b>Лимит за карту по банкам</b> (за подтверждённую карту открывается столько):\n");
+        int zero = 0;
+        for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+            long rub = withdrawBudgetService.missionBudgetRub(pm);
+            if (rub <= 0) { zero++; continue; }
+            sb.append("• ").append(escape(pm.gameName())).append(": ").append(rub).append(" ₽\n");
+        }
+        if (zero > 0) sb.append("• без суммы (лимит не откроется): ").append(zero).append(" банк(ов), задать: /wbudget set КЛЮЧ СУММА или default\n");
+        if (lock && zero == ru.gamebot.platform.service.PartnerMissions.ALL.size()) {
+            problems++;
+            sb.append("\n❌ Ни один банк не открывает лимит: вывод и звёзды недоступны всем. Задайте /wbudget set default СУММА.\n");
+        }
+        sb.append("\n").append(problems == 0 ? "✅ Путь «квесты → EXC → рубли → лимит → вывод» открыт." : "⚠️ Обрывов: " + problems + ". Исправьте перед рекламой.");
+        sendText(admin.getTelegramId(), sb.toString(), null);
     }
 
     private void handleWithdrawBudgetCommand(AppUser admin, String text) {
