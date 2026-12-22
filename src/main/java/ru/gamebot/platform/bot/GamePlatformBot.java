@@ -11218,6 +11218,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<Quest> activeNow = activeSponsoredQuests();
         for (String[] c : visibleSponsorCategories()) {
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count();
+            if ("services".equals(c[0]) && inside == 0) continue; // 22.12.2026 (владелец): пока Яндекс Плюс выключен, пустой раздел «Подписки и сервисы» не показываем
             // 02.12.2026 (владелец): молния ⚡️ - сколько в разделе новых квестов, которые игрок ещё не брал (у «Игровых партнёров» с 08.12 - огонь 🔥)
             long fresh = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q)) && freshForUser(user, q)).count();
             rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? ("games".equals(c[0]) ? " · 🔥 " : " · ⚡️ ") + fresh : ""), "quests:sponsored:cat:" + c[0]));

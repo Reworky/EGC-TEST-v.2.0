@@ -3646,6 +3646,8 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.enable.sacralium.v1");
         // 14.12.2026 (владелец: «Sacralium удали вообще везде»): квест скрыт у игроков; код оплаты и история остаются, чтобы начатые этапы и поздние подтверждения партнёра обрабатывались
         disableGameOfferOnce(SACRALIUM_TITLE, "Sacralium", "quest.disable.sacralium.v1");
+        // 22.12.2026 (владелец: «Яндекс Плюс пока выключи везде»): квест скрыт до ручного включения владельцем
+        disableGameOfferOnce(YANDEXPLUS_TITLE, "Яндекс Плюс", "quest.disable.yandexplus.v1");
         enableGameOfferOnce(JADE_TITLE, "Нефритовое Царство", "quest.enable.jade.v1");
         enableGameOfferOnce(ARMORED_TITLE, "Armored Warfare", "quest.enable.armored.v1");
         enableGameOfferOnce(PATHOFDOOMPC_TITLE, "Путь Судьбы на ПК", "quest.enable.pathofdoompc.v1");
