@@ -31704,7 +31704,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
-        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list")));
+        if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Получить звёзды", "wdst:list")));
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
         // 22.12.2026 (владелец): «Обменять EXC» с экрана «Вывод» убрана - обмен есть в «Кошельке» (предыдущий экран)
         if (!cards.isEmpty()) {
@@ -31763,14 +31763,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 22.12.2026 (владелец): прежний вид экрана звёзд - баннер и столбик номиналов, цены в рублях из лимита вывода
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (RewardItem item : starsPackages()) {
-            rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐ · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)), "wdst:p:" + item.getId())));
+            rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐", "wdst:p:" + item.getId())));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendStarsBanner(user.getTelegramId(),
-                "⭐ <b>Telegram Stars</b>\n\n"
+                "⭐ <b>Звёзды Telegram</b>\n\n"
                         + unifiedBalanceBlock(user) + "\n\n"
-                        + "Можно потратить: <b>" + ru.gamebot.platform.service.RubleText.rub(starsSpendableUnits(user)) + "</b> (из лимита вывода)\n\n"
-                        + "Выбери номинал👇",
+                        + "Доступно из лимита вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(starsSpendableUnits(user)) + "</b>\n\n"
+                        + "Выбери, сколько звёзд получить👇",
                 keyboardFactory.rowsLayout(rows));
     }
 
@@ -31795,7 +31795,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (!isActivelySubscribedFresh(user)) {
                 answerSilently(cb.getId());
-                sendCommunityActivationPrompt(user, "⭐ Чтобы купить звёзды,\nподпишись на канал клуба.");
+                sendCommunityActivationPrompt(user, "⭐ Чтобы получить звёзды,\nподпишись на канал клуба.");
                 return;
             }
             answerSilently(cb.getId());
@@ -31803,7 +31803,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.getData().put(STARS_WD_ITEM_KEY, String.valueOf(item.getId()));
             session.setState(SessionState.STARS_WD_USERNAME);
             sendText(user.getTelegramId(),
-                    "⭐ <b>" + starsInPackage(item) + " звёзд · " + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)) + "</b>\n\n"
+                    "⭐ <b>" + starsInPackage(item) + " звёзд</b>\n\n"
+                            + "Спишется из лимита вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(rewardService.sponsorPriceFor(user, item)) + "</b>\n\n"
                             + "Напиши свой @username\nв Telegram, туда придут звёзды.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "wdst:list"), keyboardFactory.callback("❌ Отмена", "common:cancel")))));
             return;
