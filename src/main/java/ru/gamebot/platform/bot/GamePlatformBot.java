@@ -974,7 +974,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             if (message.hasDocument()) {
-                sendText(user.getTelegramId(), "📸 Пришли скриншот картинкой, не файлом.", backMenuKeyboard("vpnref:open"));
+                sendText(user.getTelegramId(), "📸 Пришли скриншот картинкой, не файлом.", backMenuKeyboard("vpnref:open:back"));
                 return;
             }
             session.reset(); // игрок написал что-то другое: чек не ждём, сообщение обрабатываем как обычно
@@ -7738,6 +7738,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     // ---------- VPN по партнёрской ссылке с кэшбэком (11.12.2026) ----------
 
+    /** Откуда игрок открыл экран VPN (для «Назад»), 22.12.2026. */
+    private final java.util.Map<Long, String> vpnBackByUser = new java.util.concurrent.ConcurrentHashMap<>();
+
     private void handleVpnCashbackAction(AppUser user, UserSession session, String action) {
         Long chatId = user.getTelegramId();
         if (action.startsWith("ok:") || action.startsWith("no:")) {
@@ -7749,8 +7752,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(chatId, "🔐 Кэшбэк за VPN сейчас выключен.", backMenuKeyboard("menu:main"));
             return;
         }
-        if (action.equals("open") || action.equals("open:shop") || action.equals("open:svc")) {
-            String openBack = action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : "menu:main"; // из магазина «Назад» возвращает в магазин, из «Подписок и сервисов» - в раздел
+        if (action.equals("open") || action.equals("open:shop") || action.equals("open:svc") || action.equals("open:back")) {
+            // «Назад» возвращает туда, откуда игрок пришёл (магазин, «Подписки и сервисы», главное меню); из внутренних экранов VPN (чек, тарифы) - на то же место
+            if (!action.equals("open:back")) vpnBackByUser.put(chatId, action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : "menu:main");
+            String openBack = vpnBackByUser.getOrDefault(chatId, "menu:main");
             sendResourceBanner(chatId, "vpn_banner.jpg", "🔐 <b>Привет, это Экси</b>\n\n"
                     + "Нужен VPN? Подключай LiteVPN по кнопке ниже и выбирай любой тариф.\n\n"
                     + "Потом возвращайся ко мне, и я верну часть потраченных тобой денег, от 50 до 400 ₽: чем дольше срок, тем больше 💸\n\n"
@@ -7764,7 +7769,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ru.gamebot.platform.domain.model.VpnCashbackClaim waiting = vpnCashbackService.pendingOf(chatId).orElse(null);
         if (waiting != null) {
             sendText(chatId, "⏳ <b>Чек на проверке</b>\n\nОтправлен " + waiting.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))
-                    + ". Проверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open"));
+                    + ". Проверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open:back"));
             return;
         }
         if (action.equals("cash")) {
@@ -7772,7 +7777,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             for (ru.gamebot.platform.service.VpnCashbackService.Tier t : ru.gamebot.platform.service.VpnCashbackService.TIERS) {
                 rows.add(List.of(keyboardFactory.callback(t.label() + ": " + t.rub() + " ₽ за " + vpnExc(t.exc()) + " EXC", "vpnref:tier:" + t.months())));
             }
-            rows.add(List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open")));
+            rows.add(List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open:back")));
             sendText(chatId, "🧾 <b>Что ты оплатил?</b>", keyboardFactory.rowsLayout(rows));
             return;
         }
@@ -7796,14 +7801,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendVpnCashbackAccepted(Long chatId) {
-        sendText(chatId, "👀 <b>Чек у меня</b>\n\nПроверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open"));
+        sendText(chatId, "👀 <b>Чек у меня</b>\n\nПроверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open:back"));
     }
 
     private void sendVpnCashbackNotEnough(Long chatId, long exc) {
         sendText(chatId, "🪙 <b>Чуть-чуть не хватает</b>\n\nНужно " + vpnExc(exc) + " EXC. Загляни в квесты и возвращайся 🎮",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
-                        List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open")))));
+                        List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open:back")))));
     }
 
     private void handleVpnCashbackReceipt(AppUser user, UserSession session, Message message) {
@@ -7819,7 +7824,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<PhotoSize> photos = message.getPhoto();
         PhotoSize photo = photos.get(photos.size() - 1);
         if (vpnCashbackService.receiptUsed(photo.getFileUniqueId())) {
-            sendText(chatId, "🤔 Этот чек у меня уже был. Пришли чек новой оплаты.", backMenuKeyboard("vpnref:open"));
+            sendText(chatId, "🤔 Этот чек у меня уже был. Пришли чек новой оплаты.", backMenuKeyboard("vpnref:open:back"));
             return;
         }
         session.reset();
