@@ -67,12 +67,26 @@ public class RewardService {
         // Константы WITHDRAWAL_MIN_* остаются порогом реферального бонуса (UserService).
         // 16.11.2026 (владелец): вывод открыт только при N кодах дня за 30 дней (DailyCodeGateService, N в настройке)
         String codeBlock = dailyCodeGate.block(user);
+        String ageBlock = unlockAgeBlock(user);
+        if (ageBlock == null) return codeBlock;
+        return ageBlock + (codeBlock == null ? "" : "\n\n" + codeBlock);
+    }
+
+    /** «1 день после регистрации»: null - срок прошёл. */
+    public String unlockAgeBlock(AppUser user) {
         LocalDateTime openAt = user.getCreatedAt() == null ? null : user.getCreatedAt().plusDays(WITHDRAWAL_UNLOCK_AGE_DAYS);
-        if (openAt == null || !openAt.isAfter(LocalDateTime.now())) return codeBlock;
+        if (openAt == null || !openAt.isAfter(LocalDateTime.now())) return null;
         java.time.Duration left = java.time.Duration.between(LocalDateTime.now(), openAt);
         long hours = Math.max(1, left.toHours() + (left.toMinutesPart() > 0 ? 1 : 0));
-        return "Вывод открывается через 1 день после регистрации.\nВам нужно: подождать ещё " + hours + " ч."
-                + (codeBlock == null ? "" : "\n\n" + codeBlock);
+        return "Вывод открывается через 1 день после регистрации.\nВам нужно: подождать ещё " + hours + " ч.";
+    }
+
+    /** Вывод рублей, звёзды и покупки за рубли (23.12.2026, владелец: проверки перенесены с обмена сюда): блокировка/заморозка, 1 день, страна (номер) и возраст. */
+    public String rubPayoutBlock(AppUser user) {
+        String block = sponsorWithdrawalBlock(user);
+        if (block == null) block = unlockAgeBlock(user);
+        if (block == null) block = withdrawalProfileBlock(user);
+        return block;
     }
 
     /** Вывод РУБЛЕЙ (спонсорский баланс, решение владельца 06.12.2026): без «3 дня и 3 квеста», кодов дня, телефона, возраста и лимита 1 заявка в сутки.
@@ -491,6 +505,8 @@ public class RewardService {
                         ? "Покупки открываются после лимита вывода: оформи карту банка-партнёра."
                         : "Не хватает лимита: нужно " + RubleText.rub(price) + ", доступно " + RubleText.rub(limitLeft) + ". Лимит растёт с каждой картой банка-партнёра.");
             }
+            String payoutBlock = rubPayoutBlock(lockedUser);
+            if (payoutBlock != null) throw new IllegalArgumentException(payoutBlock);
             withdrawBudgetService.spend(lockedUser, price); // не хватает лимита - исключение с понятным текстом, ничего не списано
             starsBudgetSpent = price;
         }
@@ -1241,7 +1257,9 @@ public class RewardService {
     public long convertExcToRubles(AppUser user, long excAmount, double ratio) {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
-        checkWithdrawalAllowed(lockedUser);
+        // 23.12.2026 (владелец): обмен свободный - номер, возраст и срок проверяются на выводе рублей
+        String exchangeBlock = sponsorWithdrawalBlock(lockedUser);
+        if (exchangeBlock != null) throw new IllegalArgumentException(exchangeBlock);
         // 20.12.2026 (владелец): лимит «1 обмен в сутки» снят, минимум обмена - 1 000 EXC (10 ₽).
         if (excAmount < MIN_CONVERT_EXC) {
             throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
@@ -1271,7 +1289,7 @@ public class RewardService {
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
         if (fromSponsor) {
-            String sponsorBlock = sponsorWithdrawalBlock(lockedUser);
+            String sponsorBlock = rubPayoutBlock(lockedUser);
             if (sponsorBlock != null) throw new IllegalArgumentException(sponsorBlock);
         } else {
             checkWithdrawalAllowed(lockedUser);

@@ -330,7 +330,7 @@ public class WalletController {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         if (body.isSponsor()) {
-            // 06.12.2026 (владелец): рубли без телефона, возраста и лимита «1 в сутки»; остаются минимум и подписка на канал
+            // 23.12.2026: 1 день, номер (страна) и возраст проверяет RewardService.rubPayoutBlock при создании заявки
             if (!gamePlatformBot.isActivelySubscribedFresh(user)) {
                 return errorResponse("Чтобы вывести рубли, подпишитесь на канал клуба.");
             }
