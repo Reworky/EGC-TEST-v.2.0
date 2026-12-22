@@ -11337,7 +11337,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "Оформляй подписки по нашим ссылкам\nи получай кешбэк рублями на баланс.\n\nТак тот же сервис обходится дешевле.\n\n"
                     + (catSum > 0 ? "🎁 В этом разделе: до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n\n" : "");
         } else if (games) {
-            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + "<i>Играй в игры партнёров и выполняй простые действия: регистрация, вход, этапы. За каждое действие получаешь награду.</i>\n\n" + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
         } else if (withdrawBudgetService.lockOn() && catLeft.stream().anyMatch(this::isBankCardQuest)) {
             // 21.12.2026: при схеме «карта = лимит» сумма в разделе - прибавка к лимиту вывода по картам, а не старые «до N ₽» (награда банка + скины + EXC)
             long limitSum = 0;
