@@ -32011,7 +32011,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append("магазин), увеличь лимит одним из способов:");
         }
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
-            sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
             rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(available) + " на карту", "spwd:start")));
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
