@@ -2414,7 +2414,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
                                 ? List.of(
-                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "📋 Мои заявки" : "➕ Открыть лимит: выбрать карту", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
+                                List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "📋 Мои заявки" : "➕ Увеличить лимит", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
                                 : List.of(
                                 List.of(keyboardFactory.callback("🎯 Спонсорские квесты", "quests:section:sponsored")),
@@ -31970,17 +31970,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long available = withdrawableUnits(balance, budget);
         List<MyCardRow> cards = new ArrayList<>();
         try { cards = myCardRows(user); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
-        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n").append(withdrawNumbersBlock(balance, budget, limitPendingBrackets(user)));
+        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n");
+        if (budget > 0) sb.append(withdrawNumbersBlock(balance, budget, limitPendingBrackets(user)));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (available > 0 && available < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\n<i>Минимум для вывода: ").append(ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)).append(".</i>\n");
         }
-        if (budget <= 0) { // 21.12.2026 (владелец): строка «Остальные N ₽ ждут» убрана
-            sb.append("\n<i>Чтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра и лимит вырастет\nна выбранную сумму.</i>\n");
-            // 22.12.2026 (владелец, его текст): на что пойдёт лимит; звёзды называем только когда они включены
-            sb.append(settingEnabled("wd.stars.rub.enabled")
-                    ? "\n<i>С лимитом рубли можно вывести на карту, обменять на звёзды или потратить в магазине.</i>\n"
-                    : "\n<i>С лимитом рубли можно вывести на карту или потратить в магазине.</i>\n");
+        if (budget <= 0) { // 23.12.2026 (владелец, его текст): без строк лимита; звёзды называем только когда они включены
+            sb.append("<b>Баланс: ").append(ru.gamebot.platform.service.RubleText.rub(balance)).append("</b>\n\n")
+                    .append("К сожалению, твой лимит на вывод сейчас 0 ₽.\n\n")
+                    .append("Чтобы вывести или потратить рубли (карта, GRAM, ")
+                    .append(settingEnabled("wd.stars.rub.enabled") ? "звёзды, " : "")
+                    .append("магазин), увеличь лимит одним из способов:");
         }
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
@@ -31988,7 +31989,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
         if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Получить звёзды", "wdst:list")));
-        rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
+        rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         // 22.12.2026 (владелец): «Обменять EXC» с экрана «Вывод» убрана - обмен есть в «Кошельке» (предыдущий экран)
         if (!cards.isEmpty()) {
             rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards")));
@@ -35860,7 +35861,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (budget <= 0) {
             title = "Вывод пока недоступен";
             text = "Лимит вывода открывает карта банка.\nОформи бесплатную карту,\nпосле подтверждения лимит вырастет.";
-            rows.add(List.of(keyboardFactory.callback("➕ Открыть лимит: выбрать карту", "wd:banks")));
+            rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         } else if (amountUnits > balance) {
             title = "Не хватает рублей";
             text = "На рублёвом балансе " + ru.gamebot.platform.service.RubleText.rub(balance) + ",\nа нужно "
