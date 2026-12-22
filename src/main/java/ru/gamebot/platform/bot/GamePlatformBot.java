@@ -2390,7 +2390,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
                                 ? List.of(
-                                List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")),
                                 List.of(keyboardFactory.callback(withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "📋 Мои заявки" : "➕ Открыть лимит: выбрать карту", withdrawBudgetService.budgetUnits(user.getId()) > 0 ? "wd:cards" : "wd:banks")),
                                 List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance")))
                                 : List.of(
@@ -31660,10 +31659,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 21.12.2026 (владелец): «Купить звёзды» - всем, у кого лимит вывода уже есть (хоть какой); при нулевом лимите единственный путь - «Открыть лимит»
         if (budget > 0) rows.add(List.of(keyboardFactory.callback("⭐ Купить звёзды", "wdst:list")));
         rows.add(List.of(keyboardFactory.callback(budget > 0 || !cards.isEmpty() ? "➕ Увеличить лимит" : "➕ Открыть лимит: выбрать карту", "wd:banks")));
+        // 22.12.2026 (владелец): «Обменять EXC» с экрана «Вывод» убрана - обмен есть в «Кошельке» (предыдущий экран)
         if (!cards.isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
-        } else {
-            rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+            rows.add(List.of(keyboardFactory.callback("📋 Мои заявки · " + cards.size(), "wd:cards")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
