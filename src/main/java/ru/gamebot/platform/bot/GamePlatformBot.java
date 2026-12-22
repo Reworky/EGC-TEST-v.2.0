@@ -5534,6 +5534,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             subscriptionCheckCache.put(user.getTelegramId(), System.currentTimeMillis());
         }
+        if (text == null) text = mainMenuText(user); // 23.12.2026: после подтверждения номера меню звали без текста - падало с NPE
         InlineKeyboardMarkup keyboard = mainMenuKeyboard(user);
         // К меню прикрепляется аватар игрока (тот же, что в профиле — фото из Telegram). Старые игроки
         // могли зарегистрироваться до импорта аватара — подтягиваем один раз за запуск бота.
