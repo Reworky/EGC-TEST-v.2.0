@@ -1728,6 +1728,11 @@ public class QuestService {
                 quest.getTitle() + " (" + quest.getGameName() + ")");
         if (sponsorCredit > 0) {
             sponsorExcTx.creditSponsor(user, sponsorCredit, ExcTransactionService.QUEST, quest.getTitle() + " (" + quest.getGameName() + ")");
+            try {
+                withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit); // рубли за спонсорский квест - и в лимит вывода (22.12.2026)
+            } catch (Exception e) {
+                log.warn("Sponsor quest withdraw budget grant failed for user {}", user.getId(), e);
+            }
         }
 
         // Колесо фортуны: берём ticketReward из квеста, если задан; иначе по категории

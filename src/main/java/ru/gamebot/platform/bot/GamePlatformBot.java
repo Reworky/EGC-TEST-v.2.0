@@ -10240,7 +10240,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
             new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
             new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
-            new AdminCommand("wbudget", "show [ID]|set КЛЮЧ|default СУММА|give ID СУММА", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
+            new AdminCommand("wbudget", "show [ID]|set КЛЮЧ СУММА|give ID СУММА|sponsor on/off", "Бюджет вывода: сумма за карту каждого банка и ручная выдача игроку"),
             new AdminCommand("vpncashback", "status|on|off|payments N|link URL|pending", "VPN по партнёрской ссылке с кэшбэком: включить, внести число оплат из кабинета партнёрки, заявки игроков"),
             new AdminCommand("vpn", "ID [trial|paid|off]", "EGC VPN (пока без экранов игрока): статус игрока, выдать пробный/оплаченный месяц, отключить"),
             new AdminCommand("push", "status|on NAME|off NAME", "Короткие рассылки игрокам: буст выходных, новые квесты по игре, гонка отрядов, гонка за Зал славы"),
@@ -31519,6 +31519,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     return;
                 }
                 withdrawBudgetService.saveSetting("card.budget." + key, String.valueOf(rub));
+            } else if (sub.equals("sponsor")) {
+                // 22.12.2026: рубли за спонсорские квесты идут и в лимит вывода (только новые начисления, банковские карты не считаются дважды)
+                String mode = parts.length > 2 ? parts[2].toLowerCase() : "status";
+                if (mode.equals("on") || mode.equals("off")) {
+                    withdrawBudgetService.saveSetting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY, mode.equals("on") ? "true" : "false");
+                }
+                boolean on = "true".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim());
+                sendText(chatId, "💵 Лимит от спонсорских рублей: <b>" + (on ? "включён" : "выключен") + "</b>\n\n<code>/wbudget sponsor on</code> / <code>off</code>", null);
+                return;
             } else if (sub.equals("give") && parts.length >= 4) {
                 long tg = Long.parseLong(parts[2]);
                 long rub = Long.parseLong(parts[3]);
