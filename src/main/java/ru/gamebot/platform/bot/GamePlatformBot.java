@@ -9026,16 +9026,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sb.toString();
     }
 
-    /** Схема «карта = лимит» (20.12.2026): на экране «Кошелёк» - лимит вывода и сколько можно вывести сейчас (как в мини-аппе). */
-    private String walletLimitLines(AppUser user) {
-        if (!withdrawBudgetService.lockOn()) return "";
-        long budget = withdrawBudgetService.budgetUnits(user.getId());
-        long balance = Math.max(0, user.getSponsorCoins());
-        long can = withdrawableUnits(balance, budget);
-        return "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>" + limitPendingBrackets(user) + "\n"
-                + "✅ Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(can) + "</b>\n\n";
-    }
-
     /** « (⏳ +1 300 ₽)» напротив лимита вывода (21.12.2026, владелец): сколько лимита ждёт подтверждения банков (взятые и поданные заявки); пусто, если таких нет. */
     private String limitPendingBrackets(AppUser user) {
         try {
@@ -9134,7 +9124,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (sponsorBalanceService.enabled()) {
             balanceRows.add(List.of(
                     keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw"),
-                    keyboardFactory.callback(withdrawBudgetService.lockOn() && withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "➕ Увеличить лимит" : "💵 Вывести рубли", "menu:myrub")));   // 22.12.2026 (владелец): при нулевом лимите кнопка зовёт увеличить лимит; 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
+                    keyboardFactory.callback("💵 Вывод", "menu:myrub")));   // 22.12.2026 (владелец): кнопка называется «Вывод», лимит и «можно вывести» показаны на её экране; 11.12.2026 (владелец): сначала экран «Мои рубли», вывод - кнопкой внутри
             balanceRows.add(List.of(keyboardFactory.callback("📜 История операций", "myexc:0")));
         } else {
             balanceRows.add(List.of(
@@ -9153,7 +9143,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user) + "\n"
-                        + walletLimitLines(user)
+                        // 22.12.2026 (владелец): строки «Лимит вывода» и «Можно вывести сейчас» перенесены на экран «Вывод» (кнопка в кошельке)
                         + (withdrawBudgetService.lockOn()
                         ? "<b>Курс</b>\n<blockquote>1 000 EXC = 10 ₽</blockquote>\n"
                         : "<b>Курс и фонд</b>\n<blockquote expandable>"
