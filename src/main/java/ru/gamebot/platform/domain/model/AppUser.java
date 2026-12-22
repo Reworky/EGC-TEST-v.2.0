@@ -448,6 +448,10 @@ public class AppUser {
     private LocalDateTime lastBotActivityAt;
     private LocalDateTime lastMiniAppOpenAt;
 
+    /** Последнее действие игрока (бот или мини-апп), точность до минуты: счётчик «онлайн за 15 минут» в админке. Меняется только точечным UPDATE (UserService.markSeen), поэтому updatable=false. */
+    @Column(updatable = false)
+    private LocalDateTime lastSeenAt;
+
     // Onboarding flow
     @Column(columnDefinition = "int default 0")
     private int onboardingStep;

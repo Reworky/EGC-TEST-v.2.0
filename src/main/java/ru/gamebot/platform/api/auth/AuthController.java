@@ -85,6 +85,7 @@ public class AuthController {
             }
         }
         userService.touchMiniAppOpen(telegramId);
+        userService.markSeen(telegramId);
 
         boolean registered = user != null && user.isRegistrationCompleted();
 

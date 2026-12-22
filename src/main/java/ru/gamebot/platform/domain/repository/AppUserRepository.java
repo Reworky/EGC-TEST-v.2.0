@@ -111,6 +111,14 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + :delta WHERE id = :id", nativeQuery = true)
     int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
 
+    /** Метка «последний раз был в боте/мини-аппе» (счётчик онлайна); нативный UPDATE не трогает остальные поля. */
+    @Modifying
+    @Query(value = "UPDATE app_users SET last_seen_at = :ts WHERE telegram_id = :tid", nativeQuery = true)
+    int markSeen(@Param("tid") Long telegramId, @Param("ts") LocalDateTime ts);
+
+    @Query(value = "SELECT COUNT(*) FROM app_users WHERE last_seen_at >= :since", nativeQuery = true)
+    long countSeenSince(@Param("since") LocalDateTime since);
+
     @Modifying
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units - :units WHERE id = :id AND withdraw_budget_units >= :units", nativeQuery = true)
     int spendWithdrawBudget(@Param("id") Long id, @Param("units") long units);
@@ -338,6 +346,29 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     @Query("SELECT COALESCE(AVG(u.completedQuests), 0) FROM AppUser u WHERE u.registrationCompleted = true AND u.referredByTelegramId IS NOT NULL")
     double avgCompletedQuestsAmongReferred();
+
+    // ── Полная реферальная активность (22.12.2026, админка «Рефералы») ──
+    @Query("SELECT COUNT(u) FROM AppUser u WHERE u.referredByTelegramId IS NOT NULL")
+    long countAllReferredStarted();
+
+    @Query("SELECT COUNT(u) FROM AppUser u WHERE u.registrationCompleted = true AND u.referredByTelegramId IS NOT NULL AND u.completedQuests >= 3")
+    long countReferredWithThreeQuests();
+
+    @Query("SELECT COUNT(u) FROM AppUser u WHERE u.referredByTelegramId IS NOT NULL AND u.referralActive = false")
+    long countReferredInactive();
+
+    @Query("SELECT COUNT(u) FROM AppUser u WHERE u.referredByTelegramId IS NOT NULL AND u.blocked = true")
+    long countReferredBlocked();
+
+    @Query("SELECT COUNT(DISTINCT u.referredByTelegramId) FROM AppUser u WHERE u.registrationCompleted = true AND u.referredByTelegramId IS NOT NULL")
+    long countDistinctReferrers();
+
+    /** Топ рефереров: [telegramId реферера, приглашённых зарегистрировалось, из них с квестом]. */
+    @Query("SELECT u.referredByTelegramId, COUNT(u), SUM(CASE WHEN u.completedQuests > 0 THEN 1 ELSE 0 END) FROM AppUser u "
+            + "WHERE u.registrationCompleted = true AND u.referredByTelegramId IS NOT NULL GROUP BY u.referredByTelegramId ORDER BY COUNT(u) DESC")
+    List<Object[]> topReferrers(org.springframework.data.domain.Pageable pageable);
+
+    List<AppUser> findTop10ByReferredByTelegramIdIsNotNullOrderByCreatedAtDesc();
     // Суммы по referralEarnedExc сознательно НЕ используем для этого отчёта — поле смешивает
     // разовый инстант-бонус "+300 EXC за приглашение" и еженедельный "10% с квеста реферала" под
     // одним и тем же полем/типом транзакции. См. ExcTransactionRepository.sumReferralTrickleOnly —

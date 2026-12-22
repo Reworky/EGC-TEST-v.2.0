@@ -531,6 +531,29 @@ public class UserService {
         appUserRepository.save(user);
     }
 
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> seenThrottle = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Метка «онлайн»: не чаще раза в минуту на игрока (в памяти), сама запись - точечный UPDATE. Сбой не должен ломать обработку сообщения. */
+    @Transactional
+    public void markSeen(Long telegramId) {
+        if (telegramId == null) return;
+        try {
+            long nowMs = System.currentTimeMillis();
+            Long prev = seenThrottle.get(telegramId);
+            if (prev != null && nowMs - prev < 60_000) return;
+            if (seenThrottle.size() > 50_000) seenThrottle.clear();
+            seenThrottle.put(telegramId, nowMs);
+            appUserRepository.markSeen(telegramId, LocalDateTime.now());
+        } catch (Exception e) {
+            log.debug("markSeen failed for {}: {}", telegramId, e.getMessage());
+        }
+    }
+
+    /** Сколько игроков что-то делали в боте или мини-аппе за последние N минут (данные копятся с момента выхода обновления). */
+    public long countOnlineLastMinutes(int minutes) {
+        return appUserRepository.countSeenSince(LocalDateTime.now().minusMinutes(minutes));
+    }
+
     @Transactional
     public void touchMiniAppOpen(Long telegramId) {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
@@ -1906,6 +1929,43 @@ public class UserService {
                 excTransactionRepository.sumReferralTrickleOnly(),
                 excTransactionRepository.countReferrersWithTrickleEarnings()
         );
+    }
+
+    /** Полная реферальная активность для админки (22.12.2026). Окна: [0] за всё время, [1] 24 ч, [2] 7 дней, [3] 30 дней. */
+    public record ReferralActivity(long[] started, long[] registered, long[] questers, long threeQuests, long inactive, long blocked,
+                                   long referrers, long trickleAll, long trickle7d, long instantAll, long instant7d,
+                                   long welcomeAll, long welcome7d, long firstQuestRefAll, long firstQuestRef7d,
+                                   long firstQuestFriendAll, long firstQuestFriend7d, long prizeAll, long prize7d,
+                                   List<Object[]> top, List<AppUser> recent) {}
+
+    public ReferralActivity referralActivity() {
+        LocalDateTime all = LocalDateTime.of(2000, 1, 1, 0, 0);
+        LocalDateTime[] w = {all, LocalDateTime.now().minusHours(24), LocalDateTime.now().minusDays(7), LocalDateTime.now().minusDays(30)};
+        LocalDateTime d7 = w[2];
+        long[] started = new long[4], registered = new long[4], questers = new long[4];
+        for (int i = 0; i < 4; i++) {
+            started[i] = appUserRepository.countReferredCreatedSince(w[i]);
+            registered[i] = appUserRepository.countReferredRegisteredSince(w[i]);
+            questers[i] = appUserRepository.countReferredQuestersSince(w[i]);
+        }
+        long referralAll = excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL, all);
+        long referral7 = excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL, d7);
+        long trickleAll = excTransactionRepository.sumReferralTrickleOnly();
+        long trickle7 = excTransactionRepository.sumReferralTrickleSince(d7);
+        return new ReferralActivity(started, registered, questers,
+                appUserRepository.countReferredWithThreeQuests(), appUserRepository.countReferredInactive(),
+                appUserRepository.countReferredBlocked(), appUserRepository.countDistinctReferrers(),
+                trickleAll, trickle7, Math.max(0, referralAll - trickleAll), Math.max(0, referral7 - trickle7),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_WELCOME, all),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_WELCOME, d7),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_FIRST_QUEST_BONUS, all),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_FIRST_QUEST_BONUS, d7),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_FIRST_QUEST_WELCOME, all),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_FIRST_QUEST_WELCOME, d7),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_PRIZE, all),
+                excTransactionRepository.sumAmountByTypeSince(ExcTransactionService.REFERRAL_PRIZE, d7),
+                appUserRepository.topReferrers(org.springframework.data.domain.PageRequest.of(0, 10)),
+                appUserRepository.findTop10ByReferredByTelegramIdIsNotNullOrderByCreatedAtDesc());
     }
 
     public long sumAllCoins() {

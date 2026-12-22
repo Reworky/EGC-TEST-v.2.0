@@ -384,6 +384,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : update.hasMessage() && update.getMessage().getFrom() != null ? update.getMessage().getFrom().getId() : null;
             if (fromId != null) {
                 userService.touchBotActivity(fromId);
+                userService.markSeen(fromId);
                 if (update.hasCallbackQuery()) trackMenuUse(fromId, update.getCallbackQuery().getData());
             }
             enterTopicContext(update);
@@ -21758,7 +21759,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "stats" -> sendAdminStats(user);
             case "stats:platform" -> sendAdminStatsPlatform(user);
             case "stats:topquests" -> sendAdminStatsTopQuests(user);
-            case "stats:referral" -> sendAdminReferralEconomics(user);
+            case "stats:referral" -> sendAdminReferralActivity(user);
+            case "stats:referral:econ" -> sendAdminReferralEconomics(user);
             case "stats:funnel" -> sendAdminNewCohortFunnel(user);
             case "stats:churnday" -> sendAdminChurnDayReport(user);
             case "stats:engagement" -> sendAdminEngagementStats(user, null);
@@ -26271,7 +26273,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 keyboardFactory.callback("📊 Платформа", "admin:stats:platform"),
                                 keyboardFactory.callback("🔥 Топ недели", "admin:stats:topquests")
                         ),
-                        List.of(keyboardFactory.callback("🤝 Экономика рефералки", "admin:stats:referral")),
+                        List.of(keyboardFactory.callback("🤝 Рефералы: вся активность", "admin:stats:referral")),
                         List.of(keyboardFactory.callback("📉 Воронка новичков", "admin:stats:funnel")),
                         List.of(keyboardFactory.callback("📈 Вовлечённость", "admin:stats:engagement")),
                         List.of(keyboardFactory.callback("🧭 Пул квестов", "admin:stats:questpool")),
@@ -26479,6 +26481,69 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Снапшот экономики рефералки — для решения "разовый бонус рефереру vs текущие 10%
      * отчисления" (обсуждение 2026-09-09). Сравнивает реальный средний ручеёк на одного
      * "активированного" (сделавшего хотя бы 1 квест) реферала с кандидатом на разовый бонус. */
+    /** Полная реферальная активность (22.12.2026): воронка приглашённых, выплаты по типам, топ рефереров, последние приглашения. */
+    private void sendAdminReferralActivity(AppUser user) {
+        UserService.ReferralActivity r;
+        try {
+            r = userService.referralActivity();
+        } catch (Exception e) {
+            log.error("referral activity report failed", e);
+            sendText(user.getTelegramId(), "⚠️ Не удалось собрать реферальный отчёт. Подробности в логах сервера.",
+                    backMenuKeyboard("admin:stats"));
+            return;
+        }
+        java.util.function.LongFunction<String> n = v -> String.format("%,d", v).replace(',', ' ');
+        StringBuilder sb = new StringBuilder("🤝 <b>Рефералы: вся активность</b>\n\n");
+        sb.append("<b>Приглашённые</b> (всё время / 24 ч / 7 дн / 30 дн)\n");
+        sb.append("Нажали /start по ссылке: ").append(n.apply(r.started()[0])).append(" / ").append(r.started()[1]).append(" / ").append(r.started()[2]).append(" / ").append(r.started()[3]).append("\n");
+        sb.append("Прошли регистрацию: ").append(n.apply(r.registered()[0])).append(" / ").append(r.registered()[1]).append(" / ").append(r.registered()[2]).append(" / ").append(r.registered()[3]).append("\n");
+        sb.append("Сделали 1+ квест: ").append(n.apply(r.questers()[0])).append(" / ").append(r.questers()[1]).append(" / ").append(r.questers()[2]).append(" / ").append(r.questers()[3]).append("\n");
+        sb.append("Сделали 3+ квеста: <b>").append(n.apply(r.threeQuests())).append("</b>\n");
+        String pctReg = r.started()[0] == 0 ? "-" : Math.round(r.registered()[0] * 100.0 / r.started()[0]) + "%";
+        String pctQuest = r.registered()[0] == 0 ? "-" : Math.round(r.questers()[0] * 100.0 / r.registered()[0]) + "%";
+        sb.append("Дошли до регистрации: ").append(pctReg).append(", до первого квеста: ").append(pctQuest).append("\n");
+        sb.append("Неактивных (комиссия на паузе): ").append(n.apply(r.inactive())).append(", заблокированных: ").append(n.apply(r.blocked())).append("\n\n");
+        sb.append("<b>Рефереры</b>\nПригласили хотя бы одного зарегистрированного: <b>").append(n.apply(r.referrers())).append("</b>\n\n");
+        long totalAll = r.trickleAll() + r.instantAll() + r.welcomeAll() + r.firstQuestRefAll() + r.firstQuestFriendAll() + r.prizeAll();
+        long total7 = r.trickle7d() + r.instant7d() + r.welcome7d() + r.firstQuestRef7d() + r.firstQuestFriend7d() + r.prize7d();
+        sb.append("<b>Выплачено EXC</b> (всё время / 7 дн)\n");
+        sb.append("Рефереру +300 за вступление: ").append(n.apply(r.instantAll())).append(" / ").append(n.apply(r.instant7d())).append("\n");
+        sb.append("Приглашённому +500 за вступление: ").append(n.apply(r.welcomeAll())).append(" / ").append(n.apply(r.welcome7d())).append("\n");
+        sb.append("Рефереру за первые квесты друга: ").append(n.apply(r.firstQuestRefAll())).append(" / ").append(n.apply(r.firstQuestRef7d())).append("\n");
+        sb.append("Приглашённому за первые квесты: ").append(n.apply(r.firstQuestFriendAll())).append(" / ").append(n.apply(r.firstQuestFriend7d())).append("\n");
+        sb.append("10% с квестов друзей: ").append(n.apply(r.trickleAll())).append(" / ").append(n.apply(r.trickle7d())).append("\n");
+        sb.append("Призы топ-рефереров недели: ").append(n.apply(r.prizeAll())).append(" / ").append(n.apply(r.prize7d())).append("\n");
+        sb.append("<b>Итого: ").append(n.apply(totalAll)).append(" / ").append(n.apply(total7)).append("</b>\n");
+        if (r.registered()[0] > 0) sb.append("На одного зарегистрированного: ≈ ").append(n.apply(totalAll / r.registered()[0])).append(" EXC\n");
+        sb.append("\n");
+        if (!r.top().isEmpty()) {
+            sb.append("<b>Топ рефереров</b> (зарегистрировались / с квестом)\n");
+            int i = 1;
+            for (Object[] row : r.top()) {
+                Long tid = ((Number) row[0]).longValue();
+                AppUser ref = userService.findByTelegramId(tid).orElse(null);
+                String name = ref == null ? String.valueOf(tid) : escape(displayUserName(ref));
+                sb.append(i++).append(". ").append(name).append(" (<code>").append(tid).append("</code>): ")
+                        .append(((Number) row[1]).longValue()).append(" / ").append(((Number) row[2]).longValue()).append("\n");
+            }
+            sb.append("\n");
+        }
+        if (!r.recent().isEmpty()) {
+            sb.append("<b>Последние приглашения</b>\n");
+            java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm");
+            for (AppUser f : r.recent()) {
+                String status = !f.isRegistrationCompleted() ? "нет регистрации" : f.getCompletedQuests() > 0 ? "квестов: " + f.getCompletedQuests() : "без квестов";
+                sb.append(f.getCreatedAt() == null ? "" : f.getCreatedAt().format(fmt)).append(" ")
+                        .append(escape(displayUserName(f))).append(" ← <code>").append(f.getReferredByTelegramId()).append("</code>, ").append(status).append("\n");
+            }
+        }
+        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("🔄 Обновить", "admin:stats:referral")),
+                List.of(keyboardFactory.callback("📐 Экономика: бонус vs ручеёк", "admin:stats:referral:econ")),
+                List.of(keyboardFactory.callback("🚀 Буст рефералки", "admin:refboost")),
+                List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+    }
+
     private void sendAdminReferralEconomics(AppUser user) {
         UserService.ReferralEconomicsSnapshot s = userService.referralEconomicsSnapshot();
         long candidateBonus = 2500;
@@ -26912,7 +26977,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("🎁 Магазин наград", "admin:rewards")));
                 rows.add(List.of(keyboardFactory.callback("💼 Финансы: доходы, расходы, P&L", "admin:fin:home")));
                 rows.add(List.of(keyboardFactory.callback("💰 Экономика и выплаты", "admin:an:tab:ECONOMY")));
-                rows.add(List.of(keyboardFactory.callback("🤝 Экономика рефералки", "admin:stats:referral")));
+                rows.add(List.of(keyboardFactory.callback("🤝 Рефералы: вся активность", "admin:stats:referral")));
             }
             case "comm" -> {
                 title = "📣 <b>Коммуникации</b>";
@@ -29339,6 +29404,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "   🟢 у игроков, заходивших сегодня: <b>" + questsToday + "</b>\n"
                         + "   🟡 у заходивших за 7 дней: <b>" + questsWeek + "</b>\n"
                         + "   💤 брошенные (игрок не заходил 7+ дней): <b>" + abandoned + "</b>\n\n"
+                        + "🟢 Онлайн (бот и мини-апп): за 5 мин <b>" + userService.countOnlineLastMinutes(5)
+                        + "</b>, за 15 мин <b>" + userService.countOnlineLastMinutes(15)
+                        + "</b>, за час <b>" + userService.countOnlineLastMinutes(60) + "</b>\n"
+                        + "   <i>(счёт идёт с момента выхода обновления)</i>\n"
                         + "🟢 Заходило в бота сегодня: <b>" + activeToday + "</b>\n\n"
                         + "🕐 Обновлено: <b>" + updatedAt + "</b>",
                 keyboardFactory.rowsLayout(List.of(

@@ -40,6 +40,9 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.type = :type AND t.createdAt >= :since")
     long sumAmountByTypeSince(@Param("type") String type, @Param("since") LocalDateTime since);
 
+    @Query("SELECT COUNT(t) FROM ExcTransaction t WHERE t.type = :type AND t.createdAt >= :since")
+    long countByTypeSince(@Param("type") String type, @Param("since") LocalDateTime since);
+
     /** Рейтинг рефереров по реферальному доходу за окно — [userId, sumAmount], для еженедельного топа. */
     @Query("SELECT t.user.id, SUM(t.amount) FROM ExcTransaction t "
             + "WHERE t.type IN ('REFERRAL', 'REFERRAL_FIRST_QUEST_BONUS') AND t.amount > 0 AND t.createdAt >= :from AND t.createdAt < :to "
@@ -59,6 +62,10 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t "
             + "WHERE t.type = 'REFERRAL' AND t.description LIKE '%с квеста реферала%'")
     long sumReferralTrickleOnly();
+
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t "
+            + "WHERE t.type = 'REFERRAL' AND t.description LIKE '%с квеста реферала%' AND t.createdAt >= :since")
+    long sumReferralTrickleSince(@Param("since") LocalDateTime since);
 
     @Query("SELECT COUNT(DISTINCT t.user.id) FROM ExcTransaction t "
             + "WHERE t.type = 'REFERRAL' AND t.description LIKE '%с квеста реферала%'")
