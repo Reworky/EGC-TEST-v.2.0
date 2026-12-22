@@ -11457,6 +11457,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "credit" -> "sponsored_credit_banner.jpg";
             case "mobile" -> "sponsored_mobile_banner.jpg";
             case "games" -> "sponsored_games_banner.jpg";
+            case "services" -> "sponsored_services_banner.jpg"; // 22.12.2026: баннер «Подписки и сервисы» (Экси листает сервисы на ТВ), одобрен владельцем
             default -> null;
         };
         NavCtx navNow = navCtx.get();
