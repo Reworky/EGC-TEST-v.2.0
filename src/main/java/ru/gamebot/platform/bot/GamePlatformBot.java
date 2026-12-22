@@ -31930,7 +31930,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\n<i>Минимум для вывода: ").append(ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)).append(".</i>\n");
         }
         if (budget <= 0) { // 21.12.2026 (владелец): строка «Остальные N ₽ ждут» убрана
-            sb.append("\nЧтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра,\nбанк подтвердит, и лимит вырастет\nна выбранную сумму.\n");
+            sb.append("\n<i>Чтобы вывести рубли, открой лимит:\nоформи карту банка-партнёра и лимит вырастет\nна выбранную сумму.</i>\n");
+            // 22.12.2026 (владелец, его текст): на что пойдёт лимит; звёзды называем только когда они включены
+            sb.append(settingEnabled("wd.stars.rub.enabled")
+                    ? "\n<i>С лимитом рубли можно вывести на карту, обменять на звёзды или потратить в магазине.</i>\n"
+                    : "\n<i>С лимитом рубли можно вывести на карту или потратить в магазине.</i>\n");
         }
         if (available >= ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sb.append("\nВыведи на карту\nили потрать на звёзды.\n");
