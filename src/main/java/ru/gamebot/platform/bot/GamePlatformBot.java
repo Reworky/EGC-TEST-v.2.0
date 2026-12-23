@@ -2484,6 +2484,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendMyCardsScreen(user);
             return;
         }
+        if (data.startsWith("wd:mine:")) {
+            answerSilently(callbackQuery.getId());
+            sendQuestCard(user, parseLongSafe(data.substring("wd:mine:".length())), "wd:cards", "⬅️ Назад", null);
+            return;
+        }
         if (data.equals("wd:limits:add")) {
             answerSilently(callbackQuery.getId());
             sessionService.get(user.getTelegramId()).getData().put("limit_q_back", "wd:cards");
@@ -7886,9 +7891,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(chatId, "🔐 Кэшбэк за VPN сейчас выключен.", backMenuKeyboard("menu:main"));
             return;
         }
-        if (action.equals("open") || action.equals("open:shop") || action.equals("open:svc") || action.equals("open:back")) {
+        if (action.equals("open") || action.equals("open:shop") || action.equals("open:svc") || action.equals("open:mine") || action.equals("open:back")) {
             // «Назад» возвращает туда, откуда игрок пришёл (магазин, «Подписки и сервисы», главное меню); из внутренних экранов VPN (чек, тарифы) - на то же место
-            if (!action.equals("open:back")) vpnBackByUser.put(chatId, action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : "menu:main");
+            if (!action.equals("open:back")) vpnBackByUser.put(chatId, action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : action.equals("open:mine") ? "wd:cards" : "menu:main");
             String openBack = vpnBackByUser.getOrDefault(chatId, "menu:main");
             // 23.12.2026 (владелец): карточка как у игровых квестов, без баннера, текст владельца
             StringBuilder how = new StringBuilder("1. Открой LiteVPN по кнопке и оплати любой тариф\n"
@@ -32498,7 +32503,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         List<MyCardRow> pending = myCardRows(user).stream().filter(c -> !"PAID".equals(c.status())).toList();
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (!pending.isEmpty()) sb.append("\n\n<b>В обработке:</b>");
+        List<LimitGame> games = takenOffers(user, false);
+        List<LimitGame> services = takenOffers(user, true);
+        var vpnClaim = vpnCashbackService.enabled() ? vpnCashbackService.pendingOf(user.getTelegramId()).orElse(null) : null;
+        if (!pending.isEmpty() || !games.isEmpty() || !services.isEmpty() || vpnClaim != null) sb.append("\n\n<b>В процессе:</b>");
         for (MyCardRow c : pending) {
             String label = c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel();
             boolean declined = "DECLINED".equals(c.status());
@@ -32509,9 +32517,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     .append("\n").append(status).append("</blockquote>");
             rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
         }
+        // 23.12.2026 (владелец): всё взятое в одном месте - рядом с картами игры, сервисы и чек VPN
+        for (LimitGame g : games) appendTaken(user, sb, rows, g, "🎮", "🎮 Выполняй задание");
+        for (LimitGame g : services) appendTaken(user, sb, rows, g, "🛍️", "⏳ В процессе");
+        if (vpnClaim != null) {
+            sb.append("\n<blockquote><b>LiteVPN</b> · +").append(limitAll(user, vpnClaim.getExcAmount())).append("\n⏳ Чек на проверке</blockquote>");
+            rows.add(List.of(keyboardFactory.callback("🔐 LiteVPN", "vpnref:open:mine")));
+        }
         rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:limits:add")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Задания партнёров, которые игрок взял и ещё не закрыл. */
+    private List<LimitGame> takenOffers(AppUser user, boolean services) {
+        return limitOffers(user, services).stream().filter(g -> "⏳ ".equals(g.tag())).toList();
+    }
+
+    private boolean hasTakenOffers(AppUser user) {
+        return !takenOffers(user, false).isEmpty() || !takenOffers(user, true).isEmpty()
+                || (vpnCashbackService.enabled() && vpnCashbackService.hasPending(user.getTelegramId()));
+    }
+
+    private void appendTaken(AppUser user, StringBuilder sb, List<List<InlineKeyboardButton>> rows, LimitGame g, String icon, String status) {
+        sb.append("\n<blockquote><b>").append(escape(g.quest().getGameName())).append("</b> · ")
+                .append(g.several() ? "до +" : "+").append(limitAll(user, g.units()))
+                .append("\n").append(status).append("</blockquote>");
+        rows.add(List.of(keyboardFactory.callback(icon + " " + trim(g.quest().getGameName(), 26), "wd:mine:" + g.quest().getId())));
     }
 
     /** Сколько можно вывести сейчас, в единицах: меньшее из лимита и баланса, округлённого вниз до целых рублей (вывод только целыми). */
@@ -32562,7 +32594,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(fresh.getId());
         List<MyCardRow> cards = new ArrayList<>();
         try { cards = myCardRows(fresh); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
-        boolean hasPending = cards.stream().anyMatch(c -> !"PAID".equals(c.status()));
+        boolean hasPending = cards.stream().anyMatch(c -> !"PAID".equals(c.status())) || hasTakenOffers(user); // игры и VPN в процессе - тоже повод для «Мои лимиты»
         List<String> held = heldCurrencies(fresh);
         StringBuilder sb = new StringBuilder(notice);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
