@@ -2488,12 +2488,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             sessionService.get(user.getTelegramId()).getData().put("limit_q_back", "wd:cards");
             sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+            sessionService.get(user.getTelegramId()).getData().remove("limit_view");
             sendBankChoiceScreen(user);
             return;
         }
         if (data.equals("wd:banks")) {
             answerSilently(callbackQuery.getId());
             sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+            sessionService.get(user.getTelegramId()).getData().remove("limit_view");
             sendBankChoiceScreen(user);
             return;
         }
@@ -2502,9 +2504,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String[] parts = data.substring("wd:banks:".length()).split(":");
             // «wd:banks:<валюта>:c» - открыли с экрана вывода этой валюты: «Назад» вернёт на него; из карточки банка (без пометки) не меняем
             if (parts.length > 1) {
-                if ("c".equals(parts[1])) sessionService.get(user.getTelegramId()).getData().put("limit_from", parts[0]);
-                else sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+                if ("c".equals(parts[1])) {
+                    sessionService.get(user.getTelegramId()).getData().put("limit_from", parts[0]);
+                    sessionService.get(user.getTelegramId()).getData().put("limit_view", parts[0]);
+                } else {
+                    sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+                    sessionService.get(user.getTelegramId()).getData().remove("limit_view");
+                }
             }
+            sendBankChoiceScreen(user);
+            return;
+        }
+        if (data.startsWith("wd:banksv:")) { // переключатель валюты над списком способов: меняется только показ
+            answerSilently(callbackQuery.getId());
+            sessionService.get(user.getTelegramId()).getData().put("limit_view", data.substring("wd:banksv:".length()));
             sendBankChoiceScreen(user);
             return;
         }
@@ -32202,16 +32215,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return parts.size() == 1 ? parts.get(0) : parts.get(0) + " (≈ " + String.join(" · ", parts.subList(1, parts.size())) + ")";
     }
 
-    /** То же коротко, для кнопки банка: «700 ₽ · 4,66💎 · 400⭐». */
-    private String limitShort(AppUser user, long rubUnits) {
-        List<String> parts = new ArrayList<>();
-        for (String cur : shownCurrencies(user)) {
-            String text = limitText(rubUnits, cur).replace(" GRAM", "💎").replace(" ⭐", "⭐");
-            if (!parts.contains(text)) parts.add(text);
-        }
-        return String.join(" · ", parts);
-    }
-
     /** Лимит в основной валюте игрока - для коротких кнопок и строк. */
     private String limitMain(AppUser user, long rubUnits) {
         return limitText(rubUnits, shownCurrencies(user).get(0));
@@ -32258,8 +32261,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+            List<String> currencies = shownCurrencies(user);
+            String picked = sessionService.get(user.getTelegramId()).getData().get("limit_view");
+            String view = picked != null && currencies.contains(picked) ? picked : currencies.get(0);
+            if (currencies.size() > 1) { // одна валюта - переключать нечего
+                List<InlineKeyboardButton> switcher = new ArrayList<>();
+                for (String cur : currencies) {
+                    String name = "gram".equals(cur) ? "GRAM" : "stars".equals(cur) ? "⭐" : "₽";
+                    switcher.add(keyboardFactory.callback(cur.equals(view) ? "✅ " + name : name, "wd:banksv:" + cur));
+                }
+                rows.add(switcher);
+            }
             for (BankRow b : open) {
-                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + limitShort(user, b.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB), "wd:bank:" + b.key())));
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + limitText(b.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, view), "wd:bank:" + b.key())));
             }
             for (BankRow b : done) {
                 String tag = switch (b.status()) {
@@ -32272,7 +32286,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
             sendText(user.getTelegramId(),
                     "➕ <b>Увеличить лимит</b>\n\n"
-                            + (withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "Сейчас: " + limitMain(user, 0) + "\n\n" : "")
+                            + (withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "Сейчас: " + limitText(0, view) + "\n\n" : "")
                             + "<i>Выбери любой способ, выполни условия,\nи лимит вырастет на сумму справа.</i>\n\n<i>Лимит общий на весь аккаунт, способы складываются.</i>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСпособы скоро появятся." : ""),
                     keyboardFactory.rowsLayout(rows));
