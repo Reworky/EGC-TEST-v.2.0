@@ -16260,9 +16260,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private InlineKeyboardMarkup withdrawalAmountBackKeyboard(AppUser user) {
         return sponsorWd(user)
-                ? keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
-                        ? List.of(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:rub:c")), List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))
-                        : List.of(List.of(keyboardFactory.callback("⬅️ Назад", "spwd:menu"))))
+                ? backMenuKeyboard(withdrawBudgetService.lockOn() ? "menu:myrub" : "spwd:menu")
                 : withdrawalAmountBackKeyboard();
     }
 
@@ -32543,7 +32541,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sessionService.get(user.getTelegramId()).getData().put(WITHDRAWAL_ORIGIN_KEY, "zero"); // «Назад» с обмена вернёт в «Вывод»
             }
         }
-        rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:stars:c")));
+        if (rows.stream().flatMap(List::stream).noneMatch(b -> b.getCallbackData() != null && b.getCallbackData().startsWith("wdst:p:"))) {
+            rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:stars:c")));
+        }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(),
                 "⭐ <b>Вывод звёзд</b>\n\nНа балансе: <b>" + balance + " ⭐</b>\nЛимит вывода: <b>" + limit + " ⭐</b>\n\n" + tail,
