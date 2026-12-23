@@ -7921,7 +7921,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "2. Пришли боту скриншот оплаты тарифа, и мы увеличим твой лимит на вывод.\n");
             var tiers = ru.gamebot.platform.service.VpnCashbackService.TIERS;
             for (int i = 0; i < tiers.size(); i++) {
-                how.append(tiers.get(i).label()).append(": ").append(tiers.get(i).rub()).append(" ₽").append(i % 2 == 0 ? " · " : "\n");
+                how.append(tiers.get(i).label()).append(": ").append(limitMain(user, tiers.get(i).rub() * 100L)).append(i % 2 == 0 ? " · " : "\n");
             }
             how.append("🆕 Только для тех, кто ещё не был в LiteVPN\n⏳ Проверим за 3 дня");
             boolean taken = vpnCashbackService.taken(chatId);
@@ -7950,7 +7950,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (action.equals("cash")) {
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (ru.gamebot.platform.service.VpnCashbackService.Tier t : ru.gamebot.platform.service.VpnCashbackService.TIERS) {
-                rows.add(List.of(keyboardFactory.callback(t.label() + ": " + t.rub() + " ₽ за " + vpnExc(t.exc()) + " EXC", "vpnref:tier:" + t.months())));
+                rows.add(List.of(keyboardFactory.callback(t.label() + ": " + limitMain(user, t.rub() * 100L) + " за " + vpnExc(t.exc()) + " EXC", "vpnref:tier:" + t.months())));
             }
             rows.add(List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open:back")));
             sendText(chatId, "🧾 <b>Что ты оплатил?</b>", keyboardFactory.rowsLayout(rows));
@@ -13375,26 +13375,31 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return e == null ? 0 : e.exc();
     }
 
+    /** Сумма награды: при лимите вывода - в основной валюте игрока, иначе в рублях. */
+    private String rewardSum(AppUser user, long rubUnits) {
+        return withdrawBudgetService.lockOn() ? limitMain(user, rubUnits) : rubWithKopecks(rubUnits) + " ₽";
+    }
+
     /** Пояснение под «Квест активен» для Яндекс Плюса (текст владельца 21.12.2026). */
     private String yandexPlusMaxNote(AppUser user, Quest quest) {
         long base = displayRewardCoins(user, quest);
         return "⚠️ Это максимальный кешбэк за квест. Итоговую сумму и зачисление определяет партнёр.\n"
-                + "Новому пользователю " + rubWithKopecks(base + yandexPlusExtraExc()) + " ₽, вернувшемуся " + rubWithKopecks(base) + " ₽.";
+                + "Новому пользователю " + rewardSum(user, base + yandexPlusExtraExc()) + ", вернувшемуся " + rewardSum(user, base) + ".";
     }
 
     /** Карточка квеста «Яндекс Плюс» до «Взять» (макет владельца 21.12.2026): кешбэк, суммы, шаги и условия цитатами; маркировка рекламы - на афише. */
     private String yandexPlusCardText(AppUser user, long baseCoins, String notice, String activeDeadline, String statusLine) {
-        String newRub = rubWithKopecks(baseCoins + yandexPlusExtraExc());
-        String oldRub = rubWithKopecks(baseCoins);
+        String newSum = rewardSum(user, baseCoins + yandexPlusExtraExc());
+        String oldSum = rewardSum(user, baseCoins);
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("<b>💳 Яндекс Плюс</b>\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
         sb.append("\n<b>").append(withdrawBudgetService.lockOn()
                         ? "💰 до " + limitRewardText(user, baseCoins + yandexPlusExtraExc())
-                        : "💸 Кешбэк до " + newRub + " ₽").append("</b>\n\n")
+                        : "💸 Кешбэк до " + newSum).append("</b>\n\n")
                 .append("Оформи подписку по нашей ссылке,\nи мы вернём часть на твой баланс.\n\n")
-                .append("<b>Сколько вернём</b>\n<blockquote>Новому пользователю: ").append(newRub).append(" ₽\nВернувшемуся: ").append(oldRub).append(" ₽</blockquote>\n")
+                .append("<b>Сколько вернём</b>\n<blockquote>Новому пользователю: ").append(newSum).append("\nВернувшемуся: ").append(oldSum).append("</blockquote>\n")
                 .append("<b>Что сделать</b>\n<blockquote>1. Нажми «Взять» и открой\nстраницу подписки.\n2. Оформи Яндекс Плюс на ней:\nновым первые 45 дней бесплатно.\n3. Дождись подтверждения.\nКешбэк придёт на баланс сам.</blockquote>\n")
                 .append("<b>Кому подходит</b>\n<blockquote>Новым пользователям и тем, у кого\nпрошлая подписка закончилась\nбольше 30 дней назад, один раз на аккаунт.\n⏳ Подтверждение партнёра\nможет занять некоторое время.</blockquote>");
         return sb.toString();
@@ -13486,10 +13491,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!quoted.isEmpty()) blocks.add(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
                     .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"));
             blocks.add(escape(String.join("\n", footer)));
+            if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) blocks.replaceAll(b -> rewardsInMain(user, b));
             sb.append("\n<b>").append(escape(header)).append("</b>\n<blockquote expandable>")
                     .append(String.join("\n\n", blocks)).append("</blockquote>");
         }
         return sb.toString().trim();
+    }
+
+    /** Суммы наград в тексте условий - в основной валюте игрока (24.12.2026, владелец). Пороги покупок («от 100 ₽», «больше 100 ₽ своими») остаются в рублях. */
+    private static final java.util.regex.Pattern STEP_REWARD_RUB = java.util.regex.Pattern.compile(
+            "(?<!\\d)(?<!\\d[ \u00a0])(?<!(?:от|на|больше) )(\\d+)(?:,(\\d{2}))? ₽(?! своими)");
+
+    private String rewardsInMain(AppUser user, String text) {
+        if ("rub".equals(shownCurrencies(user).get(0))) return text;
+        return STEP_REWARD_RUB.matcher(text).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
+                limitMain(user, Long.parseLong(m.group(1)) * 100 + (m.group(2) == null ? 0 : Long.parseLong(m.group(2))))));
     }
 
     /** Шаг условий для карточки: «1. Текст.» -> «1️⃣ Текст»; ссылки на карточке рядом нет, поэтому «по этой ссылке» заменяется на слова про страницу игры. */
