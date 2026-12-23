@@ -39477,7 +39477,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         if (!withdrawBudgetService.lockOn()) rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
         // 22.12.2026 (владелец): VPN с кэшбэком перенесён в «Спонсорские квесты» → «Подписки и сервисы»; пока кэшбэк выключен, прежняя кнопка VPN остаётся
-        if (withdrawBudgetService.lockOn() || !vpnCashbackService.enabled()) rows.add(List.of(vpnMenuButton(user)));
+        if (!vpnCashbackService.enabled()) rows.add(List.of(vpnMenuButton(user))); // 23.12.2026 (владелец): «VPN с кэшбэком» пока скрыт
         // 20.12.2026 (владелец): вкладка UGC скрыта из главного меню, вернём позже
         // rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
         if (userService.dailyTasksEnabled()) {
