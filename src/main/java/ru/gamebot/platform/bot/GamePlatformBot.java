@@ -15613,7 +15613,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
-        sb.append("Курс: 1\u00A0000\u00A0EXC = 10 ₽, 1 GRAM = ").append(gramRateText(rate));
+        sb.append("\n<blockquote><i>Курс: 1\u00A0000\u00A0EXC = 10 ₽, 1 GRAM = ").append(gramRateText(rate)).append("</i></blockquote>");
         if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -15671,7 +15671,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
-        sb.append("Курс: 1 ⭐ = ").append(ru.gamebot.platform.service.RewardService.EXC_PER_STAR).append(" EXC");
+        sb.append("\n<blockquote><i>Курс: 1 ⭐ = ").append(ru.gamebot.platform.service.RewardService.EXC_PER_STAR).append(" EXC</i></blockquote>");
         if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -15720,7 +15720,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
-        sb.append("Курс: 1\u00A0000\u00A0EXC = 10 ₽");
+        sb.append("\n<blockquote><i>Курс: 1\u00A0000\u00A0EXC = 10 ₽</i></blockquote>");
         if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
