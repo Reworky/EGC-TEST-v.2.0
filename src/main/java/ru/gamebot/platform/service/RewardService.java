@@ -306,20 +306,11 @@ public class RewardService {
 
     /** Чего не хватает профилю: страна (из номера телефона), возраст, телефон из Telegram. null - всё заполнено. */
     private static String profileGap(AppUser user) {
-        boolean noAge = user.getAge() == null;
-        boolean noPhone = !hasPhoneCountry(user);
-        if (!noAge && !noPhone) return null;
-        StringBuilder todo = new StringBuilder();
-        if (noAge) {
-            todo.append("указать возраст в профиле игрового бота EGC");
-        }
-        if (noPhone) {
-            if (todo.length() > 0) todo.append(" и ");
-            todo.append(needsPhoneReconfirm(user)
-                    ? "один раз подтвердить номер телефона ещё раз в боте EGC (мы усилили проверку страны): откройте «Профиль» или «Вывод EXC» и поделитесь контактом"
-                    : "подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)");
-        }
-        return todo.toString();
+        // 23.12.2026 (владелец): возраст больше не спрашиваем ни при выводе, ни перед картой - только номер (страна)
+        if (hasPhoneCountry(user)) return null;
+        return needsPhoneReconfirm(user)
+                ? "один раз подтвердить номер телефона ещё раз в боте EGC (мы усилили проверку страны): откройте «Профиль» или «Вывод EXC» и поделитесь контактом"
+                : "подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)";
     }
 
     private void checkWithdrawalAllowed(AppUser lockedUser) {

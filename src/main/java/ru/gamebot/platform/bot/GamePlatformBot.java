@@ -2457,10 +2457,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendWithdrawalLocked(user, spBlock, withdrawBudgetService.lockOn() ? "menu:myrub" : "menu:balance", true);
                 return;
             }
-            if (!isActivelySubscribedFresh(user)) {
-                sendCommunityActivationPrompt(user, "💵 Чтобы вывести рубли, подпишись на канал клуба.");
-                return;
-            }
             if (withdrawBudgetService.lockOn()) {
                 // Замок вывода (20.12.2026): способ один - на карту; TON и «потратить на сайте» убраны, выбор не показываем
                 long canRub = withdrawableUnits(Math.max(0, user.getSponsorCoins()), withdrawBudgetService.budgetUnits(user.getId()));
@@ -2529,10 +2525,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             answerSilently(callbackQuery.getId());
             if (!sponsorBalanceService.enabled() || (user.getSponsorCoins() <= 0 && !(data.endsWith(":ton") && withdrawBudgetService.lockOn()))) {
                 sendBalance(user);
-                return;
-            }
-            if (!isActivelySubscribedFresh(user)) {
-                sendCommunityActivationPrompt(user, "💵 Чтобы вывести рубли, подпишись на канал клуба.");
                 return;
             }
             if (data.endsWith(":ton") && withdrawBudgetService.lockOn()) {
@@ -13878,6 +13870,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return false;
     }
 
+    private Quest questOrNull(Long questId) {
+        try {
+            return questId == null ? null : questService.getQuest(questId);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private void handleTakeQuest(CallbackQuery callbackQuery, AppUser user, UserSession session, Long questId) {
         try {
             Quest ugcCheck = questId == null ? null : questService.getQuest(questId);
@@ -13889,7 +13889,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (IllegalArgumentException ignored) {
             // квеста нет - дальше обычная обработка
         }
-        if (!requireActiveSubscriptionForQuest(callbackQuery, user, session, questId, null)) {
+        if (!isBankCardQuest(questOrNull(questId)) && !requireActiveSubscriptionForQuest(callbackQuery, user, session, questId, null)) {
             return;
         }
         Quest quest = questService.getQuest(questId);
@@ -15223,13 +15223,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendPhoneShareRequest(user.getTelegramId());
             return true;
         }
-        if (user.getAge() == null) {
-            session.setState(SessionState.EDIT_AGE);
-            session.getData().put("payoutResume", resume);
-            sendText(user.getTelegramId(), "🎂 <b>Укажи возраст</b>\n\nЭто нужно один раз.\nНапиши число от 10 до 99.",
-                    backMenuKeyboard("menu:myrub"));
-            return true;
-        }
         return false;
     }
 
@@ -15341,23 +15334,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Возврат к выводу после номера или возраста. */
-    /** Всё, без чего потом не вывести, спрашиваем до оформления карты (23.12.2026, владелец): номер и возраст 18+. */
+    /** Всё, без чего потом не вывести, спрашиваем до оформления карты (23.12.2026, владелец): только номер. */
     private boolean askCardPrerequisites(AppUser user, UserSession session, Long questId) {
         if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", "card:" + questId);
             sendPhoneShareRequest(user.getTelegramId());
-            return true;
-        }
-        if (user.getAge() == null) {
-            session.setState(SessionState.EDIT_AGE);
-            session.getData().put("payoutResume", "card:" + questId);
-            sendText(user.getTelegramId(), "🎂 <b>Укажи возраст</b>\n\nЭто нужно один раз.\nНапиши число от 10 до 99.",
-                    backMenuKeyboard("menu:myrub"));
-            return true;
-        }
-        if (user.getAge() < 18) {
-            sendText(user.getTelegramId(), "🔞 Карту банка можно оформить\nтолько с 18 лет.", backMenuKeyboard("menu:myrub"));
             return true;
         }
         return false;
@@ -15755,7 +15737,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         boolean noCountry = !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user);
-        boolean noAge = user.getAge() == null;
+        boolean noAge = false; // возраст для вывода не спрашиваем (23.12.2026)
         if (ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user)) {
             List<List<InlineKeyboardButton>> againRows = new ArrayList<>();
             againRows.add(List.of(keyboardFactory.callback("📱 Подтвердить номер", "profile:share_phone")));
@@ -32590,11 +32572,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             if (askPayoutPrerequisites(user, session, "spstars")) {
                 answerSilently(cb.getId());
-                return;
-            }
-            if (!isActivelySubscribedFresh(user)) {
-                answerSilently(cb.getId());
-                sendCommunityActivationPrompt(user, "⭐ Чтобы получить звёзды,\nподпишись на канал клуба.");
                 return;
             }
             answerSilently(cb.getId());

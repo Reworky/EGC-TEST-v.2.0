@@ -329,13 +329,9 @@ public class WalletController {
         if (!body.isSponsor() && gamePlatformBot.excConvertMode()) {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
-        if (body.isSponsor()) {
-            // 23.12.2026: 1 день, номер (страна) и возраст проверяет RewardService.rubPayoutBlock при создании заявки
-            if (!gamePlatformBot.isActivelySubscribedFresh(user)) {
-                return errorResponse("Чтобы вывести рубли, подпишитесь на канал клуба.");
-            }
-        } else if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
-            return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
+        // 23.12.2026: для спонсорского баланса номер и 1 день проверяет RewardService; подписку и возраст не требуем (владелец)
+        if (!body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+            return errorResponse("Для вывода нужна страна: подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
         }
         String requisites = body.getRequisites() != null ? body.getRequisites().trim() : "";
         if (requisites.length() < 6) {
@@ -377,13 +373,9 @@ public class WalletController {
         if (!body.isSponsor() && gamePlatformBot.excConvertMode()) {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
-        if (body.isSponsor()) {
-            // 23.12.2026: 1 день, номер, возраст и лимит проверяет RewardService.createTonWithdrawalRequest
-            if (!gamePlatformBot.isActivelySubscribedFresh(user)) {
-                return errorResponse("Чтобы вывести рубли, подпишитесь на канал клуба.");
-            }
-        } else if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user) || user.getAge() == null) {
-            return errorResponse("Для вывода нужны страна и возраст: подтвердите номер телефона (по нему определяется страна) и укажите возраст в профиле.");
+        // 23.12.2026: для спонсорского баланса номер и 1 день проверяет RewardService; подписку и возраст не требуем (владелец)
+        if (!body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+            return errorResponse("Для вывода нужна страна: подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
         }
         String wallet = body.getWalletAddress() != null ? body.getWalletAddress().trim() : "";
         if (wallet.length() < 20 || wallet.contains(" ")) {
