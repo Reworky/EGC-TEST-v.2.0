@@ -32839,7 +32839,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             for (String cur : held) sb.append("\n").append(currencyIcon(cur)).append(" ").append(currencyAmountText(cur, balanceOf(fresh, cur)));
             if (budget > 0) {
                 boolean one = held.size() == 1;
-                if (one) sb.append("\nЛимит: ").append(limitMain(fresh, budget));
+                if (one) sb.append("\n\n<blockquote><i>Лимит вывода: ").append(limitMain(fresh, budget)).append("</i></blockquote>");
                 else sb.append("\n\n<b>Что выводим?</b>");
                 List<InlineKeyboardButton> row = new ArrayList<>();
                 if (held.contains("rub")) row.add(keyboardFactory.callback(one ? "💵 Вывести" : "💵 Рубли", "spwd:start"));
