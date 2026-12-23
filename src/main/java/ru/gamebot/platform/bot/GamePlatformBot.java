@@ -15227,7 +15227,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .divide(rate, 2, java.math.RoundingMode.DOWN).movePointRight(4).longValue());
         sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nНа балансе: " + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM\nЛимит вывода: " + limitGram
                         + " GRAM\nМожно вывести: <b>" + all + " GRAM</b>\nКурс: 1 GRAM = " + gramRateText(rate)
-                        + "\n\nСколько вывести?\nНапиши число, например <b>" + all + "</b>",
+                        + "\n\n<b>Сколько GRAM вывести?</b>\n<i>Можно с сотыми, остаток\nостанется на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + all + "</b>",
                 keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:gram")),
                         List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
     }
@@ -32398,7 +32398,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (RewardItem item : starsPackages()) { // только пакеты, которые проходят и по балансу, и по лимиту
             if (starsInPackage(item) <= can) rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐", "wdst:p:" + item.getId())));
         }
-        String tail = !rows.isEmpty() ? "Выбери пакет👇"
+        String tail = !rows.isEmpty() ? "<b>Сколько звёзд вывести?</b>\n<i>Только пакетами, остаток\nостанется на балансе.</i>\n\n👇 Нажми на пакет ниже."
                 : limit < starsInPackage(starsPackages().get(0)) ? "Увеличь лимит, чтобы получить звёзды.\nМинимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐."
                 : "Минимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐.\nОбменяй EXC на звёзды.";
         if (rows.isEmpty()) {
