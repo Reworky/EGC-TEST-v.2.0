@@ -15259,8 +15259,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nНа балансе: " + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM\nЛимит вывода: " + limitGram
                         + " GRAM\nМожно вывести: <b>" + all + " GRAM</b>\nКурс: 1 GRAM = " + gramRateText(rate)
                         + "\n\n<b>Сколько GRAM вывести?</b>\n<i>Можно с сотыми, остаток\nостанется на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + all + "</b>",
-                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:gram:c")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
+                backMenuKeyboard("menu:myrub"));
     }
 
     private void handleGramWithdrawalAmount(AppUser user, UserSession session, String text) {
