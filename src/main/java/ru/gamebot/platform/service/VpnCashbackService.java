@@ -164,6 +164,7 @@ public class VpnCashbackService {
         excTx.creditSponsor(user, claim.getExcAmount(), ExcTransactionService.BONUS, "Кэшбэк за VPN");
         withdrawBudgetService.grantForSponsorQuest(user.getId(), null, claim.getExcAmount()); // VPN стоит в «Увеличить лимит»: кэшбэк поднимает и лимит (23.12.2026)
         claim.setStatus(APPROVED);
+        setTaken(claim.getTelegramId(), false); // квест закрыт - из «Мои лимиты» уходит
         claim.setDecidedAt(LocalDateTime.now());
         return new Result(Decision.DONE, claims.save(claim));
     }
@@ -175,6 +176,17 @@ public class VpnCashbackService {
         claim.setStatus(REJECTED);
         claim.setDecidedAt(LocalDateTime.now());
         return new Result(Decision.DONE, claims.save(claim));
+    }
+
+    private static final String TAKEN_KEY = "vpnref.taken.";
+
+    /** Игрок нажал «Взять» на карточке LiteVPN (или уже прислал чек) - как взятый квест. */
+    public boolean taken(Long telegramId) {
+        return "1".equals(setting(TAKEN_KEY + telegramId, "0")) || hasPending(telegramId);
+    }
+
+    public void setTaken(Long telegramId, boolean taken) {
+        save(TAKEN_KEY + telegramId, taken ? "1" : "0");
     }
 
     private String setting(String key, String fallback) {
