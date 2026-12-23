@@ -316,6 +316,10 @@ public class AppUser {
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long withdrawBudgetUnits;
 
+    /** Баланс GRAM в десятитысячных долях (10 000 = 1 GRAM): получен обменом EXC, выводится в пределах лимита вывода (23.12.2026). Меняется только точечными UPDATE. */
+    @Column(columnDefinition = "bigint default 0", updatable = false)
+    private long gramUnits;
+
     /** Потрачено в магазине наград в текущем месяце (EXC), отдельно от лимита вывода (05.11.2026): лимит трат = 5 x лимит вывода, сбрасывается вместе с monthlyWithdrawnExc при смене месяца. */
     @Column(columnDefinition = "bigint default 0")
     private long monthlyShopSpentExc;

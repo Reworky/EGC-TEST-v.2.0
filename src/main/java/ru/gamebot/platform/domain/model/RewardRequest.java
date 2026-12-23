@@ -91,4 +91,8 @@ public class RewardRequest {
     /** Сколько единиц бюджета вывода списано этой заявкой (WithdrawBudgetService); при отмене/отклонении возвращается. */
     @Column(columnDefinition = "bigint default 0")
     private long budgetSpentUnits;
+
+    /** Заявка на вывод с GRAM-баланса: сколько GRAM списано (10 000 = 1 GRAM). Ровно это количество отправляется игроку и возвращается при отмене/отказе. */
+    @Column(columnDefinition = "bigint default 0")
+    private long gramSpentUnits;
 }

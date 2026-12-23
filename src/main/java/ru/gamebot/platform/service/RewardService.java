@@ -36,6 +36,7 @@ public class RewardService {
     private final UserService userService;
     private final SinkShopService sinkShopService;
     private final WithdrawBudgetService withdrawBudgetService;
+    private final ExchangeRateService exchangeRateService;
     private final ShopClosureService shopClosureService;
     private final HealthRatioService healthRatioService;
     private final ShopLimitService shopLimitService;
@@ -1007,6 +1008,7 @@ public class RewardService {
         req.setStatus(RewardRequestStatus.CANCELLED);
         eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         long price = actualPaidPrice(req);
+        if (req.getGramSpentUnits() > 0) return refundGramRequest(req, requester);
         if (req.isFromSponsor()) {
             // Заявка со спонсорского баланса: токены возвращаются туда же, месячные счётчики вывода и трат не затрагиваются (их при создании не трогали)
             excTx.creditSponsor(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle(), req.getExchangedPart());
@@ -1063,6 +1065,7 @@ public class RewardService {
         AppUser user = req.getUser();
         boolean isWithdrawal = "Вывод".equals(req.getRewardItem().getCategory());
         long price = actualPaidPrice(req);
+        if (req.getGramSpentUnits() > 0) return refundGramRequest(req, user);
         if (req.isFromSponsor()) {
             excTx.creditSponsor(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle(), req.getExchangedPart());
             withdrawBudgetService.refund(user, req.getBudgetSpentUnits());
@@ -1134,6 +1137,8 @@ public class RewardService {
     /** fromSponsor: оплата со спонсорского баланса (18.11.2026): без месячного лимита, порога и «курса дня»; проверки аккаунта (телефон, возраст, квесты, заморозка, 1 заявка в сутки, общий адрес) остаются. */
     @Transactional
     public RewardRequest createTonWithdrawalRequest(AppUser user, long excAmount, long rubles, long fixedRubUsed, String tonWallet, boolean fromSponsor) {
+        // при замке GRAM выводится только с GRAM-баланса (createGramWithdrawalRequest)
+        if (fromSponsor && withdrawBudgetService.lockOn()) throw WithdrawBudgetService.closedMethod();
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
@@ -1184,13 +1189,7 @@ public class RewardService {
         RewardItem saved = rewardItemRepository.save(withdrawItem);
 
         long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, excAmount) : 0;
-        long budgetSpent = 0;
         if (fromSponsor) {
-            // 23.12.2026 (владелец): вывод в GRAM - в том же лимите от карты банка, что и вывод на карту
-            if (withdrawBudgetService.lockOn()) {
-                withdrawBudgetService.spend(lockedUser, excAmount);
-                budgetSpent = excAmount;
-            }
             excTx.creditSponsor(lockedUser, -excAmount, ExcTransactionService.WITHDRAWAL, "Вывод рублей → TON");
         } else {
             sinkShopService.recordWithdrawal(lockedUser, excAmount);
@@ -1202,7 +1201,6 @@ public class RewardService {
 
         RewardRequest request = new RewardRequest();
         request.setFromSponsor(fromSponsor);
-        request.setBudgetSpentUnits(budgetSpent); // возвращается в лимит при отмене и отказе
         request.setExchangedPart(exchangedPart);
         request.setUser(lockedUser);
         request.setRewardItem(saved);
@@ -1286,6 +1284,114 @@ public class RewardService {
         excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.CONVERT, "Обмен на рубли → " + (units / UNITS_PER_RUB) + " ₽");
         excTx.creditSponsor(lockedUser, units, ExcTransactionService.CONVERT, "Обмен " + excAmount + " EXC на рубли");
         return units;
+    }
+
+    public static final long GRAM_UNIT = 10_000L;
+    private static final long GRAM_CENT = GRAM_UNIT / 100;
+
+    /** Курс GRAM в рублях только настоящий: по запасному (биржа недоступна) не меняем и не выводим. */
+    public java.math.BigDecimal liveGramRate() {
+        java.math.BigDecimal rate = exchangeRateService.getTonRubRate();
+        if (exchangeRateService.isUsingFallback() || rate == null || rate.signum() <= 0) {
+            throw new IllegalArgumentException("Курс GRAM сейчас недоступен.\nПопробуй позже.");
+        }
+        return rate;
+    }
+
+    /** Сколько GRAM (десятитысячные) даёт excAmount EXC: 100 EXC = 1 ₽, делим на курс, вниз. */
+    public static long gramUnitsForExc(long excAmount, java.math.BigDecimal rate) {
+        return java.math.BigDecimal.valueOf(excAmount).multiply(java.math.BigDecimal.valueOf(100))
+                .divide(rate, 0, java.math.RoundingMode.DOWN).longValueExact();
+    }
+
+    /** «1,66» - два знака, вниз. */
+    public static String gramText(long units) {
+        return String.format("%d,%02d", units / GRAM_UNIT, units % GRAM_UNIT / GRAM_CENT);
+    }
+
+    /** Сколько GRAM можно вывести сейчас: баланс и остаток лимита вывода по курсу, кратно 0,01. */
+    public static long withdrawableGram(long balanceUnits, long budgetUnits, java.math.BigDecimal rate) {
+        long byBudget = java.math.BigDecimal.valueOf(budgetUnits).multiply(java.math.BigDecimal.valueOf(GRAM_UNIT / UNITS_PER_RUB))
+                .divide(rate, 0, java.math.RoundingMode.DOWN).longValue();
+        long units = Math.max(0, Math.min(balanceUnits, byBudget));
+        return units - units % GRAM_CENT;
+    }
+
+    /** Рублёвая стоимость GRAM по курсу, целые рубли вниз. */
+    public static long gramRubles(long units, java.math.BigDecimal rate) {
+        return java.math.BigDecimal.valueOf(units).multiply(rate)
+                .divide(java.math.BigDecimal.valueOf(GRAM_UNIT), 0, java.math.RoundingMode.DOWN).longValue();
+    }
+
+    /** Обмен EXC на GRAM (23.12.2026, владелец): свободный, без лимитов; количество GRAM фиксируется в момент обмена. */
+    @Transactional
+    public long convertExcToGram(AppUser user, long excAmount, java.math.BigDecimal rate) {
+        if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Обмен на GRAM сейчас недоступен.");
+        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        String block = sponsorWithdrawalBlock(lockedUser);
+        if (block != null) throw new IllegalArgumentException(block);
+        if (excAmount < MIN_CONVERT_EXC) throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
+        if (excAmount > lockedUser.getCoins()) throw new IllegalArgumentException("Недостаточно EXC. Ваш баланс: " + lockedUser.getCoins() + " EXC.");
+        long units = gramUnitsForExc(excAmount, rate);
+        if (units <= 0) throw new IllegalArgumentException("Сумма слишком мала для обмена.");
+        excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.CONVERT, "Обмен на GRAM → " + gramText(units));
+        appUserRepository.addGram(lockedUser.getId(), units);
+        return units;
+    }
+
+    /** Вывод с GRAM-баланса: лимит вывода списывается по курсу на момент заявки, игроку отправляется ровно gramUnits. */
+    @Transactional
+    public RewardRequest createGramWithdrawalRequest(AppUser user, long gramUnits, String tonWallet) {
+        if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Вывод GRAM сейчас недоступен.");
+        java.math.BigDecimal rate = liveGramRate();
+        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        String block = rubPayoutBlock(lockedUser);
+        if (block != null) throw new IllegalArgumentException(block);
+        long rubles = gramRubles(gramUnits, rate);
+        long rubUnits = rubles * UNITS_PER_RUB;
+        if (gramUnits <= 0 || rubUnits < MIN_WITHDRAWAL_EXC) {
+            throw new IllegalArgumentException("Минимум для вывода GRAM — на " + RubleText.rub(MIN_WITHDRAWAL_EXC) + " по курсу.");
+        }
+        checkDestinationNotBlocked(lockedUser, destinationKey("TON:" + tonWallet), tonWallet);
+        checkDestinationNotShared(lockedUser, "TON:" + tonWallet);
+        withdrawBudgetService.spend(lockedUser, rubUnits);
+        if (appUserRepository.spendGram(lockedUser.getId(), gramUnits) == 0) {
+            throw new IllegalArgumentException("Недостаточно GRAM.");
+        }
+
+        RewardItem withdrawItem = new RewardItem();
+        withdrawItem.setTitle("Вывод " + gramText(gramUnits) + " GRAM (≈" + rubles + " ₽)");
+        withdrawItem.setDescription("Заявка на вывод GRAM (TON) · Кошелёк: " + tonWallet);
+        withdrawItem.setCategory("Вывод");
+        withdrawItem.setPriceCoins(rubUnits);
+        withdrawItem.setActive(false);
+        withdrawItem.setCreatedAt(LocalDateTime.now());
+
+        RewardRequest request = new RewardRequest();
+        request.setFromSponsor(true);
+        request.setExchangedPart(rubUnits); // GRAM появляется только обменом EXC
+        request.setBudgetSpentUnits(rubUnits);
+        request.setGramSpentUnits(gramUnits);
+        request.setUser(lockedUser);
+        request.setRewardItem(rewardItemRepository.save(withdrawItem));
+        request.setStatus(RewardRequestStatus.PENDING);
+        request.setCreatedAt(LocalDateTime.now());
+        request.setPayoutDetails("TON:" + tonWallet + ":rubles=" + rubles);
+        request.setDisplayId(rewardRequestRepository.findMaxWithdrawalDisplayId() + 1);
+        request.setFixedRubValue(rubles);
+        request.setPaidPriceCoins(rubUnits);
+        RewardRequest saved = rewardRequestRepository.save(request);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, saved.getId()));
+        return saved;
+    }
+
+    /** Возврат по отменённой или отклонённой GRAM-заявке: GRAM и лимит. */
+    private RewardRequest refundGramRequest(RewardRequest req, AppUser owner) {
+        appUserRepository.addGram(owner.getId(), req.getGramSpentUnits());
+        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits());
+        return rewardRequestRepository.save(req);
     }
 
     /** fromSponsor: оплата со спонсорского баланса (18.11.2026), см. createTonWithdrawalRequest. */

@@ -108,6 +108,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     /** Бюджет вывода (WithdrawBudgetService) меняется только этими точечными UPDATE: поле помечено updatable=false, чтобы устаревшая копия игрока его не затирала. */
     // 22.12.2026: нативный SQL. В JPQL Hibernate оборачивал параметр в cast(? as bigint default 0) из-за columnDefinition поля, H2 такой синтаксис не принимает (SQLGrammarException, /wbudget give и начисление за карту падали).
     @Modifying
+    @Query(value = "UPDATE app_users SET gram_units = gram_units + :delta WHERE id = :id", nativeQuery = true)
+    int addGram(@Param("id") Long id, @Param("delta") long delta);
+
+    @Modifying
+    @Query(value = "UPDATE app_users SET gram_units = gram_units - :units WHERE id = :id AND gram_units >= :units", nativeQuery = true)
+    int spendGram(@Param("id") Long id, @Param("units") long units);
+
+    @Query("SELECT COALESCE(SUM(u.gramUnits), 0) FROM AppUser u")
+    long sumGramUnits();
+
+    @Modifying
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + :delta WHERE id = :id", nativeQuery = true)
     int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
 

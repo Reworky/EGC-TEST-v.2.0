@@ -52,7 +52,7 @@ public class RewardHistoryController {
             RewardRequest cancelled = rewardService.cancelRequest(id, user);
             return ResponseEntity.ok(ShopActionResponseDto.builder()
                     .success(true)
-                    .message(cancelled.isFromSponsor() ? "Заявка отменена, рубли возвращены на баланс." : "Заявка отменена, EXC возвращены на баланс.")
+                    .message(cancelled.getGramSpentUnits() > 0 ? "Заявка отменена, GRAM возвращены на баланс." : cancelled.isFromSponsor() ? "Заявка отменена, рубли возвращены на баланс." : "Заявка отменена, EXC возвращены на баланс.")
                     .build());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(ShopActionResponseDto.builder().success(false).message(e.getMessage()).build());

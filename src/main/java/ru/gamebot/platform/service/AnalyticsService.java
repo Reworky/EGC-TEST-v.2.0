@@ -753,6 +753,7 @@ public class AnalyticsService {
         long balances = userRepo.sumSponsorCoins();
         out.add(L("sp_balance", "EXCASH на балансах (всего)", "EXCASH", (double) balances, null, "накоплено и ещё не выведено", false));
         out.add(L("sp_holders", "  игроков с EXCASH", "", (double) userRepo.countBySponsorCoinsGreaterThan(0), null));
+        out.add(L("gram_balances", "GRAM на балансах (долг в монетах)", "GRAM", userRepo.sumGramUnits() / (double) RewardService.GRAM_UNIT, null, "рублёвая стоимость растёт вместе с курсом", false));
         long earned = excService.sumSponsorEarnedBetween(p.from(), p.to());
         long earnedPrev = excService.sumSponsorEarnedBetween(pv.from(), pv.to());
         out.add(L("sp_earned", "Начислено за период", "EXCASH", (double) earned, (double) earnedPrev, "награды банковских и партнёрских квестов", false));
