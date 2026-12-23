@@ -119,6 +119,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     long sumGramUnits();
 
     @Modifying
+    @Query(value = "UPDATE app_users SET stars_balance = stars_balance + :delta WHERE id = :id", nativeQuery = true)
+    int addStars(@Param("id") Long id, @Param("delta") long delta);
+
+    @Modifying
+    @Query(value = "UPDATE app_users SET stars_balance = stars_balance - :stars WHERE id = :id AND stars_balance >= :stars", nativeQuery = true)
+    int spendStars(@Param("id") Long id, @Param("stars") long stars);
+
+    @Query("SELECT COALESCE(SUM(u.starsBalance), 0) FROM AppUser u")
+    long sumStarsBalance();
+
+    @Modifying
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + :delta WHERE id = :id", nativeQuery = true)
     int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
 

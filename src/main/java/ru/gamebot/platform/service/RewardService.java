@@ -396,6 +396,44 @@ public class RewardService {
     }
 
     public RewardRequest createRewardRequest(AppUser user, RewardItem rewardItem, String userData, boolean fromSponsor) {
+        return createRewardRequest(user, rewardItem, userData, fromSponsor, false);
+    }
+
+    /** Пакет звёзд с баланса звёзд: лимит вывода списывается по 1,75 ₽ за звезду, защитные проверки те же, что у покупки за рубли. */
+    @Transactional
+    public RewardRequest createStarsRequest(AppUser user, RewardItem rewardItem, String userData) {
+        if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Вывод звёзд сейчас недоступен.");
+        return createRewardRequest(user, rewardItem, userData, true, true);
+    }
+
+    /** Курс звезды (23.12.2026, владелец согласовал): 1 ⭐ = 175 EXC = 1,75 ₽ (в единицах рублёвого баланса тоже 175). */
+    public static final long EXC_PER_STAR = 175;
+    public static final long STAR_RUB_UNITS = 175;
+    public static final int STARS_MAX_PACKAGE = 500;
+
+    public static int starsInPackage(RewardItem item) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*⭐").matcher(item.getTitle());
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+    }
+
+    /** Обмен EXC на звёзды: списывается ровно за целые звёзды. Возвращает число звёзд. */
+    @Transactional
+    public long convertExcToStars(AppUser user, long excAmount) {
+        if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Обмен на звёзды сейчас недоступен.");
+        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        String block = sponsorWithdrawalBlock(lockedUser);
+        if (block != null) throw new IllegalArgumentException(block);
+        if (excAmount < MIN_CONVERT_EXC) throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
+        long stars = excAmount / EXC_PER_STAR;
+        long cost = stars * EXC_PER_STAR;
+        if (cost > lockedUser.getCoins()) throw new IllegalArgumentException("Недостаточно EXC. Ваш баланс: " + lockedUser.getCoins() + " EXC.");
+        excTx.creditExc(lockedUser, -cost, ExcTransactionService.CONVERT, "Обмен на звёзды → " + stars + " ⭐");
+        appUserRepository.addStars(lockedUser.getId(), stars);
+        return stars;
+    }
+
+    private RewardRequest createRewardRequest(AppUser user, RewardItem rewardItem, String userData, boolean fromSponsor, boolean starsPay) {
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
@@ -412,6 +450,15 @@ public class RewardService {
         // 21-22.12.2026 (владелец): при замке вывода покупки за рубли (звёзды Telegram, Steam, CS2 и др. из каталога наград) возможны только в пределах лимита вывода:
         // лимит списывается 1:1 ниже и возвращается при отмене/отказе. Кастомизация (рамки) лимит не тратит.
         boolean starsFromLimit = fromSponsor && withdrawBudgetService.lockOn() && !"Кастомизация".equals(rewardItem.getCategory()) && !"avatar_frame".equals(rewardItem.getPurchaseGroup());
+        boolean starsItem = "telegram_stars".equals(rewardItem.getPurchaseGroup());
+        int packStars = starsPay ? starsInPackage(rewardItem) : 0;
+        if (starsPay && (!starsItem || packStars <= 0 || packStars > STARS_MAX_PACKAGE)) {
+            throw new IllegalArgumentException("Эта позиция сейчас недоступна.");
+        }
+        // 23.12.2026 (владелец): звёзды за рубли убраны - только из баланса звёзд
+        if (!starsPay && starsItem && fromSponsor && withdrawBudgetService.lockOn()) {
+            throw new IllegalArgumentException("Звёзды теперь обмениваются из EXC: «Кошелёк» → «Обменять EXC» → «В звёзды».");
+        }
         // Кейсы и скины CS2 (24.11.2026): ссылка обмена Steam проверяется до списания EXC - по ней автовыдача отправляет предмет
         if (Cs2CaseAutoIssueService.isAutoGroup(rewardItem.getPurchaseGroup()) && Cs2CaseAutoIssueService.parseTradeUrl(userData) == null) {
             throw new IllegalArgumentException("Неверная ссылка обмена Steam. Нужна ссылка вида steamcommunity.com/tradeoffer/new/?partner=…&token=… "
@@ -472,14 +519,19 @@ public class RewardService {
             throw new IllegalArgumentException("Эта рамка уже в вашей коллекции. Переключитесь бесплатно в профиле.");
         }
 
-        long price = fromSponsor ? sponsorPriceFor(lockedUser, rewardItem) : healthRatioService.effectivePriceFor(lockedUser, rewardItem);
+        long price = starsPay ? packStars * STAR_RUB_UNITS
+                : fromSponsor ? sponsorPriceFor(lockedUser, rewardItem) : healthRatioService.effectivePriceFor(lockedUser, rewardItem);
 
         // 3.3 Withdrawal limit check (min 5000 EXC per model)
         if (!fromSponsor && price < 5_000) {
             price = rewardItem.getPriceCoins(); // small items bypass withdrawal tracking
         }
 
-        if (fromSponsor) {
+        if (starsPay) {
+            if (lockedUser.getStarsBalance() < packStars) {
+                throw new IllegalArgumentException("Не хватает звёзд. Нужно " + packStars + " ⭐.");
+            }
+        } else if (fromSponsor) {
             if (lockedUser.getSponsorCoins() < price) {
                 throw new IllegalArgumentException("Не хватает рублей. Нужно " + RubleText.rub(price) + ".");
             }
@@ -497,7 +549,7 @@ public class RewardService {
             }
         }
 
-        long exchangedPart = fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
+        long exchangedPart = starsPay ? price : fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
         long starsBudgetSpent = 0;
         if (starsFromLimit) {
             long limitLeft = withdrawBudgetService.budgetUnits(lockedUser.getId());
@@ -511,7 +563,11 @@ public class RewardService {
             withdrawBudgetService.spend(lockedUser, price); // не хватает лимита - исключение с понятным текстом, ничего не списано
             starsBudgetSpent = price;
         }
-        if (fromSponsor) {
+        if (starsPay) {
+            if (appUserRepository.spendStars(lockedUser.getId(), packStars) == 0) {
+                throw new IllegalArgumentException("Не хватает звёзд.");
+            }
+        } else if (fromSponsor) {
             excTx.creditSponsor(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка за рубли: " + rewardItem.getTitle());
         } else {
             excTx.creditExc(lockedUser, -price, ExcTransactionService.SHOP_BUY, "Покупка: " + rewardItem.getTitle());
@@ -541,6 +597,7 @@ public class RewardService {
         // этого снимка невозможно узнать, сколько было списано именно в этот раз.
         request.setPaidPriceCoins(price);
         request.setBudgetSpentUnits(starsBudgetSpent);
+        request.setStarsSpent(packStars);
         if (userData != null && !userData.isBlank()) {
             request.setPayoutDetails(userData);
         }
@@ -1009,6 +1066,7 @@ public class RewardService {
         eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, req.getId()));
         long price = actualPaidPrice(req);
         if (req.getGramSpentUnits() > 0) return refundGramRequest(req, requester);
+        if (req.getStarsSpent() > 0) return refundStarsRequest(req, requester);
         if (req.isFromSponsor()) {
             // Заявка со спонсорского баланса: токены возвращаются туда же, месячные счётчики вывода и трат не затрагиваются (их при создании не трогали)
             excTx.creditSponsor(requester, price, ExcTransactionService.SHOP_REFUND, "Отмена заявки: " + req.getRewardItem().getTitle(), req.getExchangedPart());
@@ -1066,6 +1124,7 @@ public class RewardService {
         boolean isWithdrawal = "Вывод".equals(req.getRewardItem().getCategory());
         long price = actualPaidPrice(req);
         if (req.getGramSpentUnits() > 0) return refundGramRequest(req, user);
+        if (req.getStarsSpent() > 0) return refundStarsRequest(req, user);
         if (req.isFromSponsor()) {
             excTx.creditSponsor(user, price, ExcTransactionService.SHOP_REFUND, "Возврат (отклонение): " + req.getRewardItem().getTitle(), req.getExchangedPart());
             withdrawBudgetService.refund(user, req.getBudgetSpentUnits());
@@ -1385,6 +1444,13 @@ public class RewardService {
         RewardRequest saved = rewardRequestRepository.save(request);
         eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, saved.getId()));
         return saved;
+    }
+
+    /** Возврат по отменённой или отклонённой заявке на звёзды с баланса звёзд: звёзды и лимит. */
+    private RewardRequest refundStarsRequest(RewardRequest req, AppUser owner) {
+        appUserRepository.addStars(owner.getId(), req.getStarsSpent());
+        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits());
+        return rewardRequestRepository.save(req);
     }
 
     /** Возврат по отменённой или отклонённой GRAM-заявке: GRAM и лимит. */

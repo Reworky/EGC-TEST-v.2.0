@@ -95,4 +95,8 @@ public class RewardRequest {
     /** Заявка на вывод с GRAM-баланса: сколько GRAM списано (10 000 = 1 GRAM). Ровно это количество отправляется игроку и возвращается при отмене/отказе. */
     @Column(columnDefinition = "bigint default 0")
     private long gramSpentUnits;
+
+    /** Сколько звёзд списано с баланса звёзд (23.12.2026); при отмене/отказе возвращаются. */
+    @Column(columnDefinition = "bigint default 0")
+    private long starsSpent;
 }
