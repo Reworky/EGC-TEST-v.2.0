@@ -15376,9 +15376,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String all = ru.gamebot.platform.service.RewardService.gramText(can);
         String limitGram = ru.gamebot.platform.service.RewardService.gramText(java.math.BigDecimal.valueOf(budget).divide(java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.UNITS_PER_RUB), 2, java.math.RoundingMode.DOWN)
                 .divide(rate, 2, java.math.RoundingMode.DOWN).movePointRight(4).longValue());
-        sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nНа балансе: " + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM\nЛимит вывода аккаунта: " + limitGram
-                        + " GRAM\nМожно вывести: <b>" + all + " GRAM</b>\nКурс: 1 GRAM = " + gramRateText(rate)
-                        + "\n\n<b>Сколько GRAM вывести?</b>\n<i>Можно с сотыми, остаток\nостанется на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + all + "</b>",
+        // минимум в GRAM: столько, чтобы по курсу вышло не меньше минимума в рублях, вверх до 0,01
+        long minUnits = java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC / ru.gamebot.platform.service.RewardService.UNITS_PER_RUB * ru.gamebot.platform.service.RewardService.GRAM_UNIT)
+                .divide(rate, 0, java.math.RoundingMode.CEILING).longValue();
+        String minGram = ru.gamebot.platform.service.RewardService.gramText((minUnits + 99) / 100 * 100);
+        sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nБаланс: <b>" + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM</b>\nЛимит вывода аккаунта: <b>" + limitGram
+                        + " GRAM</b>\nМинимум: <b>" + minGram + " GRAM</b>\n\n✍️ Напиши сумму для вывода (например: <b>" + all + "</b>)\n<i>*можно с сотыми, остаток останется на балансе.</i>",
                 backMenuKeyboard("menu:myrub"));
     }
 
@@ -16165,7 +16168,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalTonAmountScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💵 <b>Вывод рублей в GRAM (TON)</b>" : "💎 <b>Вывод в GRAM (TON)</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести?\nТолько целые, копейки\nостанутся на балансе." : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💵 <b>Вывод рублей в GRAM (TON)</b>" : "💎 <b>Вывод в GRAM (TON)</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? rubAmountPrompt(user) : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
     }
 
@@ -16412,8 +16415,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💵 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "<b>Сколько рублей вывести?</b>\n<i>Только целые, копейки\nостанутся на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + rubAmountExample(user) + "</b>" : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💵 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? rubAmountPrompt(user) : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
+    }
+
+    private String rubAmountPrompt(AppUser user) {
+        return "✍️ Напиши сумму для вывода (например: <b>" + rubAmountExample(user) + "</b>)\n<i>*только целые, копейки останутся на балансе.</i>";
     }
 
     /** Пример суммы на экране вывода: целые рубли, доступные сейчас (не меньше минимума). */
@@ -32916,9 +32923,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (RewardItem item : starsPackages()) { // только пакеты, которые проходят и по балансу, и по лимиту
             if (starsInPackage(item) <= can) rows.add(List.of(keyboardFactory.callback("🎁 " + starsInPackage(item) + " ⭐", "wdst:p:" + item.getId())));
         }
-        String tail = !rows.isEmpty() ? "<b>Сколько звёзд вывести?</b>\n<i>Только пакетами, остаток\nостанется на балансе.</i>\n\n👇 Нажми на пакет ниже."
-                : limit < starsInPackage(starsPackages().get(0)) ? "Увеличь лимит, чтобы получить звёзды.\nМинимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐."
-                : "Минимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐.\nОбменяй EXC на звёзды.";
+        int minStars = starsInPackage(starsPackages().get(0));
+        String tail = !rows.isEmpty() ? "👇 Нажми на пакет для вывода\n<i>*только пакетами, остаток останется на балансе.</i>"
+                : limit < minStars ? "Увеличь лимит, чтобы получить звёзды."
+                : "Обменяй EXC на звёзды.";
         if (rows.isEmpty()) {
             if (limit >= starsInPackage(starsPackages().get(0))) {
                 rows.add(List.of(keyboardFactory.callback("⭐ Обменять EXC", "conv:stars")));
@@ -32930,7 +32938,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(),
-                "⭐ <b>Вывод звёзд</b>\n\nНа балансе: <b>" + balance + " ⭐</b>\nЛимит вывода аккаунта: <b>" + limit + " ⭐</b>\n\n" + tail,
+                "⭐ <b>Вывод звёзд</b>\n\nБаланс: <b>" + balance + " ⭐</b>\nЛимит вывода аккаунта: <b>" + limit + " ⭐</b>\nМинимум: <b>" + minStars + " ⭐</b>\n\n" + tail,
                 keyboardFactory.rowsLayout(rows));
     }
 
