@@ -7919,7 +7919,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             card.add(List.of(keyboardFactory.callback("⬅️ Назад", openBack)));
             sendText(chatId, "🎯 <b>Подключи LiteVPN</b>\n" + (taken ? "📌 Статус: <b>" + (checking ? "Чек на проверке" : "В процессе") + "</b>\n" : "")
-                    + "\n💰 <b>Награда: до " + limitAll(user, vpnMaxRub() * 100) + "</b>\n\n"
+                    + "\n💰 <b>до " + limitRewardText(user, vpnMaxRub() * 100) + "</b>\n\n"
                     + "📎 <b>Как получить</b>\n<blockquote expandable>" + how + "</blockquote>",
                     keyboardFactory.rowsLayout(card));
             return;
@@ -13365,14 +13365,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Карточка квеста «Яндекс Плюс» до «Взять» (макет владельца 21.12.2026): кешбэк, суммы, шаги и условия цитатами; маркировка рекламы - на афише. */
-    private String yandexPlusCardText(long baseCoins, String notice, String activeDeadline, String statusLine) {
+    private String yandexPlusCardText(AppUser user, long baseCoins, String notice, String activeDeadline, String statusLine) {
         String newRub = rubWithKopecks(baseCoins + yandexPlusExtraExc());
         String oldRub = rubWithKopecks(baseCoins);
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("<b>💳 Яндекс Плюс</b>\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
-        sb.append("\n<b>💸 Кешбэк до ").append(newRub).append(" ₽</b>\n\n")
+        sb.append("\n<b>").append(withdrawBudgetService.lockOn()
+                        ? "💰 до " + limitRewardText(user, baseCoins + yandexPlusExtraExc())
+                        : "💸 Кешбэк до " + newRub + " ₽").append("</b>\n\n")
                 .append("Оформи подписку по нашей ссылке,\nи мы вернём часть на твой баланс.\n\n")
                 .append("<b>Сколько вернём</b>\n<blockquote>Новому пользователю: ").append(newRub).append(" ₽\nВернувшемуся: ").append(oldRub).append(" ₽</blockquote>\n")
                 .append("<b>Что сделать</b>\n<blockquote>1. Нажми «Взять» и открой\nстраницу подписки.\n2. Оформи Яндекс Плюс на ней:\nновым первые 45 дней бесплатно.\n3. Дождись подтверждения.\nКешбэк придёт на баланс сам.</blockquote>\n")
@@ -13383,7 +13385,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Текст карточки игрового оффера (под баннером, подпись фото до 1024 символов): заголовок, «игра · платформа · география», награда без XP, суть и шаги из условий квеста. */
     private String gameOfferCardText(AppUser user, Quest quest, String notice, String activeDeadline, String statusLine) {
         long coins = displayRewardCoins(user, quest);
-        if ("yandexplus".equals(quest.getExternalOfferId())) return yandexPlusCardText(coins, notice, activeDeadline, statusLine);
+        if ("yandexplus".equals(quest.getExternalOfferId())) return yandexPlusCardText(user, coins, notice, activeDeadline, statusLine);
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
@@ -13413,6 +13415,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             head = "Награда: " + rubWithKopecks(coins) + " ₽";
         } else {
             head = "Награда: " + fmtExc(coins) + " EXC" + starsNote(coins);
+        }
+        if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) { // награда идёт в лимит - так и пишем
+            String id = quest.getExternalOfferId();
+            rewards.clear();
+            if ("sacralium".equals(id)) {
+                long ruUnits = ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_RU_EXC + coins + (russiaExtra == null ? 0 : russiaExtra.exc());
+                head = "до " + limitRewardText(user, ruUnits);
+                rewards.add("🇷🇺 Россия: до +" + limitAll(user, ruUnits));
+                rewards.add("🌍 Другие страны: до +" + limitAll(user, ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC + coins));
+            } else if (russiaExtra != null) {
+                head = "К лимиту аккаунта:";
+                rewards.add("🇷🇺 Россия: +" + limitAll(user, coins + russiaExtra.exc()));
+                rewards.add("🌍 Другие страны: +" + limitAll(user, coins));
+            } else {
+                head = (ru.gamebot.platform.service.GameStageRewardService.stagesOf(id) != null ? "до " : "") + limitRewardText(user, coins);
+            }
         }
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
@@ -13791,6 +13809,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Награда на карточке квеста (макет 26.10.2026): EXC с эквивалентом в звёздах, XP, билет Колеса, пометки про недельный лимит и EGC Pass - всё на виду рядом; в цитате остаются только условия. */
     private String questRewardLineCompact(AppUser user, Quest quest) {
         long coins = displayRewardCoins(user, quest);
+        if (withdrawBudgetService.lockOn() && quest.isExternalAutoApprove() && sponsorBalanceService.applies(quest)
+                && ru.gamebot.platform.service.PartnerMissions.forQuest(quest) == null) {
+            return "💰 <b>" + limitRewardText(user, coins) + "</b>";
+        }
         String rewardNote = quest.isRepeatableNoCooldownEligible()
                 ? " (за 1-е сегодня, дальше меньше)"
                 : weeklyLimitNote(questService.weeklyLimitStatus(user, quest));
@@ -32301,6 +32323,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!parts.contains(text)) parts.add(text); // нет курса GRAM - limitText вернёт рубли, не повторяем
         }
         return parts.size() == 1 ? parts.get(0) : parts.get(0) + " (≈ " + String.join(" · ", parts.subList(1, parts.size())) + ")";
+    }
+
+    /** Награда за задания партнёров одной строкой (23.12.2026, владелец): «+900 ₽ (≈ 15,06 GRAM · 514 ⭐) к лимиту аккаунта». */
+    private String limitRewardText(AppUser user, long rubUnits) {
+        return "+" + limitAll(user, rubUnits) + " к лимиту аккаунта";
     }
 
     /** Лимит в основной валюте игрока - для коротких кнопок и строк. */
