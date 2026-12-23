@@ -15614,7 +15614,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
         sb.append("Курс: 1\u00A0000\u00A0EXC = 10 ₽, 1 GRAM = ").append(gramRateText(rate));
-        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw")));
+        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -15672,7 +15672,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
         sb.append("Курс: 1 ⭐ = ").append(ru.gamebot.platform.service.RewardService.EXC_PER_STAR).append(" EXC");
-        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw")));
+        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -15721,7 +15721,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
         sb.append("Курс: 1\u00A0000\u00A0EXC = 10 ₽");
-        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw")));
+        if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
@@ -15812,10 +15812,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
         answerSilently(callbackQuery.getId());
         String convertOrigin = session.getData().get(WITHDRAWAL_ORIGIN_KEY); // откуда открыли обмен: нужен для «Назад» и возврата к выводу
+        String switchBack = session.getData().get(SWITCH_BACK_KEY);
         session.reset();
         if (convertOrigin != null) session.getData().put(WITHDRAWAL_ORIGIN_KEY, convertOrigin);
+        if (switchBack != null) session.getData().put(SWITCH_BACK_KEY, switchBack);
         if (withdrawBudgetService.lockOn()) {
-            if (action.equals("sw")) {
+            if (action.equals("sw") || action.startsWith("sw:")) {
+                // sw - из «Вывода», sw:conv - с экрана обмена, sw:back - «Назад» с подтверждения (источник не меняем)
+                if (!action.equals("sw:back")) session.getData().put(SWITCH_BACK_KEY, action.equals("sw:conv") ? "conv:menu" : "menu:myrub");
                 sendCurrencySwitch(user, "");
                 return;
             }
@@ -32692,7 +32696,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** «Назад» с экрана обмена: если открыли из «Вывода» (все балансы по нулям) - туда же. */
     private String convertBack(AppUser user) {
-        return "zero".equals(sessionService.get(user.getTelegramId()).getData().get(WITHDRAWAL_ORIGIN_KEY)) || mainCurrency(user) != null ? "menu:myrub" : "conv:menu";
+        String origin = sessionService.get(user.getTelegramId()).getData().get(WITHDRAWAL_ORIGIN_KEY);
+        if ("zero".equals(origin) || "rub".equals(origin)) return "menu:myrub"; // открыт из «Вывода»
+        return mainCurrency(user) != null ? "menu:balance" : "conv:menu"; // с основной валютой экрана выбора нет - сразу «Баланс»
     }
 
     /** Валюты, на которые игрок уже обменял токены (23.12.2026, владелец: на «Выводе» показываем только их). */
@@ -32731,6 +32737,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return main == null ? ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins())) : currencyAmountText(main, balanceOf(fresh, main));
     }
 
+    private static final String SWITCH_BACK_KEY = "cur_switch_back";
+
     /** Смена основной валюты: весь баланс переходит в выбранную (раз в 30 дней). */
     private void sendCurrencySwitch(AppUser user, String notice) {
         AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
@@ -32762,7 +32770,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         if (collect) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", collect ? "menu:balance" : "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        String back = String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault(SWITCH_BACK_KEY, "menu:myrub"));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", collect ? "menu:balance" : back), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -32779,7 +32788,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "</b>\n\n<i>Весь баланс перейдёт в эту валюту.\nСледующая смена - через " + ru.gamebot.platform.service.RewardService.CURRENCY_SWITCH_DAYS + " дней.</i>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Перевести", "conv:swdo:" + target)),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "conv:sw"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                        List.of(keyboardFactory.callback("⬅️ Назад", "conv:sw:back"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
     private void doCurrencySwitch(AppUser user, String target) {
