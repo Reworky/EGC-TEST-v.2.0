@@ -2522,7 +2522,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String[] parts = data.substring("wd:lim:".length()).split(":");
             int page = parts.length > 1 ? (int) parseLongSafe(parts[1]) : 0;
             if ("banks".equals(parts[0])) sendBankChoiceScreen(user);
-            else if ("games".equals(parts[0])) sendLimitGames(user, page);
+            else if ("games".equals(parts[0])) sendLimitGames(user, parts.length > 1 ? page : (int) parseLongSafe(sessionService.get(user.getTelegramId()).getData().getOrDefault(LIMIT_GAMES_PAGE_KEY, "0").toString()));
             else sendLimitSections(user);
             return;
         }
@@ -10974,7 +10974,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String[][] visibleSponsorCategories() {
         if (!withdrawBudgetService.lockOn()) return SPONSOR_CATEGORIES;
         return java.util.Arrays.stream(SPONSOR_CATEGORIES)
-                .filter(c -> !("debit".equals(c[0]) || "credit".equals(c[0]) || "mobile".equals(c[0])))
+                .filter(c -> !("debit".equals(c[0]) || "credit".equals(c[0]) || "mobile".equals(c[0]) || "games".equals(c[0]))) // игровые партнёры живут в «Увеличить лимит» (23.12.2026)
                 .toArray(String[][]::new);
     }
 
@@ -11472,6 +11472,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  null - раздела нет или всё уже выполнено; ошибка здесь не должна ломать экран с играми. */
     private InlineKeyboardButton gamePartnersEntryButton(AppUser user, String origin) {
         try {
+            if (withdrawBudgetService.lockOn()) {
+                List<LimitGame> games = limitGames(user);
+                if (games.isEmpty()) return null;
+                long top = games.stream().mapToLong(LimitGame::units).max().orElse(0);
+                return keyboardFactory.callback("🎮 Увеличить лимит · до +" + limitMain(user, top), "quests:partners:" + origin);
+            }
             List<Quest> partnerQuests = activeSponsoredQuests().stream()
                     .filter(q -> "games".equals(sponsoredCategory(q)))
                     .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -11520,6 +11526,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendSponsoredQuestList(AppUser user, String categoryKey) {
+        if ("games".equals(key) && withdrawBudgetService.lockOn()) {
+            sendLimitGames(user, gamePartnersPage(user, Integer.MAX_VALUE));
+            return;
+        }
         String[] cat = null;
         for (String[] c : SPONSOR_CATEGORIES) if (c[0].equals(categoryKey)) cat = c;
         if (cat == null) {
@@ -12532,6 +12542,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.callback("▶️", "quest:view:sponsored:all:" + sponsoredFlip.get((flipIdx + 1) % flipN).getId())));
                 flipRows.addAll(cardKeyboard.getKeyboard());
                 cardKeyboard = keyboardFactory.rowsLayout(flipRows);
+            }
+        }
+        if ("wd:lim:games".equals(backData)) {
+            List<LimitGame> flip = limitGames(user);
+            for (int i = 0; flip.size() > 1 && i < flip.size(); i++) {
+                if (!flip.get(i).quest().getId().equals(questId)) continue;
+                List<List<InlineKeyboardButton>> flipRows = new ArrayList<>();
+                flipRows.add(List.of(
+                        keyboardFactory.callback("◀️", "wd:lgame:" + flip.get((i - 1 + flip.size()) % flip.size()).quest().getId()),
+                        keyboardFactory.callback((i + 1) + " / " + flip.size(), "noop"),
+                        keyboardFactory.callback("▶️", "wd:lgame:" + flip.get((i + 1) % flip.size()).quest().getId())));
+                flipRows.addAll(cardKeyboard.getKeyboard());
+                cardKeyboard = keyboardFactory.rowsLayout(flipRows);
+                break;
             }
         }
         String cardBanner = questCardBanner(quest);
@@ -32268,14 +32292,26 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return picked != null && currencies.contains(picked) ? picked : currencies.get(0);
     }
 
-    /** Игровые задания, за которые растёт лимит, и на сколько (только стартовая награда: этапы лимит не поднимают). Выполненные не показываем. */
-    private List<Quest> limitGameQuests(AppUser user) {
+    private static final String LIMIT_GAMES_PAGE_KEY = "limit_games_page";
+
+    private record LimitGame(Quest quest, long units, boolean several, String tag) {}
+
+    /** Игровые партнёры, за которых растёт лимит: сколько ещё можно получить (все этапы). Выполненные не показываем; новые и дорогие выше. */
+    private List<LimitGame> limitGames(AppUser user) {
         if ("false".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim())) return List.of();
-        return questService.findAllSponsored().stream()
-                .filter(q -> q.isActive() && isGameOfferQuest(q) && sponsorBalanceService.applies(q) && q.getRewardCoins() > 0)
-                .filter(q -> !"✅ ".equals(sponsoredQuestTag(user, q)))
-                .sorted(java.util.Comparator.comparing((Quest q) -> (long) q.getRewardCoins()).reversed())
-                .toList();
+        List<LimitGame> list = new ArrayList<>();
+        for (Quest q : questService.findAllSponsored()) {
+            if (!q.isActive() || !isGameOfferQuest(q) || !sponsorBalanceService.applies(q)) continue;
+            String tag = sponsoredQuestTag(user, q);
+            long max = gameStageRewardService.remainingMaxExc(q, user.getId());
+            if ("✅ ".equals(tag) || max <= 0) continue;
+            boolean several = max != q.getRewardCoins() || ru.gamebot.platform.service.GameStageRewardService.stagesOf(q.getExternalOfferId()) != null;
+            if ("🎯 ".equals(tag) && ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q)) tag = "🔥 ";
+            list.add(new LimitGame(q, max, several, "🎯 ".equals(tag) ? "" : tag));
+        }
+        list.sort(java.util.Comparator.comparing((LimitGame g) -> !"🔥 ".equals(g.tag()))
+                .thenComparing(java.util.Comparator.comparingLong(LimitGame::units).reversed()));
+        return list;
     }
 
     /** «Увеличить лимит»: выбор раздела (23.12.2026, тексты владельца). Раздел игр есть, только когда в нём что-то есть. */
@@ -32289,9 +32325,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("💳 Карты банков" + (banksMax > 0
                 ? " · до +" + limitText(banksMax * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, view) : ""), "wd:lim:banks")));
-        List<Quest> games = limitGameQuests(user);
+        sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_BACK_KEY); // вошли через разделы: «Назад» из игр - к ним
+        List<LimitGame> games = limitGames(user);
         if (!games.isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("🎮 Игры · до +" + limitText(games.get(0).getRewardCoins(), view), "wd:lim:games")));
+            rows.add(List.of(keyboardFactory.callback("🎮 Игры · до +" + limitText(games.stream().mapToLong(LimitGame::units).max().orElse(0), view), "wd:lim:games")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\n<i>Выбери раздел, выполни условия,\nи лимит вырастет.</i>",
@@ -32300,7 +32337,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendLimitGames(AppUser user, int page) {
         String view = limitView(user);
-        List<Quest> games = limitGameQuests(user);
+        List<LimitGame> games = limitGames(user);
         if (games.isEmpty()) {
             sendLimitSections(user);
             return;
@@ -32309,15 +32346,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int pages = (games.size() + perPage - 1) / perPage;
         int current = Math.floorMod(page, pages);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        for (Quest q : games.subList(current * perPage, Math.min(games.size(), (current + 1) * perPage))) {
-            rows.add(List.of(keyboardFactory.callback(trim(q.getGameName(), 24) + " · +" + limitText(q.getRewardCoins(), view), "wd:lgame:" + q.getId())));
+        sessionService.get(user.getTelegramId()).getData().put(LIMIT_GAMES_PAGE_KEY, String.valueOf(current));
+        for (LimitGame g : games.subList(current * perPage, Math.min(games.size(), (current + 1) * perPage))) {
+            rows.add(List.of(keyboardFactory.callback(g.tag() + trim(g.quest().getGameName(), 24) + (g.several() ? " · до +" : " · +") + limitText(g.units(), view),
+                    "wd:lgame:" + g.quest().getId())));
         }
         if (pages > 1) {
             rows.add(List.of(keyboardFactory.callback("◀️", "wd:lim:games:" + Math.floorMod(current - 1, pages)),
                     keyboardFactory.callback((current + 1) + " из " + pages, "noop"),
                     keyboardFactory.callback("▶️", "wd:lim:games:" + Math.floorMod(current + 1, pages))));
         }
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "wd:lim:root")));
+        String entry = sessionService.get(user.getTelegramId()).getData().get(GAME_PARTNERS_BACK_KEY); // пришли с экрана игр - вернём туда
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", entry == null || entry.isBlank() ? "wd:lim:root" : entry)));
         sendText(user.getTelegramId(), "🎮 <b>Игры</b>\n\n<i>Выполняй простые игровые задания и повышай свой лимит на вывод.</i>",
                 keyboardFactory.rowsLayout(rows));
     }

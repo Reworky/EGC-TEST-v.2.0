@@ -51,6 +51,19 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
         hideUnusedShopItems20261007();
         importTrafficSpendToExpenses20261013();
         mergeSplitWithdrawBudgets();
+        replaceNoLimitWording();
+    }
+
+    /** 23.12.2026: в уже созданных квестах осталась фраза «выводятся без лимитов», а лимит вывода теперь есть. */
+    private void replaceNoLimitWording() {
+        for (String column : List.of("requirements", "instruction", "description")) {
+            try {
+                jdbcTemplate.update("UPDATE quests SET " + column + " = REPLACE(" + column + ", 'они выводятся без лимитов', 'на эту же сумму вырастет твой лимит вывода') "
+                        + "WHERE " + column + " LIKE '%они выводятся без лимитов%'");
+            } catch (Exception e) {
+                log.warn("[DBMigration] No-limit wording not replaced in {}: {}", column, e.getMessage());
+            }
+        }
     }
 
     /** 23.12.2026: лимит вывода снова общий. Если раздельные лимиты GRAM и звёзд успели поработать, их остатки переносим в общий. */

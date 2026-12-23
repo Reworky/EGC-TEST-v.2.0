@@ -158,11 +158,14 @@ public class GameStageRewardService {
     private final SponsorBalanceService sponsorBalanceService;
     private final GamePlatformBot bot;
     private final TransactionTemplate tx;
+    private final WithdrawBudgetService withdrawBudgetService;
 
     public GameStageRewardService(AppUserRepository appUserRepository, AppSettingRepository appSettingRepository, QuestRepository questRepository,
                                   ExcTransactionService excTransactionService, UserService userService, SponsorBalanceService sponsorBalanceService,
                                   @Lazy GamePlatformBot bot, PlatformTransactionManager txManager,
-                                  QuestService questService, org.springframework.context.ApplicationEventPublisher eventPublisher) {
+                                  QuestService questService, org.springframework.context.ApplicationEventPublisher eventPublisher,
+                                  WithdrawBudgetService withdrawBudgetService) {
+        this.withdrawBudgetService = withdrawBudgetService;
         this.questService = questService;
         this.eventPublisher = eventPublisher;
         this.appUserRepository = appUserRepository;
@@ -267,7 +270,7 @@ public class GameStageRewardService {
             Stage stage = stages.get(paid.stageKey());
             try {
                 bot.caseAutoNotify(telegramId, "✅ <b>" + game + ": шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
-                        + (sponsorBalanceService.enabled() ? "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс. Их можно вывести без лимитов."
+                        + (sponsorBalanceService.enabled() ? "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс. Лимит вывода тоже вырос на эту сумму."
                                 : "\nНачислили " + stage.exc() + " EXC.")
                         + "\n\nЗасчитано шагов: " + paid.done() + " из " + stages.size() + ".", null);
             } catch (Exception e) {
@@ -317,6 +320,7 @@ public class GameStageRewardService {
     private void credit(AppUser user, long amount, String reason) {
         if (sponsorBalanceService.enabled()) {
             excTransactionService.creditSponsor(user, amount, ExcTransactionService.BONUS, reason);
+            withdrawBudgetService.grantForSponsorQuest(user.getId(), null, amount); // этап партнёрской игры тоже поднимает лимит (23.12.2026)
         } else {
             userService.addReward(user, 0, amount, ExcTransactionService.BONUS, reason);
         }
@@ -375,7 +379,7 @@ public class GameStageRewardService {
                 long secondStage = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", "sacralium")
                         .map(q -> q.getRewardCoins() + (russia ? RUSSIA_EXTRAS.get("sacralium").exc() : 0L)).orElse(0L);
                 bot.caseAutoNotify(telegramId, "✅ <b>Sacralium: первый этап пройден</b>\n\n"
-                        + (sponsorBalanceService.enabled() ? "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс. Их можно вывести без лимитов."
+                        + (sponsorBalanceService.enabled() ? "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс. Лимит вывода тоже вырос на эту сумму."
                                 : "Начислили " + amount + " EXC.")
                         + (secondStage > 0 ? "\n\nИграй дальше: за второй этап ещё <b>" + rubWithKopecks(secondStage) + " ₽</b>." : ""), null);
             } catch (Exception e) {
