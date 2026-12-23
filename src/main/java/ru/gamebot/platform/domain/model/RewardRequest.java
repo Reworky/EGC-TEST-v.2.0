@@ -92,6 +92,10 @@ public class RewardRequest {
     @Column(columnDefinition = "bigint default 0")
     private long budgetSpentUnits;
 
+    /** Из какого лимита списано: rub, gram или stars; null - рублёвый (все заявки до 23.12.2026). */
+    @Column(length = 8)
+    private String budgetCurrency;
+
     /** Заявка на вывод с GRAM-баланса: сколько GRAM списано (10 000 = 1 GRAM). Ровно это количество отправляется игроку и возвращается при отмене/отказе. */
     @Column(columnDefinition = "bigint default 0")
     private long gramSpentUnits;

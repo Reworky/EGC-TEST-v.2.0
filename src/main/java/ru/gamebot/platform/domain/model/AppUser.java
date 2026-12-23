@@ -316,6 +316,13 @@ public class AppUser {
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long withdrawBudgetUnits;
 
+    /** Отдельные лимиты вывода по валютам (23.12.2026): в тех же рублёвых единицах. withdrawBudgetUnits - рублёвый (и всё, что было открыто раньше). */
+    @Column(columnDefinition = "bigint default 0", updatable = false)
+    private long withdrawBudgetGram;
+
+    @Column(columnDefinition = "bigint default 0", updatable = false)
+    private long withdrawBudgetStars;
+
     /** Баланс GRAM в десятитысячных долях (10 000 = 1 GRAM): получен обменом EXC, выводится в пределах лимита вывода (23.12.2026). Меняется только точечными UPDATE. */
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long gramUnits;
