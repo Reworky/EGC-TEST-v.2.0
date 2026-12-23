@@ -32742,6 +32742,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "gram".equals(currency) ? "💎" : "stars".equals(currency) ? "⭐" : "💵";
     }
 
+    /** Сумма рядом со значком валюты: у звёзд значок и есть единица, вторую «⭐» не пишем (24.12.2026, владелец). */
+    private static String currencyNumber(String currency, long amount) {
+        return "stars".equals(currency) ? String.valueOf(amount) : currencyAmountText(currency, amount);
+    }
+
     /** Сумма валюты в её единицах: рубли 100 = 1 ₽, GRAM 10 000 = 1, звёзды штуками. */
     private static String currencyAmountText(String currency, long amount) {
         if ("gram".equals(currency)) return ru.gamebot.platform.service.RewardService.gramText(amount) + " GRAM";
@@ -32772,7 +32777,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         boolean collect = held.size() > 1;
         StringBuilder sb = new StringBuilder(notice).append(collect ? "🔁 <b>Собери всё в одну валюту</b>\n\n" : "🔁 <b>Сменить валюту</b>\n\n");
-        for (String cur : held) sb.append(currencyIcon(cur)).append(" ").append(currencyAmountText(cur, balanceOf(fresh, cur))).append("\n");
+        for (String cur : held) sb.append(currencyIcon(cur)).append(" ").append(currencyNumber(cur, balanceOf(fresh, cur))).append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         long wait = collect ? 0 : rewardService.currencySwitchWaitDays(fresh.getTelegramId());
         if (wait > 0) {
@@ -32786,7 +32791,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 try {
                     long amount = rewardService.currencySwitchPreview(fresh, target);
                     if (amount > 0) rows.add(List.of(keyboardFactory.callback(currencyIcon(target) + " В " + ru.gamebot.platform.service.MainCurrency.name(target)
-                            + ": ≈ " + currencyAmountText(target, amount), "conv:swc:" + target)));
+                            + ": ≈ " + currencyNumber(target, amount), "conv:swc:" + target)));
                 } catch (IllegalArgumentException e) {
                     log.warn("currency switch preview {} failed: {}", target, e.getMessage()); // нет курса GRAM - вариант не показываем
                 }
@@ -32807,7 +32812,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendCurrencySwitch(fresh, "⚠️ " + escape(String.valueOf(e.getMessage())) + "\n\n");
             return;
         }
-        sendText(user.getTelegramId(), "🔁 <b>Подтверди смену валюты</b>\n\nТы получишь: " + currencyIcon(target) + " <b>≈ " + currencyAmountText(target, amount)
+        sendText(user.getTelegramId(), "🔁 <b>Подтверди смену валюты</b>\n\nТы получишь: " + currencyIcon(target) + " <b>≈ " + currencyNumber(target, amount)
                         + "</b>\n\n<i>Весь баланс перейдёт в эту валюту.\nСледующая смена - через " + ru.gamebot.platform.service.RewardService.CURRENCY_SWITCH_DAYS + " дней.</i>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Перевести", "conv:swdo:" + target)),
@@ -32859,7 +32864,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (budget > 0 || hasPending) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
         } else {
             sb.append("💸 <b>Вывод</b>\n");
-            for (String cur : held) sb.append("\n").append(currencyIcon(cur)).append(" ").append(currencyAmountText(cur, balanceOf(fresh, cur)));
+            for (String cur : held) sb.append("\n").append(currencyIcon(cur)).append(" ").append(currencyNumber(cur, balanceOf(fresh, cur)));
             if (budget > 0) {
                 boolean one = held.size() == 1;
                 if (one) sb.append("\n\n<blockquote><i>Лимит вывода: ").append(limitMain(fresh, budget)).append("</i></blockquote>");
@@ -40958,7 +40963,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             StringBuilder sb = new StringBuilder("<b>Твой баланс:</b>\n\n🪙 ").append(String.format("%,d", coinsNow).replace(',', ' ')).append(" EXC").append(approxRubExc(user, coinsNow));
             List<String> held = heldCurrencies(fresh);
             String pending = sponsorBalanceService.enabled() ? pendingInBrackets(user) : "";
-            for (String cur : held) sb.append("\n").append(currencyIcon(cur)).append(" ").append(currencyAmountText(cur, balanceOf(fresh, cur)))
+            for (String cur : held) sb.append("\n").append(currencyIcon(cur)).append(" ").append(currencyNumber(cur, balanceOf(fresh, cur)))
                     .append("rub".equals(cur) ? pending : "");
             if (!held.contains("rub") && !pending.isEmpty()) sb.append("\n⏳ Ожидается").append(pending);
             return sb.toString();
