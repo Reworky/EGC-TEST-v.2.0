@@ -15376,7 +15376,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendExcConvertScreenFarm(AppUser user) {
         sendText(user.getTelegramId(), "🔄 <b>Обмен EXC</b>\n\n🪙 " + fmtExc(Math.max(0, user.getCoins())) + " EXC\n\nВыбери, что получить.\nБез лимитов, от 1\u00A0000\u00A0EXC.",
                 keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("💵 В рубли", "conv:rub"), keyboardFactory.callback("💎 В GRAM", "conv:gram")),
+                        List.of(keyboardFactory.callback("💵 В рубли", "conv:rub")),
+                        List.of(keyboardFactory.callback("💎 В GRAM", "conv:gram")),
                         List.of(keyboardFactory.callback("⭐ В звёзды", "conv:stars")),
                         List.of(keyboardFactory.callback("⬅️ Назад", "rub".equals(sessionService.get(user.getTelegramId()).getData().get(WITHDRAWAL_ORIGIN_KEY)) ? "menu:myrub" : "menu:balance"),
                                 keyboardFactory.callback("🏠 Меню", "menu:main")))));
