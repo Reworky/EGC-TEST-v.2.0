@@ -18,6 +18,11 @@ public class ExcTransactionService {
 
     private final ExcTransactionRepository repo;
     private final AppUserRepository appUserRepository;
+    private final ExchangeRateService exchangeRateService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    /** Перевод баланса между валютами игрока (смена основной валюты) - только на стороне рублёвого баланса. */
+    public static final String CURRENCY_SWITCH = "CURRENCY_SWITCH";
 
     public static final String QUEST      = "QUEST";
     public static final String BONUS      = "BONUS";
@@ -155,12 +160,19 @@ public class ExcTransactionService {
     @Transactional(propagation = Propagation.REQUIRED)
     public void creditSponsor(AppUser user, long amount, String type, String description, long returnedExchanged) {
         refreshCoins(user);
+        // 23.12.2026 (владелец): если основная валюта игрока GRAM или звёзды, начисление в рублях переводим в неё
+        String moveTo = null;
+        if (amount > 0 && !CONVERT.equals(type) && !CURRENCY_SWITCH.equals(type) && !SHOP_REFUND.equals(type)) {
+            moveTo = appUserRepository.findById(user.getId())
+                    .map(u -> MainCurrency.of(user.getSponsorCoins(), u.getGramUnits(), u.getStarsBalance()))
+                    .orElse(null);
+        }
         long balance = user.getSponsorCoins() + amount;
         user.setSponsorCoins(balance);
         long exchanged = user.getExchangedRub();
         if (amount < 0) {
             exchanged -= Math.min(exchanged, -amount);
-        } else if (CONVERT.equals(type)) {
+        } else if (CONVERT.equals(type) || CURRENCY_SWITCH.equals(type)) {
             exchanged += amount;
         } else if (returnedExchanged > 0) {
             exchanged += Math.min(returnedExchanged, amount);
@@ -175,6 +187,28 @@ public class ExcTransactionService {
         tx.setSponsor(true);
         tx.setBalanceAfter(user.getSponsorCoins());
         repo.save(tx);
+        if ("gram".equals(moveTo) || "stars".equals(moveTo)) moveRublesTo(user, moveTo);
+    }
+
+    /** Весь рублёвый баланс (начисление и копеечный остаток) уходит в основную валюту. Нет курса GRAM - оставляем рублями. */
+    private void moveRublesTo(AppUser user, String currency) {
+        long units = user.getSponsorCoins();
+        long spent;
+        long received;
+        if ("gram".equals(currency)) {
+            java.math.BigDecimal rate = exchangeRateService.getTonRubRate();
+            if (exchangeRateService.isUsingFallback() || rate == null || rate.signum() <= 0) return;
+            received = RewardService.gramUnitsForExc(units, rate);
+            spent = units;
+        } else {
+            received = units / RewardService.STAR_RUB_UNITS;
+            spent = received * RewardService.STAR_RUB_UNITS;
+        }
+        if (received <= 0) return;
+        creditSponsor(user, -spent, CURRENCY_SWITCH, "Награда переведена в " + MainCurrency.name(currency));
+        if ("gram".equals(currency)) appUserRepository.addGram(user.getId(), received);
+        else appUserRepository.addStars(user.getId(), received);
+        eventPublisher.publishEvent(new ru.gamebot.platform.event.MainCurrencyCreditEvent(user.getTelegramId(), spent, currency, received));
     }
 
     public List<ExcTransaction> getHistory(AppUser user, int page, int pageSize) {

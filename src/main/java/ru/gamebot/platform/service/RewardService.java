@@ -13,6 +13,7 @@ import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.model.RewardItem;
 import ru.gamebot.platform.domain.model.RewardRequest;
 import ru.gamebot.platform.domain.repository.AppSettingRepository;
+import ru.gamebot.platform.domain.model.AppSetting;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
 import ru.gamebot.platform.domain.repository.RewardItemRepository;
 import ru.gamebot.platform.domain.repository.RewardRequestRepository;
@@ -415,6 +416,7 @@ public class RewardService {
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         String block = sponsorWithdrawalBlock(lockedUser);
         if (block != null) throw new IllegalArgumentException(block);
+        requireCurrency(lockedUser, "stars");
         if (excAmount < MIN_CONVERT_EXC) throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
         long stars = excAmount / EXC_PER_STAR;
         long cost = stars * EXC_PER_STAR;
@@ -1314,6 +1316,7 @@ public class RewardService {
         // 23.12.2026 (владелец): обмен свободный - номер, возраст и срок проверяются на выводе рублей
         String exchangeBlock = sponsorWithdrawalBlock(lockedUser);
         if (exchangeBlock != null) throw new IllegalArgumentException(exchangeBlock);
+        requireCurrency(lockedUser, "rub");
         // 20.12.2026 (владелец): лимит «1 обмен в сутки» снят, минимум обмена - 1 000 EXC (10 ₽).
         if (excAmount < MIN_CONVERT_EXC) {
             throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
@@ -1334,6 +1337,99 @@ public class RewardService {
         excTx.creditExc(lockedUser, -excAmount, ExcTransactionService.CONVERT, "Обмен на рубли → " + (units / UNITS_PER_RUB) + " ₽");
         excTx.creditSponsor(lockedUser, units, ExcTransactionService.CONVERT, "Обмен " + excAmount + " EXC на рубли");
         return units;
+    }
+
+    /** 23.12.2026 (владелец): пока на балансе есть основная валюта, EXC меняются только на неё. */
+    private void requireCurrency(AppUser user, String target) {
+        if (!withdrawBudgetService.lockOn()) return;
+        List<String> held = MainCurrency.held(user.getSponsorCoins(), user.getGramUnits(), user.getStarsBalance());
+        if (!held.isEmpty() && !held.contains(target)) {
+            throw new IllegalArgumentException("Сейчас твоя валюта — " + MainCurrency.name(held.get(0)) + ".\nСменить её можно в разделе «Вывод».");
+        }
+    }
+
+    /** Смена основной валюты - не чаще раза в 30 дней, чтобы нельзя было зарабатывать на курсе GRAM. */
+    public static final int CURRENCY_SWITCH_DAYS = 30;
+    private static final String CURRENCY_SWITCHED_KEY = "cur.switched.";
+
+    /** Сколько дней ждать до следующей смены; 0 - можно сейчас. */
+    public long currencySwitchWaitDays(Long telegramId) {
+        return appSettingRepository.findById(CURRENCY_SWITCHED_KEY + telegramId)
+                .map(AppSetting::getValue)
+                .map(v -> {
+                    try {
+                        long passed = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(v), java.time.LocalDate.now());
+                        return Math.max(0, CURRENCY_SWITCH_DAYS - passed);
+                    } catch (java.time.format.DateTimeParseException e) {
+                        return 0L;
+                    }
+                })
+                .orElse(0L);
+    }
+
+    /** Что получится при переводе всех балансов в target: единицы этой валюты (рубли 100 = 1 ₽, GRAM 10 000 = 1, звёзды штуками). */
+    public long currencySwitchPreview(AppUser user, String target) {
+        long total = currencySwitchRubUnits(user, target);
+        if ("gram".equals(target)) return gramUnitsForExc(total, liveGramRate()) + user.getGramUnits();
+        if ("stars".equals(target)) return total / STAR_RUB_UNITS + user.getStarsBalance();
+        return total + user.getSponsorCoins();
+    }
+
+    /** Рублёвая стоимость (единицы 100 = 1 ₽) всего, что уходит из остальных валют. */
+    private long currencySwitchRubUnits(AppUser user, String target) {
+        long total = 0;
+        if (!"rub".equals(target)) total += Math.max(0, user.getSponsorCoins());
+        if (!"gram".equals(target) && MainCurrency.held(0, user.getGramUnits(), 0).contains("gram")) {
+            total += java.math.BigDecimal.valueOf(user.getGramUnits()).multiply(liveGramRate())
+                    .divide(java.math.BigDecimal.valueOf(GRAM_UNIT / UNITS_PER_RUB), 0, java.math.RoundingMode.DOWN).longValue();
+        }
+        if (!"stars".equals(target)) total += Math.max(0, user.getStarsBalance()) * STAR_RUB_UNITS;
+        return total;
+    }
+
+    /** Переводит все балансы в target и делает её основной. */
+    @Transactional
+    public void switchCurrency(AppUser user, String target) {
+        if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Смена валюты сейчас недоступна.");
+        AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        String block = sponsorWithdrawalBlock(lockedUser);
+        if (block != null) throw new IllegalArgumentException(block);
+        long wait = currencySwitchWaitDays(lockedUser.getTelegramId());
+        if (wait > 0) throw new IllegalArgumentException("Сменить валюту снова можно через " + wait + " дн.");
+        List<String> held = MainCurrency.held(lockedUser.getSponsorCoins(), lockedUser.getGramUnits(), lockedUser.getStarsBalance());
+        if (held.stream().allMatch(target::equals)) throw new IllegalArgumentException("Переводить нечего.");
+        long total = currencySwitchRubUnits(lockedUser, target);
+        long received = "gram".equals(target) ? gramUnitsForExc(total, liveGramRate()) : "stars".equals(target) ? total / STAR_RUB_UNITS : total;
+        if (received <= 0) throw new IllegalArgumentException("Сумма слишком мала для перевода.");
+        long gram = lockedUser.getGramUnits();
+        long stars = lockedUser.getStarsBalance();
+        long rub = lockedUser.getSponsorCoins();
+        String note = "Смена валюты на " + MainCurrency.name(target);
+        if (!"gram".equals(target) && held.contains("gram") && appUserRepository.spendGram(lockedUser.getId(), gram) == 0) {
+            throw new IllegalArgumentException("Баланс изменился, попробуй ещё раз.");
+        }
+        if (!"stars".equals(target) && stars > 0 && appUserRepository.spendStars(lockedUser.getId(), stars) == 0) {
+            throw new IllegalArgumentException("Баланс изменился, попробуй ещё раз.");
+        }
+        if (!"rub".equals(target) && rub > 0) excTx.creditSponsor(lockedUser, -rub, ExcTransactionService.CURRENCY_SWITCH, note);
+        if ("gram".equals(target)) {
+            appUserRepository.addGram(lockedUser.getId(), received);
+        } else if ("stars".equals(target)) {
+            appUserRepository.addStars(lockedUser.getId(), received);
+            long rest = total - received * STAR_RUB_UNITS; // меньше одной звезды - остаётся рублями
+            if (rest > 0) excTx.creditSponsor(lockedUser, rest, ExcTransactionService.CURRENCY_SWITCH, note);
+        } else {
+            excTx.creditSponsor(lockedUser, received, ExcTransactionService.CURRENCY_SWITCH, note);
+        }
+        String key = CURRENCY_SWITCHED_KEY + lockedUser.getTelegramId();
+        AppSetting setting = appSettingRepository.findById(key).orElseGet(() -> {
+            AppSetting created = new AppSetting();
+            created.setKey(key);
+            return created;
+        });
+        setting.setValue(java.time.LocalDate.now().toString());
+        appSettingRepository.save(setting);
     }
 
     public static final long GRAM_UNIT = 10_000L;
@@ -1381,6 +1477,7 @@ public class RewardService {
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         String block = sponsorWithdrawalBlock(lockedUser);
         if (block != null) throw new IllegalArgumentException(block);
+        requireCurrency(lockedUser, "gram");
         if (excAmount < MIN_CONVERT_EXC) throw new IllegalArgumentException("Минимальная сумма обмена — 1 000 EXC.");
         if (excAmount > lockedUser.getCoins()) throw new IllegalArgumentException("Недостаточно EXC. Ваш баланс: " + lockedUser.getCoins() + " EXC.");
         long units = gramUnitsForExc(excAmount, rate);
