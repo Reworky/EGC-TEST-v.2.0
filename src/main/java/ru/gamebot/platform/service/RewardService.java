@@ -88,6 +88,7 @@ public class RewardService {
         String block = sponsorWithdrawalBlock(user);
         if (block == null) block = unlockAgeBlock(user);
         if (block == null) block = withdrawalProfileBlock(user);
+        if (block == null) block = multiCurrencyBlock(user);
         return block;
     }
 
@@ -1343,9 +1344,17 @@ public class RewardService {
     private void requireCurrency(AppUser user, String target) {
         if (!withdrawBudgetService.lockOn()) return;
         List<String> held = MainCurrency.held(user.getSponsorCoins(), user.getGramUnits(), user.getStarsBalance());
+        if (held.size() > 1) throw new IllegalArgumentException(multiCurrencyBlock(user));
         if (!held.isEmpty() && !held.contains(target)) {
             throw new IllegalArgumentException("Сейчас твоя валюта — " + MainCurrency.name(held.get(0)) + ".\nСменить её можно в разделе «Вывод».");
         }
+    }
+
+    /** 23.12.2026 (владелец): при нескольких балансах вывод и обмен закрыты, пока всё не переведено в одну валюту. */
+    private String multiCurrencyBlock(AppUser user) {
+        if (!withdrawBudgetService.lockOn()
+                || MainCurrency.held(user.getSponsorCoins(), user.getGramUnits(), user.getStarsBalance()).size() < 2) return null;
+        return "На балансе несколько валют.\nСначала переведи всё в одну в разделе «Вывод».";
     }
 
     /** Смена основной валюты - не чаще раза в 30 дней, чтобы нельзя было зарабатывать на курсе GRAM. */
@@ -1395,9 +1404,9 @@ public class RewardService {
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
         String block = sponsorWithdrawalBlock(lockedUser);
         if (block != null) throw new IllegalArgumentException(block);
-        long wait = currencySwitchWaitDays(lockedUser.getTelegramId());
-        if (wait > 0) throw new IllegalArgumentException("Сменить валюту снова можно через " + wait + " дн.");
         List<String> held = MainCurrency.held(lockedUser.getSponsorCoins(), lockedUser.getGramUnits(), lockedUser.getStarsBalance());
+        long wait = held.size() > 1 ? 0 : currencySwitchWaitDays(lockedUser.getTelegramId()); // сбор в одну валюту обязателен, его не задерживаем
+        if (wait > 0) throw new IllegalArgumentException("Сменить валюту снова можно через " + wait + " дн.");
         if (held.stream().allMatch(target::equals)) throw new IllegalArgumentException("Переводить нечего.");
         long total = currencySwitchRubUnits(lockedUser, target);
         long received = "gram".equals(target) ? gramUnitsForExc(total, liveGramRate()) : "stars".equals(target) ? total / STAR_RUB_UNITS : total;
