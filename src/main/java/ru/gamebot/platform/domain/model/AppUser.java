@@ -316,13 +316,6 @@ public class AppUser {
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long withdrawBudgetUnits;
 
-    /** Отдельные лимиты вывода по валютам (23.12.2026): в тех же рублёвых единицах. withdrawBudgetUnits - рублёвый (и всё, что было открыто раньше). */
-    @Column(columnDefinition = "bigint default 0", updatable = false)
-    private long withdrawBudgetGram;
-
-    @Column(columnDefinition = "bigint default 0", updatable = false)
-    private long withdrawBudgetStars;
-
     /** Баланс GRAM в десятитысячных долях (10 000 = 1 GRAM): получен обменом EXC, выводится в пределах лимита вывода (23.12.2026). Меняется только точечными UPDATE. */
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long gramUnits;
@@ -331,9 +324,6 @@ public class AppUser {
     @Column(columnDefinition = "bigint default 0", updatable = false)
     private long starsBalance;
 
-    /** В какой валюте игрок смотрел лимит вывода последним: rub, gram или stars (23.12.2026). */
-    @Column(length = 8, updatable = false)
-    private String limitCurrency;
 
     /** Потрачено в магазине наград в текущем месяце (EXC), отдельно от лимита вывода (05.11.2026): лимит трат = 5 x лимит вывода, сбрасывается вместе с monthlyWithdrawnExc при смене месяца. */
     @Column(columnDefinition = "bigint default 0")

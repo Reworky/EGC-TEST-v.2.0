@@ -2472,10 +2472,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                     List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
                     return;
                 }
-                if (withdrawBudgetService.budgetUnits(user.getId()) <= 0) {
-                    sendZeroLimit(user, "rub");
-                    return;
-                }
                 session.getData().put(SPONSOR_WD_KEY, "1");
                 startRubWithdrawal(user, session);
                 return;
@@ -2491,22 +2487,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("wd:limits:add")) {
             answerSilently(callbackQuery.getId());
             sessionService.get(user.getTelegramId()).getData().put("limit_q_back", "wd:cards");
-            sendLimitCurrencyChoice(user);
+            sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+            sendBankChoiceScreen(user);
             return;
         }
         if (data.equals("wd:banks")) {
             answerSilently(callbackQuery.getId());
-            sendLimitCurrencyChoice(user);
+            sessionService.get(user.getTelegramId()).getData().remove("limit_from");
+            sendBankChoiceScreen(user);
             return;
         }
         if (data.startsWith("wd:banks:")) {
             answerSilently(callbackQuery.getId());
             String[] parts = data.substring("wd:banks:".length()).split(":");
-            String currency = parts[0];
-            // откуда открыли список: q - с вопроса «Что хочешь выводить?», c - с экрана валюты; без пометки (из карточки банка) не меняем
-            if (parts.length > 1) sessionService.get(user.getTelegramId()).getData().put("limit_from", parts[1]);
-            if ("rub".equals(currency) || "gram".equals(currency) || "stars".equals(currency)) {
-                userService.setLimitCurrency(user.getId(), currency);
+            // «wd:banks:<валюта>:c» - открыли с экрана вывода этой валюты: «Назад» вернёт на него; из карточки банка (без пометки) не меняем
+            if (parts.length > 1) {
+                if ("c".equals(parts[1])) sessionService.get(user.getTelegramId()).getData().put("limit_from", parts[0]);
+                else sessionService.get(user.getTelegramId()).getData().remove("limit_from");
             }
             sendBankChoiceScreen(user);
             return;
@@ -2521,7 +2518,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (bankQuests.isEmpty()) {
                 sendBankChoiceScreen(user);
             } else {
-                sendQuestCard(user, bankQuests.get(0).getId(), fromCards ? "wd:cards" : "wd:banks:" + limitCurrency(user), "⬅️ Назад", null);
+                sendQuestCard(user, bankQuests.get(0).getId(), fromCards ? "wd:cards" : "wd:banks:back", "⬅️ Назад", null);
             }
             return;
         }
@@ -6750,50 +6747,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Простое сообщение «Банк подтвердил карту» при замке вывода (20.12.2026, владелец): лимит, что можно вывести сейчас, как вывести больше. */
     private void sendBankApprovedSimple(AppUser target, ru.gamebot.platform.service.PartnerMission pm, long grantedRub, String extra) {
         AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
-        String cur = withdrawBudgetService.currencyFor(fresh.getId(), pm.gameName());
         long bal = Math.max(0, fresh.getSponsorCoins());
-        long budgetNow = withdrawBudgetService.budgetUnits(fresh.getId(), cur);
+        long budgetNow = withdrawBudgetService.budgetUnits(fresh.getId());
         long budgetBefore = Math.max(0, budgetNow - grantedRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
-        String canText;
-        boolean canAny;
-        String button;
-        String callback;
-        String emptyHint;
-        if ("stars".equals(cur)) {
-            long can = Math.min(fresh.getStarsBalance(), budgetNow / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS);
-            canText = can + " ⭐";
-            canAny = can > 0;
-            button = "⭐ Вывести звёзды";
-            callback = "wdst:list";
-            emptyHint = "Звёзд на балансе пока нет,\nобменяй на них EXC.";
-        } else if ("gram".equals(cur)) {
-            long can;
-            try {
-                can = ru.gamebot.platform.service.RewardService.withdrawableGram(fresh.getGramUnits(), budgetNow, rewardService.liveGramRate());
-            } catch (IllegalArgumentException e) {
-                can = 0;
-            }
-            canText = ru.gamebot.platform.service.RewardService.gramText(can) + " GRAM";
-            canAny = can > 0;
-            button = "💎 Вывести GRAM";
-            callback = "spwd:ton";
-            emptyHint = fresh.getGramUnits() > 0 ? "" : "GRAM на балансе пока нет,\nобменяй на них EXC.";
-        } else {
-            long can = withdrawableUnits(bal, budgetNow);
-            canText = ru.gamebot.platform.service.RubleText.rub(can);
-            canAny = can > 0;
-            button = "💸 Вывести " + canText;
-            callback = "spwd:start";
-            emptyHint = bal == 0 ? "Рублёвый баланс пока 0 ₽,\nобменяй EXC на рубли\n(1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽),\nи их можно будет вывести." : "";
-        }
+        List<String> held = heldCurrencies(fresh);
         String text = "✅ <b>Карта подтверждена</b>\n\nБанк подтвердил твою карту.\n\n"
-                + "Лимит вывода: <b>" + limitText(budgetBefore, cur) + " → " + limitText(budgetNow, cur) + "</b>\n"
-                + "Можно вывести сейчас: <b>" + canText + "</b>"
-                + (canAny || emptyHint.isEmpty() ? "" : "\n\n<i>" + emptyHint + "</i>")
+                + "Лимит вывода аккаунта:\n<b>" + limitMain(fresh, budgetBefore) + " → " + limitAll(fresh, budgetNow) + "</b>"
+                + (held.isEmpty() ? "\n\n<i>Обменяй EXC на то, что хочешь вывести.</i>" : "")
                 + (extra == null ? "" : extra);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (canAny) rows.add(List.of(keyboardFactory.callback(button, callback)));
-        else rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        if (held.isEmpty()) rows.add(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        else if (held.size() > 1) rows.add(List.of(keyboardFactory.callback("💸 Вывести", "menu:myrub")));
+        else if (held.contains("gram")) rows.add(List.of(keyboardFactory.callback("💎 Вывести GRAM", "spwd:ton")));
+        else if (held.contains("stars")) rows.add(List.of(keyboardFactory.callback("⭐ Вывести звёзды", "wdst:list")));
+        else rows.add(List.of(keyboardFactory.callback("💸 Вывести " + ru.gamebot.platform.service.RubleText.rub(withdrawableUnits(bal, budgetNow)), "spwd:start")));
         rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(target.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
@@ -7806,7 +7773,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + " (+" + excBonus + "% к наградам" + boostNote + ")\n"
                     + (sponsorBalanceService.enabled() ? "💵 " + ru.gamebot.platform.service.RubleText.rub(balRub) + "\n" : "")
                     + (withdrawBudgetService.lockOn()
-                    ? "💳 Лимит вывода: <b>" + limitSummary(user) + "</b>" + limitPendingBrackets(user) + "\n"
+                    ? "💳 Лимит вывода: <b>" + limitAll(user, withdrawBudgetService.budgetUnits(user.getId())) + "</b>" + limitPendingBrackets(user) + "\n"
                     : "");
         } catch (Exception e) {
             log.warn("profile money block failed for {}", user.getTelegramId(), e);
@@ -9243,10 +9210,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** « (⏳ +1 300 ₽)» напротив лимита вывода (21.12.2026, владелец): сколько лимита ждёт подтверждения банков (взятые и поданные заявки); пусто, если таких нет. */
     private String limitPendingBrackets(AppUser user) {
         try {
-            java.util.Map<String, Long> pending = new java.util.LinkedHashMap<>();
-            for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status()) || "DRAFT".equals(c.status())) pending.merge(c.currency(), c.rub(), Long::sum); // взятые и поданные заявки
-            if (pending.isEmpty()) return "";
-            return " (⏳ " + pending.entrySet().stream().map(e -> "+" + limitText(e.getValue() * 100L, e.getKey())).collect(java.util.stream.Collectors.joining(", ")) + ")";
+            long rub = 0;
+            for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status()) || "DRAFT".equals(c.status())) rub += c.rub(); // взятые и поданные заявки (владелец 21.12: взял 2 задания - скобки пустые)
+            return rub > 0 ? " (⏳ +" + limitMain(user, rub * 100L) + ")" : "";
         } catch (Exception e) {
             log.warn("limitPendingBrackets failed for {}", user.getTelegramId(), e);
             return "";
@@ -11557,7 +11523,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ru.gamebot.platform.service.PartnerMission lpm = ru.gamebot.platform.service.PartnerMissions.forQuest(lq);
                 if (lpm != null) limitSum += withdrawBudgetService.missionBudgetRub(lpm);
             }
-            if (limitSum > 0) head += "🎁 В этом разделе: до " + limitText(limitSum * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, limitCurrency(user)).replace(' ', '\u00A0') + " к лимиту.\n\n";
+            if (limitSum > 0) head += "🎁 В этом разделе: до " + limitMain(user, limitSum * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB).replace(' ', '\u00A0') + " к лимиту.\n\n";
         } else if (catSum > 0 || catPremium) {
             head += "🎁 В этом разделе: " + (catSum > 0 ? "до " + fmtExc(catSum) + " ₽" : "") + (catPremium ? (catSum > 0 ? ", включая " : "") + "скины CS2 в Steam" : "") + ".\n\n";
         }
@@ -12581,7 +12547,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             // 21.12.2026 (владелец): в заголовке только лимит, бонус банка отдельной строкой под ним
-            if (budgetRub > 0) sb.append("+").append(limitText(budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, viewer == null ? "rub" : cardCurrency(viewer, pm))).append(" к лимиту");
+            if (budgetRub > 0) sb.append("+").append(viewer == null ? ru.gamebot.platform.service.RubleText.rub(budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB) : limitAll(viewer, budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)).append(" к лимиту аккаунта");
             else sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
             if (pm.bankRewardRub() > 0) sb.append("🎁 Бонусом банк начислит тебе\n").append(fmtExc(pm.bankRewardRub())).append("\u00A0₽ на карту за заказ.\n\n");
@@ -12686,7 +12652,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 StringBuilder extra = new StringBuilder();
                 if (skinlessSub(null)) {
                     long budgetRub = withdrawBudgetService.missionBudgetRub(descMission);
-                    extra.append("\n\n🏆 ").append(budgetRub > 0 ? "+" + limitText(budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, cardCurrency(user, descMission)) + " к лимиту" : "После подтверждения банком лимит вывода увеличится");
+                    extra.append("\n\n🏆 ").append(budgetRub > 0 ? "+" + limitAll(user, budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB) + " к лимиту аккаунта" : "После подтверждения банком лимит вывода увеличится");
                     if (descMission.bankRewardRub() > 0) extra.append("\n\n🎁 Бонусом банк начислит тебе\n").append(fmtExc(descMission.bankRewardRub())).append("\u00A0₽ на карту за заказ.");
                     desc = desc.substring(0, listEnd) + extra + desc.substring(listEnd);
                 } else {
@@ -13900,7 +13866,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         Quest quest = questService.getQuest(questId);
         if (isBankCardQuest(quest)) {
             AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
-            userService.setLimitCurrency(fresh.getId(), limitCurrency(fresh)); // заявка запомнит валюту, которая есть у игрока
             if (askCardPrerequisites(fresh, session, questId)) {
                 answerSilently(callbackQuery.getId());
                 return;
@@ -14662,7 +14627,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             ru.gamebot.platform.service.PartnerMission pm = q == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(q);
             long b = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
-            if (b > 0) return "Увеличить лимит на " + limitText(b * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, cardCurrency(viewer, pm));
+            if (b > 0) return "Увеличить лимит на " + limitMain(viewer, b * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
         } catch (Exception ignored) { }
         return "Оформить карту";
     }
@@ -15234,13 +15199,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Вывод с GRAM-баланса (23.12.2026, владелец): в пределах лимита от карты, с теми же 1 днём, номером и возрастом, что и рубли. */
     private void startGramWithdrawal(AppUser user, UserSession session) {
         AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
-        long budget = withdrawBudgetService.budgetUnits(user.getId(), "gram");
-        if (!withdrawBudgetService.lockOn()) {
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        if (!withdrawBudgetService.lockOn() || budget <= 0) {
             sendCardLockWithdrawScreen(fresh);
-            return;
-        }
-        if (budget <= 0) {
-            sendZeroLimit(fresh, "gram");
             return;
         }
         if (askPayoutPrerequisites(fresh, session, "spton")) return;
@@ -15250,7 +15211,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (ru.gamebot.platform.service.RewardService.gramRubles(can, rate) * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB
                 < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sendText(user.getTelegramId(), "💎 Вывод GRAM - от суммы на " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
-                    + " по курсу.\nСейчас можно вывести " + ru.gamebot.platform.service.RewardService.gramText(can) + " GRAM.\nЛимит вывода: " + limitText(budget, "gram") + ".",
+                    + " по курсу.\nСейчас можно вывести " + ru.gamebot.platform.service.RewardService.gramText(can) + " GRAM.\nЛимит вывода аккаунта: " + limitText(budget, "gram") + ".",
                     keyboardFactory.rowsLayout(List.of(List.of(
                                     // мало GRAM на балансе - предлагаем обменять, мал лимит - увеличить его
                                     ru.gamebot.platform.service.RewardService.gramRubles(fresh.getGramUnits(), rate) * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB
@@ -15265,7 +15226,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String all = ru.gamebot.platform.service.RewardService.gramText(can);
         String limitGram = ru.gamebot.platform.service.RewardService.gramText(java.math.BigDecimal.valueOf(budget).divide(java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.UNITS_PER_RUB), 2, java.math.RoundingMode.DOWN)
                 .divide(rate, 2, java.math.RoundingMode.DOWN).movePointRight(4).longValue());
-        sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nНа балансе: " + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM\nЛимит вывода: " + limitGram
+        sendText(user.getTelegramId(), "💎 <b>Вывод GRAM</b>\n\nНа балансе: " + ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits()) + " GRAM\nЛимит вывода аккаунта: " + limitGram
                         + " GRAM\nМожно вывести: <b>" + all + " GRAM</b>\nКурс: 1 GRAM = " + gramRateText(rate)
                         + "\n\n<b>Сколько GRAM вывести?</b>\n<i>Можно с сотыми, остаток\nостанется на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + all + "</b>",
                 backMenuKeyboard("menu:myrub"));
@@ -15283,7 +15244,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         java.math.BigDecimal rate = gramRateOrNotify(user);
         if (rate == null) return;
         AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
-        long can = ru.gamebot.platform.service.RewardService.withdrawableGram(fresh.getGramUnits(), withdrawBudgetService.budgetUnits(user.getId(), "gram"), rate);
+        long can = ru.gamebot.platform.service.RewardService.withdrawableGram(fresh.getGramUnits(), withdrawBudgetService.budgetUnits(user.getId()), rate);
         if (units > can) {
             sendText(user.getTelegramId(), "⚠️ Сейчас можно вывести не больше " + ru.gamebot.platform.service.RewardService.gramText(can) + " GRAM.", cancelKeyboard());
             return;
@@ -15358,7 +15319,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
             Long questId = parseLong(resume.substring("card:".length()));
             if (questId == null || askCardPrerequisites(fresh, session, questId)) return;
-            sendQuestCard(fresh, questId, "wd:banks:" + limitCurrency(fresh), "⬅️ Назад", "✅ Готово. Нажми кнопку ещё раз, чтобы оформить карту.");
+            sendQuestCard(fresh, questId, "wd:banks:back", "⬅️ Назад", "✅ Готово. Нажми кнопку ещё раз, чтобы оформить карту.");
             return;
         }
         if ("spstars".equals(resume)) {
@@ -16285,7 +16246,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return "Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(user.getSponsorCoins()) + "</b>"
                     + (waiting > 0 ? " (⏳ +" + ru.gamebot.platform.service.RubleText.rub(waiting) + ")" : "") + "\n"
                     + (withdrawBudgetService.lockOn()
-                    ? "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + "</b>\nМинимум: <b>"
+                    ? "Лимит вывода аккаунта: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + "</b>\nМинимум: <b>"
                     : "Без лимита\nМинимум: <b>") + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) + "</b>\n\n";
         }
         long balance = user.getCoins();
@@ -32204,7 +32165,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendText(chatId, "⚠️ Игрок не найден.", null);
                     return;
                 }
-                sendText(chatId, "Бюджет вывода игрока: <b>" + limitSummary(target)
+                sendText(chatId, "Бюджет вывода игрока: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId()))
                         + "</b>, рублёвый баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(target.getSponsorCoins()) + "</b>", null);
                 return;
             }
@@ -32225,39 +32186,35 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Экран «Вывод» при включённом замке (тексты согласованы с владельцем 20.12.2026). */
     /** Экран «Выбрать банк» (макет владельца 20.12.2026): все банки с суммой, которую открывает их карта; игрок выбирает любой. */
-    // ── Лимит вывода показываем в той валюте, за которой пришёл игрок (23.12.2026, владелец) ──
-    private String limitCurrency(AppUser user) {
-        String cur = userService.findByTelegramId(user.getTelegramId()).map(AppUser::getLimitCurrency).orElse(null);
-        cur = "gram".equals(cur) || "stars".equals(cur) ? cur : "rub";
+    // ── Лимит вывода общий на аккаунт; показываем его в тех валютах, что есть у игрока (23.12.2026, владелец) ──
+    private List<String> shownCurrencies(AppUser user) {
         List<String> held = heldCurrencies(user);
-        return held.isEmpty() || held.contains(cur) ? cur : held.get(0);
+        return held.isEmpty() ? List.of("rub", "gram", "stars") : held;
     }
 
-    /** Валюта карты банка: у взятой заявки - своя, иначе та, что игрок выбрал последней. */
-    private String cardCurrency(AppUser user, ru.gamebot.platform.service.PartnerMission pm) {
-        var app = questService.bankApplication(user, pm);
-        if (app.status().isEmpty() || "DECLINED".equals(app.status())) return limitCurrency(user);
-        return "gram".equals(app.currency()) || "stars".equals(app.currency()) ? app.currency() : "rub";
-    }
-
-    /** Все открытые лимиты одной строкой: «700 ₽ · 4,66 GRAM». */
-    private String limitSummary(AppUser user) {
+    /** Лимит по всем валютам игрока: первая - основная, остальные в скобках: «700 ₽ (≈ 4,66 GRAM · 400 ⭐)». */
+    private String limitAll(AppUser user, long rubUnits) {
         List<String> parts = new ArrayList<>();
-        for (String cur : List.of("rub", "gram", "stars")) {
-            long own = withdrawBudgetService.budgetUnits(user.getId(), cur);
-            if (own > 0) parts.add(limitText(own, cur));
+        for (String cur : shownCurrencies(user)) {
+            String text = limitText(rubUnits, cur);
+            if (!parts.contains(text)) parts.add(text); // нет курса GRAM - limitText вернёт рубли, не повторяем
         }
-        return parts.isEmpty() ? limitText(0, limitCurrency(user)) : String.join(" · ", parts);
+        return parts.size() == 1 ? parts.get(0) : parts.get(0) + " (≈ " + String.join(" · ", parts.subList(1, parts.size())) + ")";
     }
 
-    /** Лимит этой валюты нулевой: говорим только о ней и ведём сразу в банки. */
-    private void sendZeroLimit(AppUser user, String currency) {
-        String name = "gram".equals(currency) ? "GRAM" : "stars".equals(currency) ? "звёзд" : "рублей";
-        sendText(user.getTelegramId(), "<i>К сожалению, твой лимит на вывод " + name + " сейчас 0.</i>\n\n"
-                        + "<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:" + currency + ":c")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
+    /** То же коротко, для кнопки банка: «700 ₽ · 4,66💎 · 400⭐». */
+    private String limitShort(AppUser user, long rubUnits) {
+        List<String> parts = new ArrayList<>();
+        for (String cur : shownCurrencies(user)) {
+            String text = limitText(rubUnits, cur).replace(" GRAM", "💎").replace(" ⭐", "⭐");
+            if (!parts.contains(text)) parts.add(text);
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** Лимит в основной валюте игрока - для коротких кнопок и строк. */
+    private String limitMain(AppUser user, long rubUnits) {
+        return limitText(rubUnits, shownCurrencies(user).get(0));
     }
 
     /** rubUnits - рублёвые единицы лимита (100 = 1 ₽). Без курса GRAM показываем рубли. */
@@ -32276,33 +32233,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return ru.gamebot.platform.service.RubleText.rub(rubUnits);
     }
 
-    private static String limitTitle(String currency) {
-        return "gram".equals(currency) ? "Увеличить лимит GRAM" : "stars".equals(currency) ? "Увеличить лимит звёзд" : "Увеличить лимит";
-    }
-
-    private void sendLimitCurrencyChoice(AppUser user) {
-        List<String> held = heldCurrencies(user);
-        if (held.size() < 2) { // спрашивать нечего: сразу банки в той валюте, что есть
-            if (held.size() == 1) userService.setLimitCurrency(user.getId(), held.get(0));
-            sessionService.get(user.getTelegramId()).getData().put("limit_from", "d");
-            sendBankChoiceScreen(user);
-            return;
-        }
-        List<InlineKeyboardButton> row = new ArrayList<>();
-        if (held.contains("rub")) row.add(keyboardFactory.callback("💵 Рубли", "wd:banks:rub:q"));
-        if (held.contains("gram")) row.add(keyboardFactory.callback("💎 GRAM", "wd:banks:gram:q"));
-        if (held.contains("stars")) row.add(keyboardFactory.callback("⭐ Звёзды", "wd:banks:stars:q"));
-        sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\nЧто хочешь выводить?",
-                keyboardFactory.rowsLayout(List.of(row,
-                        List.of(keyboardFactory.callback("⬅️ Назад", String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault("limit_q_back", "menu:myrub")))))));
-    }
-
     /** «Назад» из списка банков ведёт туда, откуда его открыли (23.12.2026, владелец). */
-    private String bankListBack(AppUser user, String currency) {
+    private String bankListBack(AppUser user) {
         String from = sessionService.get(user.getTelegramId()).getData().get("limit_from");
-        if ("d".equals(from)) return String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault("limit_q_back", "menu:myrub"));
-        if (!"c".equals(from)) return "wd:banks";
-        return "gram".equals(currency) ? "spwd:ton" : "stars".equals(currency) ? "wdst:list" : "spwd:start";
+        if ("rub".equals(from)) return "spwd:start";
+        if ("gram".equals(from)) return "spwd:ton";
+        if ("stars".equals(from)) return "wdst:list";
+        return String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault("limit_q_back", "menu:myrub"));
     }
 
     private void sendBankChoiceScreen(AppUser user) {
@@ -32319,11 +32256,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String status = questService.bankStatus(user, pm);
                 (status.isEmpty() ? open : done).add(new BankRow(pm.key(), label, rub, status));
             }
-            String currency = limitCurrency(user);
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (BankRow b : open) {
-                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + limitText(b.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, currency), "wd:bank:" + b.key())));
+                rows.add(List.of(keyboardFactory.callback(b.label() + " · +" + limitShort(user, b.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB), "wd:bank:" + b.key())));
             }
             for (BankRow b : done) {
                 String tag = switch (b.status()) {
@@ -32333,11 +32269,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 };
                 rows.add(List.of(keyboardFactory.callback(b.label() + " · " + tag, "wd:bank:" + b.key())));
             }
-            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user, currency))));
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
             sendText(user.getTelegramId(),
-                    "➕ <b>" + limitTitle(currency) + "</b>\n\n"
-                            + (withdrawBudgetService.budgetUnits(user.getId(), currency) <= 0 ? "Сейчас: " + limitText(0, currency) + "\n\n" : "")
-                            + "Оформи карту банка,\nкогда банк подтвердит,\nлимит вырастет на сумму справа.\n\n<i>Две карты дают сумму обеих.</i>"
+                    "➕ <b>Увеличить лимит</b>\n\n"
+                            + (withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "Сейчас: " + limitMain(user, 0) + "\n\n" : "")
+                            + "Оформи карту банка,\nкогда банк подтвердит,\nлимит вырастет на сумму справа.\n\n<i>Лимит общий на весь аккаунт.\nДве карты дают сумму обеих.</i>"
                             + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
@@ -32348,7 +32284,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Заявки на карты банков игрока для «Мои карты»: подтверждённые, ждущие, незавершённые, отказы. */
-    private record MyCardRow(ru.gamebot.platform.service.PartnerMission pm, String status, java.time.LocalDateTime since, long rub, String currency) {}
+    private record MyCardRow(ru.gamebot.platform.service.PartnerMission pm, String status, java.time.LocalDateTime since, long rub) {}
 
     private List<MyCardRow> myCardRows(AppUser user) {
         List<MyCardRow> list = new ArrayList<>();
@@ -32356,8 +32292,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (withdrawBudgetService.missionBudgetRub(pm) <= 0) continue; // 21.12.2026: любая карта с бюджетом (как isBankCardQuest), раньше только ОТП - заявки на другие банки пропадали и из «Моих квестов», и из «Мои карты»
             var app = questService.bankApplication(user, pm);
             if (app.status().isEmpty()) continue;
-            list.add(new MyCardRow(pm, app.status(), app.since(), withdrawBudgetService.missionBudgetRub(pm),
-                    "gram".equals(app.currency()) || "stars".equals(app.currency()) ? app.currency() : "rub"));
+            list.add(new MyCardRow(pm, app.status(), app.since(), withdrawBudgetService.missionBudgetRub(pm)));
         }
         java.util.List<String> order = java.util.List.of("PAID", "ORDERED", "DRAFT", "DECLINED");
         list.sort(java.util.Comparator.comparingInt((MyCardRow r) -> order.indexOf(r.status())));
@@ -32376,17 +32311,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** «Мои лимиты» (23.12.2026, владелец, его тексты): сколько можно вывести и карты банков в обработке. */
     private void sendMyCardsScreen(AppUser user) {
-        long budget = withdrawBudgetService.totalUnits(user.getId());
+        long budget = withdrawBudgetService.budgetUnits(user.getId());
         StringBuilder sb = new StringBuilder("📊 <b>Мои лимиты на вывод</b>\n\n");
         if (budget > 0) {
-            sb.append("Сейчас можно вывести:");
-            List<String> held = heldCurrencies(user);
-            for (String cur : List.of("rub", "gram", "stars")) {
-                long own = withdrawBudgetService.budgetUnits(user.getId(), cur);
-                if (own <= 0 && !held.contains(cur)) continue;
-                sb.append("\n").append("gram".equals(cur) ? "💎 " : "stars".equals(cur) ? "⭐ " : "💵 ")
-                        .append("stars".equals(cur) ? String.valueOf(own / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS) : limitText(own, cur));
-            }
+            sb.append("Лимит вывода аккаунта:\n<b>").append(limitAll(user, budget)).append("</b>");
         } else {
             sb.append("<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
                     .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
@@ -32400,7 +32328,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String status = declined ? "❌ Банк не одобрил" : "DRAFT".equals(c.status()) ? "💳 Осталось оформить карту" : "⏳ Банк проверяет";
             String icon = declined ? "🚫" : "DRAFT".equals(c.status()) ? "💳" : "⏳";
             sb.append("\n<blockquote><b>").append(escape(label)).append("</b>")
-                    .append(declined ? "" : " · +" + limitText(c.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, c.currency()))
+                    .append(declined ? "" : " · +" + limitAll(user, c.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB))
                     .append("\n").append(status).append("</blockquote>");
             rows.add(List.of(keyboardFactory.callback(icon + " " + trim(label, 26), "wd:bankc:" + c.pm().key())));
         }
@@ -32418,7 +32346,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String withdrawNumbersBlock(long balance, long budget, String limitPending) {
         long available = withdrawableUnits(balance, budget);
         return "Баланс: <b>" + ru.gamebot.platform.service.RubleText.rub(balance) + "</b>\n"
-                + "Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>" + limitPending + "\n"
+                + "Лимит вывода аккаунта: <b>" + ru.gamebot.platform.service.RubleText.rub(budget) + "</b>" + limitPending + "\n"
                 + "Можно вывести сейчас: <b>" + ru.gamebot.platform.service.RubleText.rub(available) + "</b>\n";
     }
 
@@ -32454,7 +32382,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendCardLockWithdrawScreen(AppUser user, String notice) {
         AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
-        long budget = withdrawBudgetService.totalUnits(fresh.getId());
+        long budget = withdrawBudgetService.budgetUnits(fresh.getId());
         List<MyCardRow> cards = new ArrayList<>();
         try { cards = myCardRows(fresh); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
         boolean hasPending = cards.stream().anyMatch(c -> !"PAID".equals(c.status()));
@@ -32475,7 +32403,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (held.contains("rub")) sb.append("\n💵 ").append(ru.gamebot.platform.service.RubleText.rub(fresh.getSponsorCoins()));
             if (held.contains("gram")) sb.append("\n💎 ").append(ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits())).append(" GRAM");
             if (held.contains("stars")) sb.append("\n⭐ ").append(fresh.getStarsBalance());
-            if (held.stream().anyMatch(h -> withdrawBudgetService.budgetUnits(fresh.getId(), h) > 0)) {
+            if (budget > 0) {
+                sb.append("\n\nЛимит вывода аккаунта:\n<b>").append(limitAll(fresh, budget)).append("</b>");
                 boolean one = held.size() == 1;
                 if (!one) sb.append("\n\n<b>Что выводим?</b>");
                 List<InlineKeyboardButton> row = new ArrayList<>();
@@ -32488,7 +32417,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sb.append("\n\n<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
                         .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
                 rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
-                if (hasPending || budget > 0) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
+                if (hasPending) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
             }
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -32509,7 +32438,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private long starsLimit(AppUser user) {
-        return withdrawBudgetService.budgetUnits(user.getId(), "stars") / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS;
+        return withdrawBudgetService.budgetUnits(user.getId()) / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS;
     }
 
     /** Почему нельзя получить пакет сейчас (текст для всплывающего окна) или null - можно. */
@@ -32564,7 +32493,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(),
-                "⭐ <b>Вывод звёзд</b>\n\nНа балансе: <b>" + balance + " ⭐</b>\nЛимит вывода: <b>" + limit + " ⭐</b>\n\n" + tail,
+                "⭐ <b>Вывод звёзд</b>\n\nНа балансе: <b>" + balance + " ⭐</b>\nЛимит вывода аккаунта: <b>" + limit + " ⭐</b>\n\n" + tail,
                 keyboardFactory.rowsLayout(rows));
     }
 
@@ -32789,7 +32718,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("💸 <b>История выводов</b>\n")
           .append("👤 <b>").append(escape(displayUserName(target))).append("</b> (ID: ").append(telegramId).append(")\n")
           .append(withdrawBudgetService.lockOn()
-                  ? "💳 Лимит вывода: <b>" + limitSummary(target) + "</b>\n\n"
+                  ? "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId())) + "</b>\n\n"
                   : "📊 Месячный лимит: <b>" + monthlyLimit + " EXC</b>\n\n");
 
         if (all.isEmpty()) {

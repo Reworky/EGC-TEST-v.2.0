@@ -543,8 +543,7 @@ public class RewardService {
         long exchangedPart = starsPay ? price : fromSponsor ? excTx.exchangedShareOf(lockedUser, price) : 0;
         long starsBudgetSpent = 0;
         if (starsFromLimit) {
-            String limitKind = starsPay ? "stars" : "rub";
-            long limitLeft = withdrawBudgetService.budgetUnits(lockedUser.getId(), limitKind);
+            long limitLeft = withdrawBudgetService.budgetUnits(lockedUser.getId());
             if (limitLeft < price) {
                 throw new IllegalArgumentException(limitLeft <= 0
                         ? "Покупки открываются после лимита вывода: оформи карту банка-партнёра."
@@ -552,7 +551,7 @@ public class RewardService {
             }
             String payoutBlock = rubPayoutBlock(lockedUser);
             if (payoutBlock != null) throw new IllegalArgumentException(payoutBlock);
-            withdrawBudgetService.spend(lockedUser, price, limitKind); // не хватает лимита - исключение с понятным текстом, ничего не списано
+            withdrawBudgetService.spend(lockedUser, price); // не хватает лимита - исключение с понятным текстом, ничего не списано
             starsBudgetSpent = price;
         }
         if (starsPay) {
@@ -589,7 +588,6 @@ public class RewardService {
         // этого снимка невозможно узнать, сколько было списано именно в этот раз.
         request.setPaidPriceCoins(price);
         request.setBudgetSpentUnits(starsBudgetSpent);
-        request.setBudgetCurrency(starsPay ? "stars" : null);
         request.setStarsSpent(packStars);
         if (userData != null && !userData.isBlank()) {
             request.setPayoutDetails(userData);
@@ -1408,7 +1406,7 @@ public class RewardService {
         }
         checkDestinationNotBlocked(lockedUser, destinationKey("TON:" + tonWallet), tonWallet);
         checkDestinationNotShared(lockedUser, "TON:" + tonWallet);
-        withdrawBudgetService.spend(lockedUser, rubUnits, "gram");
+        withdrawBudgetService.spend(lockedUser, rubUnits);
         if (appUserRepository.spendGram(lockedUser.getId(), gramUnits) == 0) {
             throw new IllegalArgumentException("Недостаточно GRAM.");
         }
@@ -1425,7 +1423,6 @@ public class RewardService {
         request.setFromSponsor(true);
         request.setExchangedPart(rubUnits); // GRAM появляется только обменом EXC
         request.setBudgetSpentUnits(rubUnits);
-        request.setBudgetCurrency("gram");
         request.setGramSpentUnits(gramUnits);
         request.setUser(lockedUser);
         request.setRewardItem(rewardItemRepository.save(withdrawItem));
@@ -1443,14 +1440,14 @@ public class RewardService {
     /** Возврат по отменённой или отклонённой заявке на звёзды с баланса звёзд: звёзды и лимит. */
     private RewardRequest refundStarsRequest(RewardRequest req, AppUser owner) {
         appUserRepository.addStars(owner.getId(), req.getStarsSpent());
-        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits(), req.getBudgetCurrency());
+        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits());
         return rewardRequestRepository.save(req);
     }
 
     /** Возврат по отменённой или отклонённой GRAM-заявке: GRAM и лимит. */
     private RewardRequest refundGramRequest(RewardRequest req, AppUser owner) {
         appUserRepository.addGram(owner.getId(), req.getGramSpentUnits());
-        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits(), req.getBudgetCurrency());
+        withdrawBudgetService.refund(owner, req.getBudgetSpentUnits());
         return rewardRequestRepository.save(req);
     }
 

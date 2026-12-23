@@ -50,6 +50,18 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
         moveQuestPackSwitchTo1800Msk();
         hideUnusedShopItems20261007();
         importTrafficSpendToExpenses20261013();
+        mergeSplitWithdrawBudgets();
+    }
+
+    /** 23.12.2026: лимит вывода снова общий. Если раздельные лимиты GRAM и звёзд успели поработать, их остатки переносим в общий. */
+    private void mergeSplitWithdrawBudgets() {
+        try {
+            int n = jdbcTemplate.update("UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + COALESCE(withdraw_budget_gram, 0) + COALESCE(withdraw_budget_stars, 0), "
+                    + "withdraw_budget_gram = 0, withdraw_budget_stars = 0 WHERE COALESCE(withdraw_budget_gram, 0) > 0 OR COALESCE(withdraw_budget_stars, 0) > 0");
+            if (n > 0) log.info("[DBMigration] Merged split withdraw budgets for {} users", n);
+        } catch (Exception e) {
+            log.info("[DBMigration] No split withdraw budgets to merge");
+        }
     }
 
     /** Инцидент 2026-09-22 (тикет поддержки #213): ClashQuestVerificationService для ATTACK_WINS

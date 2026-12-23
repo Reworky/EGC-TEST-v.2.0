@@ -702,7 +702,6 @@ public class QuestService {
         submission.setUser(user);
         submission.setQuest(quest);
         submission.setStatus(SubmissionStatus.DRAFT);
-        submission.setLimitCurrency(appUserRepository.findById(user.getId()).map(AppUser::getLimitCurrency).orElse(null));
         submission.setCreatedAt(LocalDateTime.now());
         submission.setUpdatedAt(LocalDateTime.now());
         submission.setDisplayId(questSubmissionRepository.findMaxDisplayId() + 1);
@@ -2120,21 +2119,19 @@ public class QuestService {
         return ordered ? "ORDERED" : draft ? "DRAFT" : declined ? "DECLINED" : "";
     }
 
-    public record BankApplication(String status, java.time.LocalDateTime since, String currency) {}
+    public record BankApplication(String status, java.time.LocalDateTime since) {}
 
     /** Статус и дата заявки на карту банка для экрана «Мои карты» (с самой ранней незакрытой заявки; PAID - с даты подтверждения, если известна). */
     @Transactional(readOnly = true)
     public BankApplication bankApplication(AppUser user, PartnerMission pm) {
         String status = bankStatusFull(user, pm);
-        if (status.isEmpty()) return new BankApplication("", null, null);
+        if (status.isEmpty()) return new BankApplication("", null);
         java.time.LocalDateTime since = null;
-        QuestSubmission latest = null; // валюта - из самой свежей заявки
         for (QuestSubmission s : questSubmissionRepository.findNotCancelledByUserAndGame(user.getId(), pm.gameName())) {
-            if (latest == null || (s.getCreatedAt() != null && latest.getCreatedAt() != null && s.getCreatedAt().isAfter(latest.getCreatedAt()))) latest = s;
             java.time.LocalDateTime t = "PAID".equals(status) && s.getBonusPaidAt() != null ? s.getBonusPaidAt() : s.getCreatedAt();
             if (t != null && (since == null || ("PAID".equals(status) ? t.isAfter(since) : t.isBefore(since)))) since = t;
         }
-        return new BankApplication(status, since, latest == null ? null : latest.getLimitCurrency());
+        return new BankApplication(status, since);
     }
 
     /** Банки, по которым у игрока есть заявка без подтверждения и без отказа (для экрана «Вывод»). */

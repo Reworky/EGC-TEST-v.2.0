@@ -284,11 +284,6 @@ public class UserService {
         appUserRepository.save(user);
     }
 
-    /** Валюта, в которой игрок смотрел лимит вывода: rub, gram или stars. */
-    public void setLimitCurrency(Long userId, String currency) {
-        appUserRepository.setLimitCurrency(userId, currency);
-    }
-
     public Optional<AppUser> findByTelegramId(Long telegramId) {
         return appUserRepository.findByTelegramId(telegramId);
     }

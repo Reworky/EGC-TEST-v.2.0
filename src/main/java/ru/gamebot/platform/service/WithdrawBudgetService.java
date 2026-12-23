@@ -19,7 +19,6 @@ public class WithdrawBudgetService {
 
     private final AppSettingRepository appSettingRepository;
     private final AppUserRepository appUserRepository;
-    private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository questSubmissionRepository;
 
     public static final String LOCK_KEY = "card.lock";
 
@@ -61,9 +60,8 @@ public class WithdrawBudgetService {
         PartnerMission pm = PartnerMissions.ALL.stream().filter(m -> m.gameName().equals(gameName)).findFirst().orElse(null);
         long rub = missionBudgetRub(pm);
         if (rub <= 0) return 0;
-        String currency = currencyFor(userId, gameName);
-        add(userId, rub * 100L, currency);
-        log.info("Withdraw budget +{} RUB for user {} ({}, {})", rub, userId, gameName, currency);
+        appUserRepository.addWithdrawBudget(userId, rub * 100L);
+        log.info("Withdraw budget +{} RUB for user {} ({})", rub, userId, gameName);
         return rub;
     }
 
@@ -94,75 +92,24 @@ public class WithdrawBudgetService {
         return budgetUnits(userId);
     }
 
-    /** Рублёвый лимит (карты без выбранной валюты, спонсорские квесты, ручная выдача, покупки за рубли). */
     public long budgetUnits(Long userId) {
         Long v = appUserRepository.withdrawBudgetOf(userId);
         return v == null ? 0 : Math.max(0, v);
     }
 
-    /** Лимит валюты rub, gram или stars - всегда в рублёвых единицах. Лимиты раздельные (23.12.2026, владелец). */
-    public long budgetUnits(Long userId, String currency) {
-        if ("gram".equals(currency)) {
-            Long v = appUserRepository.withdrawBudgetGramOf(userId);
-            return v == null ? 0 : Math.max(0, v);
-        }
-        if ("stars".equals(currency)) {
-            Long v = appUserRepository.withdrawBudgetStarsOf(userId);
-            return v == null ? 0 : Math.max(0, v);
-        }
-        return budgetUnits(userId);
-    }
-
-    public long totalUnits(Long userId) {
-        return budgetUnits(userId) + budgetUnits(userId, "gram") + budgetUnits(userId, "stars");
-    }
-
-    /** В какой валюте открывать лимит за карту: та, что игрок выбрал, когда брал её (из самой свежей заявки). */
-    public String currencyFor(Long userId, String gameName) {
-        ru.gamebot.platform.domain.model.QuestSubmission latest = null;
-        for (ru.gamebot.platform.domain.model.QuestSubmission q : questSubmissionRepository.findNotCancelledByUserAndGame(userId, gameName)) {
-            if (latest == null || (q.getCreatedAt() != null && latest.getCreatedAt() != null && q.getCreatedAt().isAfter(latest.getCreatedAt()))) latest = q;
-        }
-        String cur = latest == null ? null : latest.getLimitCurrency();
-        return "gram".equals(cur) || "stars".equals(cur) ? cur : "rub";
-    }
-
-    private void add(Long userId, long units, String currency) {
-        if ("gram".equals(currency)) appUserRepository.addWithdrawBudgetGram(userId, units);
-        else if ("stars".equals(currency)) appUserRepository.addWithdrawBudgetStars(userId, units);
-        else appUserRepository.addWithdrawBudget(userId, units);
-    }
-
-    /** Списать рублёвый лимит; не хватает - исключение с текстом для игрока. */
+    /** Списать бюджет; не хватает - исключение с текстом для игрока. Атомарно, без зависимости от копии игрока. */
     @Transactional
     public void spend(AppUser user, long units) {
-        spend(user, units, "rub");
-    }
-
-    /** Списать лимит своей валюты. Атомарно, без зависимости от копии игрока. */
-    @Transactional
-    public void spend(AppUser user, long units, String currency) {
         if (units <= 0) return;
-        int done = "gram".equals(currency) ? appUserRepository.spendWithdrawBudgetGram(user.getId(), units)
-                : "stars".equals(currency) ? appUserRepository.spendWithdrawBudgetStars(user.getId(), units)
-                : appUserRepository.spendWithdrawBudget(user.getId(), units);
-        if (done == 0) {
-            long left = budgetUnits(user.getId(), currency);
-            throw new IllegalArgumentException(("gram".equals(currency) ? "Лимита на вывод GRAM не хватает для этой суммы."
-                    : "stars".equals(currency) ? "Сейчас можно вывести не больше " + (left / RewardService.STAR_RUB_UNITS) + " ⭐."
-                    : "Сейчас можно вывести не больше " + RubleText.rub(left) + ".")
-                    + " Остальное станет доступно после оформления карты банка-партнёра.");
+        if (appUserRepository.spendWithdrawBudget(user.getId(), units) == 0) {
+            throw new IllegalArgumentException("Сейчас можно вывести не больше " + RubleText.rub(budgetUnits(user.getId()))
+                    + ". Остальное станет доступно после оформления карты банка-партнёра.");
         }
     }
 
     @Transactional
     public void refund(AppUser user, long units) {
-        refund(user, units, "rub");
-    }
-
-    @Transactional
-    public void refund(AppUser user, long units, String currency) {
-        if (units > 0) add(user.getId(), units, currency);
+        if (units > 0) appUserRepository.addWithdrawBudget(user.getId(), units);
     }
 
     public static IllegalArgumentException closedMethod() {

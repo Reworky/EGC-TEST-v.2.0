@@ -130,11 +130,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     long sumStarsBalance();
 
     @Modifying
-    @org.springframework.transaction.annotation.Transactional
-    @Query(value = "UPDATE app_users SET limit_currency = :currency WHERE id = :id", nativeQuery = true)
-    int setLimitCurrency(@Param("id") Long id, @Param("currency") String currency);
-
-    @Modifying
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + :delta WHERE id = :id", nativeQuery = true)
     int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
 
@@ -152,28 +147,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     @Query("SELECT u.withdrawBudgetUnits FROM AppUser u WHERE u.id = :id")
     Long withdrawBudgetOf(@Param("id") Long id);
-
-    @Modifying
-    @Query(value = "UPDATE app_users SET withdraw_budget_gram = withdraw_budget_gram + :delta WHERE id = :id", nativeQuery = true)
-    int addWithdrawBudgetGram(@Param("id") Long id, @Param("delta") long delta);
-
-    @Modifying
-    @Query(value = "UPDATE app_users SET withdraw_budget_gram = withdraw_budget_gram - :units WHERE id = :id AND withdraw_budget_gram >= :units", nativeQuery = true)
-    int spendWithdrawBudgetGram(@Param("id") Long id, @Param("units") long units);
-
-    @Query("SELECT u.withdrawBudgetGram FROM AppUser u WHERE u.id = :id")
-    Long withdrawBudgetGramOf(@Param("id") Long id);
-
-    @Modifying
-    @Query(value = "UPDATE app_users SET withdraw_budget_stars = withdraw_budget_stars + :delta WHERE id = :id", nativeQuery = true)
-    int addWithdrawBudgetStars(@Param("id") Long id, @Param("delta") long delta);
-
-    @Modifying
-    @Query(value = "UPDATE app_users SET withdraw_budget_stars = withdraw_budget_stars - :units WHERE id = :id AND withdraw_budget_stars >= :units", nativeQuery = true)
-    int spendWithdrawBudgetStars(@Param("id") Long id, @Param("units") long units);
-
-    @Query("SELECT u.withdrawBudgetStars FROM AppUser u WHERE u.id = :id")
-    Long withdrawBudgetStarsOf(@Param("id") Long id);
 
     List<AppUser> findAllByRegistrationCompletedTrueOrderByXpDescTelegramIdAsc();
 

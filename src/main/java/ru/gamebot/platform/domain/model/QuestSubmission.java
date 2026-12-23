@@ -246,9 +246,6 @@ public class QuestSubmission {
      *  учитываются все матчи с createdAt позже submission.getCreatedAt() (момента взятия квеста). */
     private LocalDateTime pubgLastProcessedMatchTime;
 
-    /** Валюта лимита, выбранная игроком при взятии карты банка: rub, gram или stars (23.12.2026). */
-    @Column(length = 8)
-    private String limitCurrency;
 
     /** Число уже засчитанных подходящих матчей (побед или сыгранных, по pubgVerifyType) — в отличие
      *  от dotaBestValue, ЗДЕСЬ именно накопление участвует в логике завершения (см. PubgQuestVerificationService). */
