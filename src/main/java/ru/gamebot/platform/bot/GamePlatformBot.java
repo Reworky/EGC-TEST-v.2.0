@@ -32404,7 +32404,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (held.contains("gram")) sb.append("\n💎 ").append(ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits())).append(" GRAM");
             if (held.contains("stars")) sb.append("\n⭐ ").append(fresh.getStarsBalance());
             if (budget > 0) {
-                sb.append("\n\nЛимит вывода аккаунта:\n<b>").append(limitAll(fresh, budget)).append("</b>");
                 boolean one = held.size() == 1;
                 if (!one) sb.append("\n\n<b>Что выводим?</b>");
                 List<InlineKeyboardButton> row = new ArrayList<>();
