@@ -9398,7 +9398,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + walletPendingLine(user) + "\n"
                         // 22.12.2026 (владелец): строки «Лимит вывода» и «Можно вывести сейчас» перенесены на экран «Вывод» (кнопка в кошельке)
                         + (withdrawBudgetService.lockOn()
-                        ? "<b>Курс</b>\n<blockquote>1 000 EXC = 10 ₽</blockquote>\n"
+                        ? "<b>Курс</b>\n<blockquote>" + walletRateLine(user) + "</blockquote>\n"
                         : "<b>Курс и фонд</b>\n<blockquote expandable>"
                         + balanceRatesLines(ratioPercent, effectiveQuestReward) + equivalent + "\n"
                         + "📊 Фонд клуба: <b>" + ratioPercent + "%</b></blockquote>\n")
@@ -32740,6 +32740,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static String currencyIcon(String currency) {
         return "gram".equals(currency) ? "💎" : "stars".equals(currency) ? "⭐" : "💵";
+    }
+
+    /** Строка курса в кошельке - в основной валюте игрока (24.12.2026, владелец); без курса GRAM показываем рубли. */
+    private String walletRateLine(AppUser user) {
+        String main = mainCurrency(user);
+        if ("stars".equals(main)) return "1 ⭐ = " + ru.gamebot.platform.service.RewardService.EXC_PER_STAR + " EXC";
+        if ("gram".equals(main)) {
+            try {
+                long exc = rewardService.liveGramRate().multiply(java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.UNITS_PER_RUB))
+                        .setScale(0, java.math.RoundingMode.CEILING).longValue();
+                return "1 GRAM = " + fmtExc(exc) + " EXC";
+            } catch (IllegalArgumentException e) {
+                log.warn("GRAM rate for wallet unavailable: {}", e.getMessage());
+            }
+        }
+        return "1 000 EXC = 10 ₽";
     }
 
     /** Сумма рядом со значком валюты: у звёзд значок и есть единица, вторую «⭐» не пишем (24.12.2026, владелец). */
