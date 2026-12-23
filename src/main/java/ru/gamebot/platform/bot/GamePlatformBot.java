@@ -2404,6 +2404,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         // Кнопки общего вывода из старых сообщений (убран 01.12.2026): рубли и EXC выводятся отдельно
+        if (data.startsWith("rubok:")) {
+            handlePayoutCheck(callbackQuery, user, session, data.substring("rubok:".length()));
+            return;
+        }
         if (data.startsWith("wdc:")) {
             answerSilently(callbackQuery.getId());
             session.reset();
@@ -13878,6 +13882,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         Quest quest = questService.getQuest(questId);
+        if (isBankCardQuest(quest)) {
+            AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+            if (askCardPrerequisites(fresh, session, questId)) {
+                answerSilently(callbackQuery.getId());
+                return;
+            }
+        }
         if (quest.getBrawlVerifyType() != null && user.getBrawlStarsTag() == null) {
             answerSilently(callbackQuery.getId());
             session.reset();
@@ -15296,7 +15307,36 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Возврат к выводу после номера или возраста. */
+    /** Всё, без чего потом не вывести, спрашиваем до оформления карты (23.12.2026, владелец): номер и возраст 18+. */
+    private boolean askCardPrerequisites(AppUser user, UserSession session, Long questId) {
+        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+            session.setState(SessionState.AWAITING_PHONE_SHARE);
+            session.getData().put("pendingWithdrawal", "card:" + questId);
+            sendPhoneShareRequest(user.getTelegramId());
+            return true;
+        }
+        if (user.getAge() == null) {
+            session.setState(SessionState.EDIT_AGE);
+            session.getData().put("payoutResume", "card:" + questId);
+            sendText(user.getTelegramId(), "🎂 <b>Укажи возраст</b>\n\nЭто нужно один раз.\nНапиши число от 10 до 99.",
+                    backMenuKeyboard("menu:myrub"));
+            return true;
+        }
+        if (user.getAge() < 18) {
+            sendText(user.getTelegramId(), "🔞 Карту банка можно оформить\nтолько с 18 лет.", backMenuKeyboard("menu:myrub"));
+            return true;
+        }
+        return false;
+    }
+
     private void resumePayout(AppUser user, UserSession session, String resume) {
+        if (resume.startsWith("card:")) {
+            AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+            Long questId = parseLong(resume.substring("card:".length()));
+            if (questId == null || askCardPrerequisites(fresh, session, questId)) return;
+            sendQuestCard(fresh, questId, "wd:banks:" + limitCurrency(fresh), "⬅️ Назад", "✅ Готово. Нажми кнопку ещё раз, чтобы оформить карту.");
+            return;
+        }
         if ("spstars".equals(resume)) {
             sendStarsPackages(user);
             return;
@@ -18892,7 +18932,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("menu:shop") || data.equals("menu:sink") || data.equals("menu:payouts")
                 || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("gem") || data.startsWith("case:")
                 || data.startsWith("skin:") || data.startsWith("wdquick:") || data.startsWith("rwquick:") || data.startsWith("spwd:")
-                || data.startsWith("wdc:") || data.startsWith("myexc:") || data.startsWith("conv:") || data.equals("menu:myrub")) {
+                || data.startsWith("wdc:") || data.startsWith("rubok:") || data.startsWith("myexc:") || data.startsWith("conv:") || data.equals("menu:myrub")) {
             return TopicSection.SHOP;
         }
         if (data.equals("menu:support") || data.startsWith("support:")) {
@@ -36193,7 +36233,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (reconfirmed) {
             sendText(user.getTelegramId(), "✅ <b>Номер подтверждён</b>\n\nТеперь можно продолжить вывод или покупку.", null);
         }
-        if ("sprub".equals(pendingWithdrawal) || "spstars".equals(pendingWithdrawal) || "spton".equals(pendingWithdrawal)) {
+        if ("sprub".equals(pendingWithdrawal) || "spstars".equals(pendingWithdrawal) || "spton".equals(pendingWithdrawal)
+                || (pendingWithdrawal != null && pendingWithdrawal.startsWith("card:"))) {
             resumePayout(user, session, pendingWithdrawal);
         } else if ("rub".equals(pendingWithdrawal)) {
             session.setState(SessionState.WITHDRAWAL_INPUT);
@@ -36370,7 +36411,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "🏦 Банк: <b>" + escape(bank) + "</b>\n\n"
                         + "Введи <b>номер телефона</b>,\nк которому привязан банк по СБП.\n\n"
                         + "Пример: <code>+7 900 123 45 67</code>",
-                cancelKeyboard());
+                payoutPhoneKeyboard(user));
+    }
+
+    /** Подтверждённый номер игрока в виде +7XXXXXXXXXX; null - номера нет или он не российский. */
+    private String ownRuPhone(AppUser user) {
+        AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+        if (!fresh.isPhoneTelegramVerified() || fresh.getPhoneNumber() == null) return null;
+        String digits = fresh.getPhoneNumber().replaceAll("\\D", "");
+        return digits.length() == 11 && (digits.startsWith("7") || digits.startsWith("8")) ? "+7" + digits.substring(1) : null;
+    }
+
+    private InlineKeyboardMarkup payoutPhoneKeyboard(AppUser user) {
+        String own = ownRuPhone(user);
+        if (own == null) return cancelKeyboard();
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("📱 На мой номер " + own, "rubok:mine")),
+                List.of(keyboardFactory.callback("❌ Отмена", "common:cancel"))));
     }
 
     // ───────────────────────── запрещённые реквизиты (метка менеджера, 01.12.2026) ─────────────────────────
@@ -36525,7 +36582,47 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         // Модератору (и в базе) уходит единый вид «+7XXXXXXXXXX» - его удобно копировать одним нажатием
-        String phone = "+7" + digits.substring(digits.length() - 10);
+        sendPayoutCheck(user, session, "+7" + digits.substring(digits.length() - 10));
+    }
+
+    /** Проверка перед созданием заявки на выплату (23.12.2026, владелец): деньги уходят по номеру, ошибку не вернуть. */
+    private void sendPayoutCheck(AppUser user, UserSession session, String phone) {
+        session.getData().put("withdrawPhone", phone);
+        boolean sponsor = "1".equals(session.getData().get(SPONSOR_WD_KEY));
+        long amount = parseLongSafe(session.getData().get("withdrawAmount"));
+        sendText(user.getTelegramId(),
+                "🔎 <b>Проверь перед отправкой</b>\n\n"
+                        + "💸 Сумма: <b>" + (sponsor ? ru.gamebot.platform.service.RubleText.rub(amount) : "~" + parseLongSafe(session.getData().get("withdrawRubles")) + " ₽") + "</b>\n"
+                        + "🏦 Банк: <b>" + escape(session.getData().getOrDefault("withdrawBank", "")) + "</b>\n"
+                        + "📱 Номер: <b>" + phone + "</b>\n\n"
+                        + "Деньги уйдут на этот номер.\nЕсли номер неверный,\nнапиши другой в этот чат.",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("✅ Всё верно", "rubok:yes")),
+                        List.of(keyboardFactory.callback("✏️ Изменить банк", "rubok:bank"), keyboardFactory.callback("❌ Отмена", "common:cancel")))));
+    }
+
+    private void handlePayoutCheck(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
+        answerSilently(callbackQuery.getId());
+        boolean onPhoneStep = session.getState() == SessionState.WITHDRAWAL_DETAILS && session.getData().get("withdrawBank") != null;
+        if (!onPhoneStep) {
+            sendText(user.getTelegramId(), "⚠️ Эта кнопка устарела.\nНачни вывод заново.", backMenuKeyboard("menu:myrub"));
+            return;
+        }
+        if ("mine".equals(action)) {
+            String own = ownRuPhone(user);
+            if (own != null) sendPayoutCheck(user, session, own);
+        } else if ("bank".equals(action)) {
+            session.getData().remove("withdrawPhone");
+            session.setState(SessionState.WITHDRAWAL_BANK);
+            sendText(user.getTelegramId(), "🏦 Напиши <b>название своего банка</b>,\nнапример: <code>Т-Банк</code>.", cancelKeyboard());
+        } else if ("yes".equals(action)) {
+            String phone = session.getData().remove("withdrawPhone"); // повторное нажатие вторую заявку не создаст
+            if (phone != null) createRubPayout(user, session, phone);
+        }
+    }
+
+    private void createRubPayout(AppUser user, UserSession session, String phone) {
+        String bank = session.getData().get("withdrawBank");
         String details = "Банк: " + bank + " | Реквизит: " + phone;
         if (!sponsorWd(user) && rewardService.hasWithdrawalTodayOrPending(user)) {
             session.reset();
