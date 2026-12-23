@@ -130,6 +130,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     long sumStarsBalance();
 
     @Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query(value = "UPDATE app_users SET limit_currency = :currency WHERE id = :id", nativeQuery = true)
+    int setLimitCurrency(@Param("id") Long id, @Param("currency") String currency);
+
+    @Modifying
     @Query(value = "UPDATE app_users SET withdraw_budget_units = withdraw_budget_units + :delta WHERE id = :id", nativeQuery = true)
     int addWithdrawBudget(@Param("id") Long id, @Param("delta") long delta);
 
