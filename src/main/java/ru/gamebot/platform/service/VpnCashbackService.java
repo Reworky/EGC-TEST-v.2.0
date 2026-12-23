@@ -59,6 +59,7 @@ public class VpnCashbackService {
     private final AppUserRepository appUserRepository;
     private final ExcTransactionService excTx;
     private final SponsorBalanceService sponsorBalanceService;
+    private final WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.domain.repository.Vpn2UserRepository vpn2Users;
     private final ru.gamebot.platform.domain.repository.Vpn2AccountRepository vpn2Accounts;
     private final ru.gamebot.platform.domain.repository.VpnBroadcastLogRepository broadcastLog;
@@ -161,6 +162,7 @@ public class VpnCashbackService {
         if (user.getCoins() < claim.getExcAmount()) return new Result(Decision.NOT_ENOUGH_EXC, claim);
         excTx.creditExc(user, -claim.getExcAmount(), ExcTransactionService.DEBIT, "Кэшбэк за VPN: обмен EXC на рубли");
         excTx.creditSponsor(user, claim.getExcAmount(), ExcTransactionService.BONUS, "Кэшбэк за VPN");
+        withdrawBudgetService.grantForSponsorQuest(user.getId(), null, claim.getExcAmount()); // VPN стоит в «Увеличить лимит»: кэшбэк поднимает и лимит (23.12.2026)
         claim.setStatus(APPROVED);
         claim.setDecidedAt(LocalDateTime.now());
         return new Result(Decision.DONE, claims.save(claim));

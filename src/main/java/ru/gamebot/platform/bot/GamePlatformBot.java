@@ -32357,8 +32357,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("🎮 Игры · до +" + limitText(games.stream().mapToLong(LimitGame::units).max().orElse(0), view), "wd:lim:games")));
         }
         List<LimitGame> services = limitOffers(user, true);
-        if (!services.isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("🛍️ Подписки и сервисы · до +" + limitText(services.stream().mapToLong(LimitGame::units).max().orElse(0), view), "wd:lim:services")));
+        if (!services.isEmpty() || vpnCashbackService.enabled()) {
+            rows.add(List.of(keyboardFactory.callback("🛍️ Подписки и сервисы" + (services.isEmpty() ? ""
+                    : " · до +" + limitText(services.stream().mapToLong(LimitGame::units).max().orElse(0), view)), "wd:lim:services")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\n<i>Выбери раздел, выполни условия,\nи лимит вырастет.</i>",
@@ -32369,15 +32370,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String view = limitView(user);
         String section = services ? "services" : "games";
         List<LimitGame> games = limitOffers(user, services);
-        if (games.isEmpty()) {
+        boolean vpnRow = services && vpnCashbackService.enabled();
+        if (games.isEmpty() && !vpnRow) {
             sendLimitSections(user);
             return;
         }
         int perPage = 6;
-        int pages = (games.size() + perPage - 1) / perPage;
+        int pages = Math.max(1, (games.size() + perPage - 1) / perPage);
         int current = Math.floorMod(page, pages);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         sessionService.get(user.getTelegramId()).getData().put(services ? LIMIT_SERVICES_PAGE_KEY : LIMIT_GAMES_PAGE_KEY, String.valueOf(current));
+        if (vpnRow) rows.add(List.of(keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:svc")));
         for (LimitGame g : games.subList(current * perPage, Math.min(games.size(), (current + 1) * perPage))) {
             rows.add(List.of(keyboardFactory.callback(g.tag() + trim(g.quest().getGameName(), 24) + (g.several() ? " · до +" : " · +") + limitText(g.units(), view),
                     "wd:lgame:" + g.quest().getId())));
