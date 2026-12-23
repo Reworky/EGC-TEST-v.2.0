@@ -32870,13 +32870,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 if (held.contains("stars")) row.add(keyboardFactory.callback(one ? "⭐ Вывести" : "⭐ Звёзды", "wdst:list"));
                 rows.add(row);
                 rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw")));
-                rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
                 rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
             } else {
                 sb.append("\n\n<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
                         .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
                 rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw")));
-                rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
                 if (hasPending) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
             }
         }
