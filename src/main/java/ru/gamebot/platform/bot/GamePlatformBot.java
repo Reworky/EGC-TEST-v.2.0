@@ -2404,6 +2404,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         // Кнопки общего вывода из старых сообщений (убран 01.12.2026): рубли и EXC выводятся отдельно
+        if (data.startsWith("gramok:")) {
+            handleGramPayoutCheck(callbackQuery, user, session);
+            return;
+        }
         if (data.startsWith("rubok:")) {
             handlePayoutCheck(callbackQuery, user, session, data.substring("rubok:".length()));
             return;
@@ -2461,8 +2465,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // Замок вывода (20.12.2026): способ один - на карту; TON и «потратить на сайте» убраны, выбор не показываем
                 long canRub = withdrawableUnits(Math.max(0, user.getSponsorCoins()), withdrawBudgetService.budgetUnits(user.getId()));
                 if (withdrawBudgetService.budgetUnits(user.getId()) > 0 && canRub < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
+                    session.getData().put(WITHDRAWAL_ORIGIN_KEY, "zero"); // «Назад» с обмена вернёт в «Вывод»
                     sendText(user.getTelegramId(), "💵 Вывод на карту - от " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
-                            + ".\nСейчас можно вывести " + ru.gamebot.platform.service.RubleText.rub(canRub) + ".", backMenuKeyboard("menu:myrub"));
+                            + ".\nСейчас можно вывести " + ru.gamebot.platform.service.RubleText.rub(canRub) + ".",
+                            keyboardFactory.rowsLayout(List.of(
+                                    // мало на балансе - предлагаем обменять, мал лимит - увеличить его
+                                    List.of(Math.max(0, user.getSponsorCoins()) < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC
+                                            ? keyboardFactory.callback("🔄 Обменять ещё", "conv:rub")
+                                            : keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:rub:c")),
+                                    List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
                     return;
                 }
                 session.getData().put(SPONSOR_WD_KEY, "1");
@@ -15238,8 +15249,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC) {
             sendText(user.getTelegramId(), "💎 Вывод GRAM - от суммы на " + ru.gamebot.platform.service.RubleText.rub(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC)
                     + " по курсу.\nСейчас можно вывести " + ru.gamebot.platform.service.RewardService.gramText(can) + " GRAM.\nЛимит вывода: " + limitText(budget, "gram") + ".",
-                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:gram:c")),
+                    keyboardFactory.rowsLayout(List.of(List.of(
+                                    // мало GRAM на балансе - предлагаем обменять, мал лимит - увеличить его
+                                    ru.gamebot.platform.service.RewardService.gramRubles(fresh.getGramUnits(), rate) * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB
+                                            < ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC
+                                            ? keyboardFactory.callback("🔄 Обменять ещё", "conv:gram")
+                                            : keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:gram:c")),
                             List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub")))));
+            session.getData().put(WITHDRAWAL_ORIGIN_KEY, "zero"); // «Назад» с обмена вернёт в «Вывод»
             return;
         }
         session.setState(SessionState.GRAM_WD_AMOUNT);
@@ -15285,6 +15302,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String wallet = text.trim();
         if (wallet.length() < 20 || wallet.contains(" ") || wallet.contains(":")) {
             sendText(user.getTelegramId(), "⚠️ <b>Некорректный адрес кошелька</b>\n\nАдрес начинается с <b>UQ</b> или <b>EQ</b>, в нём 48 символов.\nПопробуй ещё раз:", cancelKeyboard());
+            return;
+        }
+        session.getData().put("gram_wallet", wallet);
+        sendText(user.getTelegramId(), "🔎 <b>Проверь перед отправкой</b>\n\n💎 Сумма: <b>"
+                + ru.gamebot.platform.service.RewardService.gramText(parseLongSafe(session.getData().getOrDefault("gram_units", "0")))
+                + " GRAM</b>\n📬 Кошелёк: <code>" + escape(wallet) + "</code>\n\nGRAM уйдут на этот адрес.\nЕсли адрес неверный,\nпришли другой в этот чат.",
+                keyboardFactory.rowsLayout(List.of(
+                        List.of(keyboardFactory.callback("✅ Всё верно", "gramok:yes")),
+                        List.of(keyboardFactory.callback("❌ Отмена", "common:cancel")))));
+    }
+
+    private void handleGramPayoutCheck(CallbackQuery callbackQuery, AppUser user, UserSession session) {
+        answerSilently(callbackQuery.getId());
+        String wallet = session.getState() == SessionState.GRAM_WD_ADDRESS ? session.getData().remove("gram_wallet") : null; // повторное нажатие вторую заявку не создаст
+        if (wallet == null) {
+            sendText(user.getTelegramId(), "⚠️ Эта кнопка устарела.\nНачни вывод заново.", backMenuKeyboard("menu:myrub"));
             return;
         }
         long units = parseLongSafe(session.getData().getOrDefault("gram_units", "0"));
@@ -18933,7 +18966,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("menu:shop") || data.equals("menu:sink") || data.equals("menu:payouts")
                 || data.startsWith("shop:") || data.startsWith("sink:") || data.startsWith("gem") || data.startsWith("case:")
                 || data.startsWith("skin:") || data.startsWith("wdquick:") || data.startsWith("rwquick:") || data.startsWith("spwd:")
-                || data.startsWith("wdc:") || data.startsWith("rubok:") || data.startsWith("myexc:") || data.startsWith("conv:") || data.equals("menu:myrub")) {
+                || data.startsWith("wdc:") || data.startsWith("rubok:") || data.startsWith("gramok:") || data.startsWith("myexc:") || data.startsWith("conv:") || data.equals("menu:myrub")) {
             return TopicSection.SHOP;
         }
         if (data.equals("menu:support") || data.startsWith("support:")) {
