@@ -6731,9 +6731,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Простое сообщение «Банк подтвердил карту» при замке вывода (20.12.2026, владелец): лимит, что можно вывести сейчас, как вывести больше. */
-    private void sendBankApprovedSimple(AppUser target, long grantedRub, String extra) {
+    private void sendBankApprovedSimple(AppUser target, ru.gamebot.platform.service.PartnerMission pm, long grantedRub, String extra) {
         AppUser fresh = userService.findByTelegramId(target.getTelegramId()).orElse(target);
-        String cur = limitCurrency(fresh);
+        String cur = cardCurrency(fresh, pm);
         long bal = Math.max(0, fresh.getSponsorCoins());
         long budgetNow = withdrawBudgetService.budgetUnits(fresh.getId());
         long budgetBefore = Math.max(0, budgetNow - grantedRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
@@ -7075,7 +7075,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : "";
             String compensation = compensated <= 0 ? "" : "\n\n💸 <b>Компенсация за активацию карты:</b>\n<b>+" + amountText(compensated, sponsorBalanceService.enabled()) + "</b>";
             if (grantedRub > 0 && withdrawBudgetService.lockOn()) {
-                sendBankApprovedSimple(target, grantedRub, compensation);
+                sendBankApprovedSimple(target, pm, grantedRub, compensation);
             } else sendText(target.getTelegramId(),
                     "🏆 <b>Миссия выполнена!</b>\n\nБанк подтвердил карту." + compensation + budgetBlock,
                     keyboardFactory.rowsLayout(List.of(
@@ -7258,7 +7258,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
             }
             if (!budgetBlock.isEmpty()) {
-                sendBankApprovedSimple(target, withdrawBudgetService.missionBudgetRub(pm), compensation);
+                sendBankApprovedSimple(target, pm, withdrawBudgetService.missionBudgetRub(pm), compensation);
             } else sendText(target.getTelegramId(),
                     "🏆 <b>Миссия выполнена!</b>\n\n" + reward + compensation + partnerBlock + budgetBlock,
                     keyboardFactory.rowsLayout(List.of(
@@ -12563,7 +12563,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cardOnly) {
             long budgetRub = withdrawBudgetService.missionBudgetRub(pm);
             // 21.12.2026 (владелец): в заголовке только лимит, бонус банка отдельной строкой под ним
-            if (budgetRub > 0) sb.append("+").append(limitText(budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, viewer == null ? "rub" : limitCurrency(viewer))).append(" к лимиту");
+            if (budgetRub > 0) sb.append("+").append(limitText(budgetRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, viewer == null ? "rub" : cardCurrency(viewer, pm))).append(" к лимиту");
             else sb.append("увеличит лимит вывода");
             sb.append("</b>\n\n");
             if (pm.bankRewardRub() > 0) sb.append("🎁 Бонусом банк начислит тебе\n").append(fmtExc(pm.bankRewardRub())).append("\u00A0₽ на карту за заказ.\n\n");
@@ -14628,7 +14628,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             ru.gamebot.platform.service.PartnerMission pm = q == null ? null : ru.gamebot.platform.service.PartnerMissions.forQuest(q);
             long b = pm == null ? 0 : withdrawBudgetService.missionBudgetRub(pm);
-            if (b > 0) return "Увеличить лимит на " + limitText(b * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, limitCurrency(viewer));
+            if (b > 0) return "Увеличить лимит на " + limitText(b * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, cardCurrency(viewer, pm));
         } catch (Exception ignored) { }
         return "Оформить карту";
     }
@@ -32163,6 +32163,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "gram".equals(cur) || "stars".equals(cur) ? cur : "rub";
     }
 
+    /** Валюта карты банка: у взятой заявки - своя, иначе та, что игрок выбрал последней. */
+    private String cardCurrency(AppUser user, ru.gamebot.platform.service.PartnerMission pm) {
+        var app = questService.bankApplication(user, pm);
+        if (app.status().isEmpty() || "DECLINED".equals(app.status())) return limitCurrency(user);
+        return "gram".equals(app.currency()) || "stars".equals(app.currency()) ? app.currency() : "rub";
+    }
+
     /** rubUnits - рублёвые единицы лимита (100 = 1 ₽). Без курса GRAM показываем рубли. */
     private String limitText(long rubUnits, String currency) {
         if ("stars".equals(currency)) return (rubUnits / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS) + " ⭐";
@@ -32240,7 +32247,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Заявки на карты банков игрока для «Мои карты»: подтверждённые, ждущие, незавершённые, отказы. */
-    private record MyCardRow(ru.gamebot.platform.service.PartnerMission pm, String status, java.time.LocalDateTime since, long rub) {}
+    private record MyCardRow(ru.gamebot.platform.service.PartnerMission pm, String status, java.time.LocalDateTime since, long rub, String currency) {}
 
     private List<MyCardRow> myCardRows(AppUser user) {
         List<MyCardRow> list = new ArrayList<>();
@@ -32248,7 +32255,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (withdrawBudgetService.missionBudgetRub(pm) <= 0) continue; // 21.12.2026: любая карта с бюджетом (как isBankCardQuest), раньше только ОТП - заявки на другие банки пропадали и из «Моих квестов», и из «Мои карты»
             var app = questService.bankApplication(user, pm);
             if (app.status().isEmpty()) continue;
-            list.add(new MyCardRow(pm, app.status(), app.since(), withdrawBudgetService.missionBudgetRub(pm)));
+            list.add(new MyCardRow(pm, app.status(), app.since(), withdrawBudgetService.missionBudgetRub(pm),
+                    "gram".equals(app.currency()) || "stars".equals(app.currency()) ? app.currency() : "rub"));
         }
         java.util.List<String> order = java.util.List.of("PAID", "ORDERED", "DRAFT", "DECLINED");
         list.sort(java.util.Comparator.comparingInt((MyCardRow r) -> order.indexOf(r.status())));
@@ -32271,15 +32279,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         long available = withdrawableUnits(balance, budget);
         List<MyCardRow> cards = myCardRows(user);
-        StringBuilder sb = new StringBuilder("📋 <b>Мои заявки</b>\n\nЛимит вывода: <b>")
-                .append(limitText(budget, limitCurrency(user))).append("</b>\n");
+        StringBuilder sb = new StringBuilder("📋 <b>Мои заявки</b>\n");
+        // общий лимит пишем только когда валюта заявок одна; при разных валюта видна в каждой строке
+        List<String> currencies = cards.stream().filter(c -> !"DECLINED".equals(c.status())).map(MyCardRow::currency).distinct().toList();
+        if (currencies.size() <= 1) sb.append("\nЛимит вывода: <b>")
+                .append(limitText(budget, currencies.isEmpty() ? limitCurrency(user) : currencies.get(0))).append("</b>\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd.MM");
         for (MyCardRow c : cards) {
             String label = c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel();
             String icon = switch (c.status()) { case "PAID" -> "✅"; case "ORDERED" -> "⏳"; case "DRAFT" -> "💳"; default -> "🚫"; };
             String date = c.since() == null ? "" : c.since().format(df);
-            sb.append("\n<b>").append(escape(label)).append("</b>").append("DECLINED".equals(c.status()) ? "" : " · +" + fmtExc(c.rub()) + " ₽").append("\n");
+            sb.append("\n<b>").append(escape(label)).append("</b>").append("DECLINED".equals(c.status()) ? "" : " · +" + limitText(c.rub() * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, c.currency())).append("\n");
             switch (c.status()) {
                 case "PAID" -> sb.append("✅ Карта подтверждена").append(date.isEmpty() ? "" : " " + date).append("\nЛимит увеличен.");
                 case "ORDERED" -> sb.append("✅ Заявка взята\n⏳ Банк проверяет\n▫️ Подтверждена\n")
