@@ -9232,16 +9232,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** Подсказка в подтверждении обмена: хватит ли лимита, чтобы сразу вывести полученные рубли. */
-    private String exchangeLimitHint(AppUser user, long rubUnitsGained) {
-        long budget = withdrawBudgetService.budgetUnits(user.getId());
-        if (budget <= 0) return ""; // 23.12.2026 (владелец): при нулевом лимите про карту здесь не пишем
-        long total = Math.max(0, user.getSponsorCoins()) + rubUnitsGained;
-        return total > budget
-                ? "\n\nВывести сразу можно до " + ru.gamebot.platform.service.RubleText.rub(budget) + ",\nостальное после новой карты."
-                : "\n\nЭти рубли можно будет\nсразу вывести.";
-    }
-
     private void sendBalance(AppUser user) {
         sendBalance(user, "menu:main");
     }
@@ -15512,26 +15502,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** Тот же вид, что у обмена на GRAM и звёзды (23.12.2026, владелец). */
     private void sendExcRubConvertScreen(AppUser user) {
         long coins = Math.max(0, user.getCoins());
-        double ratio = withdrawalRatioFor(user, Math.max(coins, 1), false);
-        long rub = (long) Math.floor(coins * ratio / 100.0);
-        boolean canConvert = coins >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC && rub > 0;
-        StringBuilder sb = new StringBuilder("🔄 <b>Обмен EXC на рубли</b>\n\n");
-        sb.append(unifiedBalanceBlock(user)).append("\n\n");
+        long rub = coins / ru.gamebot.platform.service.RewardService.UNITS_PER_RUB;
+        StringBuilder sb = new StringBuilder("💵 <b>Обмен EXC на рубли</b>\n\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (canConvert) {
-            sb.append("Доступно для обмена: ").append(fmtExc(coins)).append(" EXC → ").append(fmtExc(rub)).append(" ₽\n");
-            sb.append("Курс: 1 000 EXC = 10 ₽\n\n");
-            sb.append("<blockquote><i>Рубли попадут на рублёвый\nбаланс, обмен от 1\u00A0000\u00A0EXC.</i></blockquote>");
+        if (coins >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) {
+            sb.append("Доступно: ").append(fmtExc(coins)).append(" EXC → ").append(fmtExc(rub)).append(" ₽\n");
             rows.add(List.of(keyboardFactory.callback("🔄 Обменять всё: " + fmtExc(rub) + " ₽", "conv:max")));
             rows.add(List.of(keyboardFactory.callback("✍️ Другая сумма", "conv:custom")));
         } else {
-            sb.append("Курс: 1 000 EXC = 10 ₽\n\n");
-            sb.append("<blockquote><i>Для обмена нужно от 1 000 EXC. Не хватает ещё ")
-                    .append(fmtExc(Math.max(0, ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC - coins))).append(" EXC.</i></blockquote>");
+            sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
-                rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "conv:menu"), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sb.append("Курс: 1\u00A0000\u00A0EXC = 10 ₽");
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "conv:menu"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
 
@@ -15600,23 +15585,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (withdrawBudgetService.lockOn()) amount -= amount % 100;
         String gate = convertGateBlock(user, amount);
         if (gate != null) {
-            sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
+            sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard((withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw")));
             return;
         }
         double ratio = withdrawalRatioFor(user, amount, false);
         long rub = (long) Math.floor(amount * ratio / 100.0);
         if (amount < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC || rub <= 0) {
-            sendText(user.getTelegramId(), "⚠️ Минимум для обмена: 1\u00A0000\u00A0EXC,\nи не больше, чем доступно.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
+            sendText(user.getTelegramId(), "⚠️ Минимум для обмена: 1\u00A0000\u00A0EXC,\nи не больше, чем доступно.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw")));
             return;
         }
         String confirmText = withdrawBudgetService.lockOn()
-                ? "🔄 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<blockquote><i>1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽, рубли попадут на рублёвый баланс.</i></blockquote>"
-                + exchangeLimitHint(user, rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)
+                ? "💵 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + fmtExc(amount) + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\nРубли останутся на балансе,\nобратно в EXC не меняются."
                 : "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>";
         sendText(user.getTelegramId(), confirmText,
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
-                        List.of(keyboardFactory.callback("⬅️ Назад", (withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                        List.of(keyboardFactory.callback("⬅️ Назад", (withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw")), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
     private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
@@ -15648,7 +15632,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendExcConvertConfirm(user, Math.min(user.getCoins(), convertCap(user)));
         } else if ("custom".equals(action)) {
             session.setState(SessionState.CONVERT_INPUT);
-            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять?\nМинимум 1\u00A0000, напиши число.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw")));
+            sendText(user.getTelegramId(), "✍️ Сколько EXC обменять?\nМинимум 1\u00A0000, напиши число.", backMenuKeyboard((withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw")));
         } else if (action.startsWith("do:")) {
             long amount = parseLongSafe(action.substring(3));
             if (withdrawBudgetService.lockOn()) amount -= amount % 100; // как в подтверждении: не списываем EXC без рублей
@@ -15656,26 +15640,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
                 long remaining = convertCap(fresh);
                 if (amount <= 0 || amount > remaining || amount > fresh.getCoins()) {
-                    sendText(user.getTelegramId(), "⚠️ Сумма изменилась,\nначни обмен заново.", backMenuKeyboard(withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw"));
+                    sendText(user.getTelegramId(), "⚠️ Сумма изменилась,\nначни обмен заново.", backMenuKeyboard(withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw"));
                     return;
                 }
                 String gate = convertGateBlock(fresh, amount);
                 if (gate != null) {
-                    sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard(withdrawBudgetService.lockOn() ? "shop:withdraw:myrub" : "shop:withdraw"));
+                    sendText(user.getTelegramId(), "⚠️ " + gate, backMenuKeyboard(withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw"));
                     return;
                 }
                 long units = rewardService.convertExcToRubles(fresh, amount, withdrawalRatioFor(fresh, amount, false));
                 AppUser after = userService.findByTelegramId(user.getTelegramId()).orElse(fresh);
                 // 20.12.2026 (владелец): после обмена - один экран «Кошелёк» с результатом обмена сверху
-                if (withdrawBudgetService.lockOn() && "rub".equals(session.getData().get(WITHDRAWAL_ORIGIN_KEY))) {
-                    sendCardLockWithdrawScreen(after, "✅ <b>Обмен выполнен</b>\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC → <b>+"
-                            + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
-                    return;
-                }
                 sendBalance(after, "menu:main", "✅ <b>Обмен выполнен</b>\n−" + String.format("%,d", amount).replace(',', ' ') + " EXC → <b>+"
                         + ru.gamebot.platform.service.RubleText.rub(units) + "</b>\n\n");
             } catch (IllegalArgumentException e) {
-                sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard("shop:withdraw"));
+                sendText(user.getTelegramId(), "⚠️ " + escape(String.valueOf(e.getMessage())), backMenuKeyboard(withdrawBudgetService.lockOn() ? "menu:balance" : "shop:withdraw"));
             } catch (Exception e) {
                 log.error("EXC convert failed for user {}", user.getTelegramId(), e);
                 alertAdminsPlain("⚠️ Ошибка обмена EXC на рубли: игрок " + user.getTelegramId() + ": " + escape(String.valueOf(e.getMessage())));
