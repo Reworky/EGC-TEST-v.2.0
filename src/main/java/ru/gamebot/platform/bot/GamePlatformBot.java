@@ -11526,7 +11526,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendSponsoredQuestList(AppUser user, String categoryKey) {
-        if ("games".equals(key) && withdrawBudgetService.lockOn()) {
+        if ("games".equals(categoryKey) && withdrawBudgetService.lockOn()) {
             sendLimitGames(user, gamePartnersPage(user, Integer.MAX_VALUE));
             return;
         }
