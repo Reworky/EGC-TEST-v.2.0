@@ -7919,7 +7919,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             card.add(List.of(keyboardFactory.callback("⬅️ Назад", openBack)));
             sendText(chatId, "🎯 <b>Подключи LiteVPN</b>\n" + (taken ? "📌 Статус: <b>" + (checking ? "Чек на проверке" : "В процессе") + "</b>\n" : "")
-                    + "\n💰 <b>Награда: до " + vpnMaxRub() + " ₽</b>\n\n"
+                    + "\n💰 <b>Награда: до " + limitAll(user, vpnMaxRub() * 100) + "</b>\n\n"
                     + "📎 <b>Как получить</b>\n<blockquote expandable>" + how + "</blockquote>",
                     keyboardFactory.rowsLayout(card));
             return;
