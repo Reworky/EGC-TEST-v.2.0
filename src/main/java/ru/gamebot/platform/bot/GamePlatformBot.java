@@ -11490,7 +11490,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (withdrawBudgetService.lockOn()) {
                 List<LimitGame> games = limitOffers(user, false);
                 if (games.isEmpty()) return null;
-                long top = games.stream().mapToLong(LimitGame::units).max().orElse(0);
+                long top = games.stream().mapToLong(LimitGame::units).sum();
                 return keyboardFactory.callback("🎮 Увеличить лимит · до +" + limitMain(user, top), "quests:partners:" + origin);
             }
             List<Quest> partnerQuests = activeSponsoredQuests().stream()
@@ -32343,23 +32343,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** «Увеличить лимит»: выбор раздела (23.12.2026, тексты владельца). Раздел игр есть, только когда в нём что-то есть. */
     private void sendLimitSections(AppUser user) {
         String view = limitView(user);
-        long banksMax = 0;
+        long banksSum = 0; // «до +N» на разделе - сумма по всем способам в нём, а не самый крупный (23.12.2026, владелец)
         for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
             long rub = withdrawBudgetService.missionBudgetRub(pm);
-            if (rub > banksMax && questService.bankStatus(user, pm).isEmpty() && !questService.findActiveByGameNameAnySponsor(pm.gameName()).isEmpty()) banksMax = rub;
+            if (rub > 0 && questService.bankStatus(user, pm).isEmpty() && !questService.findActiveByGameNameAnySponsor(pm.gameName()).isEmpty()) banksSum += rub;
         }
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(keyboardFactory.callback("💳 Карты банков" + (banksMax > 0
-                ? " · до +" + limitText(banksMax * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, view) : ""), "wd:lim:banks")));
+        rows.add(List.of(keyboardFactory.callback("💳 Карты банков" + (banksSum > 0
+                ? " · до +" + limitText(banksSum * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, view) : ""), "wd:lim:banks")));
         sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_BACK_KEY); // вошли через разделы: «Назад» из игр - к ним
         List<LimitGame> games = limitOffers(user, false);
         if (!games.isEmpty()) {
-            rows.add(List.of(keyboardFactory.callback("🎮 Игры · до +" + limitText(games.stream().mapToLong(LimitGame::units).max().orElse(0), view), "wd:lim:games")));
+            rows.add(List.of(keyboardFactory.callback("🎮 Игры · до +" + limitText(games.stream().mapToLong(LimitGame::units).sum(), view), "wd:lim:games")));
         }
         List<LimitGame> services = limitOffers(user, true);
         if (!services.isEmpty() || vpnCashbackService.enabled()) {
             rows.add(List.of(keyboardFactory.callback("🛍️ Подписки и сервисы" + (services.isEmpty() ? ""
-                    : " · до +" + limitText(services.stream().mapToLong(LimitGame::units).max().orElse(0), view)), "wd:lim:services")));
+                    : " · до +" + limitText(services.stream().mapToLong(LimitGame::units).sum(), view)), "wd:lim:services")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\n<i>Выбери раздел, выполни условия,\nи лимит вырастет.</i>",
