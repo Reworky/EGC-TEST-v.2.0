@@ -103,7 +103,7 @@ public class WithdrawBudgetService {
         if (units <= 0) return;
         if (appUserRepository.spendWithdrawBudget(user.getId(), units) == 0) {
             throw new IllegalArgumentException("Сейчас можно вывести не больше " + RubleText.rub(budgetUnits(user.getId()))
-                    + ". Остальное станет доступно после оформления карты банка-партнёра.");
+                    + ". Остальное станет доступно, когда увеличишь лимит.");
         }
     }
 
@@ -113,7 +113,7 @@ public class WithdrawBudgetService {
     }
 
     public static IllegalArgumentException closedMethod() {
-        return new IllegalArgumentException("Вывод и покупки теперь работают только через карту банка-партнёра. Накопленные рубли остаются у тебя.");
+        return new IllegalArgumentException("Вывод и покупки теперь работают в пределах лимита вывода. Накопленные рубли остаются у тебя.");
     }
 
     private static long parse(String s) {

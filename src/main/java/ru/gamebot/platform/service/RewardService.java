@@ -546,8 +546,8 @@ public class RewardService {
             long limitLeft = withdrawBudgetService.budgetUnits(lockedUser.getId());
             if (limitLeft < price) {
                 throw new IllegalArgumentException(limitLeft <= 0
-                        ? "Покупки открываются после лимита вывода: оформи карту банка-партнёра."
-                        : "Не хватает лимита: нужно " + RubleText.rub(price) + ", доступно " + RubleText.rub(limitLeft) + ". Лимит растёт с каждой картой банка-партнёра.");
+                        ? "Покупки открываются после лимита вывода. Увеличить лимит можно любым удобным способом."
+                        : "Не хватает лимита: нужно " + RubleText.rub(price) + ", доступно " + RubleText.rub(limitLeft) + ". Увеличить лимит можно любым удобным способом.");
             }
             String payoutBlock = rubPayoutBlock(lockedUser);
             if (payoutBlock != null) throw new IllegalArgumentException(payoutBlock);

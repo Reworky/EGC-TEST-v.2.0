@@ -2439,7 +2439,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + (withdrawBudgetService.lockOn()
                                 ? "Рубли появляются, когда\nты меняешь EXC:\n1\u00A0000\u00A0EXC\u00A0=\u00A010\u00A0₽.\n\n"
                                 + (withdrawBudgetService.budgetUnits(user.getId()) > 0
-                                ? "Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ",\nон растёт с каждой картой банка."
+                                ? "Лимит вывода: " + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + ",\nего можно увеличивать."
                                 : "Вывести рубли можно,\nкогда банк подтвердит карту.")
                                 : "Рубли приходят за спонсорские квесты банков и партнёров: выполни квест, и награда придёт на баланс."),
                         keyboardFactory.rowsLayout(withdrawBudgetService.lockOn()
@@ -7702,7 +7702,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Остальные проверит модератор в течение 24 часов — после одобрения EXC и XP зачислятся автоматически.\n\n"
                 + "4️⃣ <b>Выведи деньги</b>\n"
                 + (withdrawBudgetService.lockOn()
-                ? "«🔄 Обменять EXC» в кошельке: 1 000 EXC = 10 ₽. Вывод открывается, когда оформишь карту банка. Сколько можно вывести, видно в «💵 Мои рубли».\n\n"
+                ? "«🔄 Обменять EXC» в кошельке: 1 000 EXC = 10 ₽. Вывод открывается, когда увеличишь лимит. Сколько можно вывести, видно в «💵 Мои рубли».\n\n"
                 : "<i>«💰 Кошелёк», «🔄 Обменять EXC», от 1 000 EXC. Рубли выводятся на карту через «💵 Мои рубли».</i>\n\n")
                 + "5️⃣ <b>Приглашай друзей</b>\n"
                 + "Раздел 🤝 Рефералы → получи ссылку.\n"
@@ -8081,7 +8081,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static final String FARM_BROADCAST_TEXT = "<b>🔥 Лимиты на фарм убрали!</b>\n\n"
             + "Теперь квесты можно брать и закрывать без ограничений!\n\n"
             + "Сколько наиграл, столько и заработал в EXC.\n\n"
-            + "EXC меняются на рубли прямо в «Кошельке» (курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся на карту банка или можно потратить на звёзды ⭐️\n\n"
+            + "EXC меняются на рубли прямо в «Кошельке» (курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся по СБП или можно потратить на звёзды ⭐️\n\n"
             + "<b>Заходи в «Квесты», выбирай игру и вперёд!👇</b>";
 
     private InlineKeyboardMarkup farmBroadcastKeyboard() {
@@ -32036,7 +32036,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Текст согласован с владельцем 20.12.2026. */
     private void sendShopClosed(AppUser user) {
-        sendText(user.getTelegramId(), "🛍 <b>Магазин закрыт</b>\n\nТеперь в клубе квесты, обмен EXC на рубли и вывод на карту банка-партнёра.\n\nНакопленные EXC и рубли остаются у тебя.",
+        sendText(user.getTelegramId(), "🛍 <b>Магазин закрыт</b>\n\nТеперь в клубе квесты, обмен EXC на рубли и вывод в пределах лимита.\n\nНакопленные EXC и рубли остаются у тебя.",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
                         List.of(keyboardFactory.callback("💵 Вывести ₽", "menu:myrub")),
@@ -32273,8 +32273,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(),
                     "➕ <b>Увеличить лимит</b>\n\n"
                             + (withdrawBudgetService.budgetUnits(user.getId()) <= 0 ? "Сейчас: " + limitMain(user, 0) + "\n\n" : "")
-                            + "Оформи карту банка,\nкогда банк подтвердит,\nлимит вырастет на сумму справа.\n\n<i>Лимит общий на весь аккаунт.\nДве карты дают сумму обеих.</i>"
-                            + (open.isEmpty() && done.isEmpty() ? "\n\nСписок банков скоро появится." : ""),
+                            + "<i>Выбери любой способ, выполни условия,\nи лимит вырастет на сумму справа.</i>\n\n<i>Лимит общий на весь аккаунт, способы складываются.</i>"
+                            + (open.isEmpty() && done.isEmpty() ? "\n\nСпособы скоро появятся." : ""),
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
             log.error("Bank choice screen failed for {}", user.getTelegramId(), e);
@@ -32450,7 +32450,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return "Не хватает звёзд: нужно " + stars + " ⭐, на балансе " + fresh.getStarsBalance() + " ⭐.\nОбменяй EXC на звёзды.";
         }
         if (starsLimit(user) < stars) {
-            return "Не хватает лимита: нужно " + stars + " ⭐, доступно " + starsLimit(user) + " ⭐.\nЛимит растёт с каждой подтверждённой картой.";
+            return "Не хватает лимита: нужно " + stars + " ⭐, доступно " + starsLimit(user) + " ⭐.\nУвеличить лимит можно любым удобным способом.";
         }
         if (rewardService.hasWithdrawalTodayOrPending(user)) {
             return "Вывод звёзд: одна заявка в сутки.\nДождись, пока предыдущая закроется.";
@@ -36287,7 +36287,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (budget <= 0) {
             title = "Вывод пока недоступен";
-            text = "Лимит вывода открывает карта банка.\nОформи бесплатную карту,\nпосле подтверждения лимит вырастет.";
+            text = "Увеличить лимит можно\nлюбым удобным способом.";
             rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
         } else if (amountUnits > balance) {
             title = "Не хватает рублей";
