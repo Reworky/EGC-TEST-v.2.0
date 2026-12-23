@@ -32237,16 +32237,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendLimitCurrencyChoice(AppUser user) {
+        List<String> held = heldCurrencies(user);
+        if (held.size() < 2) { // спрашивать нечего: сразу банки в той валюте, что есть
+            if (held.size() == 1) userService.setLimitCurrency(user.getId(), held.get(0));
+            sessionService.get(user.getTelegramId()).getData().put("limit_from", "d");
+            sendBankChoiceScreen(user);
+            return;
+        }
+        List<InlineKeyboardButton> row = new ArrayList<>();
+        if (held.contains("rub")) row.add(keyboardFactory.callback("💵 Рубли", "wd:banks:rub:q"));
+        if (held.contains("gram")) row.add(keyboardFactory.callback("💎 GRAM", "wd:banks:gram:q"));
+        if (held.contains("stars")) row.add(keyboardFactory.callback("⭐ Звёзды", "wd:banks:stars:q"));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\nЧто хочешь выводить?",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("💵 Рубли", "wd:banks:rub:q"), keyboardFactory.callback("💎 GRAM", "wd:banks:gram:q"),
-                                keyboardFactory.callback("⭐ Звёзды", "wd:banks:stars:q")),
+                keyboardFactory.rowsLayout(List.of(row,
                         List.of(keyboardFactory.callback("⬅️ Назад", String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault("limit_q_back", "menu:myrub")))))));
     }
 
     /** «Назад» из списка банков ведёт туда, откуда его открыли (23.12.2026, владелец). */
     private String bankListBack(AppUser user, String currency) {
-        if (!"c".equals(sessionService.get(user.getTelegramId()).getData().get("limit_from"))) return "wd:banks";
+        String from = sessionService.get(user.getTelegramId()).getData().get("limit_from");
+        if ("d".equals(from)) return String.valueOf(sessionService.get(user.getTelegramId()).getData().getOrDefault("limit_q_back", "menu:myrub"));
+        if (!"c".equals(from)) return "wd:banks";
         return "gram".equals(currency) ? "spwd:ton" : "stars".equals(currency) ? "wdst:list" : "spwd:start";
     }
 
@@ -32324,11 +32335,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long budget = withdrawBudgetService.budgetUnits(user.getId());
         StringBuilder sb = new StringBuilder("📊 <b>Мои лимиты на вывод</b>\n\n");
         if (budget > 0) {
-            sb.append("Сейчас можно вывести:\n💵 ").append(limitText(budget, "rub"));
-            String gram = limitText(budget, "gram");
-            if (gram.endsWith("GRAM")) sb.append("\n💎 ").append(gram); // без курса GRAM строку не показываем
-            sb.append("\n⭐ ").append(budget / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS)
-                    .append("\n\n<i>Вывел в одной валюте -\nв остальных он тоже уменьшится.</i>");
+            sb.append("Сейчас можно вывести:");
+            List<String> held = heldCurrencies(user);
+            if (held.isEmpty()) held = List.of(limitCurrency(user));
+            int lines = 0;
+            if (held.contains("rub")) { sb.append("\n💵 ").append(limitText(budget, "rub")); lines++; }
+            if (held.contains("gram")) {
+                String gram = limitText(budget, "gram");
+                if (gram.endsWith("GRAM")) { sb.append("\n💎 ").append(gram); lines++; }
+            }
+            if (held.contains("stars")) { sb.append("\n⭐ ").append(budget / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS); lines++; }
+            if (lines == 0) sb.append("\n💵 ").append(limitText(budget, "rub")); // нет курса GRAM
+            if (lines > 1) sb.append("\n\n<i>Вывел в одной валюте -\nв остальных он тоже уменьшится.</i>");
         } else {
             sb.append("<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
                     .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
@@ -32379,28 +32397,54 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendCardLockWithdrawScreen(user, "");
     }
 
+    /** Валюты, на которые игрок уже обменял токены (23.12.2026, владелец: на «Выводе» показываем только их). */
+    private List<String> heldCurrencies(AppUser user) {
+        AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+        List<String> held = new ArrayList<>();
+        if (fresh.getSponsorCoins() > 0) held.add("rub");
+        if (fresh.getGramUnits() >= 100) held.add("gram"); // меньше 0,01 GRAM на экране выглядит нулём
+        if (fresh.getStarsBalance() > 0) held.add("stars");
+        return held;
+    }
+
     private void sendCardLockWithdrawScreen(AppUser user, String notice) {
-        long balance = Math.max(0, user.getSponsorCoins());
-        long budget = withdrawBudgetService.budgetUnits(user.getId());
+        AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+        long budget = withdrawBudgetService.budgetUnits(fresh.getId());
         List<MyCardRow> cards = new ArrayList<>();
-        try { cards = myCardRows(user); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
-        StringBuilder sb = new StringBuilder(notice).append("💵 <b>Вывод</b>\n\n💵 ").append(ru.gamebot.platform.service.RubleText.rub(balance))
-                .append("\n💎 ").append(ru.gamebot.platform.service.RewardService.gramText(user.getGramUnits())).append(" GRAM\n⭐ ").append(user.getStarsBalance()).append("\n\n");
+        try { cards = myCardRows(fresh); } catch (Exception e) { log.warn("myCardRows failed for {}", user.getTelegramId(), e); }
+        boolean hasPending = cards.stream().anyMatch(c -> !"PAID".equals(c.status()));
+        List<String> held = heldCurrencies(fresh);
+        StringBuilder sb = new StringBuilder(notice);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (budget > 0) { // 23.12.2026 (владелец, его макет)
-            sb.append("<b>Что выводим?</b>");
-            rows.add(List.of(keyboardFactory.callback("💵 Рубли", "spwd:start"), keyboardFactory.callback("💎 GRAM", "spwd:ton"),
-                    keyboardFactory.callback("⭐ Звёзды", "wdst:list")));
-        } else {
-            sb.append("<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
-                    .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
-        }
-        // 23.12.2026 (владелец): при лимите - «Мои лимиты»; при нуле - «Увеличить лимит», а «Мои лимиты» только когда есть заявка в обработке
-        if (budget <= 0) rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
-        if (budget > 0 || cards.stream().anyMatch(c -> !"PAID".equals(c.status()))) {
-            rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
-        }
         sessionService.get(user.getTelegramId()).getData().remove("limit_q_back");
+        if (held.isEmpty()) {
+            sb.append("💸 <b>Вывод</b>\n\nСначала обменяй токены на то,\nчто хочешь получить.\n\n🪙 ")
+                    .append(fmtExc(Math.max(0, fresh.getCoins()))).append(" EXC");
+            rows.add(List.of(keyboardFactory.callback("💵 В рубли", "conv:rub")));
+            rows.add(List.of(keyboardFactory.callback("💎 В GRAM", "conv:gram")));
+            rows.add(List.of(keyboardFactory.callback("⭐ В звёзды", "conv:stars")));
+            if (budget > 0 || hasPending) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
+        } else {
+            sb.append("💵 <b>Вывод</b>\n");
+            if (held.contains("rub")) sb.append("\n💵 ").append(ru.gamebot.platform.service.RubleText.rub(fresh.getSponsorCoins()));
+            if (held.contains("gram")) sb.append("\n💎 ").append(ru.gamebot.platform.service.RewardService.gramText(fresh.getGramUnits())).append(" GRAM");
+            if (held.contains("stars")) sb.append("\n⭐ ").append(fresh.getStarsBalance());
+            if (budget > 0) {
+                boolean one = held.size() == 1;
+                if (!one) sb.append("\n\n<b>Что выводим?</b>");
+                List<InlineKeyboardButton> row = new ArrayList<>();
+                if (held.contains("rub")) row.add(keyboardFactory.callback(one ? "💵 Вывести рубли" : "💵 Рубли", "spwd:start"));
+                if (held.contains("gram")) row.add(keyboardFactory.callback(one ? "💎 Вывести GRAM" : "💎 GRAM", "spwd:ton"));
+                if (held.contains("stars")) row.add(keyboardFactory.callback(one ? "⭐ Вывести звёзды" : "⭐ Звёзды", "wdst:list"));
+                rows.add(row);
+                rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
+            } else {
+                sb.append("\n\n<i>К сожалению, твой лимит на вывод сейчас 0.</i>\n\n")
+                        .append("<i>Чтобы вывести или потратить свой баланс, ты можешь увеличить свой лимит любым удобным способом.</i>");
+                rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks")));
+                if (hasPending) rows.add(List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")));
+            }
+        }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:balance"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
     }
