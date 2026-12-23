@@ -16178,8 +16178,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private void sendWithdrawalScreen(AppUser user) {
         sendText(user.getTelegramId(),
-                (sponsorWd(user) ? "💵 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "Сколько рублей вывести?\nТолько целые, копейки\nостанутся на балансе." : "Введите сумму, которую хотите вывести."),
+                (sponsorWd(user) ? "💵 <b>Вывод рублей по СБП</b>" : "💸 <b>Вывод в рублях</b>") + "\n\n" + withdrawalAmountInfo(user) + (sponsorWd(user) ? "<b>Сколько рублей вывести?</b>\n<i>Только целые, копейки\nостанутся на балансе.</i>\n\n✍️ Напиши сумму сообщением в этот чат, например: <b>" + rubAmountExample(user) + "</b>" : "Введите сумму, которую хотите вывести."),
                 withdrawalAmountBackKeyboard(user));
+    }
+
+    /** Пример суммы на экране вывода: целые рубли, доступные сейчас (не меньше минимума). */
+    private long rubAmountExample(AppUser user) {
+        long balance = Math.max(0, user.getSponsorCoins());
+        long available = withdrawBudgetService.lockOn() ? withdrawableUnits(balance, withdrawBudgetService.budgetUnits(user.getId())) : balance;
+        return Math.max(ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC, available) / ru.gamebot.platform.service.RewardService.UNITS_PER_RUB;
     }
 
     /** «Назад» с ввода суммы вывода ведёт на выбор способа получения (жалоба владельца 2026-10-28: «Отмена» уводила в главное меню). */
