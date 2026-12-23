@@ -15632,7 +15632,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else {
             sb.append("Для обмена нужно от 1\u00A0000\u00A0EXC.\n");
         }
-        sb.append("\n<blockquote><i>Курс: 1\u00A0000\u00A0EXC = 10 ₽, 1 GRAM = ").append(gramRateText(rate)).append("</i></blockquote>");
+        sb.append("\n<blockquote><i>Курс: 1 GRAM = ").append(fmtExc(excPerGram(rate))).append(" EXC</i></blockquote>");
         if (mainCurrency(user) != null) rows.add(List.of(keyboardFactory.callback("🔁 Сменить валюту", "conv:sw:conv")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", convertBack(user)), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
@@ -32742,15 +32742,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "gram".equals(currency) ? "💎" : "stars".equals(currency) ? "⭐" : "💵";
     }
 
+    private static long excPerGram(java.math.BigDecimal rate) {
+        return rate.multiply(java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.UNITS_PER_RUB))
+                .setScale(0, java.math.RoundingMode.CEILING).longValue();
+    }
+
     /** Строка курса в кошельке - в основной валюте игрока (24.12.2026, владелец); без курса GRAM показываем рубли. */
     private String walletRateLine(AppUser user) {
         String main = mainCurrency(user);
         if ("stars".equals(main)) return "1 ⭐ = " + ru.gamebot.platform.service.RewardService.EXC_PER_STAR + " EXC";
         if ("gram".equals(main)) {
             try {
-                long exc = rewardService.liveGramRate().multiply(java.math.BigDecimal.valueOf(ru.gamebot.platform.service.RewardService.UNITS_PER_RUB))
-                        .setScale(0, java.math.RoundingMode.CEILING).longValue();
-                return "1 GRAM = " + fmtExc(exc) + " EXC";
+                return "1 GRAM = " + fmtExc(excPerGram(rewardService.liveGramRate())) + " EXC";
             } catch (IllegalArgumentException e) {
                 log.warn("GRAM rate for wallet unavailable: {}", e.getMessage());
             }
