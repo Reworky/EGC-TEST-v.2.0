@@ -32557,7 +32557,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : limit < starsInPackage(starsPackages().get(0)) ? "Увеличь лимит, чтобы получить звёзды.\nМинимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐."
                 : "Минимальный пакет: " + starsInPackage(starsPackages().get(0)) + " ⭐.\nОбменяй EXC на звёзды.";
         if (rows.isEmpty()) {
-            if (limit >= starsInPackage(starsPackages().get(0))) rows.add(List.of(keyboardFactory.callback("⭐ Обменять EXC", "conv:stars")));
+            if (limit >= starsInPackage(starsPackages().get(0))) {
+                rows.add(List.of(keyboardFactory.callback("⭐ Обменять EXC", "conv:stars")));
+                sessionService.get(user.getTelegramId()).getData().put(WITHDRAWAL_ORIGIN_KEY, "zero"); // «Назад» с обмена вернёт в «Вывод»
+            }
         }
         rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:stars:c")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
