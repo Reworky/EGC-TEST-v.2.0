@@ -15374,7 +15374,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Экран обмена в схеме «фарм + карта партнёра» (макет согласован с владельцем 20.12.2026): без лимитов ранга и условий, курс 1 000 EXC = 10 ₽. */
     private void sendExcConvertScreenFarm(AppUser user) {
-        sendText(user.getTelegramId(), "🔄 <b>Обмен EXC</b>\n\n🪙 " + fmtExc(Math.max(0, user.getCoins())) + " EXC\n\nВыбери, что получить.\nБез лимитов, от 1\u00A0000\u00A0EXC.",
+        sendText(user.getTelegramId(), "🔄 <b>Обмен EXC</b>\n\n🪙 " + fmtExc(Math.max(0, user.getCoins())) + " EXC\n\n<i>Выбери, что получить.\nБез лимитов, от 1\u00A0000\u00A0EXC.</i>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("💵 В рубли", "conv:rub")),
                         List.of(keyboardFactory.callback("💎 В GRAM", "conv:gram")),
