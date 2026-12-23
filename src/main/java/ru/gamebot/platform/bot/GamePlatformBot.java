@@ -32398,7 +32398,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("➕ Увеличить лимит", "wd:banks:stars")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:myrub"), keyboardFactory.callback("🏠 Меню", "menu:main")));
-        sendStarsBanner(user.getTelegramId(),
+        sendText(user.getTelegramId(),
                 "⭐ <b>Вывод звёзд</b>\n\nНа балансе: <b>" + balance + " ⭐</b>\nЛимит вывода: <b>" + limit + " ⭐</b>\n\n" + tail,
                 keyboardFactory.rowsLayout(rows));
     }
