@@ -32799,12 +32799,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         for (String cur : held) sb.append(currencyIcon(cur)).append(" ").append(currencyNumber(cur, balanceOf(fresh, cur))).append("\n");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         long wait = collect ? 0 : rewardService.currencySwitchWaitDays(fresh.getTelegramId());
+        // 24.12.2026 (владелец): объясняем, что активная валюта в боте одна
+        sb.append(collect ? "\n<i>В боте теперь может быть только одна активная валюта. Переведи все балансы в ту, в которой хочешь получать награды и выводить.</i>\n\n<i>Пока валют несколько, вывод и обмен закрыты.</i>"
+                : "\n<i>В боте может быть только одна активная валюта: рубли, GRAM или звёзды. В ней ты получаешь награды, видишь лимит и выводишь.</i>\n\n<i>Хочешь выводить в другой? Переведи в неё весь текущий баланс, и бот переключится.</i>\n\n");
         if (wait > 0) {
-            sb.append("\n<i>Сменить валюту снова можно через ").append(wait).append(" дн.</i>");
+            sb.append("<i>Сменить валюту снова можно через ").append(wait).append(" дн.</i>");
         } else {
-            sb.append(collect ? "\n<i>Чтобы выводить и обменивать дальше, переведи все балансы в одну валюту. Бот переключится на неё.</i>"
-                    : "\n<i>Весь баланс перейдёт в выбранную валюту, и бот переключится на неё. Менять можно раз в "
-                    + ru.gamebot.platform.service.RewardService.CURRENCY_SWITCH_DAYS + " дней.</i>");
+            if (!collect) sb.append("<i>Менять валюту можно раз в ").append(ru.gamebot.platform.service.RewardService.CURRENCY_SWITCH_DAYS).append(" дней.</i>");
             for (String target : List.of("rub", "gram", "stars")) {
                 if (held.size() == 1 && held.contains(target)) continue;
                 try {
