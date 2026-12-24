@@ -22326,7 +22326,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(pilotExcash) + " ₽</b> придут через " + ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS + " дня\n" : "";
         long excNow = Math.max(0, rewardGrant.totalExc() - pilotExcash);
         try {
-            notifyUser(submission.getUser().getTelegramId(),
+            notifyQuestApproved(submission.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
                             + "<b>" + escape(submission.getQuest().getTitle()) + "</b>, одобрено модератором\n"
                             + viewsLine
@@ -22336,9 +22336,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             + formatExcBonusLine(rewardGrant)
                             + egcPassBonusLine(submission)
                             + firstQuestBonus
-                            + partnerCompareRewardLine(submission.getUser(), rewardGrant.totalExc())
-                            + chatBridgeAfterQuestLine(submission.getUser()), watchAdForBonusButton(submission.getUser()), referralNudgeButton(submission.getUser(), "quest"), nextQuestSuggestionButton(submission.getUser()), sinkShopSuggestionButton(submission.getUser()),
-                            squadSuggestionButton(submission.getUser(), isFirstQuest), chatBridgeAfterQuestButton(submission.getUser()));
+                            + partnerCompareRewardLine(submission.getUser(), rewardGrant.totalExc()));
         } catch (Exception e) {
             log.warn("Could not notify user {} about quest approval: {}", submission.getUser().getTelegramId(), e.getMessage());
         }
@@ -33789,16 +33787,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, " + game + "\n"
                 + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)) + " · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP"
                 + (pass.isEmpty() ? "" : "\n" + pass)
-                + partnerCompareRewardLine(approved.getUser(), awardedCoinsOf(approved))
-                + chatBridgeAfterQuestLine(approved.getUser());
+                + partnerCompareRewardLine(approved.getUser(), awardedCoinsOf(approved));
     }
 
     @org.springframework.context.event.EventListener
     public void onBrawlQuestAutoVerified(ru.gamebot.platform.event.BrawlQuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "Brawl Stars"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "Brawl Stars"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через Brawl Stars API");
         } catch (Exception e) {
             log.error("[BrawlAutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -33809,8 +33806,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onClashQuestAutoVerified(ru.gamebot.platform.event.ClashQuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "Clash of Clans"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "Clash of Clans"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через Clash of Clans API");
         } catch (Exception e) {
             log.error("[ClashAutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -33821,8 +33818,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onClashRoyaleQuestAutoVerified(ru.gamebot.platform.event.ClashRoyaleQuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "Clash Royale"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "Clash Royale"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через Clash Royale API");
         } catch (Exception e) {
             log.error("[ClashRoyaleAutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -33833,8 +33830,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onDotaQuestAutoVerified(ru.gamebot.platform.event.DotaQuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "Dota 2"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "Dota 2"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через Steam Web API (Dota 2)");
         } catch (Exception e) {
             log.error("[DotaAutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -33845,8 +33842,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onCs2QuestAutoVerified(ru.gamebot.platform.event.Cs2QuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "CS2"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "CS2"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через Steam Web API (CS2)");
         } catch (Exception e) {
             log.error("[Cs2AutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -33857,8 +33854,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onPubgQuestAutoVerified(ru.gamebot.platform.event.PubgQuestAutoVerifiedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
-                    autoVerifiedQuestText(approved, "PUBG"), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+            notifyQuestApproved(approved.getUser().getTelegramId(),
+                    autoVerifiedQuestText(approved, "PUBG"));
             notifyModeratorsAboutAutoApproval(approved, "проверка через официальный PUBG API");
         } catch (Exception e) {
             log.error("[PubgAutoVerify] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
@@ -34274,14 +34271,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onExternalQuestApproved(ru.gamebot.platform.event.ExternalQuestApprovedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
-            notifyUser(approved.getUser().getTelegramId(),
+            notifyQuestApproved(approved.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
                     + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, подтверждено партнёром\n"
                     + (sponsorBalanceService.applies(approved.getQuest())
                         ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс"
                         : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)))
-                    + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim())
-                    + chatBridgeAfterQuestLine(approved.getUser()), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()), chatBridgeAfterQuestButton(approved.getUser()));
+                    + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim()));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
             // в личку админам это раньше не приходило - только в канал постбеков, если он подключён; афиша игр («landing») уже присылает своё уведомление
             if (postbackFeedChannelId() != null && !"landing".equals(approved.getQuest().getExternalNetwork())) {
@@ -37725,16 +37721,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             int pct = (int) Math.round(aiResult.confidence() * 100);
             log.info("AI auto-approved submission {} (confidence={})", submission.getId(), aiResult.confidence());
             try {
-                notifyUser(approved.getUser().getTelegramId(),
+                notifyQuestApproved(approved.getUser().getTelegramId(),
                         "✅ <b>Квест засчитан</b>\n\n"
                         + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, одобрено автопроверкой\n"
                         + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b>" + starsNote(rewardGrant.totalExc()) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"
                         + formatExcBonusLine(rewardGrant)
                         + egcPassBonusLine(approved)
                         + firstQuestBonus
-                        + partnerCompareRewardLine(approved.getUser(), rewardGrant.totalExc())
-                        + chatBridgeAfterQuestLine(approved.getUser()), watchAdForBonusButton(approved.getUser()), referralNudgeButton(approved.getUser(), "quest"), nextQuestSuggestionButton(approved.getUser()), sinkShopSuggestionButton(approved.getUser()),
-                        squadSuggestionButton(approved.getUser(), isFirstQuest), chatBridgeAfterQuestButton(approved.getUser()));
+                        + partnerCompareRewardLine(approved.getUser(), rewardGrant.totalExc()));
             } catch (Exception e) {
                 log.warn("Could not notify user {} about AI approval: {}", approved.getUser().getTelegramId(), e.getMessage());
             }
@@ -39597,7 +39591,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Как notifyUser, но с дополнительными кнопками над главным меню (каждая — своей строкой,
      *  null пропускается) — используется в уведомлениях о начислении награды за квест: предложить
-     *  посмотреть рекламу за доп. EXC в моменте, пока игрок ещё вовлечён (см. watchAdForBonusButton),
+     *  дополнительные действия в моменте, пока игрок ещё вовлечён,
      *  и/или предложить следующий подходящий квест (см. nextQuestSuggestionButton, 2026-09-14 —
      *  момент максимальной мотивации сразу после получения награды). Сумма в кнопке рекламы намеренно
      *  не указана — само число уже видно в мини-аппе на карточке рекламы перед просмотром. */
@@ -39688,29 +39682,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Кнопка рекламы под сообщением «квест выполнен»: если реклама в боте включена и награды остались на сегодня, объявление показывается
      *  прямо в чате одним нажатием; иначе - прежняя ссылка на рекламу в мини-аппе. Новичкам и подписчикам Pass не показываем (null). */
-    /** Мягкий мост в чат игроков (владелец, 13.11.2026): кнопка-ссылка без награды. Тексты и места согласованы: после первой выплаты, после второго квеста, при отклонённом отчёте. */
+    /** Мягкий мост в чат игроков (владелец, 13.11.2026): кнопка-ссылка без награды. Тексты и места согласованы: после первой выплаты и при отклонённом отчёте. */
     private InlineKeyboardButton chatBridgeButton(String label) {
         return keyboardFactory.url(label, COMMUNITY_CHAT_URL);
     }
 
-    /** После ВТОРОГО засчитанного квеста (на первом под сообщением и так много кнопок): один раз на игрока, число уже включает текущий квест. */
-    private boolean chatBridgeAfterQuestApplies(AppUser user) {
-        return user != null && user.getCompletedQuests() == 2;
-    }
-
-    private InlineKeyboardButton chatBridgeAfterQuestButton(AppUser user) {
-        return chatBridgeAfterQuestApplies(user) ? chatBridgeButton("💬 Чат игроков") : null;
-    }
-
-    private String chatBridgeAfterQuestLine(AppUser user) {
-        return chatBridgeAfterQuestApplies(user) ? "\n\n💬 Как тебе квесты? Обсуди с другими игроками в чате." : "";
-    }
-
-    private InlineKeyboardButton watchAdForBonusButton(AppUser user) {
-        if (!adOffersAllowed(user)) return null;
-        InlineKeyboardButton inChat = botAdOfferButton(user);
-        if (inChat != null) return inChat;
-        return MINIAPP_OFF ? null : keyboardFactory.webApp("🎬 Забери ещё EXC за рекламу", "https://experience-gaming-club.pages.dev/quests?section=ads");
+    /** Кнопки под «Квест засчитан» (владелец, 24.12.2026): следующий квест, игровые квесты, кошелёк и меню - без рекламы, усилений и всего главного меню. */
+    private void notifyQuestApproved(Long telegramId, String text) {
+        AppUser user = userService.findByTelegramId(telegramId).orElse(null);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        InlineKeyboardButton next = user == null ? null : nextQuestSuggestionButton(user);
+        if (next != null) rows.add(List.of(next));
+        rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
+        rows.add(List.of(
+                keyboardFactory.callback("💰 Кошелёк", "menu:balance"),
+                keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(telegramId, text, keyboardFactory.rowsLayout(rows));
     }
 
     /** Подбирает 1 невзятый подходящий квест (та же игра, что в только что одобренном отчёте —
@@ -39724,28 +39711,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return questService.recommendQuest(user)
                 .map(q -> keyboardFactory.callback("🎯 Взять следующий квест", "quest:suggest:" + q.getId()))
                 .orElse(null);
-    }
-
-    /** Напоминание потратить накопленные EXC в "⚡ Предметы клуба" (бусты, реролл, страховка и т.д.) —
-     *  показывается в карточке одобрения квеста рядом с рекламой/следующим квестом (2026-09-20), пока
-     *  игрок ещё вовлечён. Порог 1500 EXC — минимальная цена реального товара (Страховка провала),
-     *  чтобы не звать новичка с 50 EXC в магазин, где ему пока нечего купить. */
-    private static final long SINK_SHOP_SUGGESTION_MIN_COINS = 1500;
-
-    private InlineKeyboardButton sinkShopSuggestionButton(AppUser user) {
-        return user.getCoins() >= SINK_SHOP_SUGGESTION_MIN_COINS
-                ? keyboardFactory.callback("🛍️ Забери усиление за EXC", "menu:sink")
-                : null;
-    }
-
-    /** Предложить отряд на карточке одобрения ПЕРВОГО квеста (момент максимальной вовлечённости, тот же
-     *  принцип, что у nextQuestSuggestionButton) - игроки в отрядах возвращаются на порядок чаще (ТЗ
-     *  EGC_TZ_otryady, 2026-10-02: DAU/MAU в отряде vs без - ×18). Только для тех, кто ещё не в отряде,
-     *  и только на первом квесте - не показывать на каждом одобрении, иначе приедается и игнорируется. */
-    private InlineKeyboardButton squadSuggestionButton(AppUser user, boolean isFirstQuest) {
-        return isFirstQuest && user.getSquadId() == null
-                ? keyboardFactory.callback("⚔️ Играть в отряде — выгоднее одному", "menu:squads")
-                : null;
     }
 
     private InlineKeyboardMarkup mainMenuButtonsOnly(Long telegramId) {
