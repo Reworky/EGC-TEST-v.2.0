@@ -39592,7 +39592,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Как notifyUser, но с дополнительными кнопками над главным меню (каждая — своей строкой,
      *  null пропускается) — используется в уведомлениях о начислении награды за квест: предложить
      *  дополнительные действия в моменте, пока игрок ещё вовлечён,
-     *  и/или предложить следующий подходящий квест (см. nextQuestSuggestionButton, 2026-09-14 —
+     *  пока игрок ещё вовлечён (2026-09-14 —
      *  момент максимальной мотивации сразу после получения награды). Сумма в кнопке рекламы намеренно
      *  не указана — само число уже видно в мини-аппе на карточке рекламы перед просмотром. */
     private void notifyUser(Long telegramId, String text, InlineKeyboardButton... extraButtons) {
@@ -39687,30 +39687,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return keyboardFactory.url(label, COMMUNITY_CHAT_URL);
     }
 
-    /** Кнопки под «Квест засчитан» (владелец, 24.12.2026): следующий квест, игровые квесты, кошелёк и меню - без рекламы, усилений и всего главного меню. */
+    /** Кнопки под «Квест засчитан» (владелец, 24.12.2026): игровые квесты, кошелёк и меню - без кнопки следующего квеста, рекламы, усилений и всего главного меню. */
     private void notifyQuestApproved(Long telegramId, String text) {
-        AppUser user = userService.findByTelegramId(telegramId).orElse(null);
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        InlineKeyboardButton next = user == null ? null : nextQuestSuggestionButton(user);
-        if (next != null) rows.add(List.of(next));
         rows.add(List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")));
         rows.add(List.of(
                 keyboardFactory.callback("💰 Кошелёк", "menu:balance"),
                 keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(telegramId, text, keyboardFactory.rowsLayout(rows));
-    }
-
-    /** Подбирает 1 невзятый подходящий квест (та же игра, что в только что одобренном отчёте —
-     *  см. QuestService.recommendQuest) и возвращает кнопку для карточки одобрения, или null если
-     *  предложить нечего. Открывает квест напрямую (см. "quest:suggest:" в handleCallbackQuery). */
-    private InlineKeyboardButton nextQuestSuggestionButton(AppUser user) {
-        // Первый квест пройден без подписки: вместо «следующего квеста» зовём подписаться (иначе нажатие упрётся в гейт)
-        if (!user.isRegistrationCompleted() && user.getCompletedQuests() >= 1 && settingEnabled(FIRST_QUEST_FREE_SETTING)) {
-            return keyboardFactory.callback("📢 Подпишись и бери следующий квест", "activation:show");
-        }
-        return questService.recommendQuest(user)
-                .map(q -> keyboardFactory.callback("🎯 Взять следующий квест", "quest:suggest:" + q.getId()))
-                .orElse(null);
     }
 
     private InlineKeyboardMarkup mainMenuButtonsOnly(Long telegramId) {
