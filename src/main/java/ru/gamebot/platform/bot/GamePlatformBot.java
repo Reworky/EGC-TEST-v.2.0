@@ -34177,6 +34177,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Награда квеста одной фразой, как на карточке: у банка рубли и скин, у партнёра сумма в рублях («до», если сумм несколько). */
     private String promoRewardText(AppUser user, Quest quest) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+        if (withdrawBudgetService.lockOn()) { // награда идёт в лимит - так и пишем, в валюте игрока (24.12.2026)
+            if (pm != null && withdrawBudgetService.missionBudgetRub(pm) > 0) {
+                return limitRewardText(user, withdrawBudgetService.missionBudgetRub(pm) * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
+            }
+            if (pm == null && sponsorBalanceService.applies(quest)) {
+                long max = gameStageRewardService.remainingMaxExc(quest, user.getId());
+                boolean several = max != quest.getRewardCoins() || ru.gamebot.platform.service.GameStageRewardService.stagesOf(quest.getExternalOfferId()) != null;
+                return (several ? "до " : "") + limitRewardText(user, max);
+            }
+        }
         if (pm != null) {
             long sum = ru.gamebot.platform.service.PartnerMissions.rubReward(pm);
             String skin = ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)
@@ -34221,7 +34231,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             buttons.add(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId()));
         } else {
             text = "🔔 <b>Квест ещё не выполнен</b>\n\nОткрой карточку: там условия и ссылка. Прогресс засчитается сам, когда партнёр подтвердит.\n\nНаграда: <b>" + reward + "</b>";
-            buttons.add(keyboardFactory.callback("📂 Мои квесты", "menu:myquests"));
+            buttons.add(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()), myQuestsCallbackFor(sub.getQuest())));
         }
         sendPromo(user.getTelegramId(), text, buttons);
     }

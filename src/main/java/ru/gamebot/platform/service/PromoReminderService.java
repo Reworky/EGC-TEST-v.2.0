@@ -81,9 +81,8 @@ public class PromoReminderService {
             int[] budget = {MAX_PER_RUN};
             // Карты: с 13.12.2026 напоминания шлёт PartnerQuestNudgeService (3 ч / сутки / 3 суток для всех карт со ссылкой); здесь банковская ветка выключена, чтобы не дублировать
             takenQuests(start, budget, false);
-            viewed(start, budget);
+            // 24.12.2026 (владелец): спонсорских квестов больше нет - «Ещё думаешь?» (viewed) и «Есть квесты от игровых партнёров» (gamesIntro) не шлём
             vpn(start, budget);
-            gamesIntro(budget);
         } catch (Exception e) {
             log.warn("Promo reminders run failed", e);
         }
