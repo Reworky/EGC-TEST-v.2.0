@@ -7892,13 +7892,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (!action.equals("open:back")) vpnBackByUser.put(chatId, action.equals("open:shop") ? "menu:cat:shop" : action.equals("open:svc") ? "quests:sponsored:cat:services" : action.equals("open:mine") ? "wd:cards" : "menu:main");
             String openBack = vpnBackByUser.getOrDefault(chatId, "menu:main");
             // 23.12.2026 (владелец): карточка как у игровых квестов, без баннера, текст владельца
-            StringBuilder how = new StringBuilder("1. Открой LiteVPN по кнопке и оплати любой тариф\n"
-                    + "2. Пришли боту скриншот оплаты тарифа, и мы увеличим твой лимит на вывод.\n");
-            var tiers = ru.gamebot.platform.service.VpnCashbackService.TIERS;
-            for (int i = 0; i < tiers.size(); i++) {
-                how.append(tiers.get(i).label()).append(": ").append(limitMain(user, tiers.get(i).rub() * 100L)).append(i % 2 == 0 ? " · " : "\n");
+            StringBuilder how = new StringBuilder("1. Открой LiteVPN по кнопке и оплати любой тариф.\n"
+                    + "2. Пришли боту скриншот оплаты. Лимит на вывод вырастет по твоему тарифу:\n\n");
+            for (var tier : ru.gamebot.platform.service.VpnCashbackService.TIERS) {
+                how.append("• ").append(tier.label()).append(": +").append(limitMain(user, tier.rub() * 100L)).append("\n");
             }
-            how.append("🆕 Только для тех, кто ещё не был в LiteVPN\n⏳ Проверим за 3 дня");
+            how.append("\n🆕 Только для новых в LiteVPN\n⏳ Проверим за 3 дня");
             boolean taken = vpnCashbackService.taken(chatId);
             boolean checking = vpnCashbackService.hasPending(chatId);
             List<List<InlineKeyboardButton>> card = new ArrayList<>();
