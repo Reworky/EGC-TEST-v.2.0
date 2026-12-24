@@ -351,7 +351,10 @@ public class WeeklyResetScheduler {
                 s.setDeadlineWarningSent(true);
                 questSubmissionRepository.save(s);
                 eventPublisher.publishEvent(new QuestDeadlineWarningEvent(this,
-                        s.getUser().getTelegramId(), s.getQuest().getTitle(), minutesLeft, s.getQuest().getChannelCheckChatId() != null));
+                        s.getUser().getTelegramId(), s.getQuest().getTitle(), minutesLeft, s.getQuest().getChannelCheckChatId() != null,
+                        s.getQuest().isExternalAutoApprove() || s.getQuest().getBrawlVerifyType() != null || s.getQuest().getClashVerifyType() != null
+                                || s.getQuest().getClashRoyaleVerifyType() != null || s.getQuest().getDotaVerifyType() != null
+                                || s.getQuest().getCs2VerifyType() != null || s.getQuest().getPubgVerifyType() != null));
             } catch (Exception e) {
                 log.warn("Failed to send deadline warning for submission {}", s.getId(), e);
             }

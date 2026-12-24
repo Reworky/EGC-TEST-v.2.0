@@ -711,8 +711,17 @@ public class QuestService {
         return questSubmissionRepository.save(submission);
     }
 
+    /** Модератор вернул или отклонил отчёт, а срок уже вышел или вот-вот выйдет: даём сутки на исправление. */
+    private void giveReworkTime(QuestSubmission submission) {
+        LocalDateTime minimum = LocalDateTime.now().plusHours(24);
+        if (submission.getStatus() == SubmissionStatus.PENDING && submission.getExpiresAt() != null && submission.getExpiresAt().isBefore(minimum)) {
+            submission.setExpiresAt(minimum);
+        }
+    }
+
     public boolean isExpired(QuestSubmission submission) {
-        return submission.getExpiresAt() != null
+        // Отчёт на проверке не сгорает: игрок всё сделал в срок, дальше ждём модератора (24.12.2026)
+        return submission.getStatus() != SubmissionStatus.PENDING && submission.getExpiresAt() != null
                 && LocalDateTime.now().isAfter(submission.getExpiresAt());
     }
 
@@ -1932,6 +1941,7 @@ public class QuestService {
     public QuestSubmission rejectSubmission(Long submissionId, String moderatorComment,
                                              RejectionReasonCode reasonCode, Long moderatorTelegramId) {
         QuestSubmission submission = getSubmission(submissionId);
+        giveReworkTime(submission);
         submission.setStatus(SubmissionStatus.REJECTED);
         submission.setModeratorComment(moderatorComment);
         submission.setRejectionReasonCode(reasonCode);
@@ -1943,6 +1953,7 @@ public class QuestService {
     @Transactional
     public QuestSubmission requestClarification(Long submissionId) {
         QuestSubmission submission = getSubmission(submissionId);
+        giveReworkTime(submission);
         submission.setStatus(SubmissionStatus.NEEDS_INFO);
         submission.setModeratorComment("Нужны уточнения. Пожалуйста, отправьте более понятный отчёт.");
         submission.setUpdatedAt(LocalDateTime.now());
@@ -2189,6 +2200,7 @@ public class QuestService {
     @Transactional
     public QuestSubmission requestClarification(Long submissionId, String comment) {
         QuestSubmission submission = getSubmission(submissionId);
+        giveReworkTime(submission);
         submission.setStatus(SubmissionStatus.NEEDS_INFO);
         submission.setModeratorComment(comment);
         submission.setUpdatedAt(LocalDateTime.now());

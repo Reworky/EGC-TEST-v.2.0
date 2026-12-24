@@ -9153,7 +9153,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
             sendText(referrer.getTelegramId(),
                     "👋 <b>" + escape(friend) + "</b> зашёл в EGC, но не взял первый квест\n\n"
-                            + "Напомни ему: за 3 квеста ему <b>+3 000 EXC</b>, тебе <b>+2 500 EXC</b>.",
+                            + "Напомни ему: за 3 квеста и 3 дня в клубе ему <b>+3 000 EXC</b>, тебе <b>+2 500 EXC</b>.",
                     keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
             log.warn("[Referral] Failed to notify referrer {} about stalled friend", event.getReferrerTelegramId(), e);
@@ -9673,9 +9673,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int caught = clubActivityService.monthlyCount(user.getId());
         int shown = Math.min(caught, target);
         return "\n\n📅 <b>Охота за кодами</b>: " + caught + " из " + target + " в этом месяце\n" + "▰".repeat(shown) + "▱".repeat(target - shown)
-                + "\n\nПоймай " + target + " кодов за месяц - и в начале следующего лимит вывода вырастет на "
+                + (withdrawBudgetService.lockOn() ? "" : "\n\nПоймай " + target + " кодов за месяц - и в начале следующего лимит вывода вырастет на "
                 + ru.gamebot.platform.service.ClubActivityService.MONTHLY_BONUS_PERCENT + "% (не меньше "
-                + fmtExc(ru.gamebot.platform.service.ClubActivityService.MONTHLY_BONUS_MIN_EXC) + " EXC).";
+                + fmtExc(ru.gamebot.platform.service.ClubActivityService.MONTHLY_BONUS_MIN_EXC) + " EXC).");
     }
 
     /** Кнопка «Ввести код» под постом канала (start=code): сразу поле ввода кода, а если код сегодня уже введён или кода нет - экран «Код дня». */
@@ -21351,6 +21351,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     @org.springframework.context.event.EventListener
     public void onCodeHuntBonus(ru.gamebot.platform.event.CodeHuntBonusEvent event) {
+        if (withdrawBudgetService.lockOn()) return; // обмен свободный, вывода EXC нет: «лимит увеличен» было бы неправдой (24.12.2026)
         String month = event.getMonth().getMonth().getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.forLanguageTag("ru"));
         String msg = "🔑 <b>Охота за кодами: бонус за " + escape(month) + "</b>\n\n"
                 + "Ты поймал <b>" + event.getCaught() + "</b> кодов дня (нужно было " + event.getRequired() + "). "
@@ -34426,7 +34427,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.context.event.EventListener
     public void onQuestExpired(ru.gamebot.platform.event.QuestExpiredEvent event) {
         String msg = "⏰ <b>Время вышло</b>\n\n"
-                + "Квест «" + escape(event.getQuestTitle()) + "» просрочен, EXC не начислены. Можно взять его снова.";
+                + "Квест «" + escape(event.getQuestTitle()) + "» просрочен, награда не начислена. Можно взять его снова.";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("🗺️ К квестам", "menu:quests"))
         ));
@@ -34443,7 +34444,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long m = event.getMinutesLeft() % 60;
         String timeStr = h > 0 ? h + " ч " + m + " мин" : m + " мин";
         String msg = "⚠️ <b>«" + escape(event.getQuestTitle()) + "» истекает через " + timeStr + "</b>\n\n"
-                + (event.isChannelCheck() ? "Успей подписаться на канал и нажать «✅ Я подписался»." : "Успей отправить доказательство.");
+                + (event.isChannelCheck() ? "Успей подписаться на канал и нажать «✅ Я подписался»." : event.isAutoVerified() ? "Успей выполнить задание." : "Успей отправить отчёт.");
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback(event.isChannelCheck() ? "📂 Мои квесты" : "📤 Мои квесты", "menu:myquests"))
         ));
@@ -34485,7 +34486,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onWeeklyDigestInactive(ru.gamebot.platform.event.WeeklyDigestInactiveEvent event) {
         String msg = "👋 <b>Давно не виделись</b>\n\n"
                 + (event.getNewQuestsCount() > 0
-                        ? "За неделю в клубе появилось <b>" + event.getNewQuestsCount() + "</b> новых квестов, а колесо фортуны крутили <b>"
+                        ? "За неделю в клубе <b>" + event.getNewQuestsCount() + "</b> " + newQuestsWord(event.getNewQuestsCount()) + ", а колесо фортуны крутили <b>"
                                 + event.getTotalSpinsCount() + "</b> раз."
                         : "За неделю колесо фортуны крутили <b>" + event.getTotalSpinsCount() + "</b> раз.");
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
@@ -34538,11 +34539,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Бонус НЕ начислен: он придёт после возвращения и первого одобренного квеста (UserService.claimDormancyReturnBonus)
         String msg = switch (event.getTier()) {
             case 1 -> "👋 <b>Давно не виделись</b>\n\n"
-                    + "Прошло " + event.getDaysSinceActive() + " дней. Выполни любой квест и получи <b>+" + event.getExcOffered() + " EXC</b> бонусом за возвращение.";
+                    + "Прошло " + event.getDaysSinceActive() + " " + dayWord((int) event.getDaysSinceActive()) + ". Выполни любой квест и получи <b>+" + event.getExcOffered() + " EXC</b> бонусом за возвращение.";
             case 2 -> "🔥 <b>Целый месяц без тебя</b>\n\n"
                     + "Появились новые квесты и турниры. Вернись, выполни любой квест и получи <b>+" + event.getExcOffered() + " EXC</b> сверху.";
             default -> "🎉 <b>Мы скучаем</b>\n\n"
-                    + "Тебя не было " + event.getDaysSinceActive() + " дней. Выполни любой квест и забери <b>+" + event.getExcOffered() + " EXC</b> бонусом.";
+                    + "Тебя не было " + event.getDaysSinceActive() + " " + dayWord((int) event.getDaysSinceActive()) + ". Выполни любой квест и забери <b>+" + event.getExcOffered() + " EXC</b> бонусом.";
         };
         msg += returnHookLine(event.getTelegramId());
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
@@ -34707,7 +34708,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.context.event.EventListener
     public void onEgcPassTeaser(ru.gamebot.platform.event.EgcPassTeaserEvent event) {
         String msg = "⭐ <b>" + event.getCompletedQuests() + " " + pluralQuests(event.getCompletedQuests()) + " уже за плечами</b>\n\n"
-                + "С EGC Pass: <b>+10% EXC</b> и <b>+5% XP</b> к наградам, лимит вывода <b>+10 000 EXC</b> в месяц, доп. слот квеста, "
+                + "С EGC Pass: <b>+10% EXC</b> и <b>+5% XP</b> к наградам, "
+                + (withdrawBudgetService.lockOn() ? "" : "лимит вывода <b>+10 000 EXC</b> в месяц, ")
+                + (questService.farmNoWalls() ? "" : "доп. слот квеста, ")
                 + "бесплатный улучшенный сундук каждый день и приоритет в выплатах. <b>" + EGC_PASS_STARS_PRICE + " ⭐ в месяц.</b>";
         try {
             sendText(event.getTelegramId(), msg, keyboardFactory.rowsLayout(List.of(

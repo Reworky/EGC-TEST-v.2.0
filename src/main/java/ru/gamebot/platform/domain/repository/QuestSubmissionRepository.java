@@ -289,12 +289,12 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
 
     /** Все активные заявки (DRAFT/PENDING) у которых истёк дедлайн — для автоотмены. */
     @EntityGraph(attributePaths = {"user", "quest"})
-    @Query("SELECT s FROM QuestSubmission s WHERE s.status IN ('DRAFT','PENDING') AND s.expiresAt IS NOT NULL AND s.expiresAt < CURRENT_TIMESTAMP")
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.expiresAt IS NOT NULL AND s.expiresAt < CURRENT_TIMESTAMP")
     List<QuestSubmission> findExpiredActive();
 
     /** Активные заявки, дедлайн которых наступит в интервале (now, upperBound], предупреждение ещё не отправлено. */
     @EntityGraph(attributePaths = {"user", "quest"})
-    @Query("SELECT s FROM QuestSubmission s WHERE s.status IN ('DRAFT','PENDING') AND s.expiresAt IS NOT NULL AND s.expiresAt > CURRENT_TIMESTAMP AND s.expiresAt <= :upperBound AND s.deadlineWarningSent = false")
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.expiresAt IS NOT NULL AND s.expiresAt > CURRENT_TIMESTAMP AND s.expiresAt <= :upperBound AND s.deadlineWarningSent = false")
     List<QuestSubmission> findExpiringBefore(@Param("upperBound") LocalDateTime upperBound);
 
     // 24ч кулдаун — единый для всех неспонсорских квестов (см. QuestService.cooldownHours, старая
