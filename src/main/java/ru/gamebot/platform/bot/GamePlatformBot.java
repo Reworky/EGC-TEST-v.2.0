@@ -8996,20 +8996,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (otpNudge) {
                 // 13.12.2026 (владелец): этапов нет, только ссылка на лендинг; три напоминания без менеджера, награда жирной строкой
                 String applyUrl = ru.gamebot.platform.service.PartnerMissions.applyLinkFor(pm, sub.getId());
-                String rewardLine = "Награда: <b>" + reward + "</b>";
+                // Награды клуба может не быть (замок вывода, у банка нет своего бонуса) - тогда строку «Награда» не пишем (владелец, 25.12.2026)
+                String rewardLine = reward == null || reward.isBlank() || reward.startsWith("0 EXC") ? "" : "\n\nНаграда: <b>" + reward + "</b>";
                 switch (event.getKind()) {
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ASK -> {
-                        text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ.\n\n" + rewardLine;
+                        text = "🔔 <b>Заявка на карту ещё не оформлена</b>\n\nЭто пара минут, нужен паспорт РФ." + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getUser(), sub.getQuest()), applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), myQuestsCallbackFor(sub.getQuest()))));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
-                        text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку.\n\n" : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.\n\n") + rewardLine;
+                        text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку." : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.") + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getUser(), sub.getQuest()), applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                     }
                     default -> {
-                        text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту.\n\n" + rewardLine;
+                        text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту." + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getUser(), sub.getQuest()), applyUrl)));
                     }
                 }
