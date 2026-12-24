@@ -280,10 +280,14 @@ public class RewardService {
         }
     }
 
+    /** 24.12.2026 (владелец): подтверждение номера при выводе выключено «пока что»; true - вернуть. Покупки за EXC не затрагивает. */
+    public static final boolean WITHDRAWAL_PHONE_REQUIRED = false;
+
     /** 08.11.2026 (решение владельца): без страны, возраста и телефона из Telegram вывод закрыт для ЛЮБОГО способа (рубли, TON, звёзды).
      *  null - профиль заполнен. Отдельно от {@link #withdrawalEligibilityBlock}: та проверка открывает экран вывода в боте, где страну, возраст
      *  и телефон игрок как раз и заполняет, а эта стоит в точке создания заявки (бот, мини-апп и сайт приходят сюда одним путём). */
     public String withdrawalProfileBlock(AppUser user) {
+        if (!WITHDRAWAL_PHONE_REQUIRED) return null;
         String todo = profileGap(user);
         return todo == null ? null : "Для вывода нужно " + todo + ".";
     }
@@ -478,7 +482,7 @@ public class RewardService {
                         + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
-            if (!lockedUser.isPhoneTelegramVerified()) {
+            if (WITHDRAWAL_PHONE_REQUIRED && !lockedUser.isPhoneTelegramVerified()) {
                 throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона.");
             }
             checkDestinationNotBlocked(lockedUser, starsUsernameKey(userData), "@" + String.valueOf(userData).trim().replaceFirst("^@", ""));

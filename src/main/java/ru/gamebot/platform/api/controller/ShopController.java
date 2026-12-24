@@ -122,7 +122,7 @@ public class ShopController {
         }
         boolean passCheaper = rewardService.findByPurchaseGroup("telegram_stars").stream()
                 .findFirst().map(item -> healthRatioService.starsMarkupApplies(user, item)).orElse(false);
-        return ResponseEntity.ok(new StarsInfo(gamePlatformBot.isStarsWithdrawalOpen(), user.isPhoneTelegramVerified(), passCheaper));
+        return ResponseEntity.ok(new StarsInfo(gamePlatformBot.isStarsWithdrawalOpen(), !ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED || user.isPhoneTelegramVerified(), passCheaper));
     }
 
     /** Оплата токенами спонсорского баланса доступна: выключатель включён, у игрока есть токены, позиция обычная или звёзды (донат-игры «токены + звёзды» нет). */

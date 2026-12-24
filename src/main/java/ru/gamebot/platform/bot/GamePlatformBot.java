@@ -1501,7 +1501,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Deep link из мини-аппа: карточка «Telegram Stars» в магазине - те же проверки, что у кнопки shop:stars
         if (startPayload.equals("shopstars") && user.isRegistrationCompleted()) {
             session.reset();
-            if (isStarsWithdrawalOpen() && !user.isPhoneTelegramVerified()) {
+            if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && isStarsWithdrawalOpen() && !user.isPhoneTelegramVerified()) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "stars");
                 sendPhoneShareRequest(user.getTelegramId());
@@ -2995,7 +2995,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (data.equals("shop:withdraw:ton")) {
             answerSilently(callbackQuery.getId());
             session.getData().remove(SPONSOR_WD_KEY);
-            if (!user.isPhoneTelegramVerified()) {
+            if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !user.isPhoneTelegramVerified()) {
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "ton");
                 sendPhoneShareRequest(user.getTelegramId());
@@ -3058,7 +3058,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             // 07.11.2026 (владелец): вывод звёздами без порога 10 000 EXC и партнёрского квеста - только баланс и месячный лимит ранга
-            if ("telegram_stars".equals(groupKey) && !user.isPhoneTelegramVerified()) {
+            if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && "telegram_stars".equals(groupKey) && !user.isPhoneTelegramVerified()) {
                 answerSilently(callbackQuery.getId());
                 session.setState(SessionState.AWAITING_PHONE_SHARE);
                 session.getData().put("pendingWithdrawal", "stars");
@@ -15353,7 +15353,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendWithdrawalLocked(user, ageBlock, "menu:myrub", true);
             return true;
         }
-        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", resume);
             sendPhoneShareRequest(user.getTelegramId());
@@ -15474,7 +15474,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Возврат к выводу после номера или возраста. */
     /** Всё, без чего потом не вывести, спрашиваем до оформления карты (23.12.2026, владелец): только номер. */
     private boolean askCardPrerequisites(AppUser user, UserSession session, Long questId) {
-        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", "card:" + questId);
             sendPhoneShareRequest(user.getTelegramId());
@@ -15509,7 +15509,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 && askPayoutPrerequisites(user, session, "sprub")) {
             return;
         }
-        if (!user.isPhoneTelegramVerified() && !sponsorWd(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !user.isPhoneTelegramVerified() && !sponsorWd(user)) {
             session.setState(SessionState.AWAITING_PHONE_SHARE);
             session.getData().put("pendingWithdrawal", "rub");
             sendPhoneShareRequest(user.getTelegramId());
@@ -15924,9 +15924,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendExcConvertScreen(user);
             return;
         }
-        boolean noCountry = !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user);
+        boolean noCountry = ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user);
         boolean noAge = false; // возраст для вывода не спрашиваем (23.12.2026)
-        if (ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user)) {
             List<List<InlineKeyboardButton>> againRows = new ArrayList<>();
             againRows.add(List.of(keyboardFactory.callback("📱 Подтвердить номер", "profile:share_phone")));
             if (noAge) againRows.add(List.of(keyboardFactory.callback("👤 Редактировать профиль", "profile:edit")));

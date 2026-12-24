@@ -163,8 +163,8 @@ public class WalletController {
                 .chestAvailable(userService.isChestAvailable(user))
                 .egcPass(userService.isEgcPassActive(user))
                 .fixedRubBalance(user.getFixedRubBalance())
-                .phoneConfirmed(user.isPhoneTelegramVerified())
-                .phoneReconfirm(ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user))
+                .phoneConfirmed(!ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED || user.isPhoneTelegramVerified())
+                .phoneReconfirm(ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user))
                 .restorableStreakDays(restorableDays)
                 .streakRestorePriceStars(restorePrice)
                 .streakAdRestoreAvailable(bonusAvailable && userService.canRestoreStreakByAd(user))
@@ -330,7 +330,7 @@ public class WalletController {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         // 23.12.2026: для спонсорского баланса номер и 1 день проверяет RewardService; подписку и возраст не требуем (владелец)
-        if (!body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             return errorResponse("Для вывода нужна страна: подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
         }
         String requisites = body.getRequisites() != null ? body.getRequisites().trim() : "";
@@ -374,7 +374,7 @@ public class WalletController {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         // 23.12.2026: для спонсорского баланса номер и 1 день проверяет RewardService; подписку и возраст не требуем (владелец)
-        if (!body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
             return errorResponse("Для вывода нужна страна: подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
         }
         String wallet = body.getWalletAddress() != null ? body.getWalletAddress().trim() : "";
