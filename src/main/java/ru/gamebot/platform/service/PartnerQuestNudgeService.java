@@ -17,6 +17,7 @@ import ru.gamebot.platform.domain.enums.SubmissionStatus;
 import ru.gamebot.platform.domain.model.AppSetting;
 import ru.gamebot.platform.domain.model.QuestSubmission;
 import ru.gamebot.platform.domain.repository.AppSettingRepository;
+import ru.gamebot.platform.domain.repository.LeadgidConversionRepository;
 import ru.gamebot.platform.domain.repository.PartnerQuestEventRepository;
 import ru.gamebot.platform.domain.repository.QuestSubmissionRepository;
 import ru.gamebot.platform.event.PartnerQuestDigestEvent;
@@ -46,6 +47,7 @@ public class PartnerQuestNudgeService {
 
     private final QuestSubmissionRepository submissionRepository;
     private final PartnerQuestEventRepository eventRepository;
+    private final LeadgidConversionRepository leadgidRepository;
     private final AppSettingRepository settingRepository;
     private final NotificationGateService notificationGate;
     private final ApplicationEventPublisher eventPublisher;
@@ -97,6 +99,8 @@ public class PartnerQuestNudgeService {
                     if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null || s.getCreatedAt().isBefore(since)) continue;
                     PartnerMission pm = PartnerMissions.forQuest(s.getQuest());
                     if (pm == null || pm.applyLink() == null) continue;
+                    // По заявке уже пришла конверсия от партнёрки (любой статус): игрок оформил карту, «оформи заявку» не шлём (владелец, 25.12.2026)
+                    if (leadgidRepository.existsBySubmissionId(s.getId())) continue;
                     int sent = s.getMissionRemindersSent();
                     Duration age = Duration.between(s.getCreatedAt(), now);
                     boolean ok = false;
