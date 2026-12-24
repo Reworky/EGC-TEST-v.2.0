@@ -33864,7 +33864,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if ("UNKNOWN".equals(norm) || sub == null) sb.append("\n\n<i>Параметры постбека:</i> <code>").append(escape(String.valueOf(c.getRaw()))).append("</code>");
             // Квест со скином-наградой (ПСБ): по подтверждённому постбеку скин открывается автоматически, ручная кнопка - только если автозапуск не прошёл
             boolean skinStarted = false;
-            if (sub != null && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm)) {
+            // Схема «фарм + карта»: у новых заявок награды клуба нет, выбор «деньги или скин» не открываем - подтверждение банка только поднимает лимит
+            if (sub != null && ru.gamebot.platform.service.QuestSkinService.isSkinQuest(pm) && !skinlessSub(sub)) {
                 ru.gamebot.platform.service.QuestSkinService.Result skin = questSkinService.onConversion(c, sub, pm);
                 skinStarted = skin.started();
                 if (skin.adminNote() != null) sb.append("\n\n").append(skin.adminNote());
