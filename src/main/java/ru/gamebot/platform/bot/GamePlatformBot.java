@@ -6904,8 +6904,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Партнёрский квест с картой для предложения в выводе: активный, с местами и ещё не выполненный этим игроком; иначе null. */
     /** Разница «курс сейчас / курс партнёра» (владелец, 10.11.2026; с 11.11.2026 - с первого дня, без порога по квестам): показывается всем не-партнёрам при включённых уровнях курса. */
-    private final java.util.concurrent.ConcurrentHashMap<Long, java.time.LocalDate> partnerCompareRewardShown = new java.util.concurrent.ConcurrentHashMap<>();
-
     /** Для мини-аппа: показывать ли сравнение курсов (то же условие, что в боте). */
     public boolean partnerCompareShownFor(AppUser user) {
         return partnerCompareApplies(user);
@@ -6943,19 +6941,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static String rubShort(double rub) {
         return rub >= 10 ? String.valueOf(Math.round(rub)) : String.format("%.1f", rub).replace('.', ',');
-    }
-
-    /** Строка под наградой за квест («≈ 1,2 ₽ сейчас · партнёру 3 ₽»): не чаще раза в сутки на игрока (хранится в памяти, после перезапуска покажется снова). Пусто, если не применимо. */
-    private String partnerCompareRewardLine(AppUser user, long grantedExc) {
-        try {
-            if (grantedExc <= 0 || !partnerCompareApplies(user)) return "";
-            java.time.LocalDate today = java.time.LocalDate.now();
-            if (today.equals(partnerCompareRewardShown.put(user.getTelegramId(), today))) return "";
-            double ratio = withdrawalRatioFor(user, grantedExc, false);
-            return "\n💱 ≈ " + rubShort(grantedExc * ratio / 100.0) + " ₽ сейчас · 🤝 партнёру " + rubShort(grantedExc / 100.0) + " ₽";
-        } catch (Exception e) {
-            return "";
-        }
     }
 
     /** Строка с кнопкой «🤝 Как стать партнёром?» для экранов вывода, звёзд, магазина и FAQ (09.11.2026): только тем, кто ещё не партнёр, и когда уровни курса включены.
@@ -7641,16 +7626,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Можно ли игроку брать квест прямо сейчас: первый квест без подписки либо живая подписка на канал. */
     public boolean mayTakeQuestNow(AppUser user) {
         return isFirstQuestFree(user) || isActivelySubscribedFresh(user);
-    }
-
-    /** Строка про бонус за первый квест друга: удерживается до подписки на канал (см. UserService.grantFirstQuestReferralBonus). */
-    private String firstQuestReferralLine(AppUser user, boolean isFirstQuest) {
-        if (!isFirstQuest || user.getReferredByTelegramId() == null) {
-            return "";
-        }
-        return user.isReferralFirstQuestBonusPending()
-                ? "\n🎁 Бонус за приглашение <b>+3 000 EXC</b> придёт после подписки на канал, 3 квестов и 3 дней в клубе"
-                : "\n🎁 Бонус за приглашение <b>+3 000 EXC</b> придёт, когда выполнишь 3 квеста и пройдёт 3 дня в клубе";
     }
 
     private void sendOnboardingGuide(AppUser user) {
@@ -22302,11 +22277,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 computed.coins(),
                 0
         );
-        boolean isFirstQuest = currentSubmission.getUser().getCompletedQuests() == 0;
         QuestSubmission submission = questService.approveSubmission(submissionId, viewsTier);
-        String firstQuestBonus = firstQuestReferralLine(submission.getUser(), isFirstQuest);
-        String viewsLine = viewsTier != null && QuestService.isUgcQuest(submission.getQuest()) && viewsTier >= 0 && viewsTier < QuestService.UGC_VIEW_TIER_LABELS.length
-                ? "👁 Просмотры: <b>" + QuestService.UGC_VIEW_TIER_LABELS[viewsTier] + "</b>, награда по ступени\n" : "";
         // Миссия «ОТП Карта» после одобрения отчёта не закончена: игроку нужен экран этапа 4 «Банк платит» (ждать выплату банка и нажать «Банк вернул мне 500 ₽»), а не общее «Квест засчитан»
         if (isOtpMissionQuest(submission.getQuest())) {
             try {
@@ -22328,15 +22299,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             notifyQuestApproved(submission.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
-                            + "<b>" + escape(submission.getQuest().getTitle()) + "</b>, одобрено модератором\n"
-                            + viewsLine
+                            + "<b>" + escape(submission.getQuest().getTitle()) + "</b>\n"
                             + pilotLine
                             // у ролика, целиком оплаченного в EXCASH, строки «+0 EXC · +0 XP» нет
-                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + fmtExc(excNow) + " EXC</b>" + starsNote(excNow) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n")
-                            + formatExcBonusLine(rewardGrant)
-                            + egcPassBonusLine(submission)
-                            + firstQuestBonus
-                            + partnerCompareRewardLine(submission.getUser(), rewardGrant.totalExc()));
+                            + (pilotExcash > 0 && excNow == 0 && rewardGrant.xp() == 0 ? "" : "🪙 <b>+" + fmtExc(excNow) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"));
         } catch (Exception e) {
             log.warn("Could not notify user {} about quest approval: {}", submission.getUser().getTelegramId(), e.getMessage());
         }
@@ -33782,12 +33748,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Уведомление «квест засчитан» для автоквестов всех игр (один шаблон, 26.10.2026). */
     private String autoVerifiedQuestText(QuestSubmission approved, String game) {
-        String pass = egcPassBonusLine(approved).stripTrailing();
         return "✅ <b>Квест засчитан</b>\n\n"
                 + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, " + game + "\n"
-                + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)) + " · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP"
-                + (pass.isEmpty() ? "" : "\n" + pass)
-                + partnerCompareRewardLine(approved.getUser(), awardedCoinsOf(approved));
+                + "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b> · ✨ +" + fmtExc(awardedXpOf(approved)) + " XP";
     }
 
     @org.springframework.context.event.EventListener
@@ -34273,11 +34236,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
             notifyQuestApproved(approved.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
-                    + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, подтверждено партнёром\n"
+                    + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n"
                     + (sponsorBalanceService.applies(approved.getQuest())
                         ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс"
-                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>" + starsNote(awardedCoinsOf(approved)))
-                    + (egcPassBonusLine(approved).isEmpty() ? "" : "\n" + egcPassBonusLine(approved).trim()));
+                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>"));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
             // в личку админам это раньше не приходило - только в канал постбеков, если он подключён; афиша игр («landing») уже присылает своё уведомление
             if (postbackFeedChannelId() != null && !"landing".equals(approved.getQuest().getExternalNetwork())) {
@@ -34300,12 +34262,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return awarded != null ? awarded : submission.getQuest().getRewardCoins();
     }
 
-    /** Строка про подписку EGC Pass в уведомлении об одобрении квеста: сколько EXC добавил бонус +10%
-     *  (он уже включён в общую сумму выше) — либо что месячный потолок бонуса исчерпан. Пустая строка,
-     *  если подписки нет. Раньше бонус молча растворялся в общей сумме, и игрок не мог увидеть, что
-     *  подписка вообще сработала. */
-    private final java.util.Map<Long, java.time.LocalDate> passQuestHintDay = new java.util.concurrent.ConcurrentHashMap<>();
-
     /** Разовое предложение EGC Pass «в момент пользы» (после первой выплаты / первой покупки): раз в жизни на каждый повод, не владельцам Pass. */
     private void maybeOfferPassAfter(AppUser user, int bit, String source, String text) {
         try {
@@ -34316,35 +34272,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("Failed to send EGC Pass offer {} to {}", source, user.getTelegramId(), e);
         }
-    }
-
-    private String egcPassBonusLine(QuestSubmission approved) {
-        long bonus = approved.getAwardedEgcPassBonusCoins() != null ? approved.getAwardedEgcPassBonusCoins() : 0;
-        long bonusXp = approved.getAwardedEgcPassBonusXp() != null ? approved.getAwardedEgcPassBonusXp() : 0;
-        if (bonus > 0 || bonusXp > 0) {
-            return "⭐ Бонус EGC Pass: <b>"
-                    + (bonus > 0 ? "+" + bonus + " EXC" : "")
-                    + (bonus > 0 && bonusXp > 0 ? ", " : "")
-                    + (bonusXp > 0 ? "+" + bonusXp + " XP" : "")
-                    + "</b> (уже включён в сумму)\n";
-        }
-        AppUser player = approved.getUser();
-        // Не владельцу Pass, втянувшемуся (3+ квеста): сколько добавил бы Pass именно за этот квест, не чаще раза в день (цифра реальная: +10% от награды)
-        if (!shopClosureService.closed() && !userService.isEgcPassActive(player) && player.getCompletedQuests() >= 3) {
-            long wouldAdd = awardedCoinsOf(approved) / 10;
-            java.time.LocalDate today = java.time.LocalDate.now();
-            if (wouldAdd >= 50 && !today.equals(passQuestHintDay.get(player.getTelegramId()))) {
-                passQuestHintDay.put(player.getTelegramId(), today);
-                egcPassFunnelService.offerSent(player.getTelegramId(), "QUEST_HINT");
-                return "⭐ <i>С EGC Pass здесь было бы ещё +" + wouldAdd + " EXC</i>\n";
-            }
-        }
-        if (userService.isEgcPassActive(player) && userService.egcPassBoostRemainingThisMonth(player) <= 0) {
-            return "⭐ Бонус EGC Pass за этот месяц исчерпан ("
-                    + String.format("%,d", UserService.EGC_PASS_BOOST_MONTHLY_CAP_EXC).replace(',', ' ')
-                    + " EXC) — вернётся 1-го числа.\n";
-        }
-        return "";
     }
 
     private long awardedXpOf(QuestSubmission submission) {
@@ -37715,20 +37642,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     computed.coins(),
                     0
             );
-            boolean isFirstQuest = submission.getUser().getCompletedQuests() == 0;
             QuestSubmission approved = questService.approveSubmission(submission.getId());
-            String firstQuestBonus = firstQuestReferralLine(approved.getUser(), isFirstQuest);
             int pct = (int) Math.round(aiResult.confidence() * 100);
             log.info("AI auto-approved submission {} (confidence={})", submission.getId(), aiResult.confidence());
             try {
                 notifyQuestApproved(approved.getUser().getTelegramId(),
                         "✅ <b>Квест засчитан</b>\n\n"
-                        + "<b>" + escape(approved.getQuest().getTitle()) + "</b>, одобрено автопроверкой\n"
-                        + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b>" + starsNote(rewardGrant.totalExc()) + " · ✨ +" + fmtExc(rewardGrant.xp()) + " XP\n"
-                        + formatExcBonusLine(rewardGrant)
-                        + egcPassBonusLine(approved)
-                        + firstQuestBonus
-                        + partnerCompareRewardLine(approved.getUser(), rewardGrant.totalExc()));
+                        + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n"
+                        + "🪙 <b>+" + fmtExc(rewardGrant.totalExc()) + " EXC</b> · ✨ +" + fmtExc(rewardGrant.xp()) + " XP");
             } catch (Exception e) {
                 log.warn("Could not notify user {} about AI approval: {}", approved.getUser().getTelegramId(), e.getMessage());
             }
@@ -39694,7 +39615,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(
                 keyboardFactory.callback("💰 Кошелёк", "menu:balance"),
                 keyboardFactory.callback("🏠 Меню", "menu:main")));
-        sendText(telegramId, text, keyboardFactory.rowsLayout(rows));
+        sendText(telegramId, text.stripTrailing() + "\n\nМожно взять следующий квест👇", keyboardFactory.rowsLayout(rows));
     }
 
     private InlineKeyboardMarkup mainMenuButtonsOnly(Long telegramId) {
