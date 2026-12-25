@@ -374,8 +374,8 @@ public class WalletController {
             return errorResponse("Вывод EXC заменён обменом на рубли: обменяйте EXC и выводите рубли.");
         }
         // 23.12.2026: для спонсорского баланса номер и 1 день проверяет RewardService; подписку и возраст не требуем (владелец)
-        if (ru.gamebot.platform.service.RewardService.WITHDRAWAL_PHONE_REQUIRED && !body.isSponsor() && !ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
-            return errorResponse("Для вывода нужна страна: подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
+        if (!ru.gamebot.platform.service.RewardService.hasPhoneCountry(user)) {
+            return errorResponse("Для вывода в крипте подтвердите номер телефона кнопкой «Поделиться номером» в боте.");
         }
         String wallet = body.getWalletAddress() != null ? body.getWalletAddress().trim() : "";
         if (wallet.length() < 20 || wallet.contains(" ")) {

@@ -280,7 +280,8 @@ public class RewardService {
         }
     }
 
-    /** 24.12.2026 (владелец): подтверждение номера при выводе выключено «пока что»; true - вернуть. Покупки за EXC не затрагивает. */
+    /** 24.12.2026 (владелец): подтверждение номера при выводе РУБЛЕЙ выключено «пока что»; true - вернуть. Покупки за EXC не затрагивает.
+     *  25.12.2026: для крипты (GRAM/TON) и звёзд номер обязателен всегда, см. requireCryptoStarsPhone. */
     public static final boolean WITHDRAWAL_PHONE_REQUIRED = false;
 
     /** 08.11.2026 (решение владельца): без страны, возраста и телефона из Telegram вывод закрыт для ЛЮБОГО способа (рубли, TON, звёзды).
@@ -317,6 +318,13 @@ public class RewardService {
         return needsPhoneReconfirm(user)
                 ? "один раз подтвердить номер телефона ещё раз в боте EGC (мы усилили проверку страны): откройте «Профиль» или «Вывод EXC» и поделитесь контактом"
                 : "подтвердить номер телефона кнопкой «Поделиться номером» в боте: по нему определяется страна (вручную номер и страну ввести нельзя)";
+    }
+
+    /** Вывод в крипте и звёздах - только с подтверждённым номером (владелец, 25.12.2026); бот, мини-апп и сайт приходят сюда. */
+    private void requireCryptoStarsPhone(AppUser user) { // без повторной загрузки: она бы закэшировала игрока до блокировки строки
+        if (!hasPhoneCountry(user)) {
+            throw new IllegalArgumentException("Для вывода в GRAM и звёздах нужно " + profileGap(user) + ".");
+        }
     }
 
     private void checkWithdrawalAllowed(AppUser lockedUser) {
@@ -400,6 +408,7 @@ public class RewardService {
     @Transactional
     public RewardRequest createStarsRequest(AppUser user, RewardItem rewardItem, String userData) {
         if (!withdrawBudgetService.lockOn()) throw new IllegalArgumentException("Вывод звёзд сейчас недоступен.");
+        requireCryptoStarsPhone(user);
         return createRewardRequest(user, rewardItem, userData, true, true);
     }
 
@@ -482,7 +491,7 @@ public class RewardService {
                         + ".\nИх можно взять в «Спонсорских квестах» и «Игровых партнёрах», накопленные EXC остаются у тебя.");
             }
             // Телефон нужен для ВСЕХ способов вывода (раньше звёзды обходили проверку: дубли аккаунтов ловятся именно по номеру, 05.10.2026)
-            if (WITHDRAWAL_PHONE_REQUIRED && !lockedUser.isPhoneTelegramVerified()) {
+            if (!lockedUser.isPhoneTelegramVerified()) {
                 throw new IllegalArgumentException("Для вывода нужно подтвердить номер телефона.");
             }
             checkDestinationNotBlocked(lockedUser, starsUsernameKey(userData), "@" + String.valueOf(userData).trim().replaceFirst("^@", ""));
@@ -1195,6 +1204,7 @@ public class RewardService {
     @Transactional
     public RewardRequest createTonWithdrawalRequest(AppUser user, long excAmount, long rubles, long fixedRubUsed, String tonWallet, boolean fromSponsor) {
         // при замке GRAM выводится только с GRAM-баланса (createGramWithdrawalRequest)
+        requireCryptoStarsPhone(user);
         if (fromSponsor && withdrawBudgetService.lockOn()) throw WithdrawBudgetService.closedMethod();
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
@@ -1507,6 +1517,7 @@ public class RewardService {
         java.math.BigDecimal rate = liveGramRate();
         AppUser lockedUser = appUserRepository.findByIdForUpdate(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
+        requireCryptoStarsPhone(lockedUser);
         String block = rubPayoutBlock(lockedUser);
         if (block != null) throw new IllegalArgumentException(block);
         long rubles = gramRubles(gramUnits, rate);
