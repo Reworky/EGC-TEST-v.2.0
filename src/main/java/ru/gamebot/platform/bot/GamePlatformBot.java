@@ -32915,12 +32915,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
-    private long starsLimit(AppUser user) {
+    public long starsLimit(AppUser user) {
         return withdrawBudgetService.budgetUnits(user.getId()) / ru.gamebot.platform.service.RewardService.STAR_RUB_UNITS;
     }
 
     /** Почему нельзя получить пакет сейчас (текст для всплывающего окна) или null - можно. */
-    private String starsPackageBlock(AppUser user, RewardItem item) {
+    public String starsPackageBlock(AppUser user, RewardItem item) {
         if (!settingEnabled("wd.stars.rub.enabled")) return "Звёзды сейчас недоступны.\nПопробуй позже.";
         int stars = starsInPackage(item);
         AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
@@ -32936,7 +32936,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return null;
     }
 
-    private List<RewardItem> starsPackages() {
+    public List<RewardItem> starsPackages() {
         return rewardService.findByPurchaseGroup("telegram_stars").stream()
                 .filter(i -> starsInPackage(i) > 0 && starsInPackage(i) <= STARS_WD_MAX_PACKAGE)
                 .sorted(java.util.Comparator.comparingInt(GamePlatformBot::starsInPackage))
@@ -40452,7 +40452,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "Мест ограниченное число, потом квест закроется.";
     }
 
-    private void alertAdminsPlain(String text) {
+    public void alertAdminsPlain(String text) {
         for (Long adminId : adminService.resolvedAdminIds()) {
             try {
                 sendText(adminId, text, null);
