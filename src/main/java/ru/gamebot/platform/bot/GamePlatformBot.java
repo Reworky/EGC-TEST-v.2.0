@@ -14384,8 +14384,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 gameText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
                         + ("yandexplus".equals(freshQuest.getExternalOfferId())
                                 ? "Открой страницу подписки кнопкой ниже — кешбэк начислим после подтверждения партнёра.\n\n"
-                                : "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n")
-                        + (withdrawBudgetService.sponsorLimitShown() ? "💵 Эти деньги придут на баланс и на столько же увеличат лимит вывода.\n\n" : "")
+                                : withdrawBudgetService.sponsorLimitShown()
+                                        ? "Открой страницу игры кнопкой ниже — после подтверждения партнёра рубли придут на баланс и увеличат лимит вывода.\n\n"
+                                        : "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n")
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                         + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
                         + deadlineLine
@@ -34302,8 +34303,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // в лимит идёт не больше номинала квеста: бонус EGC Pass и бусты клуб платит сам (см. sponsorShare в QuestService.approve)
         long units = Math.min(approved.getQuest().getRewardCoins(), awardedCoinsOf(approved)
                 - (approved.getAwardedEgcPassBonusCoins() == null ? 0 : approved.getAwardedEgcPassBonusCoins()));
-        return units > 0 ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс\n📈 Лимит вывода вырос на <b>"
-                + ru.gamebot.platform.service.RubleText.rub(units) + "</b>" : "";
+        if (units <= 0) return "";
+        String money = "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс";
+        // с бустом суммы разные: тогда называем обе
+        return units == awardedCoinsOf(approved) ? money + " и к лимиту вывода"
+                : money + ", <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> к лимиту вывода";
     }
 
     /** Фактически начисленные EXC на момент одобрения (с учётом diminishing returns/бустов), а не номинал квеста. */
