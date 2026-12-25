@@ -9006,12 +9006,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         rows.add(List.of(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), myQuestsCallbackFor(sub.getQuest()))));
                     }
                     case ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_LAST -> {
-                        text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим? Если карта не нужна, можно отменить заявку." : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку? Если карта не нужна, можно отменить квест.") + rewardLine;
+                        text = (isBankCardQuest(sub.getQuest()) ? "💳 <b>Заявка на карту ещё ждёт тебя</b>\n\nОформим?\n\nЕсли карта не нужна, можно отменить заявку." : "💳 <b>Квест на карту ещё ждёт тебя</b>\n\nОформим заявку?\n\nЕсли карта не нужна, можно отменить квест.") + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getUser(), sub.getQuest()), applyUrl)));
                         rows.add(List.of(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId())));
                     }
                     default -> {
-                        text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "». Оформи заявку по ссылке: только по ней банк засчитает карту." + rewardLine;
+                        text = "💳 <b>Карта ждёт оформления</b>\n\n" + (isBankCardQuest(sub.getQuest()) ? "Ты начал заявку на «" : "Ты взял квест «") + escape(pm.missionTitle()) + "».\n\nОформи заявку по ссылке: только по ней банк засчитает карту." + rewardLine;
                         rows.add(List.of(keyboardFactory.url("💳 " + cardLimitLabel(sub.getUser(), sub.getQuest()), applyUrl)));
                     }
                 }
@@ -34188,7 +34188,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String step2 = info[1].isEmpty() ? "" : Character.toLowerCase(info[1].charAt(0)) + info[1].substring(1);
                 String text = "💎 <b>Первая награда есть</b>\n\n"
                         + "Партнёр клуба даёт ещё " + (pm.bankRewardRub() > 0 ? fmtExc(pm.bankRewardRub()) + " ₽ от банка и " : "") + escape(clubShort) + " от клуба"
-                        + " за карту «" + escape(pm.shortTitle()) + "». Что нужно: " + escape(step2)
+                        + " за карту «" + escape(pm.shortTitle()) + "».\n\nЧто нужно: " + escape(step2)
                         + (info[2].isEmpty() ? "" : "\n\n<blockquote expandable><b>Кому подходит</b>\n" + escape(info[2]) + "</blockquote>");
                 notifyUser(user.getTelegramId(), text,
                         keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()),
@@ -34304,10 +34304,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (step == 3) {
             text = "🚀 <b>Первый этап засчитан, есть ещё награда</b>\n\nУсловия следующего этапа в карточке квеста.\n\nНаграда: <b>" + reward + "</b>";
         } else if (step == 2) {
-            text = "🎮 <b>Квест всё ещё ждёт тебя</b>\n\nПродолжим? Если квест не нужен, его можно отменить.";
+            text = "🎮 <b>Квест всё ещё ждёт тебя</b>\n\nПродолжим?\n\nЕсли квест не нужен, его можно отменить.";
             buttons.add(keyboardFactory.callback(cancelLabelFor(sub.getQuest()), "myquest:cancel:" + sub.getId()));
         } else {
-            text = "🔔 <b>Квест ещё не выполнен</b>\n\nОткрой карточку: там условия и ссылка. Прогресс засчитается сам, когда партнёр подтвердит.\n\nНаграда: <b>" + reward + "</b>";
+            text = "🔔 <b>Квест ещё не выполнен</b>\n\nОткрой карточку: там условия и ссылка.\n\nПрогресс засчитается сам, когда партнёр подтвердит.\n\nНаграда: <b>" + reward + "</b>";
             buttons.add(keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()), myQuestsCallbackFor(sub.getQuest())));
         }
         sendPromo(user.getTelegramId(), text, buttons);
@@ -34353,7 +34353,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
             notifyQuestApproved(approved.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
-                    + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n"
+                    + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n\n"
                     + (!externalLimitNote(approved).isEmpty()
                         ? externalLimitNote(approved)
                         : sponsorBalanceService.applies(approved.getQuest())

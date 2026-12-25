@@ -85,7 +85,7 @@ public class PartnerHoldService {
             try {
                 boolean limit = withdrawBudgetService.sponsorLimitShown();
                 bot.caseAutoNotify(telegramId, "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан" + (limit ? "" : ": +" + RubleText.rub(preview.units())) + "</b>\n\n"
-                        + "Партнёр проверяет выполнение. Как только подтвердит, "
+                        + "Партнёр проверяет выполнение.\n\nКак только подтвердит, "
                         + (limit ? "лимит вывода вырастет на " + RubleText.rub(preview.units()) + "." : "деньги станут доступны для вывода.") + "\n\n"
                         + "Мы напишем сразу, как это произойдёт.", null);
             } catch (Exception e) {
@@ -122,7 +122,7 @@ public class PartnerHoldService {
             try {
                 bot.caseAutoNotify(h.getTelegramId(), "Партнёр не подтвердил квест «" + esc(h.getTitle()) + "», поэтому " + (withdrawBudgetService.sponsorLimitShown()
                         ? "лимит вывода на " + RubleText.rub(h.getAmountUnits()) + " не вырос.\n\n" : RubleText.rub(h.getAmountUnits()) + " не начислены.\n\n")
-                        + "Чаще всего так бывает, если игра уже была установлена или регистрация не прошла проверку. Другие квесты это не затрагивает.", null);
+                        + "Чаще всего так бывает, если игра уже была установлена или регистрация не прошла проверку.\n\nДругие квесты это не затрагивает.", null);
             } catch (Exception e) {
                 log.warn("[PartnerHold] decline notice failed for {}", h.getTelegramId(), e);
             }
