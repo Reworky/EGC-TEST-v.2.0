@@ -9331,12 +9331,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendBalance(user, backData, "");
     }
 
-    /** Лимит вывода под балансом в кошельке (25.12.2026, владелец: и про деньги, и про лимит); пусто, если замок выключен. */
-    private String walletLimitLine(AppUser user) {
-        if (!withdrawBudgetService.lockOn()) return "";
-        return "\n💳 Лимит вывода: <b>" + limitAll(user, withdrawBudgetService.budgetUnits(user.getId())) + "</b>" + limitPendingBrackets(user) + "\n";
-    }
-
     /** notice - строка над заголовком «Кошелёк» (например, результат обмена EXC), HTML уже экранирован. */
     private void sendBalance(AppUser user, String backData, String notice) {
         double ratio = healthRatioService.getCurrentRatio();
@@ -9378,7 +9372,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         // 17.12.2026 (владелец): единый вид баланса; ожидание партнёра (если есть) - следующей строкой
                         + unifiedBalanceBlock(user) + "\n"
                         + walletPendingLine(user)
-                        + walletLimitLine(user) + "\n"
+                        + "\n" // 25.12.2026 (владелец): лимит вывода в кошельке не показываем - он на экране «Вывод»
                         // 22.12.2026 (владелец): строки «Лимит вывода» и «Можно вывести сейчас» перенесены на экран «Вывод» (кнопка в кошельке)
                         + (withdrawBudgetService.lockOn()
                         ? "<b>Курс</b>\n<blockquote>" + walletRateLine(user) + "</blockquote>\n"
