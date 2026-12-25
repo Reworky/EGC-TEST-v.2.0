@@ -13345,6 +13345,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** С чего играть, по пометке платформы квеста (25.12.2026, владелец): значок для кнопки списка; "" - партнёр устройство не указал. */
     private static String deviceIcon(Quest quest) {
+        // У этих карточек платформа «Онлайн-игра»/«Онлайн»; устройство сверено 25.12.2026 по официальным сайтам игр
+        switch (quest.getExternalOfferId() == null ? "" : quest.getExternalOfferId()) {
+            case "nextrp", "malinovka" -> { return "💻"; }     // nextrp.ru/system и malinovka.org/start: только Windows
+            case "evolve" -> { return "📱💻"; }                  // evolve-rp.ru: ПК и Android (Evolve Mobile)
+            default -> { }
+        }
         String p = quest.getPlatform() == null ? "" : quest.getPlatform();
         boolean both = p.contains("Браузер и телефон") || (p.contains("ПК") && p.contains("Android"));
         return both ? "📱💻" : p.contains("Android") ? "📱" : p.contains("ПК") ? "💻" : "";
