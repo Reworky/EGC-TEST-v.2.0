@@ -6385,7 +6385,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long hoursWaiting = java.time.Duration.between(oldest, java.time.LocalDateTime.now()).toHours();
         String text = "⏰ <b>Заявки на вступление в канал копятся</b>\n\n"
                 + "Ожидают решения: <b>" + pending.size() + "</b>, самая старая — " + hoursWaiting + " ч.\n"
-                + "Пока заявка висит, человек не может взять квест (стартовый бонус " + fmtExc(WELCOME_BONUS_EXC) + " EXC у него уже на балансе).";
+                + "Пока заявка висит, человек не может взять квест (стартовый бонус у него уже на балансе).";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("✅ Принять всех (" + pending.size() + ")", "admin:joinreq:approveall")),
                 List.of(keyboardFactory.callback("📥 Посмотреть заявки", "admin:joinreq"))
@@ -6484,7 +6484,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Приветствие + гайд — одно и то же сообщение всем сразу после завершения профиля (см.
-     * finishRegistration выше): стартовый бонус 200 EXC начисляется всем сразу, независимо от
+     * finishRegistration выше): стартовый бонус начисляется всем сразу, независимо от
      * подписки на канал, поэтому текст не зависит от статуса подписки. Реферальный бонус (если
      * есть) по-прежнему известен только при подтверждённой подписке — приходит отдельным
      * сообщением через {@link #sendReferralBonusMessage}. */
@@ -6516,7 +6516,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sendText(user.getTelegramId(),
                 "🎮 <b>Добро пожаловать в EGC!</b>\n\n"
-                        + "✅ Тебе начислено <b>" + WELCOME_BONUS_EXC + " EXC</b> за регистрацию — это твой стартовый капитал.\n",
+                        + "✅ Тебе начислено <b>" + fmtExc(WELCOME_BONUS_EXC) + " EXC</b> за регистрацию — это твой стартовый капитал.\n",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("Отлично, что дальше? →", "onboarding:guide"))
                 )));
@@ -6622,7 +6622,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final String ONBOARDING_V2_SETTING = "onboarding.v2.enabled";
     private static final String FIRST_QUEST_FREE_SETTING = "onboarding.first_quest_free.enabled";
-    private static final long FIRST_WITHDRAWAL_EXC = 5_000;
+    private static final long FIRST_WITHDRAWAL_EXC = 20_000;
     private static final long WELCOME_BONUS_EXC = ru.gamebot.platform.service.UserService.WELCOME_BONUS_EXC;
     private static final long STARTER_ALERT_GAP_MS = 6 * 60 * 60 * 1000L;
 
@@ -7658,7 +7658,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendOnboardingGuide(user);
         } else if ("choice".equals(sub)) {
             answerSilently(callbackQuery.getId());
-            sendOnboardingChoice(user, user.getCompletedQuests() == 0 && user.getCoins() <= WELCOME_BONUS_EXC); // при возврате «Назад» приветствие повторяется, пока игрок не двигался дальше (баланс = стартовый бонус, квестов нет)
+            sendOnboardingChoice(user, user.getCompletedQuests() == 0 && user.getCoins() == WELCOME_BONUS_EXC); // при возврате «Назад» приветствие повторяется, пока игрок не двигался дальше (баланс = стартовый бонус, квестов нет)
         } else if ("games".equals(sub)) {
             welcomeStat("choice_games");
             fn(user, ru.gamebot.platform.service.NewbieFunnelService.CHOICE_GAMES);
@@ -7674,8 +7674,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendSponsoredCategories(user);
         } else if ("back".equals(sub)) {
             answerSilently(callbackQuery.getId());
-            // Назад из инструкции - на экран выбора игры; приветствие «начислено 200» только пока игрок не двигался дальше
-            sendStarterPicker(user, user.getCompletedQuests() == 0 && user.getCoins() <= WELCOME_BONUS_EXC);
+            // Назад из инструкции - на экран выбора игры; приветствие о подарке только пока игрок не двигался дальше
+            sendStarterPicker(user, user.getCompletedQuests() == 0 && user.getCoins() == WELCOME_BONUS_EXC);
         } else if (sub.startsWith("game:")) {
             answerSilently(callbackQuery.getId());
             handleStarterGamePick(user, sub.substring("game:".length()));
@@ -34876,7 +34876,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     ? "🎁 <b>Тебя пригласил " + escape(inviterNick) + "</b>\n\n"
                             + "Выполни 3 квеста и проведи\n3 дня в клубе, получишь\n<b>+3 000 EXC</b>."
                     : switch (event.getNotificationNumber()) {
-                case 1 -> "🎮 <b>У тебя уже " + fmtExc(WELCOME_BONUS_EXC) + " EXC</b>\n\n"
+                case 1 -> "🎮 <b>У тебя уже " + fmtExc(Math.max(0, user.getCoins())) + " EXC</b>\n\n"
                         + "Первый квест займёт около\n5 минут." + (game == null ? "" : " Сейчас чаще всего\nберут <b>" + escape(game) + "</b>.");
                 case 2 -> null; // 14.11.2026 (владелец): напоминание «Скриншоты нужны не всегда» убрано совсем
                 default -> "🔔 <b>Последнее напоминание</b>\n\n"

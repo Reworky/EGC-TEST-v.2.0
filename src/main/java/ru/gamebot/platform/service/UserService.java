@@ -474,8 +474,8 @@ public class UserService {
         return appUserRepository.save(user);
     }
 
-    /** Приветственный бонус за регистрацию (20.12.2026, решение владельца: 1 000 EXC вместо 200). */
-    public static final long WELCOME_BONUS_EXC = 1_000;
+    /** Приветственный бонус за регистрацию (25.12.2026, решение владельца: 10 000 EXC всем новым; раньше 1 000). */
+    public static final long WELCOME_BONUS_EXC = 10_000;
 
     @Transactional
     public boolean applyWelcomeBonus(AppUser user) {
