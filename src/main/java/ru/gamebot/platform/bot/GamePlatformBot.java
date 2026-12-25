@@ -14331,16 +14331,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean channelCheckQuest = freshQuest.getChannelCheckChatId() != null;
         String firstQuestTutorial = "";
         if (!freshQuest.isExternalAutoApprove() && !channelCheckQuest && user.getCompletedQuests() == 0) {
-            firstQuestTutorial = "📖 <b>Как это работает</b>\n"
+            firstQuestTutorial = "📖 <b>Как это работает</b>\n\n"
                     + (freshQuestAutoVerified
-                        ? "1️⃣ Играйте: бот сам следит за прогрессом\n"
-                            + "2️⃣ Когда условие выполнено, придёт сообщение с наградой\n"
-                        : "1️⃣ Выполните задание в игре\n"
-                            + "2️⃣ Нажмите «📤 Отчёт» и отправьте скриншот\n"
-                            + "3️⃣ Модератор проверит отчёт, награда придёт сообщением\n")
-                    + (freshQuestAutoVerified ? "3️⃣ " : "")
-                    + (freshQuestAutoVerified ? "EXC и XP появятся на балансе: EXC можно обменять на рубли, потратить их на сайте или вывести\n" : "")
-                    + "\n";
+                        ? "1️⃣ Играй, бот сам считает прогресс\n"
+                            + "2️⃣ Выполни квест и получи EXC и XP\n"
+                        : "1️⃣ Выполни задание и отправь скриншот\n"
+                            + "2️⃣ После проверки получи EXC и XP\n")
+                    + "3️⃣ Обменяй EXC на рубли, GRAM или звёзды, от 1 000 EXC\n"
+                    + "4️⃣ Выводи в пределах лимита\n\n";
         }
         // Название игры в подсказке (для спонсорских и UGC-квестов «игра» - канал или ролик, поэтому там без названия)
         String goToGame = freshQuest.isSponsored() || "UGC".equalsIgnoreCase(freshQuest.getGameName()) || freshQuest.getGameName() == null
@@ -14358,15 +14356,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Проверка автоматическая, скриншот отправлять не нужно.\n\n"
                         + channelHold
                 : freshQuestAutoVerified
-                    ? "🚀 <b>Квест активен! Теперь заходите " + goToGame + " и выполняйте задание.</b>\n\n"
+                    ? "🚀 <b>Квест активен!</b>\n\n"
+                        + "Заходи " + goToGame + " и выполняй задание. Мы засчитаем всё сами.\n\n"
                         + (freshQuest.getBrawlVerifyType() != null
                             ? (freshQuest.getBrawlVerifyType().isProgression()
                                 ? "Засчитывается прогресс, сделанный после взятия квеста.\n\n"
                                 : "Засчитываются бои, сыгранные после взятия квеста.\n\n")
                             : "")
-                        + "Мы засчитаем всё сами: прогресс обновляется каждые пару минут (он на кнопке ниже), а когда квест будет выполнен, придёт сообщение.\n\n"
-                    : "🚀 <b>Квест активен! Теперь заходите " + goToGame + " и выполняйте задание.</b>\n\n"
-                        + "Когда закончите, вернитесь сюда и нажмите «📤 Отчёт»: отправьте скриншот, как описано в условиях квеста.\n\n";
+                    : "🚀 <b>Квест активен!</b>\n\n"
+                        + "Заходи " + goToGame + " и выполняй задание. Потом вернись и нажми «📤 Отчёт».\n\n";
 
         if (isManualPartnerSponsored(freshQuest) && freshQuest.getInstruction() != null && !freshQuest.getInstruction().isBlank()) {
             // Партнёрский квест (ОТП Карта): вместо общего «заходите в игру» - подробные шаги, каждый отдельной цитатой
