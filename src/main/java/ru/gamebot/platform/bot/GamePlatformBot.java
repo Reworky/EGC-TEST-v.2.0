@@ -11157,11 +11157,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return m10 == 1 ? "задание" : (m10 >= 2 && m10 <= 4 ? "задания" : "заданий");
     }
 
+    /** Напоминания выключены (25.12.2026, просьба владельца). Вернуть: app.flyer-reminders=true. Уведомления о начисленной награде не затрагивает. */
+    @org.springframework.beans.factory.annotation.Value("${app.flyer-reminders:false}")
+    private boolean flyerRemindersEnabled;
+
     /** Напоминание «Новые задания партнёров» (текст владельца 06.12.2026): раз в 3 дня тем, кто открывал задания за последние 14 дней;
      *  отсчёт от последнего открытия, поэтому сразу после открытия оно не приходит. Только днём по Москве (11-20), не больше 100 за проход. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000, initialDelay = 600_000)
     public void flyerRemindersTick() {
-        if (!flyerService.enabled()) return;
+        if (!flyerRemindersEnabled || !flyerService.enabled()) return;
         int hour = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).getHour();
         if (hour < 11 || hour >= 20) return;
         int sent = 0;
