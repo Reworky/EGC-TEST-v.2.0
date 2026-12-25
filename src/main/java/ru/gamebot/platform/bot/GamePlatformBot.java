@@ -16603,38 +16603,74 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 last));
     }
 
+    private static final int MY_WITHDRAWALS_SHOWN = 10;
+
+    /** «Мои заявки на вывод» (25.12.2026): сумма, способ, дата и статус; что вернётся при отмене - по валюте заявки. */
     private void sendUserWithdrawalRequests(AppUser user) {
+        String back = withdrawBudgetService.lockOn() ? "menu:myrub" : "shop:withdraw";
         List<RewardRequest> requests = rewardService.findUserRequests(user).stream()
                 .filter(r -> "Вывод".equals(r.getRewardItem().getCategory()))
+                .sorted((x, y) -> y.getCreatedAt().compareTo(x.getCreatedAt()))
                 .toList();
         if (requests.isEmpty()) {
             sendText(user.getTelegramId(),
                     "💸 <b>Мои заявки на вывод</b>\n\nУ тебя ещё нет заявок на вывод.",
-                    backMenuKeyboard("shop:withdraw"));
+                    backMenuKeyboard(back));
             return;
         }
-        StringBuilder sb = new StringBuilder("💸 <b>Мои заявки на вывод</b>\n\n");
+        StringBuilder sb = new StringBuilder("💸 <b>Мои заявки на вывод</b>\n");
         List<List<InlineKeyboardButton>> rows = new java.util.ArrayList<>();
+        boolean canCancel = false;
+        int shown = 0;
         for (RewardRequest req : requests) {
+            boolean pending = req.getStatus() == RewardRequestStatus.PENDING;
+            if (shown >= MY_WITHDRAWALS_SHOWN && !pending) continue; // старые закрытые не показываем: сообщение не должно упереться в лимит Telegram
+            shown++;
             String status = switch (req.getStatus()) {
                 case PENDING -> "⏳ Ожидает";
                 case IN_PROGRESS -> "🔄 В обработке";
-                case APPROVED -> "✅ Выплачено";
+                case APPROVED -> "✅ Выплачено" + (req.getPaidAt() == null ? "" : " " + req.getPaidAt().format(DATE_TIME_FORMATTER).substring(0, 10));
                 case REJECTED -> "❌ Отклонено";
                 case CANCELLED -> "🚫 Отменено";
             };
-            sb.append("<b>В-").append(reqDisplayId(req)).append("</b> · ").append(escape(req.getRewardItem().getTitle())).append("\n").append(status);
+            sb.append("\n<blockquote><b>В-").append(reqDisplayId(req)).append(" · ")
+                    .append(req.getStarsSpent() > 0 ? req.getStarsSpent() + " ⭐" : payoutAmountText(req)).append("</b>\n")
+                    .append(escape(myWithdrawalMethod(req))).append(" · ").append(req.getCreatedAt().format(DATE_TIME_FORMATTER).substring(0, 10))
+                    .append("\n").append(status);
             if (req.getStatus() == RewardRequestStatus.REJECTED && req.getAdminComment() != null) {
-                sb.append("\n  📝 ").append(escape(req.getAdminComment()));
+                sb.append("\n📝 ").append(escape(req.getAdminComment()));
             }
-            sb.append("\n");
-            if (req.getStatus() == RewardRequestStatus.PENDING) {
+            sb.append("</blockquote>");
+            if (pending) {
+                canCancel = true;
                 rows.add(List.of(keyboardFactory.callback("❌ Отменить заявку В-" + reqDisplayId(req), "reward:cancel:" + req.getId())));
             }
         }
-        sb.append("\n💡 <i>Отменить можно, пока заявка\n«⏳ Ожидает»: нажми «Отменить»\nпод нужной заявкой,\nEXC вернутся на баланс.\n\nКогда заявку взяли в обработку (🔄),\nотмена только через поддержку.</i>");
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "menu:myrub" : "shop:withdraw")));
+        if (canCancel) {
+            sb.append("\n💡 <i>Пока заявка «⏳ Ожидает», её можно отменить кнопкой ниже: всё вернётся на баланс. Из обработки (🔄) - только через поддержку.</i>");
+        }
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", back), keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Способ получения для «Моих заявок»: банк без реквизита, звёзды или GRAM. */
+    private String myWithdrawalMethod(RewardRequest req) {
+        if (isStarsWithdrawal(req)) return "Telegram Stars";
+        if (isCryptoWithdrawal(req)) return cryptoMethodLabel(req.getPayoutDetails());
+        String details = req.getPayoutDetails();
+        if (details != null && details.startsWith("Банк:")) {
+            String bank = details.substring(5).split("\\|")[0].trim();
+            if (!bank.isEmpty()) return bank + " (СБП)";
+        }
+        return "Перевод по СБП";
+    }
+
+    /** Что вернулось при отмене заявки - по тому, чем она оплачена. */
+    private String returnedToBalanceText(RewardRequest req) {
+        if (req.getStarsSpent() > 0) return "⭐ Звёзды вернулись на баланс.";
+        if (req.getGramSpentUnits() > 0) return "💎 GRAM вернулись на баланс.";
+        if (req.isFromSponsor()) return "💵 Рубли вернулись на баланс" + (req.getBudgetSpentUnits() > 0 ? ", лимит вывода восстановлен." : ".");
+        return "💰 EXC вернулись на баланс.";
     }
 
     private void handleUserRewardCancel(CallbackQuery callbackQuery, AppUser user, Long reqId) {
@@ -16645,7 +16681,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(),
                     "🚫 <b>Заявка отменена</b>\n\n"
                             + "🎁 <b>" + escape(req.getRewardItem().getTitle()) + "</b>\n\n"
-                            + "💰 EXC вернулись на баланс.",
+                            + returnedToBalanceText(req),
                     backMenuKeyboard(isWithdrawal ? "menu:my-withdrawals" : "menu:my-rewards"));
             notifyAdminsRewardCancelled(user, req);
         } catch (IllegalArgumentException e) {
