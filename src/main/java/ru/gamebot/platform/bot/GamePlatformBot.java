@@ -15495,8 +15495,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.reset();
             sendText(user.getTelegramId(), "✅ <b>Заявка на вывод принята</b>\n\nНомер: <b>В-" + reqDisplayId(req) + "</b>\n💎 <b>"
                     + ru.gamebot.platform.service.RewardService.gramText(units) + " GRAM</b>\n📬 <code>" + escape(wallet) + "</code>\n\n"
-                    + "Комиссия сети вычитается из суммы.\nОбработаем в течение 24 часов.\n\n"
-                    + "Пока заявка «⏳ Ожидает», её можно отменить:\nGRAM вернутся на баланс.", withdrawalRequestsKeyboard());
+                    + "Комиссия сети вычитается из суммы.\n\nОбработаем в течение 24 часов.\n\n"
+                    + "Пока заявка «⏳ Ожидает», её можно отменить.\n\nGRAM вернутся на баланс.", withdrawalRequestsKeyboard());
             notifyAdminsAboutWithdrawal(user, req);
         } catch (ru.gamebot.platform.service.BlockedDestinationException blocked) {
             sendDestinationBlocked(user, keyboardFactory.callback("❌ Отмена", "common:cancel"));
@@ -25573,7 +25573,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String caption = "✅ <b>Вывод выполнен</b>\n\n"
                 + "<b>" + (isStarsWithdrawal(req) ? payoutAmountText(req) : reqAmt(req)) + "</b> · " + method + "\n"
                 + "Заявка <b>В-" + reqDisplayId(req) + "</b>\n\n"
-                + "Если выплата не пришла,\nнапиши в поддержку.";
+                + "Если выплата не пришла, напиши в поддержку.";
         // Мягкий мост в чат и подсказки - только после ПЕРВОЙ выплаты игрока (число оплаченных уже включает эту)
         boolean firstPayout = false;
         try {
@@ -25789,7 +25789,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      * Собранный отзыв уходит на модерацию ({@link #sendReviewModerationCard}), затем публикуется
      * в канал отзывов ({@link #publishReviewToChannel}). */
     private void promptWithdrawalReview(RewardRequest req) {
-        promptOrderReview(req, "⭐ <b>Как прошла выплата?</b>\n\nПоставь оценку. Это необязательно, но очень помогает клубу.");
+        promptOrderReview(req, "⭐ <b>Как прошла выплата?</b>\n\nПоставь оценку.\n\nЭто необязательно, но очень помогает клубу.");
     }
 
     /** Просьба оценить заявку 1-5 звёзд (вывод или выдача награды): отзыв привязывается к заявке, дальше общий флоу модерации и публикации. */
@@ -33118,8 +33118,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 + "Номер заявки: <b>В-" + reqDisplayId(req) + "</b>\n"
                                 + "⭐ " + starsInPackage(item) + " звёзд → @" + escape(username) + "\n"
                                 + "Списано с баланса звёзд.\n\n"
-                                + "Звёзды придут\nв течение 24 часов.\n\n"
-                                + "↩️ Пока заявка «⏳ Ожидает»,\nеё можно отменить в «Мои заявки\nна вывод», звёзды и лимит вернутся.",
+                                + "Звёзды придут в течение 24 часов.\n\n"
+                                + "↩️ Пока заявка «⏳ Ожидает», её можно отменить в «Мои заявки на вывод».\n\nЗвёзды и лимит вернутся.",
                         withdrawalRequestsKeyboard());
                 try {
                     notifyAdminsAboutWithdrawal(user, req);
@@ -37227,7 +37227,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "Сумма: <b>" + amountText(amount, spDetails) + "</b>\n"
                     + "К выплате: <b>~" + withdrawalReq.getFixedRubValue() + " ₽</b>" + bonusNote(withdrawalReq) + "\n\n"
                     + "Перевод придёт в течение 24 часов.\n\n"
-                    + "↩️ Пока заявка «⏳ Ожидает»,\nеё можно отменить в «Мои заявки\nна вывод», " + (spDetails ? "рубли" : "EXC") + " вернутся\nна баланс."
+                    + "↩️ Пока заявка «⏳ Ожидает», её можно отменить в «Мои заявки на вывод».\n\n" + (spDetails ? "Рубли" : "EXC") + " вернутся на баланс."
                     + (rewardService.withdrawalPriorityNote(user).isEmpty() ? "" : "\n\n" + rewardService.withdrawalPriorityNote(user).trim()),
                 withdrawalRequestsKeyboard());
             notifyAdminsAboutWithdrawal(user, withdrawalReq);
