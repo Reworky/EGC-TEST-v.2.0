@@ -25274,15 +25274,32 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String passBadge = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadge + "\n\n"
-                        + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
-                        + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
-                        + withdrawalSourceLine(req)
-                        + detailsLine + "\n"
-                        + monthlyLimitLine(requester)
-                        + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
+                        + withdrawalCardBody(req, requester, detailsLine, payoutSuffix)
                         + duplicateWarning + destDupWarning + phoneDupWarning + destinationBlockCardLine(req),
                 keyboardFactory.rowsLayout(adminWdRows));
+    }
+
+    /** Середина карточки заявки (25.12.2026, владелец: актуальные данные и проще читать): сколько и куда переводить, потом кто просит. */
+    private String withdrawalCardBody(RewardRequest req, AppUser requester, String detailsLine, String payoutSuffix) {
+        String limitLine = !req.isFromSponsor() && req.getStarsSpent() == 0 && req.getGramSpentUnits() == 0 ? monthlyLimitLine(requester)
+                : withdrawBudgetService.lockOn()
+                ? "📊 Остаток лимита вывода после этой заявки: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(requester.getId())) + "</b>\n"
+                : "";
+        return withdrawalAmountLine(req) + payoutSuffix
+                + detailsLine
+                + withdrawalSourceLine(req) + "\n\n"
+                + playerHeader(requester) + "\n\n"
+                + limitLine
+                + "📅 Подана: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + "</b>";
+    }
+
+    /** «Перевести: 422 ₽»: что именно отправить игроку. */
+    private String withdrawalAmountLine(RewardRequest req) {
+        if (req.getStarsSpent() > 0 || isStarsWithdrawal(req)) return "⭐ <b>Отправить: " + reqAmt(req) + "</b>";
+        long rubles = fixedOrCurrentRub(req);
+        if (req.getGramSpentUnits() > 0) return "💎 <b>Отправить: " + reqAmt(req) + "</b>";
+        if (isCryptoWithdrawal(req)) return "💎 <b>Отправить на ~" + rubles + " ₽</b>";
+        return "💵 <b>Перевести: " + rubles + " ₽</b>" + (req.isFromSponsor() ? "" : " (списано " + reqAmt(req) + ")");
     }
 
     /** Строка "остаток месячного лимита" для карточки заявки на вывод (эта заявка уже учтена в счётчике на момент подачи). */
@@ -25581,10 +25598,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!req.isFromSponsor()) return "";
         long total = rewardService.actualPaidPrice(req);
         long exchanged = Math.max(0, Math.min(req.getExchangedPart(), total));
-        String line = "\n💎 Спонсорские: <b>" + ru.gamebot.platform.service.RubleText.rub(total - exchanged) + "</b> · 🔄 Из обмена EXC: <b>"
+        if (total <= exchanged) return ""; // обычный случай: рубли из обмена EXC
+        return "\n💎 За спонсорские квесты: <b>" + ru.gamebot.platform.service.RubleText.rub(total - exchanged) + "</b> · из обмена EXC: <b>"
                 + ru.gamebot.platform.service.RubleText.rub(exchanged) + "</b>";
-        if (exchanged > 0) line += "\n⚠️ Часть суммы получена обменом EXC: проверьте историю игрока.";
-        return line;
     }
 
     /** Приглашение в чат игроков и в VPN под сообщениями о выплате и выдаче (владелец, 01.12.2026). Про VPN - только когда VPN-бот игроку виден. */
@@ -37782,16 +37798,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             details = "\n💎 Реквизиты: <code>" + escape(payoutDetails) + "</code>";
         }
 
-        String text = "💸 <b>Новая заявка на вывод EXC В-" + reqDisplayId(req) + "</b>\n\n"
-                + playerHeader(user) + "\n"
-                + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
-                + "📦 Тип: <b>" + escape(req.getRewardItem().getTitle()) + "</b>"
+        String text = "💸 <b>Новая заявка на вывод В-" + reqDisplayId(req) + "</b>\n\n"
+                + withdrawalAmountLine(req)
                 + withdrawalSourceLine(req)
                 + (req.getBonusAmountRub() > 0
                     ? "\n🎁 Бонус курса дня: <b>+" + req.getBonusAmountRub() + " ₽</b> (+" + req.getBonusPercent() + "%), итого к выплате <b>"
                         + fixedOrCurrentRub(req) + " ₽</b>"
                     : "")
-                + details;
+                + details + "\n\n"
+                + playerHeader(user);
         Set<Long> adminIds = adminService.allAdminIds();
         for (Long recipientId : adminService.allModeratorIds()) {
             String callbackData = adminIds.contains(recipientId) ? "admin:withdrawals" : "mod:withdrawals";
@@ -39403,13 +39418,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String passBadgeMod = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";
         sendText(user.getTelegramId(),
                 "💸 <b>Заявка на вывод В-" + reqDisplayId(req) + "</b>" + passBadgeMod + "\n\n"
-                        + playerHeader(requester) + "\n"
-                        + "🪙 Сумма: <b>" + reqAmt(req) + "</b>\n"
-                        + "💵 К выплате: <b>~" + rubles + " ₽</b>" + payoutSuffix
-                        + withdrawalSourceLine(req)
-                        + detailsLine + "\n"
-                        + monthlyLimitLine(requester)
-                        + "📅 Дата: <b>" + req.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")) + "</b>"
+                        + withdrawalCardBody(req, requester, detailsLine, payoutSuffix)
                         + dupWarning + destDupWarningMod + phoneDupWarningMod + destinationBlockCardLine(req),
                 keyboardFactory.rowsLayout(modWdRows));
     }
