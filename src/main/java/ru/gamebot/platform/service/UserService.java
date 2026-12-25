@@ -489,6 +489,13 @@ public class UserService {
         // засчитываем, иначе у новичка в первый день сундук заданий недостижим (найдено 23.10.2026 по жалобе игрока)
         markDailyTask(fresh, DAILY_TASK_BONUS);
         excTx.creditExc(fresh, WELCOME_BONUS_EXC, ExcTransactionService.WELCOME_BONUS, "Приветственный бонус за регистрацию");
+        // Переносим начисленное в объект вызывающего: дальше регистрация сохраняет именно его (startOnboarding, completeOnboarding),
+        // и без этого старая копия затирала баланс и флаг бонуса - неподписанный новичок видел 0 EXC (найдено 25.12.2026 по отчётам TaskPay)
+        user.setCoins(fresh.getCoins());
+        user.setWelcomeBonusPaid(true);
+        user.setLastBonusDate(fresh.getLastBonusDate());
+        user.setDailyTasksDate(fresh.getDailyTasksDate());
+        user.setDailyTasksMask(fresh.getDailyTasksMask());
         return true;
     }
 
