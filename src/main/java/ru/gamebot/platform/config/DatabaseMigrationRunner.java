@@ -52,6 +52,26 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
         importTrafficSpendToExpenses20261013();
         mergeSplitWithdrawBudgets();
         replaceNoLimitWording();
+        replaceLimitOnlyWording();
+    }
+
+    /** 25.12.2026 (владелец): партнёрские квесты увеличивают только лимит вывода - в уже созданных квестах убираем обещания денег на баланс. */
+    private void replaceLimitOnlyWording() {
+        String[][] pairs = {
+                {"Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода", "На эту сумму вырастет твой лимит вывода"},
+                {"Рубли начислим на баланс, на эту же сумму вырастет твой лимит вывода", "На эту сумму вырастет твой лимит вывода"},
+                {"а мы возвращаем тебе часть стоимости рублями на баланс после подтверждения покупки партнёром", "а после подтверждения покупки партнёром растёт твой лимит вывода"},
+                {"кешбэк на баланс начислим, когда партнёр подтвердит оформление", "когда партнёр подтвердит оформление, вырастет твой лимит вывода"},
+                {"Кешбэк придёт на баланс сам", "Лимит вывода вырастет сам"}};
+        for (String column : List.of("requirements", "instruction", "description")) {
+            for (String[] p : pairs) {
+                try {
+                    jdbcTemplate.update("UPDATE quests SET " + column + " = REPLACE(" + column + ", ?, ?) WHERE " + column + " LIKE ?", p[0], p[1], "%" + p[0] + "%");
+                } catch (Exception e) {
+                    log.warn("[DBMigration] Limit-only wording not replaced in {}: {}", column, e.getMessage());
+                }
+            }
+        }
     }
 
     /** 23.12.2026: в уже созданных квестах осталась фраза «выводятся без лимитов», а лимит вывода теперь есть. */

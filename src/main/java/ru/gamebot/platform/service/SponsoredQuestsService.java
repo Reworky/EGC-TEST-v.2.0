@@ -95,6 +95,15 @@ public class SponsoredQuestsService {
     /** «В обработке» на лету (17.12.2026, владелец): максимум «до N ₽» по взятым и ещё не засчитанным партнёрским квестам игрока, в единицах баланса (100 = 1 ₽).
      *  Ничего не начисляет: отменил квест или истёк срок - сумма уходит, взял снова - возвращается. Засчитанные (APPROVED) квесты сюда не входят: их ждущая сумма в QuestService.pendingClubExcash. */
     public long takenPromiseUnits(AppUser user) {
+        return takenPromiseUnits(user, false);
+    }
+
+    /** Сколько лимита вывода ещё ждёт подтверждения партнёра по взятым квестам «только лимит». */
+    public long limitPendingUnits(AppUser user) {
+        return takenPromiseUnits(user, true) + questService.heldGameUnits(user);
+    }
+
+    private long takenPromiseUnits(AppUser user, boolean limitOnly) {
         long sum = 0;
         java.util.Set<Long> seen = new java.util.HashSet<>();
         for (QuestSubmission sb : questService.getUserSubmissions(user)) {
@@ -102,6 +111,7 @@ public class SponsoredQuestsService {
             if (q == null || !q.isActive() || !seen.add(q.getId())) continue;
             if (!SponsorBalanceService.isSponsorBalanceQuest(q)) continue;
             if (isBankCardApplication(q)) continue; // заявка на карту: деньги платит банк на карту, не в кошелёк клуба
+            if (withdrawBudgetService.limitOnly(q) != limitOnly) continue;
             if (sb.getStatus() == SubmissionStatus.DRAFT && questService.isExpired(sb)) continue;
             if (sb.getBankDeclinedAt() != null) continue;
             sum += bankRub(user, List.of(q)) * 100L;

@@ -72,6 +72,12 @@ public class WithdrawBudgetService {
         return lockOn() && !"false".equalsIgnoreCase(String.valueOf(setting(SPONSOR_QUEST_KEY)).trim());
     }
 
+    /** Квест партнёра (игры, подписки, сервисы) увеличивает только лимит вывода, рубли на баланс не начисляются (25.12.2026, владелец).
+     *  Баланс рублей пополняется обменом EXC. Банковские миссии живут по своим правилам (grantForMission). Без замка вывода - как раньше, деньгами. */
+    public boolean limitOnly(ru.gamebot.platform.domain.model.Quest quest) {
+        return quest != null && quest.isExternalAutoApprove() && PartnerMissions.forQuest(quest) == null && sponsorLimitShown();
+    }
+
     /** Рубли за спонсорские квесты в лимит вывода 1:1 (22.12.2026, владелец): деньги платит партнёр, поэтому заработанное на спонсорских можно вывести.
      *  Включено по умолчанию; выключатель app_settings 'card.budget.sponsorquests' = false. Квесты банковских карт сюда не входят: их бюджет открывает grantForMission.
      *  Только для новых начислений, задним числом лимит не выдаётся. units - в единицах баланса (100 = 1 ₽). */

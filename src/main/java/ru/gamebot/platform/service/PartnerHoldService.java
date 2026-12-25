@@ -22,10 +22,12 @@ public class PartnerHoldService {
     private final AppUserRepository appUserRepository;
     private final GameStageRewardService gameStageRewardService;
     private final SponsorBalanceService sponsorBalanceService;
+    private final WithdrawBudgetService withdrawBudgetService;
     private final GamePlatformBot bot;
 
     public PartnerHoldService(PartnerHoldRepository repository, AppUserRepository appUserRepository, GameStageRewardService gameStageRewardService,
-                              SponsorBalanceService sponsorBalanceService, @Lazy GamePlatformBot bot) {
+                              SponsorBalanceService sponsorBalanceService, WithdrawBudgetService withdrawBudgetService, @Lazy GamePlatformBot bot) {
+        this.withdrawBudgetService = withdrawBudgetService;
         this.repository = repository;
         this.appUserRepository = appUserRepository;
         this.gameStageRewardService = gameStageRewardService;
@@ -81,8 +83,10 @@ public class PartnerHoldService {
         }
         if (notify) {
             try {
-                bot.caseAutoNotify(telegramId, "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан: +" + RubleText.rub(preview.units()) + "</b>\n\n"
-                        + "Партнёр проверяет выполнение. Как только подтвердит, деньги станут доступны для вывода.\n\n"
+                boolean limit = withdrawBudgetService.sponsorLimitShown();
+                bot.caseAutoNotify(telegramId, "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан" + (limit ? "" : ": +" + RubleText.rub(preview.units())) + "</b>\n\n"
+                        + "Партнёр проверяет выполнение. Как только подтвердит, "
+                        + (limit ? "лимит вывода вырастет на " + RubleText.rub(preview.units()) + "." : "деньги станут доступны для вывода.") + "\n\n"
                         + "Мы напишем сразу, как это произойдёт.", null);
             } catch (Exception e) {
                 log.warn("[PartnerHold] notice failed for {}", telegramId, e);
@@ -116,7 +120,8 @@ public class PartnerHoldService {
             h.setResolvedAt(LocalDateTime.now());
             repository.save(h);
             try {
-                bot.caseAutoNotify(h.getTelegramId(), "Партнёр не подтвердил квест «" + esc(h.getTitle()) + "», поэтому " + RubleText.rub(h.getAmountUnits()) + " не начислены.\n\n"
+                bot.caseAutoNotify(h.getTelegramId(), "Партнёр не подтвердил квест «" + esc(h.getTitle()) + "», поэтому " + (withdrawBudgetService.sponsorLimitShown()
+                        ? "лимит вывода на " + RubleText.rub(h.getAmountUnits()) + " не вырос.\n\n" : RubleText.rub(h.getAmountUnits()) + " не начислены.\n\n")
                         + "Чаще всего так бывает, если игра уже была установлена или регистрация не прошла проверку. Другие квесты это не затрагивает.", null);
             } catch (Exception e) {
                 log.warn("[PartnerHold] decline notice failed for {}", h.getTelegramId(), e);

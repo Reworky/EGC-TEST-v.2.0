@@ -2150,7 +2150,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "1. Нажми «Взять» и открой страницу игры.\n"
                     + "2. Скачай игру на ПК и зарегистрируйся.\n"
                     + "3. Запусти игру и поиграй 30+ минут.\n\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: LatgBuBKy");
             wowQuest.setExternalAutoApprove(true);
             wowQuest.setExternalOfferId("wows");
@@ -2208,7 +2208,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "4. Стань активным игроком: 7,20 ₽\n"
                     + "5. По желанию: первое пополнение больше 100 ₽ своими деньгами: 36 ₽\n"
                     + "Без пополнения можно получить 18 ₽.\n\n"
-                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4rqUtWH3qT");
             rodinaQuest.setExternalAutoApprove(true);
             rodinaQuest.setExternalOfferId("rodina");
@@ -2255,7 +2255,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "14,76 ₽ из России, 7,38 ₽ из других стран\n"
                     + "3. Играй дальше до второго этапа, «Активный игрок 2»:\n"
                     + "196,71 ₽ из России, 98,37 ₽ из других стран\n\n"
-                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4rqytJKLHd");
             sq.setExternalAutoApprove(true);
             sq.setExternalOfferId("sacralium");
@@ -2294,7 +2294,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "1. Нажми «Взять» и открой страницу игры.\n"
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n\n"
                     + "Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4phyrH4SW3");
             jq.setExternalAutoApprove(true);
             jq.setExternalOfferId("jade");
@@ -2332,7 +2332,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "1. Нажми «Взять» и открой страницу игры.\n"
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n\n"
                     + "16+. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4piUxfcCAj");
             dq.setExternalAutoApprove(true);
             dq.setExternalOfferId("dragonegg");
@@ -2371,7 +2371,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру по этой ссылке (установочный файл APK).\n"
                     + "3. Открой игру и войди в неё.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4rqU6rRVjD");
             pq.setExternalAutoApprove(true);
             pq.setExternalOfferId("pathofdoom");
@@ -2409,7 +2409,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "1. Нажми «Взять» и открой страницу игры.\n"
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n\n"
                     + "16+. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4rqU6rRVev");
             hq.setExternalAutoApprove(true);
             hq.setExternalOfferId("demonslayer");
@@ -2448,7 +2448,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Скачай игру на ПК и зарегистрируйся новым аккаунтом по этой ссылке.\n"
                     + "3. Играй, пока тебя не засчитают активным игроком.\n"
                     + "12+. Страна: Россия.\n\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.\n"
+                    + "💰 На эту сумму вырастет твой лимит вывода.\n"
                     + "Реклама · erid: 2bL9aMPo2e49hMef4rqUSJeQ8n");
             aq.setExternalAutoApprove(true);
             aq.setExternalOfferId("armored");
@@ -2487,7 +2487,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
                     + "3. Зайди в игру.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             pp.setExternalAutoApprove(true);
             pp.setExternalOfferId("pathofdoompc");
             pp.setExternalNetwork("landing");
@@ -2525,7 +2525,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "1. Нажми «Взять» и открой страницу игры только с компьютера: регистрацию с телефона партнёр не засчитает.\n"
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n\n"
                     + "16+. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             eq.setExternalAutoApprove(true);
             eq.setExternalOfferId("eldenquest");
             eq.setExternalNetwork("landing");
@@ -2564,7 +2564,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Зарегистрируйся новым аккаунтом по этой ссылке.\n"
                     + "3. Если игра попросит, подтверди регистрацию.\n\n"
                     + "16+. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             sd.setExternalAutoApprove(true);
             sd.setExternalOfferId("demonseal");
             sd.setExternalNetwork("landing");
@@ -2607,7 +2607,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "5. По желанию: первый донат своими деньгами: 48,08 ₽\n"
                     + "Без доната можно получить 240,39 ₽.\n\n"
                     + "🔞 16+ · 🌍 Россия\n"
-                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра. На эту сумму вырастет твой лимит вывода.");
             am.setExternalAutoApprove(true);
             am.setExternalOfferId("amazing");
             am.setExternalNetwork("landing");
@@ -2719,7 +2719,7 @@ public class QuestSeeder implements CommandLineRunner {
             ah.setDurationText("Бессрочно");
             ah.setRewardXp(0);
             ah.setRewardCoins(ATOMICHEART_REWARD_EXC);
-            ah.setDescription("Платная игра: ты покупаешь её сам, а мы возвращаем тебе часть стоимости рублями на баланс после подтверждения покупки партнёром.");
+            ah.setDescription("Платная игра: ты покупаешь её сам, а после подтверждения покупки партнёром растёт твой лимит вывода.");
             ah.setInstruction("Открой страницу игры и купи её по этой ссылке (покупка за свои деньги, на компьютере):\n"
                     + "https://igro-afisha.online/?tg={TG_ID}#atomicheart\n\n"
                     + "Вернём: за покупку игры 187,94 ₽, за полное издание 270,67 ₽, за каждое дополнение 30,01 ₽.");
@@ -3164,7 +3164,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру и зарегистрируйся новым аккаунтом по этой ссылке.\n"
                     + "3. Если игра попросит, подтверди регистрацию.\n\n"
                     + "🔞 16+ · 🌍 Россия, Беларусь, Украина, Казахстан, Армения\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             ev.setExternalAutoApprove(true);
             ev.setExternalOfferId("evolve");
             ev.setExternalNetwork("landing");
@@ -3202,7 +3202,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру и зарегистрируйся новым аккаунтом по этой ссылке.\n"
                     + "3. Играй и получи 2 уровень.\n\n"
                     + "🔞 16+\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             ml.setExternalAutoApprove(true);
             ml.setExternalOfferId("malinovka");
             ml.setExternalNetwork("landing");
@@ -3241,7 +3241,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "3. Если игра попросит, подтверди регистрацию.\n\n"
                     + "Для игры нужна своя лицензионная GTA 5 на компьютере.\n"
                     + "🔞 16+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             gt.setExternalAutoApprove(true);
             gt.setExternalOfferId("gta5rp");
             gt.setExternalNetwork("landing");
@@ -3281,7 +3281,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "3. Если игра попросит, подтверди регистрацию.\n\n"
                     + "Играть только с компьютера: регистрация с телефона не засчитывается.\n"
                     + "🔞 16+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             dg.setExternalAutoApprove(true);
             dg.setExternalOfferId("darkgenesis2");
             dg.setExternalNetwork("landing");
@@ -3320,7 +3320,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру по этой ссылке (установочный файл APK).\n"
                     + "3. Открой игру и зарегистрируй новый аккаунт.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             da.setExternalAutoApprove(true);
             da.setExternalOfferId("demonsealandroid");
             da.setExternalNetwork("landing");
@@ -3359,7 +3359,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру по этой ссылке.\n"
                     + "3. Открой игру и зарегистрируй новый аккаунт.\n\n"
                     + "18+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             sf.setExternalAutoApprove(true);
             sf.setExternalOfferId("sigilflame");
             sf.setExternalNetwork("landing");
@@ -3397,7 +3397,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру по этой ссылке.\n"
                     + "3. Открой игру и войди в неё.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             ak.setExternalAutoApprove(true);
             ak.setExternalOfferId("akmaira");
             ak.setExternalNetwork("landing");
@@ -3436,7 +3436,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Зарегистрируйся на этой странице.\n"
                     + "3. Открой игру и войди в неё.\n\n"
                     + "12+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             nx.setExternalAutoApprove(true);
             nx.setExternalOfferId("nextrp");
             nx.setExternalNetwork("landing");
@@ -3466,12 +3466,12 @@ public class QuestSeeder implements CommandLineRunner {
             yp.setDurationText("Бессрочно");
             yp.setRewardXp(0);
             yp.setRewardCoins(YANDEXPLUS_REWARD_EXC);
-            yp.setDescription("Подписка на Яндекс Музыку, Кинопоиск и Яндекс Книги. Оформи её по нашей ссылке: кешбэк на баланс начислим, когда партнёр подтвердит оформление.");
+            yp.setDescription("Подписка на Яндекс Музыку, Кинопоиск и Яндекс Книги. Оформи её по нашей ссылке: когда партнёр подтвердит оформление, вырастет твой лимит вывода.");
             yp.setInstruction("Открой страницу подписки:\n"
                     + "https://igro-afisha.online/?tg={TG_ID}#yandexplus\n\n"
                     + "1. Открой страницу подписки.\n"
                     + "2. Оформи Яндекс Плюс на ней: новым первые 45 дней бесплатно.\n"
-                    + "3. Дождись подтверждения. Кешбэк придёт на баланс сам.");
+                    + "3. Дождись подтверждения. Лимит вывода вырастет сам.");
             yp.setRequirements("");
             yp.setExternalAutoApprove(true);
             yp.setExternalOfferId("yandexplus");
@@ -3511,7 +3511,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Зарегистрируйся на этой странице.\n"
                     + "3. Открой игру и войди в неё.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии. Только компьютер.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             zw.setExternalAutoApprove(true);
             zw.setExternalOfferId("zveromorfweb");
             zw.setExternalNetwork("landing");
@@ -3550,7 +3550,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру на этой странице.\n"
                     + "3. Открой игру и зарегистрируйся.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             zv.setExternalAutoApprove(true);
             zv.setExternalOfferId("zveromorf");
             zv.setExternalNetwork("landing");
@@ -3589,7 +3589,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "2. Установи игру по этой ссылке (установочный файл APK).\n"
                     + "3. Открой игру и войди в неё.\n\n"
                     + "16+. Только новые игроки. Страны: Россия, Беларусь, Казахстан и другие страны СНГ и Балтии.\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             ha.setExternalAutoApprove(true);
             ha.setExternalOfferId("demonslayerandroid");
             ha.setExternalNetwork("landing");
@@ -3630,7 +3630,7 @@ public class QuestSeeder implements CommandLineRunner {
                     + "Играть только с компьютера: регистрация с телефона не засчитывается.\n"
                     + "Только новые игроки: если уже регистрировался в «Сигиле пламени», в том числе на телефоне, награду могут не засчитать.\n"
                     + "🔞 18+ · 🌍 Россия, Беларусь, Казахстан и другие страны СНГ и Балтии\n"
-                    + "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.");
+                    + "💰 На эту сумму вырастет твой лимит вывода.");
             sp.setExternalAutoApprove(true);
             sp.setExternalOfferId("sigilflamepc");
             sp.setExternalNetwork("landing");
@@ -5004,7 +5004,7 @@ public class QuestSeeder implements CommandLineRunner {
                 ? text.replaceAll("(?m)^🔒 Паспорт, коды из СМС и номер карты нам не нужны\\.[ \\t]*(?:\\n|\\z)", "").replaceAll("\\n{3,}", "\n\n").trim()
                 : text;
         return noPassportLine
-                .replaceAll("(?m)^⏳ (?:Подтверждение от партнёра|Партнёр )[^\n]*$", "💰 Рубли начислим в EXCASH, на эту же сумму вырастет твой лимит вывода.")
+                .replaceAll("(?m)^⏳ (?:Подтверждение от партнёра|Партнёр )[^\n]*$", "💰 На эту сумму вырастет твой лимит вывода.")
                 .replaceAll("(Банк подтверждает (?:карту|выдачу карты))(?: обычно)? в течение \\d+ дней", "$1")
                 .replaceAll("(Банк (?:вернёт|отправит|начислит)[^.\n]*?)(?: обычно)? в течение \\d+ дней(?:, максимум \\d+)?", "$1")
                 .replaceAll("(Подтверждение приходит от партнёра автоматически),? ?(?:— )?обычно[^.\n]*\\.", "$1.")

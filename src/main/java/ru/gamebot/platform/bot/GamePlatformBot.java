@@ -6072,7 +6072,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 "💡 <b>Откуда берутся деньги</b>\n\n"
                         + "🔁 Спонсоры платят клубу → деньги идут игрокам: рублями за спонсорские квесты и через <b>фонд выплат</b>, по которому EXC обмениваются на рубли. Больше активности → больше спонсоров → выше курс и больше выплат.\n\n"
                         + "<blockquote expandable>1️⃣ Спонсоры и рекламодатели платят клубу за внимание игроков: подписки, задания, просмотры, посты.\n"
-                        + "2️⃣ За спонсорские квесты рубли приходят вам сразу на баланс.\n"
+                        + (withdrawBudgetService.sponsorLimitShown() ? "2️⃣ Квесты партнёров увеличивают ваш лимит вывода рублей.\n" : "2️⃣ За спонсорские квесты рубли приходят вам сразу на баланс.\n")
                         + "3️⃣ EXC за игровые квесты обмениваются на рубли по курсу фонда. Чем больше фонд, тем выше курс: при 100% 1 000 EXC = 10 ₽.\n"
                         + "4️⃣ Рубли можно вывести или потратить в магазине на сайте.\n"
                         + "5️⃣ Когда игроки выполняют спонсорские задания, смотрят рекламу и читают посты, спонсоры видят результат и приходят снова — фонд растёт.</blockquote>\n\n"
@@ -9269,7 +9269,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             long rub = 0;
             for (MyCardRow c : myCardRows(user)) if ("ORDERED".equals(c.status()) || "DRAFT".equals(c.status())) rub += c.rub(); // взятые и поданные заявки (владелец 21.12: взял 2 задания - скобки пустые)
-            return rub > 0 ? " (⏳ +" + limitMain(user, rub * 100L) + ")" : "";
+            long units = rub * 100L + sponsoredQuestsService.limitPendingUnits(user);
+            return units > 0 ? " (⏳ +" + limitMain(user, units) + ")" : "";
         } catch (Exception e) {
             log.warn("limitPendingBrackets failed for {}", user.getTelegramId(), e);
             return "";
@@ -11597,7 +11598,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (services) {
             // 21.12.2026 (владелец): раздел «Подписки и сервисы», текст одобрен
             head = "🛍️ <b>Подписки и сервисы</b>\n\n" + balanceLine
-                    + "Оформляй подписки по нашим ссылкам\nи получай кешбэк рублями на баланс.\n\nТак тот же сервис обходится дешевле.\n\n"
+                    + (withdrawBudgetService.sponsorLimitShown() ? "Оформляй подписки по нашим ссылкам\nи увеличивай лимит вывода.\n\n" : "Оформляй подписки по нашим ссылкам\nи получай кешбэк рублями на баланс.\n\nТак тот же сервис обходится дешевле.\n\n")
                     + (catSum > 0 ? "🎁 В этом разделе: до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n\n" : "");
         } else if (games) {
             head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + "<i>Играй в игры партнёров и выполняй простые действия: регистрация, вход, этапы. За каждое действие получаешь награду.</i>\n\n" + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
@@ -12404,7 +12405,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 // Партнёрский квест с банком: подтверждение «18+ и РФ» прямо на кнопке (раньше - отдельный экран), одно нажатие вместо двух
                 buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(user, quest) : "🚀 Взять: мне 18+, я из РФ", "quest:take18:" + questId));
             } else {
-                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(user, quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "yandexplus".equals(quest.getExternalOfferId()) ? "💸 Взять кешбэк" : "🚀 Взять", "quest:take:" + questId));
+                buttons.add(keyboardFactory.callback(isBankCardQuest(quest) ? "💳 " + cardLimitLabel(user, quest) : cooldownBypassed ? "🚀 Взять — кулдаун будет снят" : "yandexplus".equals(quest.getExternalOfferId()) && !withdrawBudgetService.sponsorLimitShown() ? "💸 Взять кешбэк" : "🚀 Взять", "quest:take:" + questId));
             }
         }
         // Самая частая покупка в «Предметах» (95 за 90 дн., разбор 2026-10-07): предлагаем снятие кулдауна там, где игрок реально упёрся в паузу.
@@ -13365,7 +13366,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Пояснение под «Квест активен» для Яндекс Плюса (текст владельца 21.12.2026). */
     private String yandexPlusMaxNote(AppUser user, Quest quest) {
         long base = displayRewardCoins(user, quest);
-        return "⚠️ Это максимальный кешбэк за квест. Итоговую сумму и зачисление определяет партнёр.\n"
+        return (withdrawBudgetService.sponsorLimitShown() ? "⚠️ Это максимальное увеличение лимита за квест. " : "⚠️ Это максимальный кешбэк за квест. ") + "Итоговую сумму и зачисление определяет партнёр.\n"
                 + "Новому пользователю " + rewardSum(user, base + yandexPlusExtraExc()) + ", вернувшемуся " + rewardSum(user, base) + ".";
     }
 
@@ -13380,8 +13381,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("\n<b>").append(withdrawBudgetService.lockOn()
                         ? "💰 до " + limitRewardText(user, baseCoins + yandexPlusExtraExc())
                         : "💸 Кешбэк до " + newSum).append("</b>\n\n")
-                .append("Оформи подписку по нашей ссылке,\nи мы вернём часть на твой баланс.\n\n")
-                .append("<b>Сколько вернём</b>\n<blockquote>Новому пользователю: ").append(newSum).append("\nВернувшемуся: ").append(oldSum).append("</blockquote>\n")
+                .append(withdrawBudgetService.sponsorLimitShown() ? "Оформи подписку по нашей ссылке,\nи твой лимит вывода вырастет.\n\n" : "Оформи подписку по нашей ссылке,\nи мы вернём часть на твой баланс.\n\n")
+                .append(withdrawBudgetService.sponsorLimitShown() ? "<b>На сколько вырастет лимит</b>" : "<b>Сколько вернём</b>").append("\n<blockquote>Новому пользователю: ").append(newSum).append("\nВернувшемуся: ").append(oldSum).append("</blockquote>\n")
                 .append("<b>Что сделать</b>\n<blockquote>1. Нажми «Взять» и открой\nстраницу подписки.\n2. Оформи Яндекс Плюс на ней:\nновым первые 45 дней бесплатно.\n3. Дождись подтверждения.\nКешбэк придёт на баланс сам.</blockquote>\n")
                 .append("<b>Кому подходит</b>\n<blockquote>Новым пользователям и тем, у кого\nпрошлая подписка закончилась\nбольше 30 дней назад, один раз на аккаунт.\n⏳ Подтверждение партнёра\nможет занять некоторое время.</blockquote>");
         return sb.toString();
@@ -13435,22 +13436,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rewards.add("🌍 Другие страны: +" + limitAll(user, coins));
             } else {
                 head = (ru.gamebot.platform.service.GameStageRewardService.stagesOf(id) != null ? "до " : "") + limitRewardText(user, coins);
-            }
-        }
-        if (withdrawBudgetService.sponsorLimitShown() && sponsorBalanceService.applies(quest)) { // и деньги, и лимит (25.12.2026, владелец)
-            String id = quest.getExternalOfferId();
-            rewards.clear();
-            if ("sacralium".equals(id)) {
-                long ruUnits = ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_RU_EXC + coins + (russiaExtra == null ? 0 : russiaExtra.exc());
-                head = "На баланс и к лимиту вывода:";
-                rewards.add("🇷🇺 Россия: до +" + moneyRub(user, ruUnits));
-                rewards.add("🌍 Другие страны: до +" + moneyRub(user, ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC + coins));
-            } else if (russiaExtra != null) {
-                head = "На баланс и к лимиту вывода:";
-                rewards.add("🇷🇺 Россия: +" + moneyRub(user, coins + russiaExtra.exc()));
-                rewards.add("🌍 Другие страны: +" + moneyRub(user, coins));
-            } else {
-                head = (ru.gamebot.platform.service.GameStageRewardService.stagesOf(id) != null ? "до " : "") + "+" + moneyRub(user, coins) + " на баланс и к лимиту вывода";
             }
         }
         sb.append("\n💰 <b>").append(head).append("</b>\n");
@@ -13843,8 +13828,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long coins = displayRewardCoins(user, quest);
         if (withdrawBudgetService.lockOn() && quest.isExternalAutoApprove() && sponsorBalanceService.applies(quest)
                 && ru.gamebot.platform.service.PartnerMissions.forQuest(quest) == null) {
-            return "💰 <b>" + (withdrawBudgetService.sponsorLimitShown()
-                    ? "+" + moneyRub(user, coins) + " на баланс и к лимиту вывода" : limitRewardText(user, coins)) + "</b>";
+            return "💰 <b>" + limitRewardText(user, coins) + "</b>";
         }
         String rewardNote = quest.isRepeatableNoCooldownEligible()
                 ? " (за 1-е сегодня, дальше меньше)"
@@ -14240,7 +14224,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         boolean merged = renderTakeQuestResultInner(user, questId, quest, result, takenRub);
         if (!merged && !takenRub.isEmpty()) {
             try {
-                sendText(user.getTelegramId(), "✅ <b>Квест взят!</b>\n\n" + takenNotePlain(takenRub),
+                sendText(user.getTelegramId(), "✅ <b>Квест взят!</b>\n\n" + (withdrawBudgetService.limitOnly(quest) ? limitTakenNote(takenRub) : takenNotePlain(takenRub)),
                         keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
             } catch (Exception e) {
                 log.warn("take quest processing note failed", e);
@@ -14252,6 +14236,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private static String takenNotePlain(String takenRub) {
         return "✅ <b>+" + takenRub + "</b> добавлены в «В обработке».\n"
                 + "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.";
+    }
+
+    private static String limitTakenNote(String takenRub) {
+        return "📈 После подтверждения партнёра лимит вывода вырастет на сумму до <b>" + takenRub + "</b>.\n" + TAKEN_MAX_NOTE_PLAIN;
     }
 
     private static final String TAKEN_MAX_NOTE_PLAIN = "⚠️ Это максимальная награда за квест. Итоговую сумму и зачисление определяет партнёр.";
@@ -14277,9 +14265,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Заголовок «Квест активен! Теперь заходите в игру...» собирается ниже (nextStep) одной строкой для всех обычных квестов;
         // здесь остаётся только текст партнёрских квестов со своей ссылкой.
         String notice = isGameOfferQuest(quest)
-                ? "🚀 Квест активен! Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра."
+                ? "🚀 Квест активен! Открой страницу игры кнопкой ниже — " + (withdrawBudgetService.limitOnly(quest)
+                        ? "после подтверждения партнёра вырастет лимит вывода." : "рубли начислим после подтверждения партнёра.")
                 : quest.isExternalAutoApprove()
-                ? "🚀 Квест активен! Перейди по своей ссылке ниже — награду начислим автоматически после подтверждения партнёра."
+                ? "🚀 Квест активен! Перейди по своей ссылке ниже — " + (withdrawBudgetService.limitOnly(quest)
+                        ? "после подтверждения партнёра вырастет лимит вывода." : "награду начислим автоматически после подтверждения партнёра.")
                 : "";
         // Предупреждение о недельном снижении награды теперь живёт в самой карточке (строка награды ниже,
         // см. weeklyLimitNote) — и в списке/карточке ДО взятия квеста тоже, а не одноразово после него.
@@ -14381,12 +14371,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps);
             } else {
                 // 17.12.2026 (макет владельца): сумма «В обработке» в заголовке, условия цитатой, награда и пояснение одним абзацем в конце
-                gameText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
-                        + ("yandexplus".equals(freshQuest.getExternalOfferId())
-                                ? "Открой страницу подписки кнопкой ниже — кешбэк начислим после подтверждения партнёра.\n\n"
-                                : withdrawBudgetService.sponsorLimitShown()
-                                        ? "Открой страницу игры кнопкой ниже — после подтверждения партнёра рубли придут на баланс и увеличат лимит вывода.\n\n"
-                                        : "Открой страницу игры кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n")
+                boolean limit = withdrawBudgetService.limitOnly(freshQuest);
+                gameText = (limit ? "✅ <b>Квест активен!</b>\n\n" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n")
+                        + ("yandexplus".equals(freshQuest.getExternalOfferId()) ? "Открой страницу подписки кнопкой ниже — " : "Открой страницу игры кнопкой ниже — ")
+                        + (limit ? "после подтверждения партнёра лимит вывода вырастет на сумму до " + takenRub + ".\n\n"
+                                : ("yandexplus".equals(freshQuest.getExternalOfferId()) ? "кешбэк" : "рубли") + " начислим после подтверждения партнёра.\n\n")
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                         + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
                         + deadlineLine
@@ -14408,8 +14397,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String bankSteps = questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId());
             bankSteps = (bankSteps == null ? "" : bankSteps).replaceAll("https?://\\S+", "").replaceAll("\\n{3,}", "\n\n").trim();
             if (bankSteps.isEmpty() && freshQuest.getRequirements() != null) bankSteps = freshQuest.getRequirements().trim();
-            String bankText = "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\n"
-                    + "Перейди по ссылке кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n"
+            boolean limit = withdrawBudgetService.limitOnly(freshQuest);
+            String bankText = (limit ? "✅ <b>Квест активен!</b>\n\nПерейди по ссылке кнопкой ниже — после подтверждения партнёра лимит вывода вырастет на сумму до " + takenRub + ".\n\n"
+                    : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>\n\nПерейди по ссылке кнопкой ниже — рубли начислим после подтверждения партнёра.\n\n")
                     + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                     + (freshQuest.getGameName() == null || freshQuest.getGameName().isBlank() ? "" : escape(freshQuest.getGameName()) + "\n")
                     + deadlineLine
@@ -14437,7 +14427,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                                 && freshQuest.getRequirements() != null && !freshQuest.getRequirements().isBlank()
                             ? "\n\n✅ <b>Что примет модерация:</b>\n" + escape(freshQuest.getRequirements())
                             : "")
-                        + (takenRub.isEmpty() ? "" : "\n\n" + takenNotePlain(takenRub)),
+                        + (takenRub.isEmpty() ? "" : "\n\n" + (withdrawBudgetService.limitOnly(freshQuest) ? limitTakenNote(takenRub) : takenNotePlain(takenRub))),
                 keyboardFactory.smartLayout(buttons));
         return true;
     }
@@ -32421,16 +32411,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return "+" + limitAll(user, rubUnits) + " к лимиту аккаунта";
     }
 
-    /** Деньги приходят рублями; у игрока с GRAM/звёздами в скобках то же в его валюте (25.12.2026, владелец: писать и про деньги, и про лимит). */
-    private String moneyRub(AppUser user, long rubUnits) {
-        List<String> other = new ArrayList<>();
-        for (String cur : shownCurrencies(user)) {
-            String text = limitText(rubUnits, cur);
-            if (!"rub".equals(cur) && !other.contains(text) && !text.endsWith("₽")) other.add(text);
-        }
-        return ru.gamebot.platform.service.RubleText.rub(rubUnits) + (other.isEmpty() ? "" : " (≈ " + String.join(" · ", other) + ")");
-    }
-
     /** Лимит в основной валюте игрока - для коротких кнопок и строк. */
     private String limitMain(AppUser user, long rubUnits) {
         return limitText(rubUnits, shownCurrencies(user).get(0));
@@ -34254,7 +34234,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int n = games.size();
         String word = n % 10 == 1 && n % 100 != 11 ? "игра" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "игры" : "игр");
         String text = "🔥 <b>Есть квесты от игровых партнёров</b>\n\n"
-                + "Зарегистрируйся или зайди в игру и получи рубли на баланс.\n\n"
+                + (withdrawBudgetService.sponsorLimitShown() ? "Зарегистрируйся или зайди в игру и увеличь лимит вывода.\n\n" : "Зарегистрируйся или зайди в игру и получи рубли на баланс.\n\n")
                 + "Сейчас доступно " + n + " " + word + "!" + (anyFresh ? "\n\n<b>Новые отмечены огоньком 🔥</b>" : "");
         sendPromo(user.getTelegramId(), text, List.of(keyboardFactory.callback("🎮 Открыть игровые квесты", "quests:sponsored:cat:games")));
     }
@@ -34303,11 +34283,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // в лимит идёт не больше номинала квеста: бонус EGC Pass и бусты клуб платит сам (см. sponsorShare в QuestService.approve)
         long units = Math.min(approved.getQuest().getRewardCoins(), awardedCoinsOf(approved)
                 - (approved.getAwardedEgcPassBonusCoins() == null ? 0 : approved.getAwardedEgcPassBonusCoins()));
-        if (units <= 0) return "";
-        String money = "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс";
-        // с бустом суммы разные: тогда называем обе
-        return units == awardedCoinsOf(approved) ? money + " и к лимиту вывода"
-                : money + ", <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> к лимиту вывода";
+        return units > 0 ? "💵 Лимит вывода вырос на <b>" + ru.gamebot.platform.service.RubleText.rub(units) + "</b>" : "";
     }
 
     /** Фактически начисленные EXC на момент одобрения (с учётом diminishing returns/бустов), а не номинал квеста. */

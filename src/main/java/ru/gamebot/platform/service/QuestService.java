@@ -1735,7 +1735,10 @@ public class QuestService {
         long sponsorCredit = (heldCoins == 0 && sponsorBalanceService.applies(quest)) ? Math.max(0, Math.min(adjustedCoins, sponsorShare)) : 0;
         userService.addReward(user, adjustedXp, adjustedCoins - sponsorCredit - ugcExcash, ExcTransactionService.QUEST,
                 quest.getTitle() + " (" + quest.getGameName() + ")");
-        if (sponsorCredit > 0) {
+        if (sponsorCredit > 0 && withdrawBudgetService.limitOnly(quest)) {
+            // только лимит (25.12.2026, владелец); без try: если лимит не записался, одобрение откатывается и постбек придёт ещё раз
+            withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit);
+        } else if (sponsorCredit > 0) {
             sponsorExcTx.creditSponsor(user, sponsorCredit, ExcTransactionService.QUEST, quest.getTitle() + " (" + quest.getGameName() + ")");
             try {
                 withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit); // рубли за спонсорский квест - и в лимит вывода (22.12.2026)
@@ -1994,6 +1997,12 @@ public class QuestService {
 
     /** Сколько EXCASH игрок получит после подтверждения партнёра (банка или игрового партнёра): заявки банковских миссий с клубной наградой в EXCASH, где менеджер уже проверил первую часть (APPROVED),
      *  а выплата ещё не отмечена и отказа банка нет. По одной заявке на квест (последняя). Строка «⏳ Ждёт подтверждения банка» на экране «Баланс». */
+    public long heldGameUnits(AppUser user) {
+        if (!withdrawBudgetService.sponsorLimitShown()) return 0;
+        return partnerHoldRepository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(user.getTelegramId(), ru.gamebot.platform.domain.model.PartnerHold.HELD)
+                .stream().filter(h -> !LEADGID_NETWORK.equals(h.getNetwork())).mapToLong(h -> h.getAmountUnits()).sum();
+    }
+
     public long pendingClubExcash(AppUser user) {
         long sum = 0;
         java.util.Set<Long> seen = new java.util.HashSet<>();
@@ -2009,6 +2018,7 @@ public class QuestService {
         }
         // игровые партнёры (09.12.2026): засчитанные квесты, которые партнёр ещё не подтвердил
         sum += partnerHoldRepository.sumHeld(user.getTelegramId());
+        sum -= heldGameUnits(user); // игровые партнёры «только лимит» показываются у лимита, не у баланса
         return sum;
     }
 

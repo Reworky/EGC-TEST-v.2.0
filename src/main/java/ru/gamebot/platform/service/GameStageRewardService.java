@@ -194,7 +194,7 @@ public class GameStageRewardService {
             try {
                 bot.caseAutoNotify(telegramId, "💰 <b>" + extra.gameName() + ": ещё +" + rubWithKopecks(extra.exc()) + " ₽</b>\n\nЭто доплата игрокам из России"
                         + (!sponsorBalanceService.enabled() ? ": доначислили " + extra.exc() + " EXC."
-                            : withdrawBudgetService.sponsorLimitShown() ? ": +" + RubleText.rub(extra.exc()) + " на баланс и к лимиту вывода." : ": доначислили " + RubleText.rub(extra.exc()) + " на баланс."), null);
+                            : withdrawBudgetService.sponsorLimitShown() ? ": лимит вывода вырос на " + RubleText.rub(extra.exc()) + "." : ": доначислили " + RubleText.rub(extra.exc()) + " на баланс."), null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
             }
@@ -271,7 +271,7 @@ public class GameStageRewardService {
             Stage stage = stages.get(paid.stageKey());
             try {
                 bot.caseAutoNotify(telegramId, "✅ <b>" + game + ": шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
-                        + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс и к лимиту вывода" : "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс")
+                        + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "\n💰 Лимит вывода вырос на <b>" + rubWithKopecks(stage.exc()) + " ₽</b>" : "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс")
                                 : "\nНачислили " + stage.exc() + " EXC.")
                         + "\n\nЗасчитано шагов: " + paid.done() + " из " + stages.size() + ".", null);
             } catch (Exception e) {
@@ -319,7 +319,9 @@ public class GameStageRewardService {
     }
 
     private void credit(AppUser user, long amount, String reason) {
-        if (sponsorBalanceService.enabled()) {
+        if (sponsorBalanceService.enabled() && withdrawBudgetService.sponsorLimitShown()) {
+            withdrawBudgetService.grantForSponsorQuest(user.getId(), null, amount); // этапы и доплаты партнёрских игр: только лимит (25.12.2026, владелец)
+        } else if (sponsorBalanceService.enabled()) {
             excTransactionService.creditSponsor(user, amount, ExcTransactionService.BONUS, reason);
             withdrawBudgetService.grantForSponsorQuest(user.getId(), null, amount); // этап партнёрской игры тоже поднимает лимит (23.12.2026)
         } else {
@@ -380,7 +382,7 @@ public class GameStageRewardService {
                 long secondStage = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", "sacralium")
                         .map(q -> q.getRewardCoins() + (russia ? RUSSIA_EXTRAS.get("sacralium").exc() : 0L)).orElse(0L);
                 bot.caseAutoNotify(telegramId, "✅ <b>Sacralium: первый этап пройден</b>\n\n"
-                        + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс и к лимиту вывода" : "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс")
+                        + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "💰 Лимит вывода вырос на <b>" + rubWithKopecks(amount) + " ₽</b>" : "💰 <b>+" + rubWithKopecks(amount) + " ₽</b> на баланс")
                                 : "Начислили " + amount + " EXC.")
                         + (secondStage > 0 ? "\n\nИграй дальше: за второй этап ещё <b>" + rubWithKopecks(secondStage) + " ₽</b>." : ""), null);
             } catch (Exception e) {
