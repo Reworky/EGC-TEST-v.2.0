@@ -8946,7 +8946,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
             sendText(event.getTelegramId(),
                     "🎮 <b>«" + escape(event.getQuestTitle()) + "»</b>\n\n"
-                            + "Прогресса пока нет" + left + ".\n"
+                            + "Прогресса пока нет" + left + ".\n\n"
                             + "Зайди в " + game + ": прогресс засчитается сам.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("📂 Мои квесты", "menu:myquests")))));
         } catch (Exception e) {
@@ -9174,7 +9174,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             );
             notifyUser(event.getTelegramId(),
                     "👋 <b>Первый квест позади</b>\n\n"
-                            + "Держи <b>+" + event.getExcGranted() + " EXC</b>, чтобы второй дался легче. Что помешало его взять?",
+                            + "Держи <b>+" + event.getExcGranted() + " EXC</b>, чтобы второй дался легче.\n\nЧто помешало его взять?",
                     rows);
         } catch (Exception e) {
             log.warn("Failed to send second-quest nudge to {}", event.getTelegramId(), e);
@@ -34555,7 +34555,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     @org.springframework.context.event.EventListener
     public void onQuestExpired(ru.gamebot.platform.event.QuestExpiredEvent event) {
         String msg = "⏰ <b>Время вышло</b>\n\n"
-                + "Квест «" + escape(event.getQuestTitle()) + "» просрочен, награда не начислена. Можно взять его снова.";
+                + "Квест «" + escape(event.getQuestTitle()) + "» просрочен, награда не начислена.\n\nМожно взять его снова.";
         InlineKeyboardMarkup keyboard = keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("🗺️ К квестам", "menu:quests"))
         ));
@@ -34646,7 +34646,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long coins = user.getCoins();
             if (withdrawBudgetService.lockOn()) {
                 if (coins >= ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) {
-                    return "\n\n💰 У тебя на балансе <b>" + coins + " EXC</b>. Их можно обменять на рубли: «Кошелёк», «Обменять EXC».";
+                    return "\n\n💰 У тебя на балансе <b>" + coins + " EXC</b>.\n\nИх можно обменять на рубли: «Кошелёк», «Обменять EXC».";
                 }
                 return "";
             }
@@ -34920,7 +34920,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback("🗺️ Смотреть квесты", "menu:quests"))
         ));
         String msg = "👀 <b>Квесты ждут</b>\n\n"
-                + "Последний квест был " + event.getDaysSinceLastQuest() + " " + dayWord((int) event.getDaysSinceLastQuest()) + " назад. Найдётся что-то на 5–10 минут."
+                + "Последний квест был " + event.getDaysSinceLastQuest() + " " + dayWord((int) event.getDaysSinceLastQuest()) + " назад.\n\nНайдётся что-то на 5–10 минут."
                 + returnHookLine(event.getTelegramId());
         try {
             sendText(event.getTelegramId(), msg, keyboard);
