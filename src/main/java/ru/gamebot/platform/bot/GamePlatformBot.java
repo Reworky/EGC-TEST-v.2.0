@@ -11661,7 +11661,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 30.11.2026 (владелец): на кнопке игрового партнёра - максимум, который можно заработать («Родина РП · до 54 ₽»); расчёт тот же, что у суммы раздела
             if (isGameOfferQuest(q) && sponsorBalanceService.applies(q)) {
                 String maxReward = gameOfferRewardLabel(q, user.getId());
-                listLabel = q.getGameName() + ("✅ ".equals(tag) || maxReward == null ? "" : " · " + maxReward);
+                String device = deviceIcon(q);
+                listLabel = (device.isEmpty() ? "" : device + " ") + q.getGameName() + ("✅ ".equals(tag) || maxReward == null ? "" : " · " + maxReward);
             }
             buttons.add(keyboardFactory.callback(tag + listLabel, "quest:view:sponsored:all:" + q.getId()));
         }
@@ -13342,6 +13343,23 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 && !isGameOfferQuest(quest) && !isManualPartnerSponsored(quest);
     }
 
+    /** С чего играть, по пометке платформы квеста (25.12.2026, владелец): значок для кнопки списка; "" - партнёр устройство не указал. */
+    private static String deviceIcon(Quest quest) {
+        String p = quest.getPlatform() == null ? "" : quest.getPlatform();
+        boolean both = p.contains("Браузер и телефон") || (p.contains("ПК") && p.contains("Android"));
+        return both ? "📱💻" : p.contains("Android") ? "📱" : p.contains("ПК") ? "💻" : "";
+    }
+
+    /** Строка под названием карточки; если устройство неизвестно - пометка платформы как есть. */
+    private static String deviceLine(Quest quest) {
+        return switch (deviceIcon(quest)) {
+            case "📱💻" -> "📱💻 Телефон или компьютер";
+            case "📱" -> "📱 Только Android-телефон";
+            case "💻" -> "💻 Только компьютер";
+            default -> quest.getPlatform() == null ? "" : quest.getPlatform();
+        };
+    }
+
     private boolean isGameOfferQuest(Quest quest) {
         return quest != null && quest.isExternalAutoApprove() && "landing".equals(quest.getExternalNetwork())
                 && quest.getExternalOfferId() != null && GAME_OFFER_IDS.contains(quest.getExternalOfferId());
@@ -13407,6 +13425,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
+        if (!deviceIcon(quest).isEmpty()) sb.append("<b>").append(deviceLine(quest)).append("</b>\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
         // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги, возраст, страны и EXCASH - одной сворачиваемой цитатой; сроки проверки партнёром не пишем
         String head;
@@ -13474,8 +13493,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     if (!rest.isEmpty()) money.add("⏳ " + rest);
                 }
                 else if (line.startsWith("📎")) header = line;
-                else if (line.startsWith("🔞") || line.startsWith("🌍")) limits.add(line);   // уже в виде «🔞 16+ · 🌍 …» (Амазинг, Evolve, Малиновка, GTA5 RP): раньше попадало в шаги
-                else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line));
+                else if (line.startsWith("Играть только с компьютера")) continue;   // устройство сказано строкой под названием
+                else if (line.startsWith("🔞") || line.startsWith("🌍")) limits.add(line.replaceFirst(" · 💻 (только )?компьютер", ""));   // уже в виде «🔞 16+ · 🌍 …» (Амазинг, Evolve, Малиновка, GTA5 RP): раньше попадало в шаги
+                else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line.replace(" Только компьютер.", "")));
                 else quoted.add(gameOfferStepLine(line));
             }
             // Сумма в конце шага («...: 5,40 ₽») - жирным
@@ -13509,7 +13529,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .replace("Зарегистрируйся новым аккаунтом по этой ссылке", "Зарегистрируй новый аккаунт на этой странице")
                 .replace("Установи игру по этой ссылке", "Установи игру с этой страницы");
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([1-9])\\.\\s+(.*?)\\.?$").matcher(text);
-        return m.matches() ? m.group(1) + "\uFE0F\u20E3 " + m.group(2) : text;
+        if (!m.matches()) return text;
+        // 25.12.2026 (владелец): шаги под экран телефона - без повтора устройства, оно строкой под названием
+        String step = m.group(2)
+                .replace(" только с компьютера: регистрацию с телефона партнёр не засчитает", "")
+                .replace(" с телефона на Android", "")
+                .replace(" с компьютера", "")
+                .replace(" на компьютере", "")
+                .replace(" на ПК", "")
+                .replace("(установочный файл APK)", "(файл APK)");
+        return m.group(1) + "\uFE0F\u20E3 " + step;
     }
 
     /** «16+. Только новые игроки. Страны: X.» -> «🔞 16+ · 🆕 Только новые игроки · 🌍 X». */
@@ -14374,7 +14403,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (takenRub.isEmpty()) {
                 gameText = (notice.isEmpty() ? "" : notice + "\n\n")
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
-                        + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
+                        + (deviceLine(freshQuest).isBlank() ? "" : escape(deviceLine(freshQuest)) + "\n")
                         + deadlineLine
                         + "\n"
                         + questRewardLine(user, freshQuest)
@@ -14387,7 +14416,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + (limit ? "после подтверждения партнёра лимит вывода вырастет на сумму до " + takenRub + ".\n\n"
                                 : ("yandexplus".equals(freshQuest.getExternalOfferId()) ? "кешбэк" : "рубли") + " начислим после подтверждения партнёра.\n\n")
                         + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
-                        + (freshQuest.getPlatform() == null || freshQuest.getPlatform().isBlank() ? "" : escape(freshQuest.getPlatform()) + "\n")
+                        + (deviceLine(freshQuest).isBlank() ? "" : escape(deviceLine(freshQuest)) + "\n")
                         + deadlineLine
                         // 17.12.2026 (владелец): шаги и пояснение про максимальную награду - раскрывающимися цитатами; «Награда: N ₽» из шагов убрана (сумма уже в заголовке)
                         + "\n📎 <b>Что нужно сделать:</b>\n<blockquote expandable>"
