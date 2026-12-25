@@ -67,6 +67,11 @@ public class WithdrawBudgetService {
 
     public static final String SPONSOR_QUEST_KEY = "card.budget.sponsorquests";
 
+    /** Писать ли игроку, что лимит вывода вырос за партнёрский квест: замок вывода включён и начисление лимита не выключено. */
+    public boolean sponsorLimitShown() {
+        return lockOn() && !"false".equalsIgnoreCase(String.valueOf(setting(SPONSOR_QUEST_KEY)).trim());
+    }
+
     /** Рубли за спонсорские квесты в лимит вывода 1:1 (22.12.2026, владелец): деньги платит партнёр, поэтому заработанное на спонсорских можно вывести.
      *  Включено по умолчанию; выключатель app_settings 'card.budget.sponsorquests' = false. Квесты банковских карт сюда не входят: их бюджет открывает grantForMission.
      *  Только для новых начислений, задним числом лимит не выдаётся. units - в единицах баланса (100 = 1 ₽). */

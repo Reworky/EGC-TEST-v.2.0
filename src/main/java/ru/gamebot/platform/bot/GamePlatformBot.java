@@ -34241,7 +34241,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n"
                     + (sponsorBalanceService.applies(approved.getQuest())
                         ? "💵 <b>+" + ru.gamebot.platform.service.RubleText.rub(awardedCoinsOf(approved)) + "</b> на баланс"
-                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>"));
+                        : "🪙 <b>+" + fmtExc(awardedCoinsOf(approved)) + " EXC</b>")
+                    + externalLimitNote(approved));
             notifyModeratorsAboutAutoApproval(approved, "подтверждено партнёрской сетью");
             // в личку админам это раньше не приходило - только в канал постбеков, если он подключён; афиша игр («landing») уже присылает своё уведомление
             if (postbackFeedChannelId() != null && !"landing".equals(approved.getQuest().getExternalNetwork())) {
@@ -34256,6 +34257,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.error("[ActionPay] Failed to notify user about approved submission {}", event.getSubmissionId(), e);
         }
+    }
+
+    /** «Лимит вывода вырос» для игрового партнёрского квеста (25.12.2026, владелец). Банковские миссии лимит открывают отдельно; бонус EGC Pass в лимит не идёт. */
+    private String externalLimitNote(QuestSubmission approved) {
+        if (!sponsorBalanceService.applies(approved.getQuest()) || ru.gamebot.platform.service.PartnerMissions.forQuest(approved.getQuest()) != null
+                || !withdrawBudgetService.sponsorLimitShown()) return "";
+        long units = awardedCoinsOf(approved) - (approved.getAwardedEgcPassBonusCoins() == null ? 0 : approved.getAwardedEgcPassBonusCoins());
+        return units > 0 ? " · лимит вывода вырос на <b>" + ru.gamebot.platform.service.RubleText.rub(units) + "</b>" : "";
     }
 
     /** Фактически начисленные EXC на момент одобрения (с учётом diminishing returns/бустов), а не номинал квеста. */

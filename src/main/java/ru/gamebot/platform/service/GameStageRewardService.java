@@ -193,7 +193,7 @@ public class GameStageRewardService {
         if (payOnce(found.getId(), "gamestage." + offerId + ".ru." + found.getId(), extra.exc(), extra.gameName() + ": доплата за Россию")) {
             try {
                 bot.caseAutoNotify(telegramId, "💰 <b>" + extra.gameName() + ": ещё +" + rubWithKopecks(extra.exc()) + " ₽</b>\n\nЭто доплата игрокам из России: доначислили "
-                        + (sponsorBalanceService.enabled() ? RubleText.rub(extra.exc()) + " на баланс, их можно вывести без лимитов." : extra.exc() + " EXC."), null);
+                        + (sponsorBalanceService.enabled() ? RubleText.rub(extra.exc()) + " на баланс" + (withdrawBudgetService.sponsorLimitShown() ? " · лимит вывода вырос на " + RubleText.rub(extra.exc()) : "") + "." : extra.exc() + " EXC."), null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
             }
