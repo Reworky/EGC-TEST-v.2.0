@@ -6964,7 +6964,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** «💎 Получить до N ₽» (15.11.2026, владелец): на экранах вывода тем, кто не партнёр - сумма, которую можно получить, выполнив все спонсорские квесты; ведёт в «Спонсорские квесты». */
     private void addSponsoredPrizeRow(List<List<InlineKeyboardButton>> rows, AppUser user) {
-        if (healthRatioService.isPartner(user)) return;
+        if (withdrawBudgetService.lockOn() || healthRatioService.isPartner(user)) return;
         long sum = sponsoredPrizeRub(user);
         if (sum <= 0) return;
         rows.add(List.of(keyboardFactory.callback("💎 Получить до " + fmtExc(sum) + " ₽", "quests:section:sponsored")));
@@ -6972,7 +6972,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Строка над кнопкой: «💎 Получи до N ₽ за спонсорские квесты.» (только не-партнёрам). */
     private String sponsoredPrizeLine(AppUser user) {
-        if (healthRatioService.isPartner(user)) return "";
+        if (withdrawBudgetService.lockOn() || healthRatioService.isPartner(user)) return "";
         long sum = sponsoredPrizeRub(user);
         return sum > 0 ? "💎 Получи до <b>" + fmtExc(sum) + " ₽</b> за спонсорские квесты, включая скины CS2.\n\n" : "";
     }
@@ -11598,9 +11598,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // 21.12.2026 (владелец): раздел «Подписки и сервисы», текст одобрен
             head = "🛍️ <b>Подписки и сервисы</b>\n\n" + balanceLine
                     + (withdrawBudgetService.sponsorLimitShown() ? "Оформляй подписки по нашим ссылкам\nи увеличивай лимит вывода.\n\n" : "Оформляй подписки по нашим ссылкам\nи получай кешбэк рублями на баланс.\n\nТак тот же сервис обходится дешевле.\n\n")
-                    + (catSum > 0 ? "🎁 В этом разделе: до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>.\n\n" : "");
+                    + (catSum > 0 ? "🎁 В этом разделе: до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>" + (withdrawBudgetService.sponsorLimitShown() ? " к лимиту" : "") + ".\n\n" : "");
         } else if (games) {
-            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + "<i>Играй в игры партнёров и выполняй простые действия: регистрация, вход, этапы. За каждое действие получаешь награду.</i>\n\n" + (catSum > 0 ? "🎁 В этом разделе ты можешь забрать награды на сумму до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
+            head = "🎮 <b>Игровые партнёры</b>\n\n" + balanceLine + "<i>Играй в игры партнёров и выполняй простые действия: регистрация, вход, этапы. " + (withdrawBudgetService.sponsorLimitShown() ? "За каждое действие растёт лимит вывода." : "За каждое действие получаешь награду.") + "</i>\n\n" + (catSum > 0 ? (withdrawBudgetService.sponsorLimitShown() ? "🎁 В этом разделе можно увеличить лимит вывода на сумму" : "🎁 В этом разделе ты можешь забрать награды на сумму") + " до\u00A0<b>" + fmtExc(catSum).replace(' ', '\u00A0') + "\u00A0₽</b>\n\n" : "");
         } else if (withdrawBudgetService.lockOn() && catLeft.stream().anyMatch(this::isBankCardQuest)) {
             // 21.12.2026: при схеме «карта = лимит» сумма в разделе - прибавка к лимиту вывода по картам, а не старые «до N ₽» (награда банка + скины + EXC)
             long limitSum = 0;
