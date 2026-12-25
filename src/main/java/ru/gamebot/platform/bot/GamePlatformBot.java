@@ -11694,6 +11694,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Максимум квеста игрового партнёра («до 54 ₽» или «87,21 ₽», если сумма одна): кнопка в боте и карточка мини-аппа; null - не такой квест или платить уже нечего. */
+    public String limitRewardLabel(Quest q, Long userId) {
+        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+        if (pm != null) {
+            long rub = withdrawBudgetService.lockOn() ? withdrawBudgetService.missionBudgetRub(pm) : 0;
+            return rub > 0 ? "+" + ru.gamebot.platform.service.RubleText.rub(rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB) : null;
+        }
+        if (!withdrawBudgetService.limitOnly(q) || !sponsorBalanceService.applies(q)) return null;
+        long max = gameStageRewardService.remainingMaxExc(q, userId);
+        if (max <= 0) max = q.getRewardCoins(); // уже выполненный квест: показываем его награду
+        boolean several = max != q.getRewardCoins() || ru.gamebot.platform.service.GameStageRewardService.stagesOf(q.getExternalOfferId()) != null;
+        return (several ? "до +" : "+") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(max) + " ₽";
+    }
+
     public String gameOfferRewardLabel(Quest q, Long userId) {
         if (!isGameOfferQuest(q) || !sponsorBalanceService.applies(q)) return null;
         long maxExc = gameStageRewardService.remainingMaxExc(q, userId);

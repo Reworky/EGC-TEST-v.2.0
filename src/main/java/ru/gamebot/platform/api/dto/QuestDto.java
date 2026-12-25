@@ -34,6 +34,8 @@ public class QuestDto {
     private String gameOfferReward;
     /** Рубли от банка по партнёрской миссии (0 - нет) и подарок (Telegram Premium и т.п.): вместо «0 EXC» на карточке. */
     private long bankRewardRub;
+    /** «+36 ₽» / «до +72 ₽» - на сколько квест увеличит лимит вывода; null - квест лимит не увеличивает (сайт). */
+    private String limitReward;
     private String bonusItem;
     /** Ключ партнёрской миссии банка (otp, tblack, tmobile) - по нему мини-апп показывает баннер карточки; null - не партнёрский. */
     private String partnerKey;

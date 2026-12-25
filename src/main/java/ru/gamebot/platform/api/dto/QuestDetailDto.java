@@ -66,6 +66,8 @@ public class QuestDetailDto {
     /** Спонсорская подписка на канал (сдача кнопкой «Я подписался»), счётчик мест и признак закрытой кампании. */
     private boolean sponsored;
     private long bankRewardRub;
+    /** «+36 ₽» / «до +72 ₽» - на сколько квест увеличит лимит вывода; null - квест лимит не увеличивает (сайт). */
+    private String limitReward;
     private String bonusItem;
     private String partnerKey;
     /** Партнёрский квест с шагами (миссия): кнопка взятия подтверждает «мне 18+, я из РФ», в карточке - заголовки шагов и условия цитатами (как в боте). */

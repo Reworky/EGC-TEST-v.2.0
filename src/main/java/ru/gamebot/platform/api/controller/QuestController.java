@@ -179,6 +179,7 @@ public class QuestController {
                 .rewardXp(questService.scaledXp(q))
                 .rewardCoins(displayRewardCoins(currentUser, q, weeklyStatus(weeklyCache, currentUser, q)))
                 .sponsorReward(sponsorBalanceService.applies(q))
+                .limitReward(gamePlatformBot.limitRewardLabel(q, currentUser == null ? null : currentUser.getId()))
                 .ugcExcash(questService.ugcExcashActive(q))
                 .rewardDiminished(weeklyStatus(weeklyCache, currentUser, q).reached())
                 .weeklyLimit(weeklyStatus(weeklyCache, currentUser, q).limit())
@@ -276,6 +277,7 @@ public class QuestController {
                         .rewardXp(questService.scaledXp(q))
                         .rewardCoins(displayRewardCoins(user, q, weeklyStatus(weeklyCache, user, q)))
                         .sponsorReward(sponsorBalanceService.applies(q))
+                        .limitReward(gamePlatformBot.limitRewardLabel(q, user == null ? null : user.getId()))
                         .ugcExcash(questService.ugcExcashActive(q))
                         .rewardDiminished(weeklyStatus(weeklyCache, user, q).reached())
                         .weeklyLimit(weeklyStatus(weeklyCache, user, q).limit())
@@ -341,6 +343,7 @@ public class QuestController {
                 .durationDays(q.getDurationDays()).rewardXp(questService.scaledXp(q))
                 .rewardCoins(displayRewardCoins(currentUser, q, weeklyStatus(weeklyCache, currentUser, q)))
                 .sponsorReward(sponsorBalanceService.applies(q))
+                .limitReward(gamePlatformBot.limitRewardLabel(q, currentUser == null ? null : currentUser.getId()))
                 .ugcExcash(questService.ugcExcashActive(q))
                 .rewardDiminished(weeklyStatus(weeklyCache, currentUser, q).reached())
                 .weeklyLimit(weeklyStatus(weeklyCache, currentUser, q).limit())
@@ -413,6 +416,7 @@ public class QuestController {
                 .rewardXp(questService.scaledXp(quest))
                 .rewardCoins(quest.getRewardCoins())
                 .sponsorReward(sponsorBalanceService.applies(quest))
+                .limitReward(gamePlatformBot.limitRewardLabel(quest, null))
                 .ticketReward(quest.getTicketReward())
                 .councilOnly(quest.isCouncilOnly())
                 .externalAutoApprove(quest.isExternalAutoApprove())
@@ -436,6 +440,7 @@ public class QuestController {
                 QuestService.WeeklyLimitStatus weekly = weeklyStatus(new HashMap<>(), user, quest);
                 builder.rewardCoins(displayRewardCoins(user, quest, weekly));
                 builder.rewardDiminished(weekly.reached());
+                builder.limitReward(gamePlatformBot.limitRewardLabel(quest, user.getId()));
                 builder.weeklyLimit(weekly.limit());
                 builder.weeklyCompleted(weekly.completed());
                 if (userService.isEgcPassActive(user)) {
