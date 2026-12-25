@@ -34264,7 +34264,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String externalLimitNote(QuestSubmission approved) {
         if (!sponsorBalanceService.applies(approved.getQuest()) || ru.gamebot.platform.service.PartnerMissions.forQuest(approved.getQuest()) != null
                 || !withdrawBudgetService.sponsorLimitShown()) return "";
-        long units = awardedCoinsOf(approved) - (approved.getAwardedEgcPassBonusCoins() == null ? 0 : approved.getAwardedEgcPassBonusCoins());
+        // в лимит идёт не больше номинала квеста: бонус EGC Pass и бусты клуб платит сам (см. sponsorShare в QuestService.approve)
+        long units = Math.min(approved.getQuest().getRewardCoins(), awardedCoinsOf(approved)
+                - (approved.getAwardedEgcPassBonusCoins() == null ? 0 : approved.getAwardedEgcPassBonusCoins()));
         return units > 0 ? "💵 Лимит вывода вырос на <b>" + ru.gamebot.platform.service.RubleText.rub(units) + "</b>" : "";
     }
 
