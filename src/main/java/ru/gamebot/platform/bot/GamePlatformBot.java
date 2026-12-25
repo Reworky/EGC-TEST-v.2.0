@@ -7056,7 +7056,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** После выплаты: показывать ли подсказку про карту партнёра. Да один раз на игрока и только если баланс выше остатка лимита (и карту он ещё не делал); показ запоминается. */
     private boolean claimPayoutCardHint(AppUser user) {
         try {
-            if (withdrawalOverLimitExc(user) <= 0 || cardOfferQuestFor(user) == null) return false;
+            // при замке вывода месячного лимита EXC нет: лимит открывают карты, старая подсказка не к месту (25.12.2026)
+            if (withdrawBudgetService.lockOn() || withdrawalOverLimitExc(user) <= 0 || cardOfferQuestFor(user) == null) return false;
             String key = PAYOUT_CARD_HINT_KEY_PREFIX + user.getTelegramId();
             if (appSettingRepository.findById(key).isPresent()) return false;
             AppSetting mark = new AppSetting();
@@ -25422,7 +25423,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             java.math.BigDecimal tonAmount = exchangeRateService.rubToTon(java.math.BigDecimal.valueOf(rubForLine));
             withdrawLine = req.getGramSpentUnits() > 0 ? excTxt : excTxt + " → ~" + tonAmount + " GRAM";
         } else {
-            withdrawLine = excTxt + " → " + rubForLine + " ₽";
+            withdrawLine = req.isFromSponsor() ? excTxt : excTxt + " → " + rubForLine + " ₽"; // рубли → те же рубли не повторяем
         }
 
         String text = "🎉 <b>Перевод выполнен!</b>\n\n"
