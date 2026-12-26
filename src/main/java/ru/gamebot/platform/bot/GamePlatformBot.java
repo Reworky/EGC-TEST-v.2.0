@@ -10494,7 +10494,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
-            new AdminCommand("tap", "status|on|off|set exc|energy|regen|daily N", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак энергии, восстановление, суточный потолок"),
+            new AdminCommand("tap", "status|on|off|set ...|cipher слово N|upg base|mult|max", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак, восстановление, суточный потолок, шифр дня, цены улучшений"),
             new AdminCommand("farmbc", "test|send|send go", "Рассылка «Лимиты на фарм убрали» с кнопкой «Квесты»: test - пример себе, send go - всем (только при farm.nowalls)"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
