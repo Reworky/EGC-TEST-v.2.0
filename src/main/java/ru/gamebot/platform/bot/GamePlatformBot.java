@@ -34540,6 +34540,43 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return null;
     }
 
+    /** Что можно предложить тому, у кого карта уже есть: {наибольшая прибавка к лимиту, ₽; наибольшая выплата банка, ₽} по дебетовым картам, которых игрок не брал; null - предлагать нечего. */
+    public long[] nextCardOffer(AppUser user) {
+        if (!withdrawBudgetService.lockOn()) return null;
+        long maxLimit = 0;
+        long maxBank = 0;
+        for (Quest q : sponsoredQuestsInDisplayOrder()) {
+            if (!"debit".equals(sponsoredCategory(q)) || shortBankCardText(q) == null) continue;
+            QuestSubmission latest = questService.getLatestSubmission(user, q);
+            if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
+                    && !questService.isExpired(latest)) continue;
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(q);
+            long limit = withdrawBudgetService.missionBudgetRub(pm);
+            if (limit <= 0) continue;
+            maxLimit = Math.max(maxLimit, limit);
+            maxBank = Math.max(maxBank, pm.bankRewardRub());
+        }
+        return maxLimit > 0 ? new long[] {maxLimit, maxBank} : null;
+    }
+
+    /** Напоминание про следующую карту (тексты владельца 26.12.2026): карту не называем, игрок выбирает из списка сам. */
+    public void sendNextCardReminder(AppUser user, int step, int cardsDone, long maxLimitRub, long maxBankRub) {
+        String limit = limitMain(user, maxLimitRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
+        String text;
+        if (step == 1) {
+            text = (cardsDone > 1 ? "💳 <b>Карта у тебя уже получилась, возьмёшь ещё одну?</b>" : "💳 <b>Одна карта у тебя уже получилась, возьмёшь вторую?</b>") + "\n\n"
+                    + "Выбери любую, которой у тебя ещё нет.\n\n"
+                    + "За каждую лимит вывода растёт ещё, до <b>+" + limit + "</b>.\n\n"
+                    + (maxBankRub > 0 ? "А банк может заплатить до <b>" + fmtExc(maxBankRub) + " ₽</b> сверху.\n\n" : "")
+                    + "Порядок тот же, ты его уже знаешь 😎";
+        } else {
+            text = "👀 <b>Лимит можно поднять ещё</b>\n\n"
+                    + "Выбери карту, которой у тебя пока нет: до <b>+" + limit + "</b> к лимиту вывода.\n\n"
+                    + "Оформить можно за пару минут.";
+        }
+        sendPromo(user.getTelegramId(), text, List.of(keyboardFactory.callback("💳 Выбрать карту", "quests:sponsored:cat:debit")));
+    }
+
     public void sendViewedQuestReminder(AppUser user, Quest quest) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         String text = "💎 <b>Ещё думаешь?</b>\n\nТы смотрел квест «" + escape(pm != null ? pm.shortTitle() : quest.getTitle()) + "».\n\n"

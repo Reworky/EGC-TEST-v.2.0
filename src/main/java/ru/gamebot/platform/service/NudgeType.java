@@ -17,6 +17,7 @@ public enum NudgeType {
     PROMO_BANK(64, false, "💳 Взял квест банка"),
     PROMO_GAME(63, false, "🎮 Взял игровой квест партнёра"),
     PROMO_OFFER(62, false, "🎯 Предложение после награды"),
+    PROMO_NEXT_CARD(48, false, "💳 Следующая карта"),
     PROMO_VIEWED(42, false, "💎 Смотрел квест, не взял"),
     PROMO_VPN(35, false, "🔐 Напоминание про VPN"),
     PROMO_GAMES(41, false, "🎮 Есть игровые партнёры (раз в 2 недели)"),

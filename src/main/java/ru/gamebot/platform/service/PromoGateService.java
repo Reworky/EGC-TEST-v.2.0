@@ -25,9 +25,9 @@ public class PromoGateService {
     private static final String OFF_KEY = "promo.off.";
 
     private static final List<String> OWN = List.of(NudgeType.PROMO_BANK.name(), NudgeType.PROMO_GAME.name(), NudgeType.PROMO_OFFER.name(),
-            NudgeType.PROMO_VIEWED.name(), NudgeType.PROMO_VPN.name(), NudgeType.PROMO_GAMES.name());
+            NudgeType.PROMO_VIEWED.name(), NudgeType.PROMO_VPN.name(), NudgeType.PROMO_GAMES.name(), NudgeType.PROMO_NEXT_CARD.name());
     private static final List<String> WITH_OTHER_CHAINS = List.of(NudgeType.PROMO_BANK.name(), NudgeType.PROMO_GAME.name(), NudgeType.PROMO_OFFER.name(),
-            NudgeType.PROMO_VIEWED.name(), NudgeType.PROMO_VPN.name(), NudgeType.PROMO_GAMES.name(), NudgeType.SPONSOR_QUEST.name(), NudgeType.OTP_MISSION.name());
+            NudgeType.PROMO_VIEWED.name(), NudgeType.PROMO_VPN.name(), NudgeType.PROMO_GAMES.name(), NudgeType.PROMO_NEXT_CARD.name(), NudgeType.SPONSOR_QUEST.name(), NudgeType.OTP_MISSION.name());
 
     private final NotificationGateService gate;
     private final NotificationLogRepository logRepository;
