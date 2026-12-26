@@ -8087,7 +8087,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final String TAP_MINIAPP_URL = "https://experience-gaming-club.pages.dev";
 
-    /** /tap status|on|off|set ...|cipher слово N|upg base|mult|max - тапалка для фарма EXC (выключена по умолчанию). */
+    /** /tap status|on|off|set ...|upg base|mult|max - тапалка для фарма EXC (выключена по умолчанию). */
     private void handleTapCommand(AppUser admin, String text) {
         Long chatId = admin.getTelegramId();
         String[] p = text.split("\\s+");
@@ -8101,23 +8101,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "off" -> {
                 tapService.put(ru.gamebot.platform.service.TapService.KEY_ENABLED, "false");
                 reply = "⛔ Тапалка выключена: кнопка скрыта, тапы не принимаются.";
-            }
-            case "cipher" -> {
-                // /tap cipher слово [награда] | /tap cipher off
-                String arg = p.length > 2 ? p[2].toLowerCase() : "";
-                if (arg.isEmpty()) {
-                    reply = "Формат: <code>/tap cipher слово 500</code> (слово и награда в EXC; награда по умолчанию 500), <code>/tap cipher off</code> - убрать шифр.";
-                } else if (arg.equals("off")) {
-                    tapService.clearCipher();
-                    reply = "✅ Шифр дня убран.";
-                } else {
-                    long reward = 500;
-                    if (p.length > 3 && p[p.length - 1].matches("\\d{1,6}")) reward = Long.parseLong(p[p.length - 1]);
-                    int end = (p.length > 3 && p[p.length - 1].matches("\\d{1,6}")) ? p.length - 1 : p.length;
-                    String word = String.join(" ", java.util.Arrays.copyOfRange(p, 2, end));
-                    tapService.setCipher(word, reward);
-                    reply = "✅ Шифр дня: <b>" + escape(word) + "</b>, награда " + reward + " EXC. Слово действует сегодня и до конца завтрашнего дня; игрок вводит его в тапалке, 5 неверных попыток в сутки.";
-                }
             }
             case "upg" -> {
                 // /tap upg base N | mult X | max N
@@ -8162,8 +8145,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "Бак энергии: <b>" + st.maxEnergy() + "</b>, восстановление: <b>" + st.regenPerSec() + "</b> в секунду\n"
                         + "Суточный потолок: <b>" + (st.dailyMax() > 0 ? st.dailyMax() + " EXC" : "нет") + "</b>\n\n"
                         + "Улучшения: цена 1-го уровня <b>" + st.upgrades().get(0).nextCost() + " EXC</b>, максимум уровней <b>" + st.upgrades().get(0).maxLevel() + "</b>\n"
-                        + "Шифр дня: <b>" + (st.cipher().active() ? "задан, награда " + st.cipher().reward() + " EXC" : "нет") + "</b>\n\n"
-                        + "<code>/tap on|off</code>, <code>/tap set exc|energy|regen|daily значение</code>, <code>/tap cipher слово 500</code>, <code>/tap upg base|mult|max значение</code>";
+                        + "\n"
+                        + "<code>/tap on|off</code>, <code>/tap set exc|energy|regen|daily значение</code>, <code>/tap upg base|mult|max значение</code>";
             }
         }
         sendText(chatId, reply, null);
@@ -10494,7 +10477,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("wdnudge", "test|send|stats", "Рассылка «вывод открыт» (A/B)"),
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
-            new AdminCommand("tap", "status|on|off|set ...|cipher слово N|upg base|mult|max", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак, восстановление, суточный потолок, шифр дня, цены улучшений"),
+            new AdminCommand("tap", "status|on|off|set ...|upg base|mult|max", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак, восстановление, суточный потолок, цены улучшений"),
             new AdminCommand("farmbc", "test|send|send go", "Рассылка «Лимиты на фарм убрали» с кнопкой «Квесты»: test - пример себе, send go - всем (только при farm.nowalls)"),
             new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),

@@ -26,8 +26,6 @@ public class TapController {
 
     public record UpgradeRequest(String key) {}
 
-    public record CipherRequest(String word) {}
-
     public record SyncResponse(TapService.Status status, long accepted, long gained, String message) {}
 
     @GetMapping
@@ -57,12 +55,5 @@ public class TapController {
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         return ResponseEntity.ok(tapService.claimDaily(user));
-    }
-
-    @PostMapping("/cipher")
-    public ResponseEntity<TapService.ActionResult> cipher(@AuthenticationPrincipal Long telegramId, @RequestBody CipherRequest body) {
-        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
-        if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        return ResponseEntity.ok(tapService.submitCipher(user, body == null ? null : body.word()));
     }
 }

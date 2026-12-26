@@ -54,13 +54,4 @@ public class TapState {
     private int streakDays;
 
     private LocalDate lastStreakDate;
-
-    /** Шифр дня: идентификатор последнего забранного шифра и счётчик неверных попыток за день (защита от перебора). */
-    @Column(length = 32)
-    private String cipherId;
-
-    @Column(columnDefinition = "int default 0")
-    private int cipherTries;
-
-    private LocalDate cipherTriesDate;
 }

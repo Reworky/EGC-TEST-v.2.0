@@ -18,7 +18,7 @@ import ru.gamebot.platform.domain.repository.TapStateRepository;
  * Тапалка для фарма EXC (владелец, 22.12.2026). Энергия и начисление считаются ТОЛЬКО на сервере: клиент присылает число тапов,
  * сервер ограничивает его текущей энергией, так что скорость фарма не зависит от клиента (автокликер упирается в восстановление энергии).
  * EXC идут отдельными типами TAP*: без XP, без 10% рефереру, вне аналитики «заработано». Вывод по-прежнему только в пределах лимита вывода.
- * Первая очередь «по образцу Hamster Kombat» (26.12.2026): улучшения за EXC (сила тапа, бак, восстановление), серия входов, шифр дня.
+ * Первая очередь «по образцу Hamster Kombat» (26.12.2026): улучшения за EXC (сила тапа, бак, восстановление), серия входов .
  * Выключено по умолчанию (tap.enabled = true включает, команда /tap on).
  */
 @Slf4j
@@ -34,10 +34,6 @@ public class TapService {
     public static final String KEY_UPG_BASE = "tap.upg.base";
     public static final String KEY_UPG_MULT = "tap.upg.mult";
     public static final String KEY_UPG_MAX = "tap.upg.max";
-    public static final String KEY_CIPHER_WORD = "tap.cipher.word";
-    public static final String KEY_CIPHER_EXC = "tap.cipher.exc";
-    public static final String KEY_CIPHER_ID = "tap.cipher.id";
-    public static final String KEY_CIPHER_DATE = "tap.cipher.date";
 
     public static final long DEFAULT_EXC_PER_TAP = 1;
     public static final long DEFAULT_MAX_ENERGY = 1000;
@@ -56,8 +52,6 @@ public class TapService {
 
     /** Серия входов: награда EXC по дням цикла из 7 дней; каждый раз энергия восстанавливается полностью. */
     public static final long[] STREAK_REWARDS = {100, 200, 300, 400, 500, 700, 1000};
-    public static final long CIPHER_EXC_DEFAULT = 500;
-    public static final int CIPHER_MAX_TRIES_PER_DAY = 5;
 
     private final AppSettingRepository appSettingRepository;
     private final TapStateRepository stateRepository;
@@ -67,11 +61,9 @@ public class TapService {
 
     public record Streak(int days, boolean claimedToday, long todayReward, long[] rewards, int dayInCycle) {}
 
-    public record Cipher(boolean active, boolean claimed, long reward, int triesLeft) {}
-
     public record Status(boolean enabled, long energy, long maxEnergy, double regenPerSec, long excPerTap, long coins,
                          long totalTaps, long totalExc, long dailyMax, long dayExc,
-                         List<Upgrade> upgrades, Streak streak, Cipher cipher) {}
+                         List<Upgrade> upgrades, Streak streak) {}
 
     public record SyncResult(Status status, long accepted, long gained, String message) {}
 
@@ -161,40 +153,6 @@ public class TapService {
         return new Streak(days, claimed, STREAK_REWARDS[idx], STREAK_REWARDS, idx + 1);
     }
 
-    private boolean cipherActive() {
-        String word = setting(KEY_CIPHER_WORD);
-        if (word == null || word.isEmpty()) return false;
-        try {
-            String d = setting(KEY_CIPHER_DATE);
-            return d != null && !LocalDate.parse(d).isBefore(LocalDate.now().minusDays(1)); // действует в день установки и на следующий
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private Cipher cipherOf(TapState st) {
-        boolean active = cipherActive();
-        boolean claimed = active && st.getCipherId() != null && st.getCipherId().equals(setting(KEY_CIPHER_ID));
-        int tries = LocalDate.now().equals(st.getCipherTriesDate()) ? st.getCipherTries() : 0;
-        return new Cipher(active, claimed, longSetting(KEY_CIPHER_EXC, CIPHER_EXC_DEFAULT), Math.max(0, CIPHER_MAX_TRIES_PER_DAY - tries));
-    }
-
-    static String normalizeWord(String w) {
-        return w == null ? "" : w.trim().toLowerCase(Locale.ROOT).replace('ё', 'е').replaceAll("\\s+", " ");
-    }
-
-    /** Админ: новый шифр дня (слово и награда); сбрасывает «уже забрали» у всех, потому что меняется идентификатор. */
-    public void setCipher(String word, long exc) {
-        put(KEY_CIPHER_WORD, normalizeWord(word));
-        put(KEY_CIPHER_EXC, String.valueOf(Math.max(1, exc)));
-        put(KEY_CIPHER_DATE, LocalDate.now().toString());
-        put(KEY_CIPHER_ID, LocalDate.now() + "-" + (System.currentTimeMillis() % 100000));
-    }
-
-    public void clearCipher() {
-        put(KEY_CIPHER_WORD, "");
-    }
-
     // ── Статус ────────────────────────────────────────────────────────────────────────────────────────────────
     private List<Upgrade> upgradesOf(TapState st) {
         int max = maxLevel();
@@ -213,7 +171,7 @@ public class TapService {
         long dayExc = today.equals(st.getDayDate()) ? st.getDayExc() : 0;
         return new Status(enabled(), (long) Math.floor(energyNow(st)), maxEnergyOf(st), regenOf(st), perTapOf(st), user.getCoins(),
                 st.getTotalTaps(), st.getTotalExc(), longSetting(KEY_DAILY_MAX, 0), dayExc,
-                upgradesOf(st), streakOf(st), cipherOf(st));
+                upgradesOf(st), streakOf(st));
     }
 
     private TapState stateFor(AppUser user) {
@@ -332,37 +290,5 @@ public class TapService {
         excTx.creditExc(user, reward, ExcTransactionService.TAP_DAILY, "Серия тапалки: день " + days);
         stateRepository.save(st);
         return new ActionResult(true, "День " + days + ": +" + reward + " EXC, энергия полная.", reward, statusOf(user, st));
-    }
-
-    /** Ввести шифр дня. Слово сверяется без регистра и «ё»; не больше 5 неверных попыток в сутки. */
-    @Transactional
-    public ActionResult submitCipher(AppUser user, String word) {
-        String block = blockReason(user);
-        if (block != null) return new ActionResult(false, block, 0, statusOf(user, stateFor(user)));
-        excTx.refreshCoins(user);
-        TapState st = stateFor(user);
-        if (!cipherActive()) return new ActionResult(false, "Шифра сейчас нет.", 0, statusOf(user, st));
-        String id = setting(KEY_CIPHER_ID);
-        if (id != null && id.equals(st.getCipherId())) return new ActionResult(false, "Этот шифр ты уже ввёл.", 0, statusOf(user, st));
-        LocalDate today = LocalDate.now();
-        if (!today.equals(st.getCipherTriesDate())) {
-            st.setCipherTriesDate(today);
-            st.setCipherTries(0);
-        }
-        if (st.getCipherTries() >= CIPHER_MAX_TRIES_PER_DAY) {
-            stateRepository.save(st);
-            return new ActionResult(false, "Попытки на сегодня закончились.", 0, statusOf(user, st));
-        }
-        if (!normalizeWord(word).equals(setting(KEY_CIPHER_WORD))) {
-            st.setCipherTries(st.getCipherTries() + 1);
-            stateRepository.save(st);
-            int left = CIPHER_MAX_TRIES_PER_DAY - st.getCipherTries();
-            return new ActionResult(false, "Не то слово. Попыток осталось: " + left + ".", 0, statusOf(user, st));
-        }
-        long reward = longSetting(KEY_CIPHER_EXC, CIPHER_EXC_DEFAULT);
-        st.setCipherId(id);
-        excTx.creditExc(user, reward, ExcTransactionService.TAP_CIPHER, "Шифр дня");
-        stateRepository.save(st);
-        return new ActionResult(true, "Верно! +" + reward + " EXC.", reward, statusOf(user, st));
     }
 }
