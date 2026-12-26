@@ -1032,7 +1032,7 @@ public class ChannelContentService {
             Quest q = questRepository.findById(questId).orElse(null);
             if (q == null || !plainGameQuest(q)) continue;
             long cnt = ((Number) r[4]).longValue();
-            lines.add(marks[lines.size()] + " " + esc(q.getTitle()) + " (" + esc(q.getGameName()) + ") - " + cnt + " " + plural((int) cnt, "выполнение", "выполнения", "выполнений"));
+            lines.add(marks[lines.size()] + " " + esc(q.getGameName()) + ": " + esc(shortTopTitle(q.getTitle())) + " - " + cnt + " " + plural((int) cnt, "раз", "раза", "раз"));
         }
         if (lines.isEmpty()) return Optional.empty();
         // Вид поста задан владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, квесты и рефереры по строке на место
@@ -1047,6 +1047,46 @@ public class ChannelContentService {
             sb.append("<b>📲 Все квесты ждут в боте ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
         }
         return Optional.of(saveDraft(TOP_QUESTS_WEEK, sb.toString(), null, TOP_QUESTS_BANNER));
+    }
+
+    /** «Выиграй бой 5 раз...» / «Сразись в бою 8 раз» - разбор названия квеста для короткой строки в посте. */
+    private static final java.util.regex.Pattern WIN_TITLE = java.util.regex.Pattern.compile("^Выиграй бой (\\d+) раз(?:а)?\\s*(.*)$");
+    private static final java.util.regex.Pattern FIGHT_TITLE = java.util.regex.Pattern.compile("^Сразись в бою (\\d+) раз(?:а)?$");
+    private static final java.util.regex.Pattern MODE_NAME = java.util.regex.Pattern.compile("«([^»]+)»");
+    /** Название режима после «в» (предложный падеж); режима нет в списке - «в режиме «Название»». */
+    private static final Map<String, String> MODE_IN = Map.of("Броулбол", "Броулболе", "Захват кристаллов", "Захвате кристаллов",
+            "Горячая зона", "Горячей зоне", "Нокаут", "Нокауте", "Баскетбол", "Баскетболе");
+
+    /** Короткое название квеста для поста «топ квестов недели» (образец владельца 26.12.2026): «3 атаки», «8 боёв», «5 побед в «Броулболе»».
+     *  Оговорка «или «Любое столкновение»» опускается. Незнакомая формулировка остаётся как есть. */
+    private String shortTopTitle(String title) {
+        if (title == null) return "";
+        String t = title.trim();
+        java.util.regex.Matcher fight = FIGHT_TITLE.matcher(t);
+        if (fight.matches()) {
+            int n = Integer.parseInt(fight.group(1));
+            return n + " " + plural(n, "бой", "боя", "боёв");
+        }
+        java.util.regex.Matcher win = WIN_TITLE.matcher(t);
+        if (win.matches()) {
+            int n = Integer.parseInt(win.group(1));
+            String wins = n + " " + plural(n, "победа", "победы", "побед");
+            String rest = win.group(2);
+            if (rest.startsWith("с бойцом ")) return wins + ": " + rest.substring("с бойцом ".length());
+            if (!rest.startsWith("в режиме ")) return rest.isEmpty() ? wins : wins + " " + rest;
+            List<String> modes = new ArrayList<>();
+            java.util.regex.Matcher mode = MODE_NAME.matcher(rest);
+            while (mode.find()) modes.add(mode.group(1));
+            if (modes.size() > 1) modes.remove("Любое столкновение");
+            if (modes.size() != 1) return wins + " " + rest;
+            String in = MODE_IN.get(modes.get(0));
+            return wins + (in != null ? " в «" + in + "»" : " в режиме «" + modes.get(0) + "»");
+        }
+        if (t.startsWith("Выиграй ") && t.endsWith(" в мультиплеере")) {
+            return t.substring("Выиграй ".length(), t.length() - " в мультиплеере".length());
+        }
+        if (t.startsWith("Набери ") || t.startsWith("Сыграй ")) return t.substring(t.indexOf(' ') + 1);
+        return t;
     }
 
     // ───────────────────────── отряды ─────────────────────────
