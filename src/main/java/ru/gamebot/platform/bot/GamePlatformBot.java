@@ -644,6 +644,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && (text.equals("/curreset") || text.startsWith("/curreset ")) && isEffectiveAdmin(user)) {
+            String[] cr = text.trim().split("\\s+", 2);
+            AppUser target = cr.length < 2 ? null : resolveUserBySearch(cr[1]);
+            if (target == null) {
+                sendText(user.getTelegramId(), cr.length < 2 ? "Формат: <code>/curreset ID|@username|ник</code> - разрешить игроку сменить валюту раньше срока."
+                        : "⚠️ Игрок не найден.", null);
+            } else {
+                rewardService.resetCurrencySwitchWait(target.getTelegramId());
+                sendText(user.getTelegramId(), "✅ Пауза снята: " + escape(target.getNickname()) + " (" + target.getTelegramId()
+                        + ") может сменить валюту сейчас: Баланс → «Сменить валюту».", null);
+            }
+            return;
+        }
+
         if (text != null && text.startsWith("/wdfreeze") && isEffectiveAdmin(user)) {
             String[] fz = text.trim().split("\\s+");
             if (fz.length != 3 || (!"on".equalsIgnoreCase(fz[2]) && !"off".equalsIgnoreCase(fz[2]))) {
@@ -10468,6 +10482,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("banktake", "status|on|off", "Уведомление админам, когда игрок взял банковский квест (кто, банк, источник, заявка)"),
             new AdminCommand("steps", "КОД|ID [стр]", "Шаги игроков из ссылки: что открывают и где останавливаются; по ID - весь путь игрока"),
             new AdminCommand("journey", "ID", "Путь игрока по шагам воронки со временем (слайды, выбор пути, карточки, квесты, выплата)"),
+            new AdminCommand("curreset", "ID|@username", "Разрешить игроку сменить валюту раньше 30 дней (по обращению в поддержку)"),
             new AdminCommand("wdfreeze", "ID on|off", "Заморозить или разморозить вывод игрока"),
             new AdminCommand("wdrecreate", "[go]", "Вернуть EXC по всем висящим (ожидающим) заявкам на вывод и попросить игроков создать заявку заново (технический сбой). Без go - только предпросмотр"),
             new AdminCommand("otpbonus", "ID [скин|вручную|повтор|отказ]", "Квест ОТП: после выплаты банка игроку - статус партнёра и разовое открытие вывода. Скин AWP | Mortis бот запрашивает сам после постбека LeadGid; «скин» - открыть скин вручную, «отказ» - банк не подтвердил"),
@@ -33018,7 +33033,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append(collect ? "\n<i>В боте теперь может быть только одна активная валюта. Переведи все балансы в ту, в которой хочешь получать награды и выводить.</i>\n\n<i>Пока валют несколько, вывод и обмен закрыты.</i>"
                 : "\n<i>В боте может быть только одна активная валюта: рубли, GRAM или звёзды. В ней ты получаешь награды, видишь лимит и выводишь.</i>\n\n<i>Хочешь выводить в другой? Переведи в неё весь текущий баланс, и бот переключится.</i>\n\n");
         if (wait > 0) {
-            sb.append("<i>Сменить валюту снова можно через ").append(wait).append(" дн.</i>");
+            sb.append("<i>Сменить валюту снова можно через ").append(wait).append(" дн.</i>\n\n<i>Нужно срочно? Напиши в техподдержку, там можно сменить раньше срока.</i>");
+            rows.add(List.of(keyboardFactory.url("💬 Написать в поддержку", ru.gamebot.platform.service.ManagerMessage.link(appProperties.getSupportUsername(),
+                    ru.gamebot.platform.service.ManagerMessage.build(fresh, "Хочу сменить валюту раньше срока", null, null, null)))));
         } else {
             if (!collect) sb.append("<i>Менять валюту можно раз в ").append(ru.gamebot.platform.service.RewardService.CURRENCY_SWITCH_DAYS).append(" дней.</i>");
             for (String target : List.of("rub", "gram", "stars")) {

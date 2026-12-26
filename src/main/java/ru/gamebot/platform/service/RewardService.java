@@ -1390,6 +1390,11 @@ public class RewardService {
                 .orElse(0L);
     }
 
+    /** Снимает 30-дневную паузу смены валюты (по обращению игрока в поддержку). */
+    public void resetCurrencySwitchWait(Long telegramId) {
+        appSettingRepository.findById(CURRENCY_SWITCHED_KEY + telegramId).ifPresent(appSettingRepository::delete);
+    }
+
     /** Что получится при переводе всех балансов в target: единицы этой валюты (рубли 100 = 1 ₽, GRAM 10 000 = 1, звёзды штуками). */
     public long currencySwitchPreview(AppUser user, String target) {
         long total = currencySwitchRubUnits(user, target);
