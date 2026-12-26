@@ -38,4 +38,29 @@ public class TapState {
     private long dayExc;
 
     private LocalDate dayDate;
+
+    // Улучшения за EXC (первая очередь, 26.12.2026). Поля добавлены к существующей таблице: columnDefinition с default обязателен (ddl-auto: update).
+    @Column(columnDefinition = "int default 0")
+    private int lvlTap;
+
+    @Column(columnDefinition = "int default 0")
+    private int lvlEnergy;
+
+    @Column(columnDefinition = "int default 0")
+    private int lvlRegen;
+
+    /** Серия входов в тапалку: сколько дней подряд и когда забрали последнюю награду. */
+    @Column(columnDefinition = "int default 0")
+    private int streakDays;
+
+    private LocalDate lastStreakDate;
+
+    /** Шифр дня: идентификатор последнего забранного шифра и счётчик неверных попыток за день (защита от перебора). */
+    @Column(length = 32)
+    private String cipherId;
+
+    @Column(columnDefinition = "int default 0")
+    private int cipherTries;
+
+    private LocalDate cipherTriesDate;
 }

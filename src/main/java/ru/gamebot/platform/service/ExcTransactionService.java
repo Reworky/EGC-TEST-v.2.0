@@ -98,6 +98,10 @@ public class ExcTransactionService {
     public static final String WEEKLY_GOAL = "WEEKLY_GOAL";
     /** Тапалка (22.12.2026, TapService): отдельный тип, чтобы EXC с тапов не попадали в аналитику «заработано» и не считались игровой активностью. */
     public static final String TAP = "TAP";
+    /** Тапалка: покупка улучшения (списание), награда серии входов и шифра дня (26.12.2026). Начисления вне аналитики «заработано», как и TAP. */
+    public static final String TAP_UPGRADE = "TAP_UPGRADE";
+    public static final String TAP_DAILY = "TAP_DAILY";
+    public static final String TAP_CIPHER = "TAP_CIPHER";
 
     @Transactional(propagation = Propagation.REQUIRED)
     public void log(AppUser user, long amount, String type, String description) {
@@ -291,6 +295,9 @@ public class ExcTransactionService {
             case CLUB_GOAL -> "🎯 Цель клуба";
             case WEEKLY_GOAL -> "📅 Цель недели";
             case TAP -> "👆 Тапалка";
+            case TAP_UPGRADE -> "⚡ Улучшение тапалки";
+            case TAP_DAILY -> "📅 Серия тапалки";
+            case TAP_CIPHER -> "🔑 Шифр дня";
             default             -> "📌 Прочее";
         };
     }

@@ -33,7 +33,7 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
     /** Сколько раз с указанного момента встретилась запись с точно таким описанием (лимит джекпотов рекламного колеса в сутки). */
     long countByDescriptionAndCreatedAtGreaterThanEqual(String description, LocalDateTime since);
 
-    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.amount > 0 AND t.sponsor = false AND t.type <> 'TAP' AND t.createdAt >= :since")
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM ExcTransaction t WHERE t.amount > 0 AND t.sponsor = false AND t.type NOT IN ('TAP', 'TAP_DAILY', 'TAP_CIPHER') AND t.createdAt >= :since")
     long sumEarnedSince(@Param("since") LocalDateTime since);
 
     /** Сумма операций одного типа с момента since (суточный потолок «Сундука заданий» считается по типу DAILY_TASKS). */
@@ -51,7 +51,7 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
 
     /** Игровые начисления незаблокированных игроков с момента since: [userId, сумма, дата]. Дни и суммы по игрокам считает ClubEarningsService. */
     @Query("SELECT t.user.id, t.amount, t.createdAt FROM ExcTransaction t WHERE t.amount > 0 AND t.sponsor = false AND t.createdAt >= :since "
-            + "AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'WELCOME_BONUS', 'TAP') AND t.user.blocked = false")
+            + "AND t.type NOT IN ('SHOP_REFUND', 'TRANSFER', 'WITHDRAWAL', 'WELCOME_BONUS', 'TAP', 'TAP_DAILY', 'TAP_CIPHER') AND t.user.blocked = false")
     List<Object[]> findGameEarningRows(@Param("since") LocalDateTime since);
 
     // ── Экономика рефералки (2026-09-09): тип REFERRAL смешивает два разных начисления рефереру —

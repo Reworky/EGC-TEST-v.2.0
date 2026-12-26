@@ -24,6 +24,10 @@ public class TapController {
 
     public record SyncRequest(long taps) {}
 
+    public record UpgradeRequest(String key) {}
+
+    public record CipherRequest(String word) {}
+
     public record SyncResponse(TapService.Status status, long accepted, long gained, String message) {}
 
     @GetMapping
@@ -39,5 +43,26 @@ public class TapController {
         if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         TapService.SyncResult r = tapService.sync(user, body == null ? 0 : body.taps());
         return ResponseEntity.ok(new SyncResponse(r.status(), r.accepted(), r.gained(), r.message()));
+    }
+
+    @PostMapping("/upgrade")
+    public ResponseEntity<TapService.ActionResult> upgrade(@AuthenticationPrincipal Long telegramId, @RequestBody UpgradeRequest body) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(tapService.buyUpgrade(user, body == null ? null : body.key()));
+    }
+
+    @PostMapping("/daily")
+    public ResponseEntity<TapService.ActionResult> daily(@AuthenticationPrincipal Long telegramId) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(tapService.claimDaily(user));
+    }
+
+    @PostMapping("/cipher")
+    public ResponseEntity<TapService.ActionResult> cipher(@AuthenticationPrincipal Long telegramId, @RequestBody CipherRequest body) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(tapService.submitCipher(user, body == null ? null : body.word()));
     }
 }

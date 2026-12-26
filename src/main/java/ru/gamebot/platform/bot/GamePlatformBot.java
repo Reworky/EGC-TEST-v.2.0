@@ -8087,7 +8087,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private static final String TAP_MINIAPP_URL = "https://experience-gaming-club.pages.dev";
 
-    /** /tap status|on|off|set exc N|energy N|regen X|daily N - тапалка для фарма EXC (выключена по умолчанию). */
+    /** /tap status|on|off|set ...|cipher слово N|upg base|mult|max - тапалка для фарма EXC (выключена по умолчанию). */
     private void handleTapCommand(AppUser admin, String text) {
         Long chatId = admin.getTelegramId();
         String[] p = text.split("\\s+");
@@ -8101,6 +8101,41 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             case "off" -> {
                 tapService.put(ru.gamebot.platform.service.TapService.KEY_ENABLED, "false");
                 reply = "⛔ Тапалка выключена: кнопка скрыта, тапы не принимаются.";
+            }
+            case "cipher" -> {
+                // /tap cipher слово [награда] | /tap cipher off
+                String arg = p.length > 2 ? p[2].toLowerCase() : "";
+                if (arg.isEmpty()) {
+                    reply = "Формат: <code>/tap cipher слово 500</code> (слово и награда в EXC; награда по умолчанию 500), <code>/tap cipher off</code> - убрать шифр.";
+                } else if (arg.equals("off")) {
+                    tapService.clearCipher();
+                    reply = "✅ Шифр дня убран.";
+                } else {
+                    long reward = 500;
+                    if (p.length > 3 && p[p.length - 1].matches("\\d{1,6}")) reward = Long.parseLong(p[p.length - 1]);
+                    int end = (p.length > 3 && p[p.length - 1].matches("\\d{1,6}")) ? p.length - 1 : p.length;
+                    String word = String.join(" ", java.util.Arrays.copyOfRange(p, 2, end));
+                    tapService.setCipher(word, reward);
+                    reply = "✅ Шифр дня: <b>" + escape(word) + "</b>, награда " + reward + " EXC. Слово действует сегодня и до конца завтрашнего дня; игрок вводит его в тапалке, 5 неверных попыток в сутки.";
+                }
+            }
+            case "upg" -> {
+                // /tap upg base N | mult X | max N
+                String key = p.length > 2 ? p[2].toLowerCase() : "";
+                String val = p.length > 3 ? p[3] : "";
+                String settingKey = switch (key) {
+                    case "base" -> ru.gamebot.platform.service.TapService.KEY_UPG_BASE;
+                    case "mult" -> ru.gamebot.platform.service.TapService.KEY_UPG_MULT;
+                    case "max" -> ru.gamebot.platform.service.TapService.KEY_UPG_MAX;
+                    default -> null;
+                };
+                boolean valid = settingKey != null && val.matches(key.equals("mult") ? "\\d+([.,]\\d+)?" : "\\d+");
+                if (!valid) {
+                    reply = "Формат: <code>/tap upg base N</code> (цена 1-го уровня в EXC), <code>mult X</code> (во сколько раз дорожает уровень), <code>max N</code> (макс. уровней).";
+                } else {
+                    tapService.put(settingKey, val.replace(',', '.'));
+                    reply = "✅ Улучшения: " + key + " = " + escape(val);
+                }
             }
             case "set" -> {
                 String key = p.length > 2 ? p[2].toLowerCase() : "";
@@ -8126,7 +8161,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "EXC за тап: <b>" + st.excPerTap() + "</b>\n"
                         + "Бак энергии: <b>" + st.maxEnergy() + "</b>, восстановление: <b>" + st.regenPerSec() + "</b> в секунду\n"
                         + "Суточный потолок: <b>" + (st.dailyMax() > 0 ? st.dailyMax() + " EXC" : "нет") + "</b>\n\n"
-                        + "<code>/tap on|off</code>, <code>/tap set exc|energy|regen|daily значение</code>";
+                        + "Улучшения: цена 1-го уровня <b>" + st.upgrades().get(0).nextCost() + " EXC</b>, максимум уровней <b>" + st.upgrades().get(0).maxLevel() + "</b>\n"
+                        + "Шифр дня: <b>" + (st.cipher().active() ? "задан, награда " + st.cipher().reward() + " EXC" : "нет") + "</b>\n\n"
+                        + "<code>/tap on|off</code>, <code>/tap set exc|energy|regen|daily значение</code>, <code>/tap cipher слово 500</code>, <code>/tap upg base|mult|max значение</code>";
             }
         }
         sendText(chatId, reply, null);
