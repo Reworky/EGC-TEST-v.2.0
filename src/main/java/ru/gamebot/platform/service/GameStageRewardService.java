@@ -157,6 +157,7 @@ public class GameStageRewardService {
     private final UserService userService;
     private final SponsorBalanceService sponsorBalanceService;
     private final GamePlatformBot bot;
+    private final GamePlayNudgeService gamePlayNudgeService;
     private final TransactionTemplate tx;
     private final WithdrawBudgetService withdrawBudgetService;
 
@@ -164,7 +165,8 @@ public class GameStageRewardService {
                                   ExcTransactionService excTransactionService, UserService userService, SponsorBalanceService sponsorBalanceService,
                                   @Lazy GamePlatformBot bot, PlatformTransactionManager txManager,
                                   QuestService questService, org.springframework.context.ApplicationEventPublisher eventPublisher,
-                                  WithdrawBudgetService withdrawBudgetService) {
+                                  WithdrawBudgetService withdrawBudgetService, GamePlayNudgeService gamePlayNudgeService) {
+        this.gamePlayNudgeService = gamePlayNudgeService;
         this.withdrawBudgetService = withdrawBudgetService;
         this.questService = questService;
         this.eventPublisher = eventPublisher;
@@ -269,6 +271,7 @@ public class GameStageRewardService {
             eventPublisher.publishEvent(new ru.gamebot.platform.event.ExternalQuestApprovedEvent(this, paid.closedSubmissionId()));
         } else if (paid.stageKey() != null) {
             Stage stage = stages.get(paid.stageKey());
+            gamePlayNudgeService.counted(telegramId, offer);
             try {
                 bot.caseAutoNotify(telegramId, "✅ <b>" + game + ": шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
                         + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "\n💰 Лимит вывода вырос на <b>" + rubWithKopecks(stage.exc()) + " ₽</b>" : "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс")

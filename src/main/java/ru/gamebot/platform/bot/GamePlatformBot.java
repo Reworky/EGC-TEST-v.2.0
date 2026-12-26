@@ -185,6 +185,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.ClickJournalService clickJournal;
     private final ru.gamebot.platform.service.PartnerStatusService partnerStatusService;
     private final ru.gamebot.platform.service.PartnerQuestNudgeService partnerQuestNudgeService;
+    private final ru.gamebot.platform.service.GamePlayNudgeService gamePlayNudgeService;
     private final ru.gamebot.platform.service.RedButtonService redButtonService;
     private final ru.gamebot.platform.service.FinanceService financeService;
     private final ru.gamebot.platform.service.ExpenseService expenseService;
@@ -34313,6 +34314,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendPromo(user.getTelegramId(), text, buttons);
     }
 
+    /** «Загляни в игру» через 3 дня после зачёта (текст владельца 26.12.2026). Кнопка ведёт на страницу игры: в карточке выполненного квеста ссылки нет. */
+    public void sendGamePlayNudge(AppUser user, Quest quest) {
+        String link = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
+        InlineKeyboardButton button = link != null
+                ? keyboardFactory.url(gameLinkLabel(quest), link)
+                : keyboardFactory.callback("🎮 Игровые квесты", "quests:sponsored:cat:games");
+        sendText(user.getTelegramId(),
+                "🎮 <b>Загляни в «" + escape(quest.getGameName()) + "»</b>\n\n"
+                        + "Несколько дней назад тебе засчитали квест по этой игре.\n\n"
+                        + "Зайди и поиграй немного.\n\n"
+                        + "Партнёрам важно, чтобы игроки возвращались: так у клуба будет больше таких квестов.",
+                keyboardFactory.rowsLayout(List.of(List.of(button))));
+    }
+
     public void sendViewedQuestReminder(AppUser user, Quest quest) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         String text = "💎 <b>Ещё думаешь?</b>\n\nТы смотрел квест «" + escape(pm != null ? pm.shortTitle() : quest.getTitle()) + "».\n\n"
@@ -34351,6 +34366,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onExternalQuestApproved(ru.gamebot.platform.event.ExternalQuestApprovedEvent event) {
         try {
             QuestSubmission approved = questService.getSubmission(event.getSubmissionId());
+            if (isGameOfferQuest(approved.getQuest())) {
+                gamePlayNudgeService.counted(approved.getUser().getTelegramId(), approved.getQuest().getExternalOfferId());
+            }
             notifyQuestApproved(approved.getUser().getTelegramId(),
                     "✅ <b>Квест засчитан</b>\n\n"
                     + "<b>" + escape(approved.getQuest().getTitle()) + "</b>\n\n"

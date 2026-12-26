@@ -24,9 +24,12 @@ public class PartnerHoldService {
     private final SponsorBalanceService sponsorBalanceService;
     private final WithdrawBudgetService withdrawBudgetService;
     private final GamePlatformBot bot;
+    private final GamePlayNudgeService gamePlayNudgeService;
 
     public PartnerHoldService(PartnerHoldRepository repository, AppUserRepository appUserRepository, GameStageRewardService gameStageRewardService,
-                              SponsorBalanceService sponsorBalanceService, WithdrawBudgetService withdrawBudgetService, @Lazy GamePlatformBot bot) {
+                              SponsorBalanceService sponsorBalanceService, WithdrawBudgetService withdrawBudgetService, @Lazy GamePlatformBot bot,
+                              GamePlayNudgeService gamePlayNudgeService) {
+        this.gamePlayNudgeService = gamePlayNudgeService;
         this.withdrawBudgetService = withdrawBudgetService;
         this.repository = repository;
         this.appUserRepository = appUserRepository;
@@ -82,6 +85,7 @@ public class PartnerHoldService {
             return repository.findByNetworkAndActionId(network, actionId).isPresent() ? "ok" : "error";
         }
         if (notify) {
+            gamePlayNudgeService.counted(telegramId, offer);
             try {
                 boolean limit = withdrawBudgetService.sponsorLimitShown();
                 bot.caseAutoNotify(telegramId, "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан" + (limit ? "" : ": +" + RubleText.rub(preview.units())) + "</b>\n\n"
@@ -119,6 +123,7 @@ public class PartnerHoldService {
             h.setHoldState(PartnerHold.REVOKED);
             h.setResolvedAt(LocalDateTime.now());
             repository.save(h);
+            gamePlayNudgeService.cancel(h.getTelegramId(), h.getOfferKey());
             try {
                 bot.caseAutoNotify(h.getTelegramId(), "Партнёр не подтвердил квест «" + esc(h.getTitle()) + "», поэтому " + (withdrawBudgetService.sponsorLimitShown()
                         ? "лимит вывода на " + RubleText.rub(h.getAmountUnits()) + " не вырос.\n\n" : RubleText.rub(h.getAmountUnits()) + " не начислены.\n\n")

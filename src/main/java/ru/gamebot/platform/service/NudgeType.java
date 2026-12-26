@@ -27,6 +27,7 @@ public enum NudgeType {
     SQUAD_RACE(51, false, "🛡️ Гонка отрядов"),
     HALL_RACE(50, false, "🏁 Гонка за Зал славы"),
     PACK_ROTATION(49, false, "🎮 Новые квесты по игре"),
+    GAME_PLAY(62, false, "🎮 Загляни в игру партнёра"),
     DORMANCY(60, false, "💤 Возвращение (14/30/60 дн.)"),
     QUEST_GAP(50, false, "👀 Квесты не берёшь"),
     COOLDOWN_REMINDER(45, false, "⏰ Повтор про кулдаун"),
