@@ -34448,18 +34448,59 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendPromo(user.getTelegramId(), text, buttons);
     }
 
-    /** «Загляни в игру» через 3 дня после зачёта (текст владельца 26.12.2026). Кнопка ведёт на страницу игры: в карточке выполненного квеста ссылки нет. */
+    /** «Загляни в игру» через 3 дня после зачёта (тексты владельца 26.12.2026): есть следующий игровой шаг - зовём за наградой, нет - «персонаж скучает».
+     *  Кнопка ведёт на карточку игры в афише: в карточке выполненного квеста ссылки нет. */
     public void sendGamePlayNudge(AppUser user, Quest quest) {
         String link = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
         InlineKeyboardButton button = link != null
-                ? keyboardFactory.url(gameLinkLabel(quest), link)
+                ? keyboardFactory.url("🎮 Вернуться в игру", link)
                 : keyboardFactory.callback("🎮 Игровые квесты", "quests:sponsored:cat:games");
-        sendText(user.getTelegramId(),
-                "🎮 <b>Загляни в «" + escape(quest.getGameName()) + "»</b>\n\n"
-                        + "Несколько дней назад тебе засчитали квест по этой игре.\n\n"
-                        + "Зайди и поиграй немного.\n\n"
-                        + "Партнёрам важно, чтобы игроки возвращались: так у клуба будет больше таких квестов.",
-                keyboardFactory.rowsLayout(List.of(List.of(button))));
+        String game = escape(quest.getGameName());
+        String text = nextGameStepText(user, quest, game);
+        if (text == null) {
+            text = "😒 <b>Твой персонаж в «" + game + "» скучает...</b>\n\n"
+                    + "Несколько дней назад тебе засчитали квест по этой игре.\n\n"
+                    + "Зайди хотя бы на 15 минут.\n\n"
+                    + "Пока игроки возвращаются, партнёры дают клубу новые квесты 🤝";
+        }
+        sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(List.of(button))));
+    }
+
+    /** Шаги за деньги игрока (пополнение, донат, покупка) в напоминании не предлагаем. */
+    private static final java.util.Set<String> PAID_GAME_STEPS = java.util.Set.of("deposit", "donat", "copy", "full", "gold", "dlc1", "dlc2", "dlc3", "dlc4");
+
+    /** Текст про следующий игровой шаг с ростом лимита; null - шагов нет, квест закрыт или лимит игроку не показывается. */
+    private String nextGameStepText(AppUser user, Quest quest, String game) {
+        String offer = quest.getExternalOfferId();
+        var stages = ru.gamebot.platform.service.GameStageRewardService.stagesOf(offer);
+        if (stages == null || !sponsorBalanceService.applies(quest) || !withdrawBudgetService.sponsorLimitShown()) return null;
+        QuestSubmission latest = questService.getLatestSubmission(user, quest);
+        if (latest != null && latest.getStatus() == SubmissionStatus.APPROVED) return null;
+        java.util.Set<String> counted = new java.util.HashSet<>();
+        for (String key : stages.keySet()) {
+            if (appSettingValue("gamestage." + offer + "." + key + "." + user.getId()) != null) counted.add(key);
+        }
+        for (var hold : partnerHoldService.held(user.getTelegramId())) { // партнёр ещё проверяет - этот шаг не предлагаем повторно
+            if (hold.getOfferKey() != null && hold.getOfferKey().startsWith(offer + "_")) counted.add(hold.getOfferKey().substring(offer.length() + 1));
+        }
+        if (counted.isEmpty()) return null;
+        for (var stage : stages.entrySet()) {
+            if (counted.contains(stage.getKey()) || PAID_GAME_STEPS.contains(stage.getKey())) continue;
+            String action = switch (stage.getKey()) {
+                case "active" -> "стать активным игроком";
+                case "login" -> "зайти в игру в первый раз";
+                case "ticket" -> "получить военный билет";
+                case "org" -> "вступить в организацию";
+                case "quests" -> "выполнить игровые квесты";
+                case "novice" -> "выполнить цель «Новичок»";
+                default -> stage.getValue().label();
+            };
+            return "🎁 <b>В «" + game + "» тебя ждёт ещё +" + rubWithKopecks(stage.getValue().exc()) + " ₽ к лимиту</b>\n\n"
+                    + (counted.size() == 1 ? "Первый шаг уже засчитан." : "Часть шагов уже засчитана.") + "\n\n"
+                    + "Следующий: " + action + ".\n\n"
+                    + "Зайди сегодня и продвинься, пока игра не забылась 🔥";
+        }
+        return null;
     }
 
     public void sendViewedQuestReminder(AppUser user, Quest quest) {
