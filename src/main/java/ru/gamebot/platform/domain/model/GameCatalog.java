@@ -20,7 +20,8 @@ public class GameCatalog {
     @Column(name = "photo_file_id")
     private String photoFileId;
 
-    @Column(name = "difficulty_mode", columnDefinition = "VARCHAR(10) DEFAULT 'TIERED'")
+    @Column(name = "difficulty_mode", columnDefinition = "VARCHAR(10)")
+    @org.hibernate.annotations.ColumnDefault("'TIERED'")
     private String difficultyMode = "TIERED";
 
     @Column(name = "flat_reward_exc", columnDefinition = "BIGINT DEFAULT 1500")

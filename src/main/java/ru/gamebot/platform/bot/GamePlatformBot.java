@@ -1222,6 +1222,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (session.getState() == SessionState.NONE && handleStrayMedia(user, message)) {
+            return;
+        }
+
         sendMainMenu(user, mainMenuText(user));
     }
 
@@ -2352,35 +2356,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (data.startsWith("report:submit:")) {
-            long submissionId = parseLong(data.substring("report:submit:".length()));
-            String photos = session.getData().getOrDefault("report_photos", "");
-            String uniqueIds = session.getData().getOrDefault("report_photo_unique_ids", "");
-            String comment = session.getData().getOrDefault("report_comment", "Без комментария");
-            if (photos.isBlank()) {
-                answerSilently(callbackQuery.getId());
-                sendText(user.getTelegramId(), "⚠️ Добавьте хотя бы один скриншот или файл перед отправкой.", null);
-                return;
-            }
-            String[] allPhotos = photos.split("\\|\\|");
-            String firstPhoto = allPhotos[0];
-            String extra = allPhotos.length > 1
-                    ? String.join("||", java.util.Arrays.copyOfRange(allPhotos, 1, allPhotos.length))
-                    : "";
-            QuestSubmission submission = questService.getSubmission(submissionId);
-            submission.setExtraMediaFileIds(extra);
-            try {
-                questService.submitReport(submission, "photo", firstPhoto, uniqueIds.isBlank() ? null : uniqueIds, null, comment);
-            } catch (IllegalStateException e) {
-                answerSilently(callbackQuery.getId());
-                sendText(user.getTelegramId(), reportSubmitErrorMessage(e), backMenuKeyboard("menu:myquests"));
-                return;
-            }
-            session.reset();
-            notifyModeratorsAboutSubmission(submission.getId());
-            answerSilently(callbackQuery.getId());
-            sendText(user.getTelegramId(),
-                    "✅ <b>Отчёт отправлен</b> (" + allPhotos.length + " фото)\n\nМатериалы ушли в очередь проверки.",
-                    backMenuKeyboard("menu:myquests"));
+            handleReportSubmit(callbackQuery, user, session, parseLong(data.substring("report:submit:".length())));
             return;
         }
         if (data.equals("shop:soon")) {
@@ -14524,6 +14500,112 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "⚠️ " + e.getMessage();
     }
 
+    /** «📤 Отправить отчёт». Отправляется только то, что собрано именно для этой заявки: старая кнопка от другого квеста чужие фото не заберёт. */
+    private void handleReportSubmit(CallbackQuery callbackQuery, AppUser user, UserSession session, long submissionId) {
+        answerSilently(callbackQuery.getId());
+        QuestSubmission submission;
+        try {
+            submission = questService.getSubmission(submissionId);
+        } catch (IllegalArgumentException e) {
+            sendText(user.getTelegramId(), "⚠️ Эта кнопка устарела.", backMenuKeyboard("menu:myquests"));
+            return;
+        }
+        if (!submission.getUser().getId().equals(user.getId())) return;
+        SubmissionStatus status = submission.getStatus();
+        if (status == SubmissionStatus.PENDING || status == SubmissionStatus.APPROVED || status == SubmissionStatus.CANCELLED) {
+            sendText(user.getTelegramId(),
+                    status == SubmissionStatus.PENDING ? "⏳ Отчёт уже на проверке."
+                            : status == SubmissionStatus.APPROVED ? "✅ Этот квест уже засчитан."
+                            : "⚠️ Этот квест отменён,\nотчёт по нему не принимается.",
+                    backMenuKeyboard("menu:myquests"));
+            return;
+        }
+        boolean collecting = session.getState() == SessionState.REPORT_MEDIA_COLLECTING
+                && Long.valueOf(submissionId).equals(session.getSubmissionId());
+        if (!collecting) {
+            sendText(user.getTelegramId(),
+                    "⚠️ <b>Отчёт нужно собрать заново</b>\n\nНажми «📤 Отчёт» и пришли материалы ещё раз.",
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("📤 Отчёт", "quest:report:" + submission.getQuest().getId())),
+                            List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+            return;
+        }
+        String files = session.getData().getOrDefault("report_photos", "");
+        String uniqueIds = session.getData().getOrDefault("report_photo_unique_ids", "");
+        String comment = session.getData().getOrDefault("report_comment", "");
+        String link = session.getData().get("report_link");
+        boolean otp = isOtpMissionQuest(submission.getQuest());
+        // Без файлов отчёт принимается по ссылке (бот сам предлагает «или ссылку»). У миссии с двумя скриншотами нужны скриншоты.
+        if (files.isBlank() && (link == null || otp)) {
+            sendText(user.getTelegramId(), otp ? "⚠️ Сначала пришли скриншот." : "⚠️ Сначала пришли скриншот, видео, файл или ссылку.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("❌ Отмена", "menu:myquests")))));
+            return;
+        }
+        String mediaType = "text";
+        String firstFile = null;
+        String extra = "";
+        int filesCount = 0;
+        if (!files.isBlank()) {
+            String[] all = files.split("\\|\\|");
+            filesCount = all.length;
+            mediaType = reportFileType(all[0]);
+            firstFile = reportFileId(all[0]);
+            if (all.length > 1) extra = String.join("||", java.util.Arrays.copyOfRange(all, 1, all.length));
+        }
+        submission.setExtraMediaFileIds(extra);
+        try {
+            questService.submitReport(submission, mediaType, firstFile, uniqueIds.isBlank() ? null : uniqueIds, link,
+                    comment.isBlank() ? "Без комментария" : comment);
+        } catch (IllegalStateException e) {
+            sendText(user.getTelegramId(), reportSubmitErrorMessage(e), backMenuKeyboard("menu:myquests"));
+            return;
+        }
+        session.reset();
+        notifyModeratorsAboutSubmission(submission.getId());
+        sendText(user.getTelegramId(),
+                "✅ <b>Отчёт отправлен</b>" + (filesCount > 0 ? " (файлов: " + filesCount + ")" : "") + "\n\nМатериалы ушли в очередь проверки.",
+                backMenuKeyboard("menu:myquests"));
+    }
+
+    /** Элемент собранного отчёта: фото хранится как file_id, видео и файлы - с префиксом «video:» / «doc:». */
+    private static String reportFileType(String entry) {
+        return entry.startsWith("video:") ? "video" : entry.startsWith("doc:") ? "document" : "photo";
+    }
+
+    private static String reportFileId(String entry) {
+        return entry.startsWith("video:") ? entry.substring(6) : entry.startsWith("doc:") ? entry.substring(4) : entry;
+    }
+
+    /** Альбомы, на которые уже ответили подсказкой вне шага отчёта: на пять фото - одно сообщение. */
+    private final java.util.Set<String> strayAlbums = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Фото, видео или файл вне шага отчёта. Чаще всего это отчёт, шаг которого потерялся после перезапуска бота: подсказываем, куда нажать.
+     *  false - активных квестов с отчётом нет, дальше обычное главное меню. */
+    private boolean handleStrayMedia(AppUser user, Message message) {
+        if (!message.hasPhoto() && !message.hasVideo() && !message.hasDocument()) return false;
+        List<QuestSubmission> waiting = questService.getUserSubmissions(user).stream()
+                .filter(s -> s.getStatus() == SubmissionStatus.DRAFT || s.getStatus() == SubmissionStatus.NEEDS_INFO)
+                .filter(s -> s.getQuest() != null && needsManualReport(s.getQuest()) && !questService.isExpired(s))
+                .limit(5)
+                .toList();
+        if (waiting.isEmpty()) return false;
+        if (message.getMediaGroupId() != null && !strayAlbums.add(message.getMediaGroupId())) return true;
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        for (QuestSubmission s : waiting) {
+            rows.add(List.of(keyboardFactory.callback("📤 " + trim(s.getQuest().getTitle(), 34), "quest:report:" + s.getQuest().getId())));
+        }
+        rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(user.getTelegramId(),
+                "📤 <b>Это отчёт по квесту?</b>\n\nСначала выбери квест кнопкой ниже, потом пришли файлы ещё раз.",
+                keyboardFactory.rowsLayout(rows));
+        return true;
+    }
+
+    private static boolean needsManualReport(Quest q) {
+        return !q.isExternalAutoApprove() && q.getChannelCheckChatId() == null && q.getBrawlVerifyType() == null && q.getClashVerifyType() == null
+                && q.getClashRoyaleVerifyType() == null && q.getDotaVerifyType() == null && q.getCs2VerifyType() == null && q.getPubgVerifyType() == null;
+    }
+
     private void handleReportStart(CallbackQuery callbackQuery, AppUser user, UserSession session, Long questId) {
         Quest quest = questService.getQuest(questId);
         // Серверная проверка, не только скрытие кнопки в UI — иначе кнопка "Отчёт" из другого экрана
@@ -14709,13 +14791,27 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String uniqueIds = session.getData().getOrDefault("report_photo_unique_ids", "");
         String comment = session.getData().getOrDefault("report_comment", "");
 
-        if (message.hasPhoto()) {
-            List<PhotoSize> photoList = message.getPhoto();
-            PhotoSize largest = photoList.get(photoList.size() - 1);
-            String fileId = largest.getFileId();
-            String uniqueId = largest.getFileUniqueId();
-            photos = photos.isBlank() ? fileId : photos + "||" + fileId;
-            uniqueIds = uniqueIds.isBlank() ? uniqueId : uniqueIds + "||" + uniqueId;
+        boolean isFile = message.hasVideo() || message.hasDocument();
+        // Видео или файл вместе с фото (или альбомом) не отправляются сразу, а добавляются к остальному: раньше собранные фото терялись
+        boolean collectFile = isFile && (!photos.isBlank() || message.getMediaGroupId() != null);
+        String captionLink = extractUrl(message.getCaption());
+        if (captionLink != null) session.getData().put("report_link", captionLink);
+
+        if (message.hasPhoto() || collectFile) {
+            String entry;
+            String uniqueId = null;
+            if (message.hasPhoto()) {
+                List<PhotoSize> photoList = message.getPhoto();
+                PhotoSize largest = photoList.get(photoList.size() - 1);
+                entry = largest.getFileId();
+                uniqueId = largest.getFileUniqueId();
+            } else if (message.hasVideo()) {
+                entry = "video:" + message.getVideo().getFileId();
+            } else {
+                entry = "doc:" + message.getDocument().getFileId();
+            }
+            photos = photos.isBlank() ? entry : photos + "||" + entry;
+            if (uniqueId != null) uniqueIds = uniqueIds.isBlank() ? uniqueId : uniqueIds + "||" + uniqueId;
             if (message.getCaption() != null && !message.getCaption().isBlank()) {
                 comment = message.getCaption();
             }
@@ -14737,20 +14833,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     int count = currentPhotos.isBlank() ? 0
                             : (int) currentPhotos.chars().filter(c -> c == '|').count() / 2 + 1;
                     sendReportPhotoProgress(telegramId, submissionId, session, count,
-                            "🖼 Добавлено фото: <b>" + count + " шт.</b> Можете прислать ещё или нажмите «Отправить отчёт».");
+                            "🖼 Добавлено файлов: <b>" + count + "</b>. Можете прислать ещё или нажмите «Отправить отчёт».");
                 }, 1500, TimeUnit.MILLISECONDS);
                 albumTimers.put(mediaGroupId, timer);
             } else {
                 int count = photos.isBlank() ? 0 : (int) photos.chars().filter(c -> c == '|').count() / 2 + 1;
                 sendReportPhotoProgress(telegramId, submissionId, session, count,
-                        "🖼 Фото добавлено (" + count + " шт.). Можете прислать ещё или нажмите «Отправить отчёт».");
+                        "🖼 Добавлено файлов: " + count + ". Можете прислать ещё или нажмите «Отправить отчёт».");
             }
         } else if (message.hasVideo()) {
             String fileId = message.getVideo().getFileId();
             String text = message.getCaption();
             QuestSubmission submission = questService.getSubmission(session.getSubmissionId());
             try {
-                questService.submitReport(submission, "video", fileId, extractUrl(text), text == null ? "Без комментария" : text);
+                questService.submitReport(submission, "video", fileId, session.getData().get("report_link"), text == null ? "Без комментария" : text);
             } catch (IllegalStateException e) {
                 sendText(user.getTelegramId(), reportSubmitErrorMessage(e), backMenuKeyboard("menu:myquests"));
                 return;
@@ -14765,7 +14861,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String text = message.getCaption();
             QuestSubmission submission = questService.getSubmission(session.getSubmissionId());
             try {
-                questService.submitReport(submission, "document", fileId, extractUrl(text), text == null ? "Без комментария" : text);
+                questService.submitReport(submission, "document", fileId, session.getData().get("report_link"), text == null ? "Без комментария" : text);
             } catch (IllegalStateException e) {
                 sendText(user.getTelegramId(), reportSubmitErrorMessage(e), backMenuKeyboard("menu:myquests"));
                 return;
@@ -14776,11 +14872,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "✅ <b>Отчёт отправлен</b>\n\nМатериалы ушли в очередь проверки.",
                     backMenuKeyboard("menu:myquests"));
         } else if (message.hasText()) {
-            String text = message.getText();
-            comment = text;
+            comment = message.getText();
             session.getData().put("report_comment", comment);
+            String link = extractUrl(comment);
+            if (link != null) session.getData().put("report_link", link);
+            boolean otp = session.getSubmissionId() != null && isOtpMissionQuest(questService.getSubmission(session.getSubmissionId()).getQuest());
+            boolean hasLink = session.getData().get("report_link") != null;
             sendText(user.getTelegramId(),
-                    "💬 Комментарий сохранён. Теперь пришлите скриншот или нажмите «Отправить отчёт».",
+                    link != null && !otp ? "🔗 <b>Ссылка сохранена</b>\n\nМожешь добавить скриншот или нажать «Отправить отчёт»."
+                            : !photos.isBlank() || (hasLink && !otp) ? "💬 <b>Комментарий сохранён</b>\n\nНажми «Отправить отчёт», когда всё будет готово."
+                            : "💬 <b>Комментарий сохранён</b>\n\nТеперь пришли " + (otp ? "скриншот." : "скриншот или ссылку."),
                     keyboardFactory.rowsLayout(List.of(
                             List.of(keyboardFactory.callback("📤 Отправить отчёт", "report:submit:" + session.getSubmissionId())),
                             List.of(keyboardFactory.callback("❌ Отмена", "menu:myquests"))
@@ -15686,6 +15787,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(user.getTelegramId(), "⚠️ Минимум для обмена: 1\u00A0000\u00A0EXC,\nи не больше, чем доступно.", backMenuKeyboard("conv:gram"));
             return;
         }
+        sessionService.get(user.getTelegramId()).getData().put(CONVERT_CONFIRM_KEY, "gdo:" + amount + ":" + units);
         sendText(user.getTelegramId(), "💎 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + fmtExc(amount) + " EXC</b>\nТы получишь: 💎 <b>"
                         + ru.gamebot.platform.service.RewardService.gramText(units) + " GRAM</b>\n\nGRAM останется на балансе,\nобратно в EXC или рубли не меняется.",
                 keyboardFactory.rowsLayout(List.of(
@@ -15743,6 +15845,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         long stars = amount / ru.gamebot.platform.service.RewardService.EXC_PER_STAR;
         long cost = stars * ru.gamebot.platform.service.RewardService.EXC_PER_STAR;
+        sessionService.get(user.getTelegramId()).getData().put(CONVERT_CONFIRM_KEY, "sdo:" + amount);
         sendText(user.getTelegramId(), "⭐ <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + fmtExc(cost) + " EXC</b>\nТы получишь: <b>" + stars
                         + " ⭐</b>\n\nЗвёзды останутся на балансе,\nобратно в EXC или рубли не меняются.",
                 keyboardFactory.rowsLayout(List.of(
@@ -15861,17 +15964,40 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String confirmText = withdrawBudgetService.lockOn()
                 ? "💵 <b>Подтверди обмен</b>\n\nТы отдаёшь: 🪙 <b>" + fmtExc(amount) + " EXC</b>\nТы получишь: 💵 <b>" + fmtExc(rub) + " ₽</b>\n\nРубли останутся на балансе,\nобратно в EXC не меняются."
                 : "🔄 <b>Подтверди обмен</b>\n\n🪙 <b>" + String.format("%,d", amount).replace(',', ' ') + " EXC</b>\n⬇️\n💵 <b>" + fmtExc(rub) + " ₽</b>\n\n<i>Курс " + Math.round(ratio * 100) + "%</i>";
+        sessionService.get(user.getTelegramId()).getData().put(CONVERT_CONFIRM_KEY, "do:" + amount);
         sendText(user.getTelegramId(), confirmText,
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("✅ Обменять", "conv:do:" + amount)),
                         List.of(keyboardFactory.callback("⬅️ Назад", (withdrawBudgetService.lockOn() ? "conv:rub" : "shop:withdraw")), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
+    /** Подтверждение обмена, показанное игроку, и последнее выполненное: двойное нажатие не меняет сумму дважды. */
+    private static final String CONVERT_CONFIRM_KEY = "convertConfirm";
+    private static final String CONVERT_DONE_KEY = "convertDone";
+
+    private static boolean isJustConverted(String done, String action) {
+        if (done == null || !done.startsWith(action + "@")) return false;
+        return System.currentTimeMillis() - parseLongSafe(done.substring(action.length() + 1)) < 30_000L;
+    }
+
     private void handleExcConvertCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String action) {
         answerSilently(callbackQuery.getId());
         String convertOrigin = session.getData().get(WITHDRAWAL_ORIGIN_KEY); // откуда открыли обмен: нужен для «Назад» и возврата к выводу
         String switchBack = session.getData().get(SWITCH_BACK_KEY);
+        String pendingConfirm = session.getData().get(CONVERT_CONFIRM_KEY);
+        String doneConfirm = session.getData().get(CONVERT_DONE_KEY);
         session.reset();
+        if (doneConfirm != null) session.getData().put(CONVERT_DONE_KEY, doneConfirm);
+        if (action.startsWith("do:") || action.startsWith("sdo:") || action.startsWith("gdo:")) {
+            if (!action.equals(pendingConfirm)) {
+                // повторное нажатие только что выполненного обмена - молчим, чтобы не затереть экран с результатом
+                if (!isJustConverted(doneConfirm, action)) {
+                    sendText(user.getTelegramId(), "⚠️ Эта кнопка устарела,\nначни обмен заново.", backMenuKeyboard("menu:balance"));
+                }
+                return;
+            }
+            session.getData().put(CONVERT_DONE_KEY, action + "@" + System.currentTimeMillis());
+        }
         if (convertOrigin != null) session.getData().put(WITHDRAWAL_ORIGIN_KEY, convertOrigin);
         if (switchBack != null) session.getData().put(SWITCH_BACK_KEY, switchBack);
         if (withdrawBudgetService.lockOn()) {
@@ -37760,17 +37886,37 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
             }
             String extra = submission.getExtraMediaFileIds();
-            if ("photo".equals(type) && extra != null && !extra.isBlank()) {
+            if (extra != null && !extra.isBlank()) {
                 String[] extraIds = extra.split("\\|\\|");
                 for (int ei = 0; ei < extraIds.length; ei++) {
+                    String extraCaption = "📎 Доп. файл " + (ei + 2) + "/" + (extraIds.length + 1);
+                    InputFile extraFile = new InputFile(reportFileId(extraIds[ei]));
                     try {
-                        SendPhoto ep = new SendPhoto();
-                        ep.setChatId(chatId.toString());
-                        ep.setPhoto(new InputFile(extraIds[ei]));
-                        ep.setCaption("📎 Доп. фото " + (ei + 2) + "/" + (extraIds.length + 1));
-                        execute(inTopic(ep));
+                        switch (reportFileType(extraIds[ei])) {
+                            case "video" -> {
+                                SendVideo ev = new SendVideo();
+                                ev.setChatId(chatId.toString());
+                                ev.setVideo(extraFile);
+                                ev.setCaption(extraCaption);
+                                execute(inTopic(ev));
+                            }
+                            case "document" -> {
+                                SendDocument ed = new SendDocument();
+                                ed.setChatId(chatId.toString());
+                                ed.setDocument(extraFile);
+                                ed.setCaption(extraCaption);
+                                execute(inTopic(ed));
+                            }
+                            default -> {
+                                SendPhoto ep = new SendPhoto();
+                                ep.setChatId(chatId.toString());
+                                ep.setPhoto(extraFile);
+                                ep.setCaption(extraCaption);
+                                execute(inTopic(ep));
+                            }
+                        }
                     } catch (TelegramApiException ex) {
-                        log.error("Failed to send extra photo {} for submission {}", ei, submission.getId(), ex);
+                        log.error("Failed to send extra file {} for submission {}", ei, submission.getId(), ex);
                     }
                 }
             }
