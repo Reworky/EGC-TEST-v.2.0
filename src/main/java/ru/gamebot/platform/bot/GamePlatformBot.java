@@ -2017,7 +2017,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             handleOnboardingCallback(callbackQuery, user, data.substring("onboarding:".length()));
             return;
         }
-        if ("promo:off".equals(data)) {
+        if ("promo:off".equals(data)) { // кнопку больше не показываем (26.12.2026), обработчик - для старых сообщений
             promoGate.optOut(user.getId());
             answerSilently(callbackQuery.getId());
             sendText(user.getTelegramId(), "🔕 Хорошо, о предложениях больше не напомним. Сообщения о наградах и статусах будут приходить как раньше.",
@@ -34363,8 +34363,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + " за карту «" + escape(pm.shortTitle()) + "».\n\nЧто нужно: " + escape(step2)
                         + (info[2].isEmpty() ? "" : "\n\n<blockquote expandable><b>Кому подходит</b>\n" + escape(info[2]) + "</blockquote>");
                 notifyUser(user.getTelegramId(), text,
-                        keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()),
-                        keyboardFactory.callback("Не предлагать", "promo:off"));
+                        keyboardFactory.callback("💳 " + pm.shortTitle(), "offer:spq:" + bank.getId()));
                 fn(user, ru.gamebot.platform.service.NewbieFunnelService.OFFER_SP_SHOWN);
                 return true;
             }
@@ -34400,7 +34399,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private boolean sendOffer(AppUser user, String text, InlineKeyboardButton button, String shownStep) {
         try {
-            notifyUser(user.getTelegramId(), text, button, promoOffButton());
+            notifyUser(user.getTelegramId(), text, button);
             fn(user, shownStep);
             return true;
         } catch (Exception e) {
@@ -34411,14 +34410,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     // ─── Напоминания о спонсорских квестах и VPN (28.11.2026, тексты владельца): кому и когда, решает PromoReminderService ───
 
-    private InlineKeyboardButton promoOffButton() {
-        return keyboardFactory.callback("🔕 Не напоминать о предложениях", "promo:off");
-    }
-
     private void sendPromo(Long telegramId, String text, List<InlineKeyboardButton> buttons) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         for (InlineKeyboardButton b : buttons) rows.add(List.of(b));
-        rows.add(List.of(promoOffButton()));
         rows.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
         sendText(telegramId, text, keyboardFactory.rowsLayout(rows));
     }
