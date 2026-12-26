@@ -156,6 +156,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.StreamerPartnerService streamerPartnerService;
     private final ru.gamebot.platform.service.WebLoginService webLoginService;
     private final ru.gamebot.platform.service.GrowthReportService growthReportService;
+    private final ru.gamebot.platform.service.StreamerScoutService streamerScoutService;
     private final ru.gamebot.platform.service.FlyerService flyerService;
     private final ru.gamebot.platform.service.ExchangeRateService exchangeRateService;
     private final ru.gamebot.platform.service.SinkShopService sinkShopService;
@@ -807,6 +808,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 log.error("Growth report failed", e);
                 sendText(user.getTelegramId(), "⚠️ Не удалось собрать отчёт, смотрите логи.", null);
             }
+            return;
+        }
+
+        // /scout - новые стримеры с Twitch прямо сейчас (26.12.2026); раз в день подборка приходит сама (StreamerScoutService)
+        if (text != null && (text.equals("/scout") || text.startsWith("/scout ")) && isEffectiveAdmin(user)) {
+            handleScoutCommand(user);
             return;
         }
 
@@ -10452,6 +10459,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("excwheel", "status|on|off|slot on|off|age on|off|stats [дней]", "Колесо за EXC (спин 1 000 EXC, призы без EXC): включить/выключить, возрастное условие 18+, сводка"),
             new AdminCommand("goldenhour", "status|on|off|hour N|percent N|max N|push on|off|pushtest", "Золотой час: окно, бонус, лимит квестов, напоминание игрокам"),
             new AdminCommand("partnernudge", "status|player on|off|manager on|off|digest", "Партнёрский квест: напоминания игрокам, уведомления и сводка менеджерам"),
+            new AdminCommand("scout", "", "Новые небольшие стримеры с Twitch под стрим-пакет прямо сейчас (раз в день подборка приходит сама)"),
             new AdminCommand("growth", "", "Отчёт по росту за неделю прямо сейчас: новые игроки, активные, удержание, откуда пришли, стримеры, Flyer, выплаты (по понедельникам приходит сам)"),
             new AdminCommand("dailycode", "now|on|off|hour|dow|status", "Пост «Код дня»: создать сейчас, включить, выключить, состояние"),
             new AdminCommand("redbutton", "status|on|off|now [%]|plan|cancel ID|set КЛЮЧ ЗНАЧЕНИЕ|text post|teaser ТЕКСТ", "«Красная кнопка»: редкий крупный бонус к курсу вывода (расписание, предупреждение, закрытие)"),
@@ -34862,6 +34870,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 sendText(adminId, event.getReportHtml(), backMenuKeyboard("menu:main"));
             } catch (Exception e) {
                 log.warn("Failed to send growth report to admin {}", adminId, e);
+            }
+        }
+    }
+
+    private void handleScoutCommand(AppUser admin) {
+        if (!streamerScoutService.configured()) {
+            sendText(admin.getTelegramId(), "🎙 Поиск стримеров выключен: добавьте на сервере в .env TWITCH_CLIENT_ID и TWITCH_CLIENT_SECRET (ключи из dev.twitch.tv/console) и перезапустите бота.", backMenuKeyboard("menu:main"));
+            return;
+        }
+        try {
+            streamerScoutService.scan();
+            String html = streamerScoutService.digest();
+            sendText(admin.getTelegramId(), html != null ? html : "Новых стримеров сейчас нет. Бот проверяет эфиры каждые 2 часа.", backMenuKeyboard("menu:main"));
+        } catch (Exception e) {
+            log.error("Streamer scout command failed", e);
+            sendText(admin.getTelegramId(), "⚠️ Не удалось собрать подборку, смотрите логи.", null);
+        }
+    }
+
+    /** Ежедневная подборка стримеров админам — см. StreamerScoutService.daily. */
+    @org.springframework.context.event.EventListener
+    public void onStreamerScout(ru.gamebot.platform.event.StreamerScoutEvent event) {
+        for (Long adminId : adminService.allAdminIds()) {
+            try {
+                sendText(adminId, event.getHtml(), backMenuKeyboard("menu:main"));
+            } catch (Exception e) {
+                log.warn("Failed to send streamer digest to admin {}", adminId, e);
             }
         }
     }
