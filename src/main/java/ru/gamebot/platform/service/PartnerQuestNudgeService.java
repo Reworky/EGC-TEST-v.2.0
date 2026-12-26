@@ -99,6 +99,7 @@ public class PartnerQuestNudgeService {
                     if (s.getStatus() != SubmissionStatus.DRAFT || !isManagerFlow(s) || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null || s.getCreatedAt().isBefore(since)) continue;
                     PartnerMission pm = PartnerMissions.forQuest(s.getQuest());
                     if (pm == null || pm.applyLink() == null) continue;
+                    if (!s.getQuest().isActive()) continue; // квест выключен (оффер остановлен): не зовём оформлять
                     // По заявке уже пришла конверсия от партнёрки (любой статус): игрок оформил карту, «оформи заявку» не шлём (владелец, 25.12.2026)
                     if (leadgidRepository.existsBySubmissionId(s.getId())) continue;
                     int sent = s.getMissionRemindersSent();

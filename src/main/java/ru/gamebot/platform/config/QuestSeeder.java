@@ -4566,6 +4566,22 @@ public class QuestSeeder implements CommandLineRunner {
             tBlackOffMark.setValue(LocalDateTime.now().toString());
             appSettingRepository.save(tBlackOffMark);
         }
+        // 26.12.2026 (владелец): LeadGid с 28.12 останавливает офферы Т-Банк Black (4001) и УБРиР «Моя Жизнь» (5393) - выключаем квесты один раз.
+        // Вернуть: включить квест в админке (сидер состояние больше не трогает) и убрать draft у карточки на витрине.
+        final String stoppedOffersKey = "quest.offers.stopped.20261228";
+        if (appSettingRepository.findById(stoppedOffersKey).isEmpty()) {
+            for (ru.gamebot.platform.service.PartnerMission stopped : List.of(ubrr, tbankBlack)) {
+                findMissionQuest(stopped).filter(Quest::isActive).ifPresent(oq -> {
+                    oq.setActive(false);
+                    questRepository.save(oq);
+                    log.info("[QuestSeeder] Disabled partner quest once (offer stopped): {}", stopped.gameName());
+                });
+            }
+            ru.gamebot.platform.domain.model.AppSetting stoppedMark = new ru.gamebot.platform.domain.model.AppSetting();
+            stoppedMark.setKey(stoppedOffersKey);
+            stoppedMark.setValue(LocalDateTime.now().toString());
+            appSettingRepository.save(stoppedMark);
+        }
         // ── Партнёрская миссия «Т-Мобайл SIM» (приведи друга в Т-Мобайл), 04.11.2026 ──
         // Создаётся активным (решение владельца 04.11.2026). Реферальная ссылка - T_MOBILE_LINK.
         // Условия банка: пополнить баланс на 500 ₽ за 60 дней после заявки, оплатить тариф и пользоваться платной связью 30 дней, не выводить деньги и не закрывать счёт до бонуса;
