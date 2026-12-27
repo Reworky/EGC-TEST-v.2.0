@@ -103,7 +103,7 @@ public class GrowthReportService {
             long toPlayers = flyerRewardRepository.sumRewardUnitsSince(weekAgo);
             sb.append("🎯 <b>Задания партнёров (Flyer)</b>\n");
             sb.append("• оплачено заданий: ").append(flyerTasks).append("\n");
-            sb.append("• Flyer заплатил нам: ").append(String.format(java.util.Locale.forLanguageTag("ru"), "%.2f", flyerIncome)).append(" ₽, игрокам выплачено ")
+            sb.append("• Flyer заплатил нам: ").append(String.format(java.util.Locale.forLanguageTag("ru"), "%.2f", flyerIncome)).append(" ₽, игрокам начислено ")
               .append(RubleText.rub(toPlayers)).append("\n\n");
         }
 

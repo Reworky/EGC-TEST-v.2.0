@@ -30,11 +30,11 @@ export default function FlyerCard({ status }) {
     }
   }
 
-  return <FlyerCardView checking={checking} result={result} onOpen={open} onCheck={check} />;
+  return <FlyerCardView limitOnly={status.limitOnly} checking={checking} result={result} onOpen={open} onCheck={check} />;
 }
 
 // Чистое представление карточки (без запросов): так её можно показать отдельно от бэкенда
-export function FlyerCardView({ checking, result, onOpen, onCheck }) {
+export function FlyerCardView({ limitOnly, checking, result, onOpen, onCheck }) {
   return (
     <div className="sp-cats" style={{ marginTop: 10 }}>
       <div className="sp-cat sp-flyer">
@@ -42,14 +42,14 @@ export function FlyerCardView({ checking, result, onOpen, onCheck }) {
         <div className="sp-cat-info">
           <span className="sp-cat-text">
             <b className="sp-cat-title">Задания партнёров</b>
-            <span className="sp-cat-left">за каждое выполненное задание деньги на баланс</span>
+            <span className="sp-cat-left">за каждое выполненное задание {limitOnly ? 'растёт лимит на вывод' : 'деньги на баланс'}</span>
           </span>
         </div>
         <div className="sp-flyer-actions">
           <button type="button" className="sp-flyer-btn main" onClick={onOpen}>Открыть задания</button>
           <button type="button" className="sp-flyer-btn" onClick={onCheck} disabled={checking}>{checking ? 'Проверяю…' : 'Проверить награды'}</button>
         </div>
-        <FlyerResult checking={checking} result={result} />
+        <FlyerResult limitOnly={limitOnly} checking={checking} result={result} />
       </div>
     </div>
   );
@@ -64,7 +64,7 @@ const plural = (n, one, few, many) => {
 };
 
 /** Результат проверки наград: графика вместо сухого текста (07.12.2026). Состояния: проверка, награда, пусто, ошибка. */
-export function FlyerResult({ checking, result }) {
+export function FlyerResult({ limitOnly, checking, result }) {
   if (checking) {
     return (
       <div className="fl-res fl-res-wait" role="status">
@@ -89,7 +89,7 @@ export function FlyerResult({ checking, result }) {
         <span className="fl-spark s1" /><span className="fl-spark s2" /><span className="fl-spark s3" />
         <span className="fl-coin"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M9 6h4.2a3.4 3.4 0 0 1 0 6.8H9m0-6.8V19m0-3.2h5.5M9 12.8h4.2" fill="none" stroke="#5a3200" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
         <div className="fl-amount">+{rub(result.units)}</div>
-        <div className="fl-sub">за {result.count} {plural(result.count, 'задание', 'задания', 'заданий')}</div>
+        <div className="fl-sub">{limitOnly ? 'к лимиту вывода ' : ''}за {result.count} {plural(result.count, 'задание', 'задания', 'заданий')}</div>
         {result.time && <div className="fl-time">Проверено в {result.time.slice(0, 5)}</div>}
       </div>
     );

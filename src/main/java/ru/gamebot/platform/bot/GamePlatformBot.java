@@ -11123,7 +11123,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.url("🎁 Новые задания", flyerService.tasksUrl())),
                 List.of(keyboardFactory.callback("✅ Проверить награды", "flyer:check")),
-                List.of(keyboardFactory.callback("⬅️ Назад", "quests:section:sponsored"))));
+                List.of(keyboardFactory.callback("⬅️ Назад", withdrawBudgetService.lockOn() ? "wd:lim:root" : "quests:section:sponsored"))));
     }
 
     private void sendFlyerTasksScreen(AppUser user) {
@@ -11136,7 +11136,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendResourceBanner(user.getTelegramId(), "partner_tasks_banner.jpg",
                 // 22.12.2026 (владелец): заголовок в тексте убран (он на баннере), пояснения курсивом
                 unifiedBalanceBlock(user) + "\n\n"
-                        + "<i>Подписки на каналы и запуск ботов: за каждое выполненное задание деньги на рублёвый баланс.</i>\n\n"
+                        + "<i>Подписки на каналы и запуск ботов: за каждое выполненное задание "
+                        + (withdrawBudgetService.sponsorLimitShown() ? "растёт лимит на вывод" : "деньги на рублёвый баланс") + ".</i>\n\n"
                         + "<i>Открой задания, выполни их и вернись сюда. Награда за подписку на канал придёт через сутки, если ты останешься подписан.</i>",
                 flyerKeyboard());
     }
@@ -11159,8 +11160,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         sendText(user.getTelegramId(), "🔄 <i>Проверено в " + checkedAt + " (МСК)</i>\n\n" + (credited > 0
-                        ? "✅ <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
-                                + credited + " " + flyerTasksWord(credited) + " партнёров на рублёвый баланс."
+                        ? (withdrawBudgetService.sponsorLimitShown()
+                                ? "✅ Лимит вывода <b>+" + limitAll(user, credit.units()) + "</b> за " + credited + " " + flyerTasksWord(credited) + " партнёров."
+                                : "✅ <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
+                                        + credited + " " + flyerTasksWord(credited) + " партнёров на рублёвый баланс.")
                         : "Новых выполненных заданий пока нет.\n\nПодписки на каналы засчитываются через сутки: награда придёт сама."),
                 flyerKeyboard());
         flyerService.markNotified(credit.signatures());
@@ -11312,8 +11315,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         int credited = credit.count();
         if (credited <= 0) return;
         log.info("[Flyer] credited {} task(s), {} units to {}, sending notification", credited, credit.units(), telegramId);
-        notifyUser(telegramId, "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(credit.units()) + "</b> за "
-                + credited + " " + flyerTasksWord(credited) + " партнёров\n\nДеньги уже на рублёвом балансе.");
+        notifyUser(telegramId, flyerRewardText(telegramId, credited, credit.units()));
         flyerService.markNotified(credit.signatures());
     }
 
@@ -11321,9 +11323,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private final java.util.concurrent.atomic.AtomicBoolean flyerCheckRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
 
-    private static String flyerMissedText(int count, long units) {
-        return "🎯 <b>Задания партнёров засчитаны</b>\n\nНачислено <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> за "
-                + count + " " + flyerTasksWord(count) + ".\n\nДеньги уже на рублёвом балансе.";
+    /** Сообщение о награде за задания партнёров: при замке вывода - про лимит (в валюте игрока), без него - про деньги. telegramId = null - образец для админа. */
+    private String flyerRewardText(Long telegramId, int count, long units) {
+        if (!withdrawBudgetService.sponsorLimitShown()) {
+            return "🎯 <b>+" + ru.gamebot.platform.service.RubleText.rub(units) + "</b> за " + count + " " + flyerTasksWord(count)
+                    + " партнёров\n\nДеньги уже на рублёвом балансе.";
+        }
+        AppUser user = telegramId == null ? null : userService.findByTelegramId(telegramId).orElse(null);
+        String sum = user == null ? ru.gamebot.platform.service.RubleText.rub(units) : limitAll(user, units);
+        return "🎯 <b>Лимит вывода +" + sum + "</b>\n\nЗа " + count + " " + flyerTasksWord(count) + " партнёров.";
     }
 
     /** /flyercheck ID|ник: что Flyer отвечает по одному игроку и что ему начислено. Ничего не начисляет и игроку не пишет. */
@@ -11425,7 +11433,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         sb.append("\nБез отметки: <b>").append(waiting).append("</b>. Отметки раньше не было, поэтому часть из них сообщение уже могла получить.\n\n")
-                .append("Игрок получит (сумма и число своих):\n<blockquote>").append(flyerMissedText(2, 157)).append("</blockquote>");
+                .append("Игрок получит (сумма и число своих):\n<blockquote>").append(flyerRewardText(null, 2, 157)).append("</blockquote>");
         sendText(adminChat, sb.toString(), keyboardFactory.rowsLayout(List.of(
                 List.of(keyboardFactory.callback("📨 Отправить уведомления (" + waiting + ")", "admin:flyercheck:send")))));
     }
@@ -11447,7 +11455,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         flyerService.markNotified(en.getValue().stream().map(ru.gamebot.platform.domain.model.FlyerTaskReward::getSignature).toList());
                         long units = en.getValue().stream().mapToLong(ru.gamebot.platform.domain.model.FlyerTaskReward::getRewardUnits).sum();
                         if (units <= 0) continue;
-                        notifyUser(en.getKey(), flyerMissedText(en.getValue().size(), units));
+                        notifyUser(en.getKey(), flyerRewardText(en.getKey(), en.getValue().size(), units));
                         sent++;
                         Thread.sleep(100);
                     } catch (InterruptedException e) {
@@ -24698,9 +24706,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     // ─── Рассылка про «Задания партнёров» (Flyer, 06.12.2026, текст владельца) ───────────────────
 
     private static final String FLYER_BC_LAST_KEY = "flyerbc.last";
-    private static final String FLYER_BC_TEXT = "🎯 <b>Новый раздел: задания партнёров</b>\n\n"
-            + "Подписки на каналы и запуск ботов: за каждое задание рубли на баланс.\n\n"
-            + "Спонсорские квесты → Задания партнёров";
+    private static final String FLYER_BC_TEXT = "🎯 <b>Задания партнёров</b>\n\n"
+            + "Подписки на каналы и запуск ботов: за каждое задание растёт лимит на вывод.\n\n"
+            + "Увеличить лимит → Задания партнёров";
 
     private InlineKeyboardMarkup flyerBroadcastKeyboard() {
         return keyboardFactory.rowsLayout(List.of(
@@ -32768,6 +32776,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             long servicesSum = services.stream().mapToLong(LimitGame::units).sum()
                     + (vpnCashbackService.enabled() ? vpnMaxRub() * 100 : 0);
             rows.add(List.of(keyboardFactory.callback("🛍️ Подписки и сервисы · до +" + limitText(servicesSum, view), "wd:lim:services")));
+        }
+        // 27.12.2026 (владелец): задания партнёров (Flyer) увеличивают лимит; кнопка видна, когда на сервере задан ключ APP_FLYER_KEY
+        if (flyerService.enabled()) {
+            rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\n<i>Выбери раздел, выполни условия,\nи лимит вырастет.</i>",

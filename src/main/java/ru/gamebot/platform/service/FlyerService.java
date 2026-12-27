@@ -369,7 +369,7 @@ public class FlyerService {
         }
     }
 
-    /** Начисляет игроку 30% от цены каждого нового задания со статусом complete на рублёвый баланс. Рублёвый баланс выключен - ничего не начисляем
+    /** Начисляет игроку 50% от цены каждого нового задания со статусом complete: при замке вывода - в лимит вывода, без него - на рублёвый баланс. Рублёвый баланс выключен - ничего не начисляем
      *  (задания не помечаются оплаченными и будут оплачены позже). */
     @Transactional
     public Credit creditNew(Long telegramId, List<CompletedTask> tasks) {
@@ -390,7 +390,11 @@ public class FlyerService {
             r.setRewardUnits(units);
             r.setCreatedAt(LocalDateTime.now());
             rewardRepository.save(r);
-            if (units > 0) {
+            if (units > 0 && withdrawBudgetService.sponsorLimitShown()) {
+                // 27.12.2026 (владелец): задания увеличивают только лимит вывода, рубли на баланс не идут (как остальные партнёрские квесты).
+                // Без try/catch: не выдался лимит - откатываем всё начисление, задание оплатится при следующей проверке.
+                withdrawBudgetService.grantForSponsorQuest(user.getId(), null, units);
+            } else if (units > 0) {
                 excTx.creditSponsor(user, units, ExcTransactionService.FLYER_TASK, "Задание партнёра" + (t.task() == null ? "" : ": " + t.task()));
                 try {
                     withdrawBudgetService.grantForSponsorQuest(user.getId(), null, units); // рубли за задание партнёра - и в лимит вывода (22.12.2026)

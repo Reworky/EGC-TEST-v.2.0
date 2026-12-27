@@ -26,6 +26,7 @@ import ru.gamebot.platform.service.FlyerService;
 public class FlyerController {
 
     private final FlyerService flyerService;
+    private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
     private final GamePlatformBot gamePlatformBot;
 
     /** Включён ли раздел (на сервере задан ключ) и куда вести кнопку. */
@@ -33,6 +34,7 @@ public class FlyerController {
     public ResponseEntity<Map<String, Object>> status(@AuthenticationPrincipal Long telegramId) {
         return ResponseEntity.ok(Map.of(
                 "enabled", flyerService.enabled(),
+                "limitOnly", withdrawBudgetService.sponsorLimitShown(),
                 "url", flyerService.enabled() ? flyerService.tasksWebUrl() : ""));
     }
 
