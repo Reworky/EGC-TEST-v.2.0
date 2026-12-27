@@ -11175,8 +11175,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return m10 == 1 ? "задание" : (m10 >= 2 && m10 <= 4 ? "задания" : "заданий");
     }
 
-    /** Напоминания выключены (25.12.2026, просьба владельца). Вернуть: app.flyer-reminders=true. Уведомления о начисленной награде не затрагивает. */
-    @org.springframework.beans.factory.annotation.Value("${app.flyer-reminders:false}")
+    /** Напоминания включены (27.12.2026, владелец; с 25.12 были выключены). Выключить: app.flyer-reminders=false. Уведомления о начисленной награде не затрагивает. */
+    @org.springframework.beans.factory.annotation.Value("${app.flyer-reminders:true}")
     private boolean flyerRemindersEnabled;
 
     /** Напоминание «Новые задания партнёров» (текст владельца 06.12.2026): раз в 3 дня тем, кто открывал задания за последние 14 дней;
@@ -11196,7 +11196,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     continue;
                 }
                 flyerService.markReminded(tid); // сначала отметка: сбой отправки не должен приводить к повтору каждый час
-                sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\nВыполни и забери рубли",
+                sendText(tid, "🎯 <b>Новые задания партнёров</b>\n\n"
+                                + (withdrawBudgetService.sponsorLimitShown() ? "Выполни и увеличь лимит на вывод" : "Выполни и забери рубли"),
                         keyboardFactory.rowsLayout(List.of(
                                 List.of(keyboardFactory.url("🎁 Новые задания", flyerService.tasksUrl())),
                                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
