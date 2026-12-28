@@ -384,7 +384,7 @@ public class VpnBot extends TelegramLongPollingBot {
     private void showClosed(Long uid, Integer oldMsgId) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.url("🎮 Играть и получать EXC", egcUrl())));
-        show(uid, oldMsgId, "🔐 <b>EGC VPN</b>\n\nСкоро открытие. Мы напишем здесь, когда сервис запустится.", rows);
+        show(uid, oldMsgId, "🔐 <b>EGC VPN</b>\n\nСервис закрыт. Новые ключи мы не выдаём.\n\nEXC можно получать и тратить в основном боте клуба.", rows);
     }
 
     private void showMain(Long uid, Integer oldMsgId) {
