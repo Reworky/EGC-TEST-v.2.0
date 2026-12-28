@@ -42893,7 +42893,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .keyboardRow(row)
                 .resizeKeyboard(true)
                 .oneTimeKeyboard(true);
-        if ("geo".equals(sessionService.get(chatId).getData().get("pendingWithdrawal"))) {
+        boolean fromQuests = "geo".equals(sessionService.get(chatId).getData().get("pendingWithdrawal"));
+        if (fromQuests) {
             KeyboardRow backRow = new KeyboardRow();
             backRow.add(GEO_PHONE_BACK);
             builder.keyboardRow(backRow);
@@ -42901,7 +42902,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ReplyKeyboardMarkup keyboard = builder.build();
         SendMessage message = new SendMessage();
         message.setChatId(chatId.toString());
-        message.setText(again
+        message.setText(fromQuests
+                ? "📱 <b>Поделись номером</b>\n\nПо нему определим страну и покажем квесты, которые засчитают именно тебе.\n\nНомер также нужен для вывода и защищает от мультиаккаунтов.\n\nНажми кнопку ниже."
+                : again
                 ? "📱 <b>Подтверждение номера</b>\n\nПоделись номером своего Telegram. По нему определится страна.\n\nНажми кнопку ниже."
                 : "📱 <b>Подтверждение номера</b>\n\nДля вывода и покупок нужно один раз поделиться номером телефона.\n\nПо нему определяется страна. Номер также защищает от мультиаккаунтов.\n\nНажми кнопку ниже.");
         message.setParseMode("HTML");
