@@ -32,6 +32,8 @@ public class AppUser {
     private String staffRole;
     private Integer age;
     private String country;
+    /** Страна, выбранная игроком вручную, только для показа квестов по странам (GeoRules); номер телефона важнее. Выводы и магазин её не используют. */
+    private String geoCountry;
 
     @Column(length = 1000)
     private String platformsCsv;

@@ -85,6 +85,14 @@ public final class PhoneCountry {
     private PhoneCountry() {
     }
 
+    /** Название страны из списка известных (по русскому названию или распространённому варианту); null - не распознано. */
+    public static String known(String raw) {
+        String name = CountryNormalizer.canonical(raw);
+        if (name == null) return null;
+        if ("Россия".equals(name) || "Казахстан".equals(name)) return name;
+        return BY_CODE.values().stream().filter(name::equalsIgnoreCase).findFirst().orElse(null);
+    }
+
     /** Страна по номеру в любом виде («+380…», «380…», «+7 (999)…»). Null, если код не распознан. */
     public static String fromPhone(String phone) {
         if (phone == null) return null;

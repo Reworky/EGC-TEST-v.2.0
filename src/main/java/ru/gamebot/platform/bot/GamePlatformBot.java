@@ -531,6 +531,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if ("1".equals(session.getData().get("geoWait")) && text != null) {
+            session.getData().remove("geoWait");
+            if (!text.startsWith("/")) {
+                String typed = ru.gamebot.platform.service.PhoneCountry.known(text);
+                if (typed != null) {
+                    saveGeoCountry(user, typed);
+                } else {
+                    session.getData().put("geoWait", "1");
+                    sendText(user.getTelegramId(), "⚠️ Не нашли такую страну. Напиши название по-русски, например: Сербия.", backMenuKeyboard("geo:pick"));
+                }
+                return;
+            }
+        }
+
         if ("1".equals(session.getData().get("ccdraftWait")) && isEffectiveAdmin(user) && handleDraftChannelConnect(user, session, message)) {
             return;
         }
@@ -1812,6 +1826,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         Long telegramId = callbackQuery.getFrom().getId();
         AppUser user = userService.getOrCreate(callbackQuery.getFrom(), null);
         UserSession session = sessionService.get(telegramId);
+        session.getData().remove("geoWait");
         ensureRoleConsistency(user, session);
         String data = callbackQuery.getData();
 
@@ -2544,6 +2559,24 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 return;
             }
             sendBankChoiceScreen(user); // «wd:banks:back» - возврат из карточки банка в раздел банков
+            return;
+        }
+        if (data.equals("geo:pick")) {
+            answerSilently(callbackQuery.getId());
+            if (session.getState() == SessionState.AWAITING_PHONE_SHARE) session.reset(); // передумал делиться номером
+            sendGeoPicker(user);
+            return;
+        }
+        if (data.startsWith("geo:set:")) {
+            answerSilently(callbackQuery.getId());
+            String picked = ru.gamebot.platform.service.PhoneCountry.known(data.substring("geo:set:".length()));
+            if (picked != null) saveGeoCountry(user, picked);
+            return;
+        }
+        if (data.equals("geo:other")) {
+            answerSilently(callbackQuery.getId());
+            session.getData().put("geoWait", "1");
+            sendText(user.getTelegramId(), "✍️ Напиши название своей страны, например: Сербия.", backMenuKeyboard("geo:pick"));
             return;
         }
         if (data.equals("geo:phone")) {
@@ -11587,7 +11620,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             if (withdrawBudgetService.lockOn()) {
                 List<LimitGame> games = limitOffers(user, false);
-                if (games.isEmpty()) return ru.gamebot.platform.service.GeoRules.needsPhone(user)
+                if (games.isEmpty()) return ru.gamebot.platform.service.GeoRules.needsCountry(user)
                         ? keyboardFactory.callback("🎮 Увеличить лимит", "quests:partners:" + origin) : null;
                 long top = games.stream().mapToLong(LimitGame::units).sum();
                 return keyboardFactory.callback("🎮 Увеличить лимит · до +" + limitMain(user, top), "quests:partners:" + origin);
@@ -11655,7 +11688,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         final String key = cat[0];
-        if (("debit".equals(key) || "games".equals(key)) && ru.gamebot.platform.service.GeoRules.needsPhone(user)) {
+        if (("debit".equals(key) || "games".equals(key)) && ru.gamebot.platform.service.GeoRules.needsCountry(user)) {
             sendGeoPrompt(user);
             return;
         }
@@ -12409,7 +12442,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         Quest quest = questService.getQuest(questId);
         // Квест не для страны игрока: уже взятый открывается как раньше, админ видит всё
         if (!ru.gamebot.platform.service.GeoRules.allowed(user, quest) && !isEffectiveAdmin(user) && questService.getLatestSubmission(user, quest) == null) {
-            if (ru.gamebot.platform.service.GeoRules.needsPhone(user)) sendGeoPrompt(user);
+            if (ru.gamebot.platform.service.GeoRules.needsCountry(user)) sendGeoPrompt(user);
             else sendText(user.getTelegramId(), "Этот квест недоступен в твоей стране.", backMenuKeyboard("wd:lim:root"));
             return;
         }
@@ -32838,20 +32871,42 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendGeoPrompt(AppUser user) {
         boolean vpn = vpnCashbackService.enabled();
         boolean flyer = flyerService.enabled();
-        String free = vpn && flyer ? "\n\nVPN и задания партнёров доступны без номера." : vpn ? "\n\nVPN доступен без номера."
-                : flyer ? "\n\nЗадания партнёров доступны без номера." : "";
+        String free = vpn && flyer ? "\n\nVPN и задания партнёров доступны без этого." : vpn ? "\n\nVPN доступен без этого."
+                : flyer ? "\n\nЗадания партнёров доступны без этого." : "";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("📱 Поделиться номером", "geo:phone")));
+        rows.add(List.of(keyboardFactory.callback("🌍 Выбрать страну", "geo:pick")));
         if (vpn) rows.add(List.of(keyboardFactory.callback("🔐 LiteVPN", "vpnref:open:svc")));
         if (flyer) rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
-        sendText(user.getTelegramId(), "🌍 <b>Нужна твоя страна</b>\n\nКвесты зависят от страны. Поделись номером, и покажем те, что засчитают именно тебе." + free,
+        sendText(user.getTelegramId(), "🌍 <b>Нужна твоя страна</b>\n\nКвесты зависят от страны. Поделись номером или выбери страну сам, и покажем те, что засчитают именно тебе."
+                        + "\n\n⚠️ Если указать страну неверно, квест могут не засчитать." + free,
                 keyboardFactory.rowsLayout(rows));
+    }
+
+    private static final List<String> GEO_QUICK = List.of("Россия", "Беларусь", "Казахстан", "Украина", "Узбекистан", "Кыргызстан", "Германия", "Польша");
+
+    private void sendGeoPicker(AppUser user) {
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        for (int i = 0; i < GEO_QUICK.size(); i += 2) {
+            rows.add(List.of(keyboardFactory.callback(GEO_QUICK.get(i), "geo:set:" + GEO_QUICK.get(i)),
+                    keyboardFactory.callback(GEO_QUICK.get(i + 1), "geo:set:" + GEO_QUICK.get(i + 1))));
+        }
+        rows.add(List.of(keyboardFactory.callback("✍️ Другая страна", "geo:other")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "wd:lim:root")));
+        sendText(user.getTelegramId(), "🌍 <b>Выбери свою страну</b>\n\nУкажи ту, где ты сейчас находишься.\n\n⚠️ Если указать страну неверно, квест могут не засчитать.",
+                keyboardFactory.rowsLayout(rows));
+    }
+
+    private void saveGeoCountry(AppUser user, String country) {
+        user.setGeoCountry(country);
+        userService.save(user);
+        sendLimitSections(user);
     }
 
     /** «Увеличить лимит»: выбор раздела (23.12.2026, тексты владельца). Раздел игр есть, только когда в нём что-то есть. */
     private void sendLimitSections(AppUser user) {
-        if (ru.gamebot.platform.service.GeoRules.needsPhone(user)) {
+        if (ru.gamebot.platform.service.GeoRules.needsCountry(user)) {
             sendGeoPrompt(user);
             return;
         }
@@ -32879,6 +32934,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 27.12.2026 (владелец): задания партнёров (Flyer) увеличивают лимит; кнопка видна, когда на сервере задан ключ APP_FLYER_KEY
         if (flyerService.enabled()) {
             rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
+        }
+        if (ru.gamebot.platform.service.PhoneCountry.fromPhone(user.getPhoneNumber()) == null) {
+            rows.add(List.of(keyboardFactory.callback("🌍 " + ru.gamebot.platform.service.GeoRules.country(user) + " · изменить", "geo:pick")));
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "➕ <b>Увеличить лимит</b>\n\n<i>Выбери раздел, выполни условия,\nи лимит вырастет.</i>",

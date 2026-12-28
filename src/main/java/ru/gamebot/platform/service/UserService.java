@@ -2230,6 +2230,7 @@ public class UserService {
         user.setNickname(null);
         user.setAge(null);
         user.setCountry(null);
+        user.setGeoCountry(null);
         user.setPlatformsCsv(null);
         user.setInterestsCsv(null);
         user.setProfileCompleted(false);

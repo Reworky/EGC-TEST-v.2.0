@@ -5,7 +5,7 @@ import java.util.Set;
 import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.model.Quest;
 
-/** Кому показывать способы увеличить лимит (28.12.2026, владелец): страна - только по номеру телефона.
+/** Кому показывать способы увеличить лимит (28.12.2026, владелец): страна по номеру телефона или выбранная самим игроком.
  *  Карты банков - Россия; игры партнёров - страны из строки «🌍 …» / «Страны: …» условий квеста; War Thunder, Enlisted, Crossout - ForeignGames.
  *  Всё остальное (VPN, задания партнёров, прочие квесты) от страны не зависит. */
 public final class GeoRules {
@@ -16,13 +16,15 @@ public final class GeoRules {
 
     private GeoRules() {}
 
-    /** Страна по номеру телефона; null - номера нет или код не распознан. */
+    /** Страна по номеру телефона, а без него - выбранная игроком; null - неизвестна. */
     public static String country(AppUser user) {
-        return user == null ? null : PhoneCountry.fromPhone(user.getPhoneNumber());
+        if (user == null) return null;
+        String fromPhone = PhoneCountry.fromPhone(user.getPhoneNumber());
+        return fromPhone != null ? fromPhone : user.getGeoCountry();
     }
 
-    public static boolean needsPhone(AppUser user) {
-        return user == null || user.getPhoneNumber() == null || user.getPhoneNumber().isBlank();
+    public static boolean needsCountry(AppUser user) {
+        return country(user) == null;
     }
 
     public static boolean dependsOnCountry(Quest quest) {
