@@ -175,6 +175,10 @@ public class ChannelContentService {
     @Value("${app.vpn2-bot-username:}")
     private String vpnBotUsername;
 
+    /** Свой VPN выключен (28.12.2026, владелец) - строку про него в автопостах не пишем. */
+    @Value("${app.vpn2-enabled:false}")
+    private boolean vpnEnabled;
+
     /** Выключатель строки про VPN в автопостах (app_settings): значение «false» отключает без деплоя, по умолчанию включена. */
     private static final String VPN_LINE_KEY = "cc.vpnline.enabled";
 
@@ -1918,7 +1922,7 @@ public class ChannelContentService {
 
     /** Та же строка, но с другим текстом ссылки (для «Гонки недели»: «ОБМЕНЯТЬ», 16.12.2026). */
     private String vpnLine(String linkText) {
-        if (vpnBotUsername == null || vpnBotUsername.isBlank()) return "";
+        if (!vpnEnabled || vpnBotUsername == null || vpnBotUsername.isBlank()) return "";
         if ("false".equalsIgnoreCase(get(VPN_LINE_KEY))) return "";
         return "<b>🔐 Обменивай токены на VPN:</b> <a href=\"https://t.me/" + vpnBotUsername + "\">" + linkText + "</a>";
     }

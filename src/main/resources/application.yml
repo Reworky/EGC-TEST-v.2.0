@@ -62,8 +62,9 @@ app:
   cs2-cases-enabled: ${CS2_CASES_ENABLED:false}
   # Ключ API market.csgo.com для автовыдачи кейсов CS2 (покупка с отправкой на Trade URL игрока); без ключа заявки на кейсы идут вручную
   market-csgo-api-key: ${MARKET_CSGO_API_KEY:}
-  # EGC VPN: выключен, пока VPN_ENABLED не true. Панель 3x-ui (inbound hysteria), клиенты создаются через её API; адрес, логин и пароль только из окружения
-  vpn-enabled: ${VPN_ENABLED:false}
+  # 28.12.2026 (владелец): свой VPN выключен совсем (оба), переменные окружения VPN_ENABLED и VPN2_ENABLED не читаются.
+  # EGC VPN: выключен, пока vpn-enabled не true. Панель 3x-ui (inbound hysteria), клиенты создаются через её API; адрес, логин и пароль только из окружения
+  vpn-enabled: false
   vpn-xui-url: ${VPN_XUI_URL:}
   vpn-xui-user: ${VPN_XUI_USER:}
   vpn-xui-pass: ${VPN_XUI_PASS:}
@@ -76,7 +77,7 @@ app:
   vpn-client-app: ${VPN_CLIENT_APP:hiddify}
   # Отдельный бот EGC VPN (вторая панель, не пилот): выключен, пока VPN2_ENABLED не true; без VPN2_BOT_TOKEN бот не регистрируется.
   # Закрыт для всех, кроме админов и VPN2_TEST_IDS (через запятую), пока VPN2_OPEN не true
-  vpn2-enabled: ${VPN2_ENABLED:false}
+  vpn2-enabled: false
   vpn2-open: ${VPN2_OPEN:false}
   vpn2-test-ids: ${VPN2_TEST_IDS:}
   # Техник (Влад): панель на просмотр без денег и с замаскированными ID, тревоги о связке в VPN-боте (Telegram ID через запятую)
