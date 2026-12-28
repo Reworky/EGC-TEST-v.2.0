@@ -13880,6 +13880,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : title.contains("instagram") ? "ugc_instagram_banner.jpg" : null;
             if (ugcBanner != null && getClass().getResource("/" + ugcBanner) != null) return ugcBanner;
         }
+        // War Thunder, Enlisted, Crossout: файл <ключ>_quest_banner.jpg, если он есть
+        if (ru.gamebot.platform.service.ForeignGames.isForeign(quest) && getClass().getResource("/" + quest.getExternalOfferId() + "_quest_banner.jpg") != null) return quest.getExternalOfferId() + "_quest_banner.jpg";
         if (isGameOfferQuest(quest) && GAME_OFFER_ID.equals(quest.getExternalOfferId()) && getClass().getResource("/wows_quest_banner.jpg") != null) return "wows_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "rodina".equals(quest.getExternalOfferId()) && getClass().getResource("/rodina_quest_banner.jpg") != null) return "rodina_quest_banner.jpg";
         if (isGameOfferQuest(quest) && "sacralium".equals(quest.getExternalOfferId()) && getClass().getResource("/sacralium_quest_banner.jpg") != null) return "sacralium_quest_banner.jpg";
