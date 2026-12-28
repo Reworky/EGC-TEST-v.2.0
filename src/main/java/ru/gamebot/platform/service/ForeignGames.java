@@ -60,7 +60,7 @@ public final class ForeignGames {
 
     /** Награда игроку в EXC (100 = 1 ₽); 0 - из страны игрока партнёр не принимает или страна не подтверждена номером. */
     public static long units(AppUser user, String offer) {
-        String country = user == null ? null : CountryNormalizer.canonical(user.getCountry());
+        String country = GeoRules.country(user);
         Integer cents = country == null ? null : PAYOUT_CENTS.getOrDefault(offer, Map.of()).get(country);
         return cents == null ? 0 : (cents * 30L * RUB_PER_EUR / 10_000L) * 100L;
     }

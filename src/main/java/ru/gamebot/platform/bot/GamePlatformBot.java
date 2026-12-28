@@ -2546,6 +2546,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendBankChoiceScreen(user); // «wd:banks:back» - возврат из карточки банка в раздел банков
             return;
         }
+        if (data.equals("geo:phone")) {
+            answerSilently(callbackQuery.getId());
+            session.setState(SessionState.AWAITING_PHONE_SHARE);
+            session.getData().put("pendingWithdrawal", "geo");
+            sendPhoneShareRequest(user.getTelegramId());
+            return;
+        }
         if (data.startsWith("wd:lim:")) { // разделы «Увеличить лимит»: root, banks, games и листание games:2
             answerSilently(callbackQuery.getId());
             String[] parts = data.substring("wd:lim:".length()).split(":");
@@ -11116,7 +11123,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private List<Quest> activeSponsoredQuests(AppUser user) {
         return questService.findAllSponsored().stream()
                 .filter(Quest::isActive)
-                .filter(q -> ru.gamebot.platform.service.ForeignGames.allowed(user, q))
+                .filter(q -> ru.gamebot.platform.service.GeoRules.allowed(user, q))
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
@@ -11580,7 +11587,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             if (withdrawBudgetService.lockOn()) {
                 List<LimitGame> games = limitOffers(user, false);
-                if (games.isEmpty()) return null;
+                if (games.isEmpty()) return ru.gamebot.platform.service.GeoRules.needsPhone(user)
+                        ? keyboardFactory.callback("🎮 Увеличить лимит", "quests:partners:" + origin) : null;
                 long top = games.stream().mapToLong(LimitGame::units).sum();
                 return keyboardFactory.callback("🎮 Увеличить лимит · до +" + limitMain(user, top), "quests:partners:" + origin);
             }
@@ -11647,6 +11655,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         final String key = cat[0];
+        if (("debit".equals(key) || "games".equals(key)) && ru.gamebot.platform.service.GeoRules.needsPhone(user)) {
+            sendGeoPrompt(user);
+            return;
+        }
         if ("debit".equals(key)) fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_DEBIT);
         else fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_OTHER);
         List<Quest> quests = activeSponsoredQuests(user).stream().filter(q -> key.equals(sponsoredCategory(q))).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -12395,8 +12407,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sessionService.get(user.getTelegramId()).getData().put("quest_back_data", backData);
         sessionService.get(user.getTelegramId()).getData().put("last_quest_id", String.valueOf(questId));
         Quest quest = questService.getQuest(questId);
-        if (!ru.gamebot.platform.service.ForeignGames.allowed(user, quest)) {
-            sendText(user.getTelegramId(), "Этот квест недоступен в твоей стране.", backMenuKeyboard("menu:quests"));
+        // Квест не для страны игрока: уже взятый открывается как раньше, админ видит всё
+        if (!ru.gamebot.platform.service.GeoRules.allowed(user, quest) && !isEffectiveAdmin(user) && questService.getLatestSubmission(user, quest) == null) {
+            if (ru.gamebot.platform.service.GeoRules.needsPhone(user)) sendGeoPrompt(user);
+            else sendText(user.getTelegramId(), "Этот квест недоступен в твоей стране.", backMenuKeyboard("wd:lim:root"));
             return;
         }
         if (quest.isSponsored() && quest.getChannelCheckChatId() != null) {
@@ -32806,7 +32820,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("false".equalsIgnoreCase(String.valueOf(withdrawBudgetService.setting(ru.gamebot.platform.service.WithdrawBudgetService.SPONSOR_QUEST_KEY)).trim())) return List.of();
         List<LimitGame> list = new ArrayList<>();
         for (Quest q : questService.findAllSponsored()) {
-            if (!q.isActive() || !sponsorBalanceService.applies(q) || ru.gamebot.platform.service.PartnerMissions.forQuest(q) != null) continue;
+            if (!q.isActive() || !sponsorBalanceService.applies(q) || ru.gamebot.platform.service.PartnerMissions.forQuest(q) != null || !ru.gamebot.platform.service.GeoRules.allowed(user, q)) continue;
             if (isLimitGame(q) == services) continue;
             String tag = sponsoredQuestTag(user, q);
             long max = gameStageRewardService.remainingMaxExc(q, user.getId());
@@ -32820,8 +32834,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return list;
     }
 
+    /** Без номера страна неизвестна: просим поделиться им (текст владельца 28.12.2026). Что от страны не зависит - доступно сразу. */
+    private void sendGeoPrompt(AppUser user) {
+        boolean vpn = vpnCashbackService.enabled();
+        boolean flyer = flyerService.enabled();
+        String free = vpn && flyer ? "\n\nVPN и задания партнёров доступны без номера." : vpn ? "\n\nVPN доступен без номера."
+                : flyer ? "\n\nЗадания партнёров доступны без номера." : "";
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        rows.add(List.of(keyboardFactory.callback("📱 Поделиться номером", "geo:phone")));
+        if (vpn) rows.add(List.of(keyboardFactory.callback("🔐 LiteVPN", "vpnref:open:svc")));
+        if (flyer) rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
+        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
+        sendText(user.getTelegramId(), "🌍 <b>Нужна твоя страна</b>\n\nКвесты зависят от страны. Поделись номером, и покажем те, что засчитают именно тебе." + free,
+                keyboardFactory.rowsLayout(rows));
+    }
+
     /** «Увеличить лимит»: выбор раздела (23.12.2026, тексты владельца). Раздел игр есть, только когда в нём что-то есть. */
     private void sendLimitSections(AppUser user) {
+        if (ru.gamebot.platform.service.GeoRules.needsPhone(user)) {
+            sendGeoPrompt(user);
+            return;
+        }
+        boolean russia = "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)); // карты банков оформляют только в России
         String view = limitView(user);
         long banksSum = 0; // «до +N» на разделе - сумма по всем способам в нём, а не самый крупный (23.12.2026, владелец)
         for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
@@ -32829,7 +32863,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (rub > 0 && questService.bankStatus(user, pm).isEmpty() && !questService.findActiveByGameNameAnySponsor(pm.gameName()).isEmpty()) banksSum += rub;
         }
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(keyboardFactory.callback("💳 Карты банков" + (banksSum > 0
+        if (russia) rows.add(List.of(keyboardFactory.callback("💳 Карты банков" + (banksSum > 0
                 ? " · до +" + limitText(banksSum * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, view) : ""), "wd:lim:banks")));
         sessionService.get(user.getTelegramId()).getData().remove(GAME_PARTNERS_BACK_KEY); // вошли через разделы: «Назад» из игр - к ним
         List<LimitGame> games = limitOffers(user, false);
@@ -32884,6 +32918,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendBankChoiceScreen(AppUser user) {
+        if (!"Россия".equals(ru.gamebot.platform.service.GeoRules.country(user))) {
+            sendLimitSections(user);
+            return;
+        }
         try {
             long balanceRub = Math.max(0, user.getSponsorCoins()) / 100L;
             record BankRow(String key, String label, long rub, String status) {}
@@ -37177,6 +37215,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendWithdrawalTonAmountScreen(user);
         } else if ("stars".equals(pendingWithdrawal)) {
             sendGroupPicker(user, "telegram_stars");
+        } else if ("geo".equals(pendingWithdrawal)) {
+            sendLimitSections(user);
         } else if (wasAwaitingShare) {
             sendMainMenu(user, null);
         } else if (!reconfirmed) {
