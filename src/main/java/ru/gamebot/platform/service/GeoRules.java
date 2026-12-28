@@ -39,28 +39,31 @@ public final class GeoRules {
         return PartnerMissions.forQuest(quest) != null ? "Россия".equals(country) : countries(quest).contains(country);
     }
 
-    /** Страны игрового квеста из его условий; пусто - квест не из партнёрских игр или страны не указаны. */
+    /** Страны игрового квеста: строка из условий, а без неё - из платформы («ПК · Android · Россия»); пусто - не партнёрская игра или без ограничений. */
     static Set<String> countries(Quest quest) {
-        if (quest == null || !"landing".equals(quest.getExternalNetwork()) || quest.getRequirements() == null) return Set.of();
-        for (String line : quest.getRequirements().split("\n")) {
-            int at = line.indexOf("🌍");
-            int skip = "🌍".length();
-            if (at < 0) {
-                at = line.indexOf("Страны:");
-                skip = "Страны:".length();
+        if (quest == null || !"landing".equals(quest.getExternalNetwork())) return Set.of();
+        if (quest.getRequirements() != null) {
+            for (String line : quest.getRequirements().split("\n")) {
+                for (String mark : new String[] {"🌍", "Страны:", "Страна:"}) {
+                    int at = line.indexOf(mark);
+                    if (at >= 0) return parse(line.substring(at + mark.length()));
+                }
             }
-            if (at < 0) {
-                at = line.indexOf("Страна:");
-                skip = "Страна:".length();
+        }
+        if (quest.getPlatform() != null) {
+            for (String part : quest.getPlatform().split("·")) {
+                if (part.contains("Россия")) return parse(part);
             }
-            if (at < 0) continue;
-            String text = line.substring(at + skip).split("·|\\. ")[0].replace(".", "").trim();
-            Set<String> set = new HashSet<>();
-            if (text.contains("СНГ")) set.addAll(CIS);
-            if (text.contains("Балти")) set.addAll(BALTIC);
-            for (String part : text.split(",| и ")) set.add(part.trim());
-            return set;
         }
         return Set.of();
+    }
+
+    private static Set<String> parse(String raw) {
+        String text = raw.split("·|\\. ")[0].replace(".", "").trim();
+        Set<String> set = new HashSet<>();
+        if (text.contains("СНГ")) set.addAll(CIS);
+        if (text.contains("Балти")) set.addAll(BALTIC);
+        for (String part : text.split(",| и ")) set.add(part.trim());
+        return set;
     }
 }
