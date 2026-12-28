@@ -13505,7 +13505,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
-        if (!deviceIcon(quest).isEmpty()) sb.append("<b>").append(deviceLine(quest)).append("</b>\n");
+        // Макет владельца 28.12.2026: устройство и страны - цитатой курсивом под названием (страны вынуты из нижней цитаты)
+        List<String> about = new ArrayList<>();
+        if (!deviceIcon(quest).isEmpty()) about.add(deviceLine(quest));
+        String geo = gameOfferGeo(quest.getRequirements());
+        if (!geo.isEmpty()) about.add(geo);
+        if (!about.isEmpty()) sb.append("<blockquote><i>").append(escape(String.join("\n", about))).append("</i></blockquote>\n");
         sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
         // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги, возраст, страны и EXCASH - одной сворачиваемой цитатой; сроки проверки партнёром не пишем
         String head;
@@ -13579,7 +13584,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 else quoted.add(gameOfferStepLine(line));
             }
             // Сумма в конце шага («...: 5,40 ₽») - жирным
-            List<String> footer = new ArrayList<>(limits);
+            List<String> footer = new ArrayList<>();
+            for (String limit : limits) {
+                String rest = java.util.Arrays.stream(limit.split(" · ")).filter(part -> !part.startsWith("🌍")).collect(java.util.stream.Collectors.joining(" · "));
+                if (!rest.isEmpty()) footer.add(rest);
+            }
             footer.addAll(money);
             if (money.stream().noneMatch(moneyLine -> moneyLine.contains("подтвержд"))) footer.add("⏳ Награду начислим после подтверждения партнёра");
             List<String> blocks = new ArrayList<>();
@@ -13619,6 +13628,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 .replace(" на ПК", "")
                 .replace("(установочный файл APK)", "(файл APK)");
         return m.group(1) + "\uFE0F\u20E3 " + step;
+    }
+
+    /** Страны из условий квеста («🌍 Россия и СНГ») для строки под названием карточки; если стран нет - пустая строка. */
+    private static String gameOfferGeo(String requirements) {
+        if (requirements == null) return "";
+        for (String raw : requirements.split("\n")) {
+            String line = raw.trim();
+            if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) line = gameOfferLimitsLine(line.replace(" Только компьютер.", ""));
+            else if (!line.startsWith("🔞") && !line.startsWith("🌍")) continue;
+            for (String part : line.split(" · ")) if (part.startsWith("🌍")) return part;
+        }
+        return "";
     }
 
     /** «16+. Только новые игроки. Страны: X.» -> «🔞 16+ · 🆕 Только новые игроки · 🌍 X». */
