@@ -20,4 +20,6 @@ public interface Vpn2PaymentRepository extends JpaRepository<Vpn2Payment, Long> 
 
     @Query("select coalesce(sum(p.starsAmount), 0) from Vpn2Payment p where p.createdAt >= :from")
     long sumStarsSince(@Param("from") LocalDateTime from);
+
+    boolean existsByTelegramPaymentChargeId(String telegramPaymentChargeId);
 }

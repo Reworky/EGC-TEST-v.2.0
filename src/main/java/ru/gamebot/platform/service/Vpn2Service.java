@@ -474,6 +474,20 @@ public class Vpn2Service {
         payments.save(p);
     }
 
+    /** Оплата Stars, не попавшая в журнал (ключ не выдан): записываем, чтобы админ мог вернуть её кнопкой. Повтор номера не дублирует. */
+    public synchronized void addMissedPayment(Long telegramId, int starsAmount, String chargeId) {
+        if (payments.existsByTelegramPaymentChargeId(chargeId)) {
+            return;
+        }
+        Vpn2Payment p = new Vpn2Payment();
+        p.setTelegramId(telegramId);
+        p.setTariff("-");
+        p.setStarsAmount(starsAmount);
+        p.setTelegramPaymentChargeId(chargeId);
+        p.setCreatedAt(LocalDateTime.now());
+        payments.save(p);
+    }
+
     /** Последние 5 оплат человека (для возврата админом). */
     public java.util.List<Vpn2Payment> recentPayments(Long telegramId) {
         return payments.findTop5ByTelegramIdOrderByCreatedAtDesc(telegramId);

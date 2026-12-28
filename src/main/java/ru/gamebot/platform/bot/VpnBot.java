@@ -1990,7 +1990,8 @@ public class VpnBot extends TelegramLongPollingBot {
                 + "<code>/vpn2 sync</code> - перенести ключи в текущую панель\n"
                 + "<code>/vpn2 notify</code> - сообщить о новой ссылке\n"
                 + "<code>/vpn2 warn</code> - предупредить о перебоях\n"
-                + "<code>/vpn2refund ID</code> - возврат Stars", rows);
+                + "<code>/vpn2refund ID</code> - возврат Stars\n"
+                + "<code>/vpn2refund ID ЗВЁЗДЫ НОМЕР</code> - возврат незаписанной оплаты", rows);
     }
 
     private List<List<InlineKeyboardButton>> panelBackRows(String refresh) {
@@ -2097,8 +2098,26 @@ public class VpnBot extends TelegramLongPollingBot {
         try {
             target = Long.parseLong(parts.length > 1 ? parts[1] : "");
         } catch (NumberFormatException e) {
-            sendHtml(adminId, "Формат: <code>/vpn2refund ID</code> (Telegram ID игрока). Покажу его последние оплаты с кнопками возврата.", null);
+            sendHtml(adminId, "Формат: <code>/vpn2refund ID</code> (Telegram ID игрока). Покажу его последние оплаты с кнопками возврата.\n\n"
+                    + "Если оплата не записалась (алерт «ОПЛАТА не обработана»): <code>/vpn2refund ID ЗВЁЗДЫ НОМЕР_ПЛАТЕЖА</code>.", null);
             return;
+        }
+        // оплата прошла, но ключ не выдан - в журнале её нет: добавляем по номеру платежа из алерта, дальше обычная кнопка возврата
+        if (parts.length > 3) {
+            try {
+                int stars = Integer.parseInt(parts[2]);
+                if (stars <= 0) {
+                    throw new NumberFormatException(parts[2]);
+                }
+                vpn.addMissedPayment(target, stars, parts[3]);
+            } catch (NumberFormatException e) {
+                sendHtml(adminId, "⚠️ Количество звёзд должно быть числом: <code>/vpn2refund ID ЗВЁЗДЫ НОМЕР_ПЛАТЕЖА</code>.", null);
+                return;
+            } catch (Exception e) {
+                log.error("VPN bot: failed to add missed payment {} of user {}", parts[3], target, e);
+                sendHtml(adminId, "⚠️ Не получилось записать оплату, подробности в логе.", null);
+                return;
+            }
         }
         List<Vpn2Payment> list = vpn.recentPayments(target);
         if (list.isEmpty()) {
