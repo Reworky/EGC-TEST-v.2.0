@@ -39,6 +39,11 @@ public class PartnerQuestNudgeService {
     static final int BIT_NO_CLICK = 16;
     static final int BIT_ASK = 32;
     static final int BIT_LAST = 64;
+    static final int BIT_ACT_1 = 128;
+    static final int BIT_ACT_2 = 256;
+    static final int BIT_ACT_3 = 512;
+    /** Игрок нажал «Уже сделал» - о действии больше не напоминаем. */
+    static final int BIT_ACT_DONE = 1024;
     private static final ZoneId MSK = ZoneId.of("Europe/Moscow");
     private static final int SEND_FROM_HOUR_MSK = 10;
     private static final int SEND_UNTIL_HOUR_MSK = 22;
@@ -118,6 +123,89 @@ public class PartnerQuestNudgeService {
                 }
             }
         }
+    }
+
+    /** Что сделать по карте: ключ банка -> фраза после «Осталось». Нет в списке - действие не нужно или напомнить нечем. */
+    public static String cardAction(String key) {
+        return switch (key) {
+            case "otp" -> "сделать по карте ОТП одну покупку от 100 ₽ одной операцией";
+            case "vtb" -> "потратить по карте ВТБ 1 000 ₽ в сумме, можно несколькими покупками";
+            case "alfa" -> "оплатить картой Альфа-Банка любую покупку";
+            case "fora" -> "пополнить карту Фора-Банка и сделать одну покупку от 500 ₽";
+            case "psb" -> "сделать по карте ПСБ одну покупку от 1 000 ₽";
+            case "ubrr" -> "сделать по карте УБРиР одну покупку от 1 000 ₽";
+            case "renessans" -> "потратить по карте Ренессанс Банка 1 000 ₽ в сумме (переводы и СБП не считаются)";
+            case "mtsmoney" -> "сделать пластиковой картой МТС Деньги покупку от 500 ₽";
+            case "tbankblack" -> "активировать карту Black в приложении Т-Банка и сделать первую операцию на любую сумму";
+            case "tbankcredit" -> "активировать кредитную карту Т-Банка и сделать по ней операцию";
+            case "otpcredit" -> "сделать по кредитной карте ОТП одну покупку от 1 000 ₽";
+            case "vtbcredit" -> "сделать по кредитной карте ВТБ расходную операцию от 2 000 ₽";
+            default -> null;
+        };
+    }
+
+    /** Срок действия для игрока; пусто, если банк его не называет. */
+    public static String cardActionDeadline(String key) {
+        return switch (key) {
+            case "otp", "vtb", "alfa", "fora", "ubrr", "renessans" -> "Успей в течение 30 дней после получения карты.";
+            case "psb", "mtsmoney" -> "Успей в течение 60 дней с заявки.";
+            case "otpcredit" -> "Успей в течение 90 дней после заявки.";
+            default -> "Не откладывай: у банка есть срок на это.";
+        };
+    }
+
+    /** Через сколько дней после взятия квеста напоминать уже поздно. */
+    private static int cardActionWindowDays(String key) {
+        return switch (key) {
+            case "otpcredit" -> 90;
+            case "psb", "mtsmoney" -> 60;
+            default -> 30;
+        };
+    }
+
+    /** Напоминания о действии по карте (28.12.2026): заявка у банка «на проверке» - значит, карта оформлена, а действие может быть не сделано.
+     *  Через 1, 10 и 23 дня после первой такой конверсии. Накопившимся уходит одно сообщение (пройденные шаги помечаются разом), после срока - ничего. */
+    @Scheduled(fixedDelay = 1_800_000, initialDelay = 270_000)
+    public void sendActionReminders() {
+        int hour = ZonedDateTime.now(MSK).getHour();
+        if (hour < SEND_FROM_HOUR_MSK || hour >= SEND_UNTIL_HOUR_MSK || !playerEnabled()) return;
+        LocalDateTime now = LocalDateTime.now();
+        java.util.Map<Long, LocalDateTime> firstSeen = new java.util.HashMap<>();
+        for (var c : leadgidRepository.findByStatusNormAndSubmissionIdIsNotNull(ru.gamebot.platform.domain.model.LeadgidConversion.PENDING)) {
+            firstSeen.merge(c.getSubmissionId(), c.getCreatedAt(), (a, b) -> a.isBefore(b) ? a : b);
+        }
+        int budget = MAX_PER_TICK;
+        for (var entry : firstSeen.entrySet()) {
+            if (budget <= 0) return;
+            try {
+                long days = Duration.between(entry.getValue(), now).toDays();
+                int bit = days >= 23 ? BIT_ACT_3 : days >= 10 ? BIT_ACT_2 : days >= 1 ? BIT_ACT_1 : 0;
+                if (bit == 0) continue;
+                QuestSubmission s = submissionRepository.findWithUserAndQuestById(entry.getKey()).orElse(null);
+                if (s == null || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null) continue;
+                int sent = s.getMissionRemindersSent();
+                if ((sent & (bit | BIT_ACT_DONE)) != 0) continue;
+                if (s.getStatus() == SubmissionStatus.REJECTED || s.getStatus() == SubmissionStatus.CANCELLED
+                        || s.getBonusPaidAt() != null || s.getBankDeclinedAt() != null) continue;
+                if (leadgidRepository.existsBySubmissionIdAndStatusNorm(s.getId(), ru.gamebot.platform.domain.model.LeadgidConversion.APPROVED)) continue;
+                PartnerMission pm = PartnerMissions.forQuest(s.getQuest());
+                if (pm == null || cardAction(pm.key()) == null) continue;
+                if (s.getCreatedAt().plusDays(cardActionWindowDays(pm.key())).isBefore(now)) continue;
+                int passed = bit == BIT_ACT_3 ? BIT_ACT_1 | BIT_ACT_2 | BIT_ACT_3 : bit == BIT_ACT_2 ? BIT_ACT_1 | BIT_ACT_2 : BIT_ACT_1;
+                if (deliver(s, passed, PartnerQuestNudgeEvent.KIND_ACTION)) budget--;
+            } catch (Exception e) {
+                log.warn("Failed to send card action reminder for submission {}", entry.getKey(), e);
+            }
+        }
+    }
+
+    /** Кнопка «Уже сделал»; false - заявка не этого игрока. */
+    public boolean markActionDone(Long submissionId, Long userId) {
+        QuestSubmission s = submissionRepository.findWithUserAndQuestById(submissionId).orElse(null);
+        if (s == null || s.getUser() == null || !s.getUser().getId().equals(userId)) return false;
+        s.setMissionRemindersSent(s.getMissionRemindersSent() | BIT_ACT_DONE);
+        submissionRepository.save(s);
+        return true;
     }
 
     /** Момент первого запуска напоминаний по всем картам; хранится в app_settings, чтобы переживать перезапуски. */

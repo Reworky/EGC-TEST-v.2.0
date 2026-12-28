@@ -2290,6 +2290,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendQuestGames(user);
             return;
         }
+        if (data.startsWith("pqdone:")) {
+            boolean ok = partnerQuestNudgeService.markActionDone(parseLong(data.substring("pqdone:".length())), user.getId());
+            answer(callbackQuery.getId(), ok ? "Отлично" : "Заявка не найдена");
+            if (ok) {
+                sendText(user.getTelegramId(), "✅ <b>Принято</b>\n\nБольше не напоминаем. Как только банк подтвердит карту, мы напишем.",
+                        backMenuKeyboard("menu:main"));
+            }
+            return;
+        }
         if (data.startsWith("myquest:cancel:")) {
             long submissionId = parseLong(data.substring("myquest:cancel:".length()));
             log.info("[QuestCancel] request: telegramId={}, submission={}", user.getTelegramId(), submissionId);
@@ -8999,6 +9008,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         try {
             QuestSubmission sub = questService.getSubmission(event.getSubmissionId());
             ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(sub.getQuest());
+            if (pm != null && event.getKind() == ru.gamebot.platform.event.PartnerQuestNudgeEvent.KIND_ACTION) {
+                String why = withdrawBudgetService.sponsorLimitShown()
+                        ? "Без этого банк не засчитает карту, и лимит вывода не откроется."
+                        : "Без этого банк не засчитает карту, и награда за квест не придёт.";
+                sendText(event.getTelegramId(),
+                        "💳 <b>Остался один шаг по карте</b>\n\nОсталось " + ru.gamebot.platform.service.PartnerQuestNudgeService.cardAction(pm.key())
+                                + ".\n\n" + why + "\n\n" + ru.gamebot.platform.service.PartnerQuestNudgeService.cardActionDeadline(pm.key())
+                                + " Если уже сделано, нажми «Уже сделал».",
+                        keyboardFactory.rowsLayout(List.of(
+                                List.of(keyboardFactory.callback("✅ Уже сделал", "pqdone:" + sub.getId())),
+                                List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                return;
+            }
             if (pm == null || sub.getStatus() != SubmissionStatus.DRAFT || !isManagerFlowMission(sub)) return;
             String clubReward = skinlessSub(sub) ? "" : bonusText(pm, sub);
             boolean noClubReward = clubReward == null || clubReward.isBlank() || clubReward.startsWith("0 EXC");

@@ -8,6 +8,8 @@ public class PartnerQuestNudgeEvent extends ApplicationEvent {
     public static final int KIND_NO_CLICK = 1;
     public static final int KIND_ASK = 2;
     public static final int KIND_LAST = 3;
+    /** Банк получил заявку, но действие по карте (покупка, активация) ещё не подтверждено (28.12.2026). */
+    public static final int KIND_ACTION = 4;
 
     private final Long telegramId;
     private final Long submissionId;
