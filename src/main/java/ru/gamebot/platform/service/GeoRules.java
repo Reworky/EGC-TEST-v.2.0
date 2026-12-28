@@ -42,6 +42,7 @@ public final class GeoRules {
     /** Страны игрового квеста: строка из условий, а без неё - из платформы («ПК · Android · Россия»); пусто - не партнёрская игра или без ограничений. */
     static Set<String> countries(Quest quest) {
         if (quest == null || !"landing".equals(quest.getExternalNetwork())) return Set.of();
+        if ("yandexplus".equals(quest.getExternalOfferId())) return Set.of("Россия"); // владелец 28.12.2026: только Россия, в тексте квеста стран нет
         if (quest.getRequirements() != null) {
             for (String line : quest.getRequirements().split("\n")) {
                 for (String mark : new String[] {"🌍", "Страны:", "Страна:"}) {
