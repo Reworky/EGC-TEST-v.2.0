@@ -358,11 +358,6 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT DISTINCT s.user.id FROM QuestSubmission s WHERE s.quest.gameName = :gameName AND s.status = 'APPROVED' AND s.bonusPaidAt IS NOT NULL")
     List<Long> findApprovedUserIdsByGame(@Param("gameName") String gameName);
 
-    /** Заявка сразу с игроком и квестом - для кода вне транзакции (напоминания). */
-    @EntityGraph(attributePaths = {"user", "quest"})
-    @Query("SELECT s FROM QuestSubmission s WHERE s.id = :id")
-    java.util.Optional<QuestSubmission> findWithUserAndQuestById(@Param("id") Long id);
-
     /** Открытые заявки партнёрской миссии игры gameName (черновики и одобренные), взятые не раньше after: для напоминаний OtpMissionReminderService. */
     @EntityGraph(attributePaths = {"user", "quest"})
     @Query("SELECT s FROM QuestSubmission s WHERE s.quest.gameName = :gameName AND s.status IN ('DRAFT', 'APPROVED') AND s.createdAt >= :after")

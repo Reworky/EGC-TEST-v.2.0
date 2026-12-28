@@ -9012,13 +9012,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String why = withdrawBudgetService.sponsorLimitShown()
                         ? "Без этого банк не засчитает карту, и лимит вывода не откроется."
                         : "Без этого банк не засчитает карту, и награда за квест не придёт.";
-                sendText(event.getTelegramId(),
-                        "💳 <b>Остался один шаг по карте</b>\n\nОсталось " + ru.gamebot.platform.service.PartnerQuestNudgeService.cardAction(pm.key())
-                                + ".\n\n" + why + "\n\n" + ru.gamebot.platform.service.PartnerQuestNudgeService.cardActionDeadline(pm.key())
-                                + " Если уже сделано, нажми «Уже сделал».",
-                        keyboardFactory.rowsLayout(List.of(
-                                List.of(keyboardFactory.callback("✅ Уже сделал", "pqdone:" + sub.getId())),
-                                List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                boolean delivered = true;
+                try {
+                    sendText(event.getTelegramId(),
+                            "💳 <b>Остался один шаг по карте</b>\n\nОсталось " + ru.gamebot.platform.service.PartnerQuestNudgeService.cardAction(pm.key())
+                                    + ".\n\n" + why + "\n\n" + ru.gamebot.platform.service.PartnerQuestNudgeService.cardActionDeadline(pm.key())
+                                    + " Если уже сделано, нажми «Уже сделал».",
+                            keyboardFactory.rowsLayout(List.of(
+                                    List.of(keyboardFactory.callback("✅ Уже сделал", "pqdone:" + sub.getId())),
+                                    List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                } catch (Exception sendError) {
+                    delivered = false;
+                    log.warn("Card action reminder not delivered to {}", event.getTelegramId(), sendError);
+                }
+                reportCardReminderToAdmins(sub, pm, delivered);
                 return;
             }
             if (pm == null || sub.getStatus() != SubmissionStatus.DRAFT || !isManagerFlowMission(sub)) return;
@@ -9076,6 +9083,22 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendText(event.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
         } catch (Exception e) {
             log.warn("Failed to send partner quest nudge to {}", event.getTelegramId(), e);
+        }
+    }
+
+    /** Админам о каждом напоминании о действии по карте (28.12.2026, владелец): видно, кому и по какой заявке ушло. */
+    private void reportCardReminderToAdmins(QuestSubmission sub, ru.gamebot.platform.service.PartnerMission pm, boolean delivered) {
+        AppUser p = sub.getUser();
+        String text = (delivered ? "💳 <b>Напоминание о карте отправлено</b>" : "⚠️ <b>Напоминание о карте не доставлено</b>") + "\n\n"
+                + "👤 <a href=\"tg://user?id=" + p.getTelegramId() + "\">" + escape(String.valueOf(p.getNickname())) + "</a>"
+                + (p.getTelegramUsername() != null && !p.getTelegramUsername().isBlank() ? " (@" + escape(p.getTelegramUsername()) + ")" : "")
+                + "\n📋 Заявка №" + sub.getId() + ": " + escape(pm.shortTitle());
+        for (Long adminId : adminService.allAdminIds()) {
+            try {
+                sendText(adminId, text, null);
+            } catch (Exception e) {
+                log.warn("Card reminder report not delivered to admin {}", adminId, e);
+            }
         }
     }
 
