@@ -3678,9 +3678,9 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(ZVEROMORFWEB_TITLE, "Звероморф в браузере", "quest.enable.zveromorfweb.v1");
 
         // War Thunder, Enlisted, Crossout (28.12.2026): только для стран вне России и СНГ, суммы по странам - ForeignGames. Тестовый лимит партнёра - 100 регистраций
-        seedForeignGame("warthunder", "War Thunder", 41_500L, "Бесплатная военная игра на компьютере: самолёты, танки и корабли.");
-        seedForeignGame("enlisted", "Enlisted", 25_900L, "Бесплатный шутер о Второй мировой на компьютере: командуешь отрядом бойцов.");
-        seedForeignGame("crossout", "Crossout", 32_400L, "Бесплатный постапокалиптический экшен на компьютере: собираешь боевую машину и сражаешься.");
+        seedForeignGame("warthunder", "War Thunder", 39_200L, "Бесплатная военная игра на компьютере: самолёты, танки и корабли.");
+        seedForeignGame("enlisted", "Enlisted", 24_400L, "Бесплатный шутер о Второй мировой на компьютере: командуешь отрядом бойцов.");
+        seedForeignGame("crossout", "Crossout", 30_600L, "Бесплатный постапокалиптический экшен на компьютере: собираешь боевую машину и сражаешься.");
         enableGameOfferOnce(NEXTRP_TITLE, "Nextrp", "quest.enable.nextrp.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
@@ -5108,7 +5108,7 @@ public class QuestSeeder implements CommandLineRunner {
 
     /** Квест зарубежной игры: создаётся и включается один раз; дальше им управляет админ. */
     private void seedForeignGame(String offer, String game, long maxExc, String description) {
-        String key = offer + ".card.v1.done";
+        String key = offer + ".card.v2.done"; // v2: курс 85 ₽/€
         if (appSettingRepository.findById(key).isPresent()) return;
         gameCatalogService.setDifficultyMode(game, "FLAT", maxExc, 0);
         String title = game + ": зарегистрируйся и зайди в игру";
@@ -5119,8 +5119,8 @@ public class QuestSeeder implements CommandLineRunner {
             q.setTitle(title);
             q.setParticipantLimit(100);
             q.setCreatedAt(LocalDateTime.now());
+            q.setActive(true); // выключенный админом квест повторный посев не включает
         }
-        q.setActive(true);
         q.setPlatform("ПК · кроме России и СНГ");
         q.setDurationDays(0);
         q.setDurationText("Бессрочно");

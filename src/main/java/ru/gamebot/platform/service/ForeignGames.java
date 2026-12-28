@@ -10,7 +10,7 @@ import ru.gamebot.platform.domain.model.Quest;
  *  Числа в таблице - выплата партнёра в евроцентах (тарифы кабинета на 28.12.2026). */
 public final class ForeignGames {
 
-    private static final long RUB_PER_EUR = 90;
+    private static final long RUB_PER_EUR = 85;
     private static final Map<String, Map<String, Integer>> PAYOUT_CENTS = new HashMap<>();
 
     private static void add(String offer, String... groups) {
