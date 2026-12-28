@@ -531,6 +531,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (session.getState() == SessionState.AWAITING_PHONE_SHARE && "geo".equals(session.getData().get("pendingWithdrawal"))
+                && text != null && GEO_PHONE_BACK.equals(text.trim())) {
+            resetKeepingLimitBack(session);
+            SendMessage back = new SendMessage(user.getTelegramId().toString(), "Ок, вернулись назад.");
+            back.setReplyMarkup(ReplyKeyboardRemove.builder().removeKeyboard(true).build());
+            try {
+                execute(back);
+            } catch (TelegramApiException e) {
+                log.warn("Failed to remove phone keyboard for {}", user.getTelegramId(), e);
+            }
+            sendLimitSections(user);
+            return;
+        }
+
         if ("1".equals(session.getData().get("geoWait")) && text != null) {
             session.getData().remove("geoWait");
             if (!text.startsWith("/")) {
@@ -2563,7 +2577,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (data.equals("geo:pick")) {
             answerSilently(callbackQuery.getId());
-            if (session.getState() == SessionState.AWAITING_PHONE_SHARE) session.reset(); // передумал делиться номером
+            if (session.getState() == SessionState.AWAITING_PHONE_SHARE) resetKeepingLimitBack(session); // передумал делиться номером
             sendGeoPicker(user);
             return;
         }
@@ -11689,6 +11703,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         final String key = cat[0];
         if (("debit".equals(key) || "games".equals(key)) && ru.gamebot.platform.service.GeoRules.needsCountry(user)) {
+            var data = sessionService.get(user.getTelegramId()).getData();
+            String back = "games".equals(key) ? data.get(GAME_PARTNERS_BACK_KEY) : null;
+            data.remove("limit_from");
+            data.put("limit_q_back", back == null || back.isBlank() ? "quests:section:sponsored" : back);
             sendGeoPrompt(user);
             return;
         }
@@ -32878,6 +32896,19 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.rowsLayout(rows));
     }
 
+    private static final String GEO_PHONE_BACK = "⬅️ Назад";
+
+    /** reset() стирает всю память сессии, а «Назад» из разделов лимита должен вести туда, откуда пришли. */
+    private static void resetKeepingLimitBack(UserSession session) {
+        Map<String, String> keep = new java.util.HashMap<>();
+        for (String k : List.of("limit_from", "limit_view", "limit_q_back")) {
+            String v = session.getData().get(k);
+            if (v != null) keep.put(k, v);
+        }
+        session.reset();
+        session.getData().putAll(keep);
+    }
+
     private static final List<String> GEO_QUICK = List.of("Россия", "Беларусь", "Казахстан", "Украина", "Узбекистан", "Кыргызстан", "Германия", "Польша");
 
     private void sendGeoPicker(AppUser user) {
@@ -37239,7 +37270,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         String pendingWithdrawal = session.getData().get("pendingWithdrawal");
         boolean wasAwaitingShare = session.getState() == SessionState.AWAITING_PHONE_SHARE;
-        session.reset();
+        if ("geo".equals(pendingWithdrawal)) resetKeepingLimitBack(session);
+        else session.reset();
         boolean reconfirmed = ru.gamebot.platform.service.RewardService.needsPhoneReconfirm(user);
         user.setPhoneNumber(phone);
         user.setPhoneTelegramVerified(true); // выше проверено: контакт прислал сам Telegram и он принадлежит этому игроку
@@ -42857,11 +42889,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         btn.setRequestContact(true);
         KeyboardRow row = new KeyboardRow();
         row.add(btn);
-        ReplyKeyboardMarkup keyboard = ReplyKeyboardMarkup.builder()
+        var builder = ReplyKeyboardMarkup.builder()
                 .keyboardRow(row)
                 .resizeKeyboard(true)
-                .oneTimeKeyboard(true)
-                .build();
+                .oneTimeKeyboard(true);
+        if ("geo".equals(sessionService.get(chatId).getData().get("pendingWithdrawal"))) {
+            KeyboardRow backRow = new KeyboardRow();
+            backRow.add(GEO_PHONE_BACK);
+            builder.keyboardRow(backRow);
+        }
+        ReplyKeyboardMarkup keyboard = builder.build();
         SendMessage message = new SendMessage();
         message.setChatId(chatId.toString());
         message.setText(again
