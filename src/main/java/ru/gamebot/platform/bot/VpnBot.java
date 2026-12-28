@@ -336,7 +336,9 @@ public class VpnBot extends TelegramLongPollingBot {
         Long uid = from.getId();
         Integer oldMsgId = cq.getMessage() == null ? null : cq.getMessage().getMessageId();
         vpn.registerUser(uid, from.getFirstName(), from.getUserName(), null, null);
-        if (!allowed(uid)) {
+        // админские кнопки (возвраты, панель, модерация) работают и в закрытом боте; права проверяют сами обработчики
+        boolean staffButton = isStaff(uid) && (cq.getData().startsWith("adm:") || cq.getData().startsWith("p:") || cq.getData().startsWith("fbadm:"));
+        if (!staffButton && !allowed(uid)) {
             showClosed(uid, oldMsgId);
             return;
         }
