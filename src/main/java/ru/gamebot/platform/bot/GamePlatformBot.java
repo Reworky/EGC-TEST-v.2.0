@@ -7926,13 +7926,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         ru.gamebot.platform.domain.model.VpnCashbackClaim waiting = vpnCashbackService.pendingOf(chatId).orElse(null);
         if (waiting != null) {
             sendText(chatId, "⏳ <b>Чек на проверке</b>\n\nОтправлен " + waiting.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM"))
-                    + ". Проверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open:back"));
+                    + ". Проверю за 3 дня и напишу.", backMenuKeyboard("vpnref:open:back"));
             return;
         }
         if (action.equals("cash")) {
             List<List<InlineKeyboardButton>> rows = new ArrayList<>();
             for (ru.gamebot.platform.service.VpnCashbackService.Tier t : ru.gamebot.platform.service.VpnCashbackService.TIERS) {
-                rows.add(List.of(keyboardFactory.callback(t.label() + ": " + limitMain(user, t.rub() * 100L) + " за " + vpnExc(t.exc()) + " EXC", "vpnref:tier:" + t.months())));
+                rows.add(List.of(keyboardFactory.callback(t.label() + ": +" + limitMain(user, t.rub() * 100L), "vpnref:tier:" + t.months())));
             }
             rows.add(List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open:back")));
             sendText(chatId, "🧾 <b>Что ты оплатил?</b>", keyboardFactory.rowsLayout(rows));
@@ -7942,10 +7942,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             ru.gamebot.platform.service.VpnCashbackService.Tier tier =
                     ru.gamebot.platform.service.VpnCashbackService.tier((int) parseLongSafe(action.substring("tier:".length()))).orElse(null);
             if (tier == null) return;
-            if (user.getCoins() < tier.exc()) {
-                sendVpnCashbackNotEnough(chatId, tier.exc());
-                return;
-            }
             session.setState(SessionState.VPNREF_RECEIPT);
             session.getData().put("vpnrefMonths", String.valueOf(tier.months()));
             sendText(chatId, "📸 <b>Покажи чек</b>\n\nПришли скриншот оплаты, где видно сумму и дату. Ключ подписки не присылай, он только твой 🔑",
@@ -7958,19 +7954,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return ru.gamebot.platform.service.VpnCashbackService.TIERS.stream().mapToLong(t -> t.rub()).max().orElse(0);
     }
 
-    private static String vpnExc(long exc) {
-        return String.format(java.util.Locale.US, "%,d", exc).replace(',', ' ');
-    }
-
     private void sendVpnCashbackAccepted(Long chatId) {
-        sendText(chatId, "👀 <b>Чек у меня</b>\n\nПроверю за 3 дня и напишу. EXC пока остаются у тебя.", backMenuKeyboard("vpnref:open:back"));
-    }
-
-    private void sendVpnCashbackNotEnough(Long chatId, long exc) {
-        sendText(chatId, "🪙 <b>Чуть-чуть не хватает</b>\n\nНужно " + vpnExc(exc) + " EXC. Загляни в квесты и возвращайся 🎮",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("🎮 Игровые квесты", "quests:section:gaming")),
-                        List.of(keyboardFactory.callback("◀️ Назад", "vpnref:open:back")))));
+        sendText(chatId, "👀 <b>Чек у меня</b>\n\nПроверю за 3 дня и напишу.", backMenuKeyboard("vpnref:open:back"));
     }
 
     private void handleVpnCashbackReceipt(AppUser user, UserSession session, Message message) {
@@ -8010,8 +7995,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String caption = "🔐 <b>Кэшбэк за VPN №" + claim.getId() + "</b>\n\n"
                 + "Игрок: " + escape(name) + " (<code>" + claim.getTelegramId() + "</code>)\n"
                 + "Тариф: " + period + "\n"
-                + "Выдать: " + (claim.getExcAmount() / 100) + " ₽ за " + vpnExc(claim.getExcAmount()) + " EXC\n"
-                + "EXC у игрока: " + (player == null ? "?" : vpnExc(player.getCoins())) + "\n"
+                + "Лимит на вывод: +" + (claim.getExcAmount() / 100) + " ₽\n"
                 + "Оплат в кабинете: " + vpnCashbackService.payments() + ", одобрено заявок: "
                 + vpnCashbackService.countByStatus(ru.gamebot.platform.service.VpnCashbackService.APPROVED) + "\n\n"
                 + "Сверься с кабинетом LiteVPN. Новое число оплат: <code>/vpncashback payments N</code>";
@@ -8030,16 +8014,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case NOT_PENDING -> sendText(admin.getTelegramId(), "Заявка №" + claimId + " уже обработана или не найдена.", null);
                 case NO_PAYMENT -> sendText(admin.getTelegramId(), "⛔ Заявка №" + claimId + " не одобрена: оплат в кабинете " + vpnCashbackService.payments()
                         + ", и все они уже закрыты. Если новая оплата есть, внеси число: <code>/vpncashback payments N</code> и нажми «Одобрить» ещё раз.", null);
-                case NOT_ENOUGH_EXC -> {
-                    sendVpnCashbackNotEnough(claim.getTelegramId(), claim.getExcAmount());
-                    sendText(admin.getTelegramId(), "⚠️ У игрока не хватает EXC. Заявка №" + claimId + " ждёт, игроку отправлено сообщение.", null);
-                }
                 case DONE -> {
                     if (approve) {
-                        sendText(claim.getTelegramId(), "🎉 <b>Держи свои " + (claim.getExcAmount() / 100) + " ₽</b>\n\nМеняю " + vpnExc(claim.getExcAmount())
-                                + " EXC на рубли, они уже в «Рублях» 💰 Перед выводом будут обычные проверки.",
+                        sendText(claim.getTelegramId(), "🎉 <b>Лимит на вывод вырос</b>\n\nОплата LiteVPN проверена: +"
+                                + (claim.getExcAmount() / 100) + " ₽ к лимиту аккаунта.",
                                 keyboardFactory.rowsLayout(List.of(
-                                        List.of(keyboardFactory.callback("💵 Вывести рубли", "spwd:start")),
+                                        List.of(keyboardFactory.callback("📊 Мои лимиты", "wd:cards")),
                                         List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
                     } else {
                         sendText(claim.getTelegramId(), "🤔 <b>Не вижу эту оплату</b>\n\nПо моей ссылке она не нашлась. Если это ошибка, напиши в поддержку.",
@@ -8053,16 +8033,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.error("VPN cashback decision failed for claim {}", claimId, e);
             for (Long adminId : adminService.allAdminIds()) {
-                sendText(adminId, "🚨 Кэшбэк за VPN: ошибка по заявке №" + claimId + ". Проверь баланс игрока и логи.", null);
+                sendText(adminId, "🚨 Кэшбэк за VPN: ошибка по заявке №" + claimId + ". Проверь лимит игрока и логи.", null);
             }
         }
     }
 
     private final java.util.concurrent.atomic.AtomicBoolean vpnRefBroadcastRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
 
-    private static final String VPNREF_BC_TEXT = "🔐 <b>Экси: VPN с возвратом денег</b>\n\n"
+    private static final String VPNREF_BC_TEXT = "🔐 <b>Экси: VPN, который поднимает лимит</b>\n\n"
             + "Ты интересовался VPN, и у меня для тебя вариант: LiteVPN.\n\n"
-            + "Купи любой тариф, пришли мне чек, и я обменяю твои EXC на рубли: от 50 ₽ за месяц до 400 ₽ за год.\n\n"
+            + "Купи любой тариф и пришли мне чек: лимит на вывод вырастет от 50 ₽ за месяц до 400 ₽ за год.\n\n"
             + "Подробности по кнопке ниже.";
 
     /** Одна карточка рассылки: баннер, текст Экси и кнопка, открывающая экран VPN с кэшбэком (без ссылок в тексте). null - доставлено, иначе причина сбоя. */
@@ -8329,7 +8309,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Кнопка VPN в главном меню: про оплату токенами пишем, только когда новый VPN-бот игроку доступен. */
     private InlineKeyboardButton vpnMenuButton(AppUser user) {
-        if (vpnCashbackService.enabled()) return keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open");
+        if (vpnCashbackService.enabled()) return keyboardFactory.callback("🔐 LiteVPN", "vpnref:open");
         String link = vpnBotLinkFor(user);
         if (link != null) return keyboardFactory.url("🔐 EGC VPN · за токены EXC", link);
         return keyboardFactory.callback(vpnService.isEnabled() ? "🔐 EGC VPN" : "🔐 EGC VPN (скоро)", "menu:vpn");
@@ -11744,7 +11724,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 ? "\n\n" + (anyDone ? "✅ — выполнен" : "") + (anyDone && anyInProgress ? " · " : "") + (anyInProgress ? "⏳ — в процессе" : "")
                 : "";
         // 22.12.2026 (владелец): VPN с кэшбэком - первой строкой в «Подписках и сервисах»
-        if (vpnInServices) buttons.add(0, keyboardFactory.callback("🔐 VPN с кэшбэком", "vpnref:open:svc"));
+        if (vpnInServices) buttons.add(0, keyboardFactory.callback("🔐 LiteVPN", "vpnref:open:svc"));
         InlineKeyboardMarkup keyboard = verticalWithBackMenu(buttons, "⬅️ Назад", listBack);
         if (games && !freshIds.isEmpty()) {
             // Переключатель порядка: первой строкой над списком, только пока есть новые, которые игрок ещё не брал

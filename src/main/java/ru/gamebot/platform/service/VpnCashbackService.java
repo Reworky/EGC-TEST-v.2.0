@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * VPN по партнёрской ссылке с кэшбэком (решение владельца 11.12.2026): игрок платит партнёру полную цену, присылает чек,
- * после одобрения админом EXC переносятся на рублёвый (спонсорский) баланс 1 к 1 (100 EXC = 1 ₽).
+ * после одобрения админом растёт только лимит на вывод; EXC не списываются и рубли не начисляются (28.12.2026: подписку игрок уже оплатил деньгами).
  * Партнёрка не показывает, кто именно купил, поэтому защита такая: одобрить можно не больше заявок, чем оплат в кабинете (число вносит админ).
  * Всё за выключателем app_settings «vpnref.enabled» (по умолчанию выключен); без рублёвого баланса не включается.
  */
@@ -33,7 +33,7 @@ public class VpnCashbackService {
     private static final String PAYMENTS_KEY = "vpnref.payments";
     private static final String DEFAULT_LINK = "https://t.me/LiteVPN_robot?start=link_eec90d8eff";
 
-    /** Тариф партнёра: срок и сколько EXC меняется на рубли. */
+    /** Тариф партнёра: срок и на сколько растёт лимит, в единицах (100 = 1 ₽; имя поля историческое, EXC не списываются). */
     public record Tier(int months, String label, long exc) {
         public long rub() {
             return exc / 100;
@@ -50,14 +50,13 @@ public class VpnCashbackService {
         return TIERS.stream().filter(t -> t.months() == months).findFirst();
     }
 
-    public enum Decision { DONE, NOT_PENDING, NO_PAYMENT, NOT_ENOUGH_EXC }
+    public enum Decision { DONE, NOT_PENDING, NO_PAYMENT }
 
     public record Result(Decision decision, VpnCashbackClaim claim) {}
 
     private final VpnCashbackClaimRepository claims;
     private final AppSettingRepository appSettingRepository;
     private final AppUserRepository appUserRepository;
-    private final ExcTransactionService excTx;
     private final SponsorBalanceService sponsorBalanceService;
     private final WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.domain.repository.Vpn2UserRepository vpn2Users;
@@ -150,7 +149,7 @@ public class VpnCashbackService {
         return claims.save(claim);
     }
 
-    /** Одобрение: проверки и перенос EXC на рублёвый баланс одной транзакцией; повторное нажатие ничего не начисляет. */
+    /** Одобрение: проверки и рост лимита на вывод одной транзакцией; повторное нажатие ничего не начисляет. */
     @Transactional
     public Result approve(Long claimId) {
         VpnCashbackClaim claim = claims.findByIdForUpdate(claimId).orElse(null);
@@ -158,11 +157,7 @@ public class VpnCashbackService {
         if (claims.countByStatus(APPROVED) >= payments()) return new Result(Decision.NO_PAYMENT, claim);
         AppUser user = appUserRepository.findByTelegramId(claim.getTelegramId()).orElse(null);
         if (user == null) return new Result(Decision.NOT_PENDING, claim);
-        excTx.refreshCoins(user);
-        if (user.getCoins() < claim.getExcAmount()) return new Result(Decision.NOT_ENOUGH_EXC, claim);
-        excTx.creditExc(user, -claim.getExcAmount(), ExcTransactionService.DEBIT, "Кэшбэк за VPN: обмен EXC на рубли");
-        excTx.creditSponsor(user, claim.getExcAmount(), ExcTransactionService.BONUS, "Кэшбэк за VPN");
-        withdrawBudgetService.grantForSponsorQuest(user.getId(), null, claim.getExcAmount()); // VPN стоит в «Увеличить лимит»: кэшбэк поднимает и лимит (23.12.2026)
+        withdrawBudgetService.adjust(user.getId(), claim.getExcAmount() / 100);
         claim.setStatus(APPROVED);
         setTaken(claim.getTelegramId(), false); // квест закрыт - из «Мои лимиты» уходит
         claim.setDecidedAt(LocalDateTime.now());
