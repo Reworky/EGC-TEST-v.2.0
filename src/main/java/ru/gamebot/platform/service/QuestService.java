@@ -160,6 +160,7 @@ public class QuestService {
     public List<Quest> findActiveQuests() {
         return questRepository.findAllByActiveTrueOrderByCreatedAtDesc().stream()
                 .filter(seasonalEventService::isQuestAvailable)
+                .filter(quest -> !ForeignGames.isForeign(quest))   // показываются только отдельно, игрокам из разрешённых стран
                 .toList();
     }
 
@@ -787,6 +788,9 @@ public class QuestService {
         }
         // Сезонный квест вне окна, при выключенном событии или после выбранного потолка затрат события новым игрокам не выдаётся.
         if (!seasonalEventService.isQuestAvailable(quest)) {
+            return QuestActionResult.of(QuestActionStatus.QUEST_INACTIVE, 0);
+        }
+        if (!ForeignGames.allowed(user, quest)) {
             return QuestActionResult.of(QuestActionStatus.QUEST_INACTIVE, 0);
         }
         long earlyAccessHours = earlyAccessHoursLeft(user, quest);
@@ -1666,7 +1670,9 @@ public class QuestService {
 
         // Считаем награду ДО смены статуса на APPROVED, чтобы Hibernate-flush не включил
         // текущую заявку в COUNT-запрос и не сбил счётчик недельного лимита
-        RewardPreview reward = computeReward(user, quest, baseOverride != null ? baseOverride : ugcTierCoins(quest, viewsTier));
+        // War Thunder, Enlisted, Crossout: сумма зависит от страны игрока
+        Long override = baseOverride != null || !ForeignGames.isForeign(quest) ? baseOverride : Long.valueOf(ForeignGames.units(user, quest.getExternalOfferId()));
+        RewardPreview reward = computeReward(user, quest, override != null ? override : ugcTierCoins(quest, viewsTier));
         long adjustedCoins = reward.coins();
         long adjustedXp = reward.xp();
         // Подписка на канал спонсора: часть EXC удерживается до проверки «остался в канале» (см. releaseHeldReward / forfeitHeldReward).

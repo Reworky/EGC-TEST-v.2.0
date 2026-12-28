@@ -303,7 +303,7 @@ public class GameStageRewardService {
         boolean ru = offer.endsWith("_ru");
         String base = ru ? offer.substring(0, offer.length() - 3) : offer;
         var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", base).orElse(null);
-        if (quest == null) return null;
+        if (quest == null || ForeignGames.isForeign(quest)) return null;   // у зарубежных игр сумма зависит от страны
         long units = quest.getRewardCoins();
         RussiaExtra extra = ru ? RUSSIA_EXTRAS.get(base) : null;
         if (extra != null) units += extra.exc();
@@ -338,6 +338,9 @@ public class GameStageRewardService {
         long total = quest.getRewardCoins();
         String offer = "landing".equals(quest.getExternalNetwork()) ? quest.getExternalOfferId() : null;
         if (offer == null) return total;
+        if (ForeignGames.isForeign(quest) && userId != null) {   // сумма по стране игрока
+            return appUserRepository.findById(userId).map(user -> ForeignGames.units(user, offer)).orElse(0L);
+        }
         RussiaExtra extra = RUSSIA_EXTRAS.get(offer);
         if (extra != null) total += extra.exc();
         if ("sacralium".equals(offer)) {

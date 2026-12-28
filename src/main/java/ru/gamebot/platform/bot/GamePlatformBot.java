@@ -11112,11 +11112,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return out;
     }
 
+    /** Список для конкретного игрока: War Thunder, Enlisted и Crossout - только из разрешённых стран. В общий список (без игрока) они не входят. */
+    private List<Quest> activeSponsoredQuests(AppUser user) {
+        return questService.findAllSponsored().stream()
+                .filter(Quest::isActive)
+                .filter(q -> ru.gamebot.platform.service.ForeignGames.allowed(user, q))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+
     private List<Quest> activeSponsoredQuests() {
         // Только активные квесты (решение владельца 23.10.2026): когда кампания завершена и квест выключен, он пропадает из списка у ВСЕХ, в том числе
         // у тех, кто его выполнил (раньше у выполнивших оставалась «✅»).
         return questService.findAllSponsored().stream()
                 .filter(Quest::isActive)
+                .filter(q -> !ru.gamebot.platform.service.ForeignGames.isForeign(q))
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
@@ -11517,7 +11526,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<InlineKeyboardButton> rows = new ArrayList<>();
         // На кнопке разделов - число активных квестов внутри (15.11.2026, просьба владельца)
         // 20.12.2026 (владелец): «Игровые партнёры» снова в «Спонсорских квестах», из «Игровых квестов» убраны.
-        List<Quest> activeNow = activeSponsoredQuests();
+        List<Quest> activeNow = activeSponsoredQuests(user);
         for (String[] c : visibleSponsorCategories()) {
             long inside = activeNow.stream().filter(q -> c[0].equals(sponsoredCategory(q))).count() + ("services".equals(c[0]) && vpnCashbackService.enabled() ? 1 : 0); // VPN с кэшбэком - позиция раздела «Подписки и сервисы»
             if ("services".equals(c[0]) && inside == 0) continue; // 22.12.2026 (владелец): пока Яндекс Плюс выключен, пустой раздел «Подписки и сервисы» не показываем
@@ -11575,7 +11584,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 long top = games.stream().mapToLong(LimitGame::units).sum();
                 return keyboardFactory.callback("🎮 Увеличить лимит · до +" + limitMain(user, top), "quests:partners:" + origin);
             }
-            List<Quest> partnerQuests = activeSponsoredQuests().stream()
+            List<Quest> partnerQuests = activeSponsoredQuests(user).stream()
                     .filter(q -> "games".equals(sponsoredCategory(q)))
                     .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
             List<Quest> left = sponsoredNotDone(user, partnerQuests);
@@ -11640,7 +11649,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         final String key = cat[0];
         if ("debit".equals(key)) fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_DEBIT);
         else fn(user, ru.gamebot.platform.service.NewbieFunnelService.SP_OTHER);
-        List<Quest> quests = activeSponsoredQuests().stream().filter(q -> key.equals(sponsoredCategory(q))).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        List<Quest> quests = activeSponsoredQuests(user).stream().filter(q -> key.equals(sponsoredCategory(q))).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         String balanceLine = sponsorBalanceMiniLine(user); // 13.12.2026 (владелец): баланс в каждом спонсорском разделе, как и в мини-аппе
         String head = "💼 <b>Спонсорские квесты · " + cat[2] + "</b>\n\n" + balanceLine;
         List<Quest> catLeft = sponsoredNotDone(user, quests);
@@ -12386,6 +12395,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sessionService.get(user.getTelegramId()).getData().put("quest_back_data", backData);
         sessionService.get(user.getTelegramId()).getData().put("last_quest_id", String.valueOf(questId));
         Quest quest = questService.getQuest(questId);
+        if (!ru.gamebot.platform.service.ForeignGames.allowed(user, quest)) {
+            sendText(user.getTelegramId(), "Этот квест недоступен в твоей стране.", backMenuKeyboard("menu:quests"));
+            return;
+        }
         if (quest.isSponsored() && quest.getChannelCheckChatId() != null) {
             sponsorPromoService.recordViewedOnce(questId, user.getId());
         }
@@ -13388,7 +13401,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Игровой оффер ActionPay (World of Warships, оффер 14951): своя карточка по макету владельца 18.11.2026 - баннер, суть, шаги, метка «Реклама», ссылка кнопкой. */
     private static final String GAME_OFFER_ID = "wows";
     /** Игровые офферы через лендинг: wows (ActionPay) и rodina (Admitad, 24.11.2026). */
-    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage", "pointblank", "bladesoul", "allods", "atomicheart", "blackdesert", "ragnarok", "perfectworld", "zveromorf", "zveromorfweb", "nextrp", "yandexplus");
+    private static final java.util.Set<String> GAME_OFFER_IDS = java.util.Set.of("wows", "rodina", "sacralium", "jade", "dragonegg", "pathofdoom", "demonslayer", "armored", "pathofdoompc", "eldenquest", "demonseal", "amazing", "evolve", "malinovka", "gta5rp", "darkgenesis2", "demonsealandroid", "sigilflame", "akmaira", "demonslayerandroid", "sigilflamepc", "arizona", "throne", "lineage2", "lostark", "lineage2essence", "archeage", "pointblank", "bladesoul", "allods", "atomicheart", "blackdesert", "ragnarok", "perfectworld", "zveromorf", "zveromorfweb", "nextrp", "yandexplus", "warthunder", "enlisted", "crossout");
 
     /** Квест ведёт на страницу-лендинг партнёра; постбеков и ключей сети в боте нет: награду начисляет админ командой /wowpay ID по списку конверсий лендинга. */
     /** Спонсорский квест со ссылкой в инструкции, которую показываем кнопкой после «Взять» (игровые офферы, подписка на канал и квесты банка с менеджером имеют свои кнопки). */
@@ -14008,6 +14021,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private long displayRewardCoins(AppUser user, Quest quest) {
+        if (ru.gamebot.platform.service.ForeignGames.isForeign(quest)) {
+            return ru.gamebot.platform.service.ForeignGames.units(user, quest.getExternalOfferId());
+        }
         QuestService.RewardPreview real = gameRewardPreview(user, quest);
         if (real != null) {
             long base = Math.max(0, real.coins() - real.egcPassBonusCoins());
