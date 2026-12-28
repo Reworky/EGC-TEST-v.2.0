@@ -32869,18 +32869,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Без номера страна неизвестна: просим поделиться им (текст владельца 28.12.2026). Что от страны не зависит - доступно сразу. */
     private void sendGeoPrompt(AppUser user) {
-        boolean vpn = vpnCashbackService.enabled();
-        boolean flyer = flyerService.enabled();
-        String free = vpn && flyer ? "\n\nVPN и задания партнёров доступны без этого." : vpn ? "\n\nVPN доступен без этого."
-                : flyer ? "\n\nЗадания партнёров доступны без этого." : "";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback("📱 Поделиться номером", "geo:phone")));
         rows.add(List.of(keyboardFactory.callback("🌍 Выбрать страну", "geo:pick")));
-        if (vpn) rows.add(List.of(keyboardFactory.callback("🔐 LiteVPN", "vpnref:open:svc")));
-        if (flyer) rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", bankListBack(user))));
         sendText(user.getTelegramId(), "🌍 <b>Нужна твоя страна</b>\n\nКвесты зависят от страны. Поделись номером или выбери страну сам, и покажем те, что засчитают именно тебе."
-                        + "\n\n⚠️ Если указать страну неверно, квест могут не засчитать." + free,
+                        + "\n\n⚠️ Если указать страну неверно, квест могут не засчитать.",
                 keyboardFactory.rowsLayout(rows));
     }
 
