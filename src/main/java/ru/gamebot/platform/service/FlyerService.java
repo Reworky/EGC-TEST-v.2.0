@@ -61,6 +61,15 @@ public class FlyerService {
         return key != null && !key.isBlank();
     }
 
+    /** 29.12.2026 (владелец): раздел скрыт от игроков - задания не увеличивали лимит как надо. Начисления за уже
+     *  выполненные задания (вебхук, фоновые проверки) идут по enabled(). Вернуть раздел: APP_FLYER_VISIBLE=true. */
+    @Value("${app.flyer-visible:false}")
+    private boolean visible;
+
+    public boolean visibleToPlayers() {
+        return visible && enabled();
+    }
+
     public String tasksUrl() {
         return tasksUrl;
     }

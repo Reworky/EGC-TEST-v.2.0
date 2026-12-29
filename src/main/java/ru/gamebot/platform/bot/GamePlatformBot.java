@@ -1669,10 +1669,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 case "squads" -> sendSquadMenu(user);
                 case "referrals" -> sendReferrals(user);
                 case "goal" -> sendClubGoalScreen(user);
-                case "partners" -> { if (flyerService.enabled()) sendFlyerTasksScreen(user); else sendSponsoredCategories(user); }   // 06.12.2026: «Задания партнёров» (Flyer); пока раздел выключен - спонсорские квесты
+                case "partners" -> { if (flyerService.visibleToPlayers()) sendFlyerTasksScreen(user); else sendSponsoredCategories(user); }   // 06.12.2026: «Задания партнёров» (Flyer); пока раздел выключен - спонсорские квесты
                 case "sponsored" -> sendSponsoredCategories(user);   // 06.12.2026: понятная ссылка на «Спонсорские квесты» (go_picks остаётся для старых ссылок)
                 // go_picks - ссылка «Вернуться в бота» из бота заданий Flyer (параметр задан в кабинете Flyer): игрок только что выполнил задание, поэтому сразу проверяем и показываем начисление (владелец, 13.12.2026). Раздел выключен - спонсорские квесты («Экси рекомендует» убран 03.12.2026)
-                case "picks" -> { if (flyerService.enabled()) handleFlyerCheck(user); else sendSponsoredCategories(user); }
+                case "picks" -> { if (flyerService.visibleToPlayers()) handleFlyerCheck(user); else sendSponsoredCategories(user); }
                 case "fortune" -> sendFortuneCategory(user);
                 case "pass" -> sendEgcPassScreen(user);
                 case "rating" -> sendRatingMenu(user);
@@ -2675,7 +2675,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             // «Проверить награды»: всплывашка сразу, чтобы было видно, что нажатие принято (результат приходит новым сообщением с временем проверки)
             if (data.equals("flyer:check")) answer(callbackQuery.getId(), "🔄 Проверяю награды…");
             else answerSilently(callbackQuery.getId());
-            if (!flyerService.enabled()) {
+            if (!flyerService.visibleToPlayers()) {
                 sendSponsoredCategories(user);
                 return;
             }
@@ -11271,7 +11271,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
      *  отсчёт от последнего открытия, поэтому сразу после открытия оно не приходит. Только днём по Москве (11-20), не больше 100 за проход. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000, initialDelay = 600_000)
     public void flyerRemindersTick() {
-        if (!flyerRemindersEnabled || !flyerService.enabled()) return;
+        if (!flyerRemindersEnabled || !flyerService.visibleToPlayers()) return;
         int hour = java.time.LocalTime.now(java.time.ZoneId.of("Europe/Moscow")).getHour();
         if (hour < 11 || hour >= 20) return;
         int sent = 0;
@@ -11589,7 +11589,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(keyboardFactory.callback(c[1] + " · " + inside + (fresh > 0 ? ("games".equals(c[0]) ? " · 🔥 " : " · ⚡️ ") + fresh : ""), "quests:sponsored:cat:" + c[0]));
         }
         // 05.12.2026: задания партнёров Flyer (FlyWebTasks) - кнопка видна, только когда на сервере задан ключ APP_FLYER_KEY
-        if (flyerService.enabled()) {
+        if (flyerService.visibleToPlayers()) {
             rows.add(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open"));
         }
         // 06.12.2026 (владелец): «Мои квесты» и «Обновить баланс» - одной строкой; подпись укорочена, чтобы обе кнопки влезли в половину ширины
@@ -24870,8 +24870,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         if (action.equals("flyerbc:go")) {
-            if (!flyerService.enabled()) {
-                sendText(admin.getTelegramId(), "⚠️ Раздел «Задания партнёров» выключен (на сервере нет APP_FLYER_KEY): игроки нажали бы кнопку и ничего не нашли. Рассылка не отправлена.",
+            if (!flyerService.visibleToPlayers()) {
+                sendText(admin.getTelegramId(), "⚠️ Раздел «Задания партнёров» выключен (скрыт от игроков): игроки нажали бы кнопку и ничего не нашли. Рассылка не отправлена.",
                         backMenuKeyboard("admin:readybc"));
                 return;
             }
@@ -24896,8 +24896,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(admin.getTelegramId(),
                 "👆 <b>Задания партнёров</b>: так это увидит игрок.\n📊 Получателей: <b>" + recipients + "</b>\n"
                         + (lastLine == null ? "" : lastLine + "\n")
-                        + (flyerService.enabled() ? "" : "\n⚠️ Раздел выключен (нет APP_FLYER_KEY), отправить нельзя."),
-                keyboardFactory.rowsLayout(flyerService.enabled()
+                        + (flyerService.visibleToPlayers() ? "" : "\n⚠️ Раздел скрыт от игроков, отправить нельзя."),
+                keyboardFactory.rowsLayout(flyerService.visibleToPlayers()
                         ? List.of(List.of(keyboardFactory.callback("📤 Разослать", "admin:flyerbc:ask")), List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")))
                         : List.of(List.of(keyboardFactory.callback("⬅️ Назад", "admin:readybc")))));
     }
@@ -32957,7 +32957,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             rows.add(List.of(keyboardFactory.callback("🛍️ Подписки и сервисы · до +" + limitText(servicesSum, view), "wd:lim:services")));
         }
         // 27.12.2026 (владелец): задания партнёров (Flyer) увеличивают лимит; кнопка видна, когда на сервере задан ключ APP_FLYER_KEY
-        if (flyerService.enabled()) {
+        if (flyerService.visibleToPlayers()) {
             rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "flyer:open")));
         }
         if (ru.gamebot.platform.service.PhoneCountry.fromPhone(user.getPhoneNumber()) == null) {

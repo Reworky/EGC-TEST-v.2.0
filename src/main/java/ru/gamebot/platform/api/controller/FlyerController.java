@@ -33,15 +33,15 @@ public class FlyerController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> status(@AuthenticationPrincipal Long telegramId) {
         return ResponseEntity.ok(Map.of(
-                "enabled", flyerService.enabled(),
+                "enabled", flyerService.visibleToPlayers(),
                 "limitOnly", withdrawBudgetService.sponsorLimitShown(),
-                "url", flyerService.enabled() ? flyerService.tasksWebUrl() : ""));
+                "url", flyerService.visibleToPlayers() ? flyerService.tasksWebUrl() : ""));
     }
 
     /** Игрок открывает задания: запоминаем, чтобы фоновая проверка начислила награду и бот напомнил о новых заданиях. */
     @PostMapping("/open")
     public ResponseEntity<Void> open(@AuthenticationPrincipal Long telegramId) {
-        if (telegramId == null || !flyerService.enabled()) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        if (telegramId == null || !flyerService.visibleToPlayers()) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         try {
             flyerService.recordOpen(telegramId);
         } catch (Exception e) {
