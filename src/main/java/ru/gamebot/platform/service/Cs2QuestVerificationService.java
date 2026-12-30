@@ -39,18 +39,23 @@ public class Cs2QuestVerificationService {
 
     public record AccountLookupResult(boolean success, String error, Long steamId64, long matchesPlayed) {}
 
-    /** Принимает SteamID64 напрямую либо ссылку на профиль Steam (steamcommunity.com/profiles/<id>). */
+    /** Принимает SteamID64 или ссылку на профиль Steam: steamcommunity.com/profiles/<id> и steamcommunity.com/id/<имя>. */
     public AccountLookupResult lookupAccount(String rawInput) {
         if (!cs2ApiService.isEnabled()) {
             return new AccountLookupResult(false, "Привязка аккаунта временно недоступна. Попробуйте позже.", null, 0);
         }
-        Long steamId64 = parseSteamId64(rawInput);
-        if (steamId64 == null) {
-            return new AccountLookupResult(false,
-                    "Не удалось распознать SteamID64. Введите число из ссылки на профиль Steam "
-                            + "(steamcommunity.com/profiles/<число>) или ссылку целиком.", null, 0);
-        }
         try {
+            Long steamId64 = parseSteamId64(rawInput);
+            java.util.regex.Matcher vanity = VANITY_LINK.matcher(rawInput);
+            if (steamId64 == null && vanity.find()) {
+                steamId64 = cs2ApiService.resolveVanity(vanity.group(1)).orElse(null);
+            }
+            if (steamId64 == null) {
+                // Текст уходит в сообщение с parseMode=HTML: без угловых скобок
+                return new AccountLookupResult(false,
+                        "Не нашёл такой профиль Steam. Пришли ссылку на него целиком: "
+                                + "steamcommunity.com/id/… или steamcommunity.com/profiles/….", null, 0);
+            }
             Optional<Cs2ApiService.PlayerStats> stats = cs2ApiService.fetchStats(steamId64);
             if (stats.isEmpty()) {
                 return new AccountLookupResult(false,
@@ -60,13 +65,16 @@ public class Cs2QuestVerificationService {
             }
             return new AccountLookupResult(true, null, steamId64, stats.get().matchesPlayed());
         } catch (Cs2ApiService.Cs2ApiTransientException e) {
-            log.warn("CS2 account lookup transient failure for steamId64={}", steamId64, e);
+            log.warn("CS2 account lookup transient failure for input={}", rawInput, e);
             return new AccountLookupResult(false, "Сервис Steam временно недоступен. Попробуйте ещё раз чуть позже.", null, 0);
         }
     }
 
+    private static final java.util.regex.Pattern VANITY_LINK =
+            java.util.regex.Pattern.compile("steamcommunity\\.com/id/([A-Za-z0-9_-]{2,64})", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     private Long parseSteamId64(String rawInput) {
-        String trimmed = rawInput.trim();
+        String trimmed = rawInput.trim().split("[?#]")[0];
         if (trimmed.contains("/")) {
             String[] parts = trimmed.split("/");
             trimmed = parts[parts.length - 1].isBlank() ? parts[parts.length - 2] : parts[parts.length - 1];

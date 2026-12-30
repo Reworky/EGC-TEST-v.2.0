@@ -1619,9 +1619,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.setState(SessionState.CS2_STEAM_INPUT);
             sendText(user.getTelegramId(),
                     "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
-                            + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
+                            + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam не нужен, только ссылка.\n\n"
                             + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
-                            + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
+                            + "<b>Пришли ссылку на свой профиль Steam.</b>\nПодойдёт steamcommunity.com/id/… или /profiles/…",
                     cancelKeyboard());
             return;
         }
@@ -4002,9 +4002,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 session.setState(SessionState.CS2_STEAM_INPUT);
                 sendText(user.getTelegramId(),
                         "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
-                                + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
+                                + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam не нужен, только ссылка.\n\n"
                                 + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
-                                + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
+                                + "<b>Пришли ссылку на свой профиль Steam.</b>\nПодойдёт steamcommunity.com/id/… или /profiles/…",
                         cancelKeyboard());
             }
             case "pubg_link" -> {
@@ -5015,7 +5015,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         "🎮 Найден аккаунт, матчей сыграно: <b>" + res.matchesPlayed() + "</b>. Это ваш аккаунт?",
                         keyboardFactory.rowsLayout(List.of(
                                 List.of(keyboardFactory.callback("✅ Да, это я", "cs2:confirm")),
-                                List.of(keyboardFactory.callback("✏️ Ввести другой SteamID64", "cs2:retry")),
+                                List.of(keyboardFactory.callback("✏️ Другая ссылка", "cs2:retry")),
                                 List.of(keyboardFactory.callback("❌ Отмена", "menu:quests"))
                         )));
             }
@@ -14282,9 +14282,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             session.setState(SessionState.CS2_STEAM_INPUT);
             sendText(user.getTelegramId(),
                     "🎮 <b>Нужен аккаунт Steam (CS2)</b>\n\n"
-                            + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam тоже не нужен, только SteamID.\n\n"
+                            + "Мы смотрим твою статистику матчей в CS2 и сами засчитываем квест, когда ты выполнишь условие. Пароль от Steam не нужен, только ссылка.\n\n"
                             + "⚠️ В настройках приватности Steam пункт «Игровая статистика» должен быть «Все» (Public). Иначе мы не увидим твои матчи.\n\n"
-                            + "<b>Пришли SteamID64 или ссылку на профиль Steam (steamcommunity.com/profiles/…).</b>",
+                            + "<b>Пришли ссылку на свой профиль Steam.</b>\nПодойдёт steamcommunity.com/id/… или /profiles/…",
                     cancelKeyboard());
             return;
         }

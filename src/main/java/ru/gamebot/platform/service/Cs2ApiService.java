@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 public class Cs2ApiService {
 
     private static final String STATS_URL = "https://api.steampowered.com/ISteamUserStats/GetUserStatsForGame/v2/";
+    private static final String VANITY_URL = "https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/";
     private static final int CS2_APP_ID = 730;
     private static final int MAX_ATTEMPTS = 3;
     private static final long BASE_BACKOFF_MS = 500;
@@ -110,6 +111,28 @@ public class Cs2ApiService {
             }
         }
         throw lastError;
+    }
+
+    /** SteamID64 по имени из ссылки steamcommunity.com/id/<имя>. Пусто - такого профиля нет. */
+    public Optional<Long> resolveVanity(String name) throws Cs2ApiTransientException {
+        if (!enabled) {
+            throw new IllegalStateException("Cs2ApiService is disabled (no API key configured)");
+        }
+        String url = VANITY_URL + "?key=" + apiKey + "&vanityurl="
+                + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url)).timeout(REQUEST_TIMEOUT).GET().build();
+            HttpResponse<String> resp = HttpDeadline.send(httpClient, req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200) {
+                throw new Cs2ApiTransientException("ResolveVanityURL HTTP " + resp.statusCode());
+            }
+            JsonNode response = objectMapper.readTree(resp.body()).path("response");
+            long id = response.path("success").asInt() == 1 ? response.path("steamid").asLong(0) : 0;
+            return looksLikeSteamId64(id) ? Optional.of(id) : Optional.empty();
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new Cs2ApiTransientException("Network error calling Steam API", e);
+        }
     }
 
     private Optional<PlayerStats> parseStats(String body) throws Cs2ApiTransientException {
