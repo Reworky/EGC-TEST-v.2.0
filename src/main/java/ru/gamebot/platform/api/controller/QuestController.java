@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -311,6 +312,23 @@ public class QuestController {
     public ru.gamebot.platform.service.SponsoredQuestsService.Overview sponsoredOverview(@AuthenticationPrincipal Long telegramId) {
         AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
         return sponsoredQuestsService.overview(user);
+    }
+
+    /** Выбор страны на сайте (30.12.2026), как «Выбрать страну» в боте. Страна по номеру телефона главнее выбранной. */
+    @PostMapping("/geo")
+    public ResponseEntity<QuestActionResponseDto> chooseCountry(@RequestBody Map<String, String> body, @AuthenticationPrincipal Long telegramId) {
+        AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        String country = ru.gamebot.platform.service.PhoneCountry.known(body.get("country"));
+        if (country == null) {
+            return ResponseEntity.ok(QuestActionResponseDto.builder().success(false).status("UNKNOWN_COUNTRY")
+                    .message("Не нашли такую страну. Напиши название по-русски, например: Сербия.").build());
+        }
+        user.setGeoCountry(country);
+        appUserRepository.save(user);
+        return ResponseEntity.ok(QuestActionResponseDto.builder().success(true).status("OK").message(country).build());
     }
 
     @GetMapping("/sponsored")
