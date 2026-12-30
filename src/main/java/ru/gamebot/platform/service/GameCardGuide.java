@@ -57,21 +57,21 @@ public final class GameCardGuide {
                 step("Установи лаунчер", "Установи лаунчер", "Скачай лаунчер с этого же сайта. Нужна своя лицензионная GTA 5 на компьютере."),
                 roleCharacter(), hours(3), week(), waiting());
 
-        rpg("jade", "Нефритовое Царство", false);
-        rpg("dragonegg", "Яйцо Дракона", false);
-        rpg("demonslayer", "Охотник на Демонов", false);
-        rpg("eldenquest", "Вызов Древних", false);
-        rpg("demonseal", "Печать демонов", false);
-        rpg("darkgenesis2", "Тёмный Исток 2", false);
-        rpg("sigilflamepc", "Сигил пламени", false);
-        rpg("pathofdoompc", "Путь Судьбы", false);
-        rpg("zveromorfweb", "Звероморф", false);
-        rpg("pathofdoom", "Путь Судьбы", true);
-        rpg("demonsealandroid", "Печать демонов", true);
-        rpg("sigilflame", "Сигил пламени", true);
-        rpg("akmaira", "Акмайра", true);
-        rpg("zveromorf", "Звероморф", true);
-        rpg("demonslayerandroid", "Охотник на Демонов", true);
+        rpg("jade", "Нефритовое Царство");
+        rpg("dragonegg", "Яйцо Дракона");
+        rpg("demonslayer", "Охотник на Демонов");
+        rpg("eldenquest", "Вызов Древних");
+        rpg("demonseal", "Печать демонов");
+        rpg("darkgenesis2", "Тёмный Исток 2");
+        rpg("sigilflamepc", "Сигил пламени");
+        rpg("pathofdoompc", "Путь Судьбы");
+        rpg("zveromorfweb", "Звероморф");
+        android("pathofdoom", "Путь Судьбы");
+        android("demonsealandroid", "Печать демонов");
+        android("sigilflame", "Сигил пламени");
+        android("akmaira", "Акмайра");
+        android("zveromorf", "Звероморф");
+        android("demonslayerandroid", "Охотник на Демонов");
 
         put("rodina", account("Родина РП"), roleCharacter(),
                 paid("Военный билет", "Получи военный билет", "Найди в игре военкомат и пройди службу или задания на военный билет.", "ticket"),
@@ -104,17 +104,23 @@ public final class GameCardGuide {
         GUIDES.put(offer, new Guide(null, List.of(steps)));
     }
 
-    private static void rpg(String offer, String game, boolean android) {
-        Step install = android
-                ? step("Установи игру", "Установи игру", "Скачай игру по кнопке «Играть» на телефон с Android и установи. Если это файл APK, разреши установку.")
-                : step("Открой игру и войди", "Открой игру и войди", "После регистрации открой игру и войди под новым аккаунтом.");
-        put(offer, account(game), install, character(), level(30), week(), waiting());
+    /** Браузерные и ПК-RPG: регистрация на сайте игры. */
+    private static void rpg(String offer, String game) {
+        put(offer, account(game), step("Открой игру и войди", "Открой игру и войди", "После регистрации открой игру и войди под новым аккаунтом."),
+                character(), level(30), week(), waiting());
+    }
+
+    /** Android-игры: сначала установка, аккаунт заводится уже в самой игре. */
+    private static void android(String offer, String game) {
+        put(offer, step("Установи игру", "Установи игру", "Нажми «Играть» с телефона на Android и установи игру. Если это файл APK, разреши установку."),
+                step("Открой игру и войди", "Открой игру и войди", "Открой игру и заведи новый аккаунт или войди как новый игрок. Если уже играл в «" + game + "», награду не засчитают."),
+                character(), level(30), week(), waiting());
     }
 
     private static void staged(String offer, String game) {
         List<Step> steps = new ArrayList<>();
         steps.add(account(game));
-        steps.add(paid("Установи и войди", "Установи игру и войди", "Скачай игру с этого же сайта, установи и войди под новым аккаунтом.", "login"));
+        steps.add(paid("Установи и войди", "Установи игру и войди", "Скачай игру так, как предложит открывшийся сайт, установи и войди под новым аккаунтом.", "login"));
         steps.add(character());
         steps.add(level(20));
         steps.add(paid("Активный игрок", "Стань активным игроком", "Заходи регулярно и играй, пока партнёр не засчитает тебя активным игроком.", "active"));

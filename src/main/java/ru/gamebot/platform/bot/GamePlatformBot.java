@@ -13808,7 +13808,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n\n");
-        sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода")).append("</b>\n");
+        sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода").replace("К лимиту аккаунта", "К лимиту вывода")).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n");
         String text = escape(String.join("\n", gameOfferSteps(user, quest, coins)));
