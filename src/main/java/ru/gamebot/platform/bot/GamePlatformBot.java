@@ -11728,6 +11728,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         boolean newFirst = gamePartnersNewFirst(user);
         quests.sort(java.util.Comparator.comparing((Quest q) -> done.get(q.getId()))
+                .thenComparingInt((Quest q) -> pinRank(q))
                 .thenComparing((Quest q) -> newFirst && !fresh.get(q.getId()))   // новые (🔥), которые игрок ещё не брал, выше остальных
                 .thenComparing((Quest q) -> reward.get(q.getId()), java.util.Comparator.reverseOrder()));
     }
@@ -32916,6 +32917,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     private record LimitGame(Quest quest, long units, boolean several, String tag) {}
 
+    /** Партнёрские игры, которые показываются первыми (30.12.2026, владелец): по ним чаще всего доходит до награды. */
+    private static final List<String> PINNED_GAMES = List.of("Звероморф", "Яйцо Дракона", "Нефритовое Царство");
+
+    private static int pinRank(Quest q) {
+        int i = q.getGameName() == null ? -1 : PINNED_GAMES.indexOf(q.getGameName());
+        return i < 0 ? PINNED_GAMES.size() : i;
+    }
+
     private boolean isLimitGame(Quest q) {
         return isGameOfferQuest(q) && !"services".equals(sponsoredCategory(q));
     }
@@ -32935,7 +32944,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if ("🎯 ".equals(tag) && ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q)) tag = "🔥 ";
             list.add(new LimitGame(q, max, several, "🎯 ".equals(tag) ? "" : tag));
         }
-        list.sort(java.util.Comparator.comparing((LimitGame g) -> !"🔥 ".equals(g.tag()))
+        list.sort(java.util.Comparator.comparingInt((LimitGame g) -> pinRank(g.quest()))
+                .thenComparing((LimitGame g) -> !"🔥 ".equals(g.tag()))
                 .thenComparing(java.util.Comparator.comparingLong(LimitGame::units).reversed()));
         return list;
     }
