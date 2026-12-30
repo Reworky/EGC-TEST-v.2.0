@@ -11930,7 +11930,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public List<String> siteCardAbout(Quest quest) {
         List<String> about = new ArrayList<>();
         ru.gamebot.platform.service.GameCardGuide.Guide guide = ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId());
-        if (guide != null) return guide.about();
+        if (guide != null) {
+            if (guide.about() != null) return guide.about();
+            if (!deviceIcon(quest).isEmpty()) about.add(deviceLine(quest));
+            String geo = gameOfferGeo(quest.getRequirements());
+            if (!geo.isEmpty()) about.add(geo);
+            about.addAll(gameOfferNotes(quest.getRequirements()));
+            about.add("👤 Только новый аккаунт");
+            if (quest.getRequirements() != null && quest.getRequirements().contains("на следующий день")) about.add("📅 Обязательно зайди на следующий день");
+            return about;
+        }
         if (isGameOfferQuest(quest)) {
             if (!deviceIcon(quest).isEmpty()) about.add(deviceLine(quest));
             String geo = gameOfferGeo(quest.getRequirements());
@@ -13724,8 +13733,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private String gameOfferCardText(AppUser user, Quest quest, String notice, String activeDeadline, String statusLine) {
         long coins = displayRewardCoins(user, quest);
         if ("yandexplus".equals(quest.getExternalOfferId())) return yandexPlusCardText(user, coins, notice, activeDeadline, statusLine);
-        ru.gamebot.platform.service.GameCardGuide.Guide guide = ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId());
-        if (guide != null) return guideCardText(user, quest, guide, coins, notice);
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n");
@@ -13778,6 +13785,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 head = (ru.gamebot.platform.service.GameStageRewardService.stagesOf(id) != null ? "до " : "") + limitRewardText(user, coins);
             }
         }
+        ru.gamebot.platform.service.GameCardGuide.Guide guide = ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId());
+        if (guide != null) return guideCardText(user, quest, coins, notice, head, rewards);
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         // 12.12.2026 (владелец): условие партнёра «зайти на следующий день» (hard KPI удержания) - жирной строкой на виду, а не внутри свёрнутой цитаты
@@ -13795,14 +13804,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Подробная карточка игры (30.12.2026, макет владельца): название, награда, ограничения цитатой, шаги свёрнутой цитатой. */
-    private String guideCardText(AppUser user, Quest quest, ru.gamebot.platform.service.GameCardGuide.Guide guide, long coins, String notice) {
+    private String guideCardText(AppUser user, Quest quest, long coins, String notice, String head, List<String> rewards) {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n\n");
-        String reward = withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)
-                ? "+" + limitAll(user, coins) + " к лимиту вывода" : "Награда: " + rubWithKopecks(coins) + " ₽";
-        sb.append("💰 <b>").append(reward).append("</b>\n");
-        sb.append("<blockquote><i>").append(escape(String.join("\n", guide.about()))).append("</i></blockquote>\n");
+        sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода")).append("</b>\n");
+        if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
+        sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n");
         String text = escape(String.join("\n", gameOfferSteps(user, quest, coins)));
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
         sb.append("<b>Что нужно сделать:</b>\n<blockquote expandable>")
@@ -13833,7 +13841,18 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<String> texts = new ArrayList<>();
         List<Long> amounts = new ArrayList<>();   // null - сумма в шаге не названа
         java.util.regex.Pattern amountTail = java.util.regex.Pattern.compile("^(.*?):\\s*(\\d+)(?:,(\\d{2}))? ₽$");
-        if (guide != null) for (var step : guide.steps()) { texts.add(step.shortText()); amounts.add(0L); }
+        if (guide != null) for (var step : guide.steps()) {
+            texts.add(step.shortText());
+            var paidStages = ru.gamebot.platform.service.GameStageRewardService.stagesOf(offer);
+            long exc = 0;
+            if (ru.gamebot.platform.service.GameCardGuide.SACRALIUM_FIRST.equals(step.stage())) {
+                exc = user != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user))
+                        ? ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_RU_EXC : ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC;
+            } else if (step.stage() != null && paidStages != null && paidStages.get(step.stage()) != null) {
+                exc = paidStages.get(step.stage()).exc();
+            }
+            amounts.add(exc);
+        }
         for (String raw : guide != null ? new String[0] : quest.getRequirements().split("\n")) {
             java.util.regex.Matcher step = java.util.regex.Pattern.compile("^\\d\\.\\s+(.*?)\\.?$").matcher(raw.trim());
             if (!step.matches()) continue;
@@ -13859,7 +13878,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (texts.isEmpty()) return List.of();
         var russiaExtra = offer == null ? null : ru.gamebot.platform.service.GameStageRewardService.RUSSIA_EXTRAS.get(offer);
         // одна награда за весь квест: сумма на последнем шаге, остальные - 0
-        if (amounts.stream().allMatch(a -> a == null || a == 0)) {
+        if (guide != null && "sacralium".equals(offer)) {
+            amounts.set(amounts.size() - 1, coins + (russiaExtra != null && user != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0));
+        } else if (amounts.stream().allMatch(a -> a == null || a == 0)) {
             long total = coins + (russiaExtra != null && user != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0);
             for (int i = 0; i < amounts.size(); i++) amounts.set(i, i == amounts.size() - 1 ? total : 0L);
         }
@@ -13908,7 +13929,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 icon = laterSignal && noReward ? "✅" : taken || anySignal ? "⚪" : (i + 1) + "\uFE0F\u20E3";
             }
             Long amount = amounts.get(i);
-            String plus = guide != null && i == texts.size() - 1 ? "+" : "";   // цель квеста - прибавка к лимиту
+            String plus = guide != null ? "+" : "";   // оплачиваемый шаг - прибавка к лимиту
             out.add(icon + " " + texts.get(i) + (amount == null ? "" : ": " + (amount == 0 ? "0 ₽" : plus + rubWithKopecks(amount) + " ₽")));
         }
         return out;
