@@ -455,6 +455,8 @@ public class QuestController {
                 .limitReward(gamePlatformBot.limitRewardLabel(quest, null))
                 .cardSteps(gamePlatformBot.siteCardSteps(quest, null))
                 .cardAbout(gamePlatformBot.siteCardAbout(quest))
+                .cardHowTo(java.util.Optional.ofNullable(ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId()))
+                        .map(g -> g.steps().stream().map(ru.gamebot.platform.service.GameCardGuide.Step::how).toList()).orElse(null))
                 .ticketReward(quest.getTicketReward())
                 .councilOnly(quest.isCouncilOnly())
                 .externalAutoApprove(quest.isExternalAutoApprove())

@@ -20,6 +20,7 @@ public class QuestDetailDto {
     private boolean sponsorReward;
     private java.util.List<String> cardSteps;
     private java.util.List<String> cardAbout;
+    private java.util.List<String> cardHowTo;
 
     /** См. QuestDto.rewardDiminished — то же для детальной карточки. weeklyCompleted — сколько квестов
      *  этой игры+категории игрок одобрил за последние 7 дней (для текста "уже N"). */
