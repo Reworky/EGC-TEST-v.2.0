@@ -63,6 +63,13 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
                 {"а мы возвращаем тебе часть стоимости рублями на баланс после подтверждения покупки партнёром", "а после подтверждения покупки партнёром растёт твой лимит вывода"},
                 {"кешбэк на баланс начислим, когда партнёр подтвердит оформление", "когда партнёр подтвердит оформление, вырастет твой лимит вывода"},
                 {"Кешбэк придёт на баланс сам", "Лимит вывода вырастет сам"}};
+        try {
+            // 30.12.2026 (владелец): название тоже обещало деньги обратно
+            jdbcTemplate.update("UPDATE quests SET title = 'Atomic Heart: купи игру и увеличь лимит вывода' "
+                    + "WHERE title = 'Atomic Heart: купи игру и получи часть стоимости обратно'");
+        } catch (Exception e) {
+            log.warn("[DBMigration] Atomic Heart title not replaced: {}", e.getMessage());
+        }
         for (String column : List.of("requirements", "instruction", "description")) {
             for (String[] p : pairs) {
                 try {
