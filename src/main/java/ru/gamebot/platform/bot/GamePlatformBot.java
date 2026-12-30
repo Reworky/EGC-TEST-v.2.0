@@ -243,6 +243,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.domain.repository.ChannelJoinRequestRepository channelJoinRequestRepository;
     private final ru.gamebot.platform.domain.repository.ChannelEntryLeadRepository channelEntryLeadRepository;
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
+    private final ru.gamebot.platform.domain.repository.PartnerHoldRepository partnerHoldRepository;
     private final ru.gamebot.platform.domain.repository.ShopRubleOrderRepository shopRubleOrderRepository;
     private final ru.gamebot.platform.domain.repository.TournamentEntryRepository tournamentEntryRepository;
     private final ru.gamebot.platform.domain.repository.BotReviewRepository botReviewRepository;
@@ -12623,7 +12624,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String goLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
             if (goLink != null) buttons.add(keyboardFactory.url("🔗 Перейти к выполнению", goLink));
         }
-        if (hasActiveSubmission && !questClosed) {
+        if (hasActiveSubmission && !questClosed && !isGameOfferQuest(quest)) {
             buttons.add(quest.isExternalAutoApprove()
                     ? keyboardFactory.callback("⏳ Ждём подтверждения от партнёра", "noop")
                     : (quest.getBrawlVerifyType() != null || quest.getClashVerifyType() != null || quest.getClashRoyaleVerifyType() != null || quest.getDotaVerifyType() != null || quest.getCs2VerifyType() != null || quest.getPubgVerifyType() != null)
@@ -13624,8 +13625,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!deviceIcon(quest).isEmpty()) about.add(deviceLine(quest));
         String geo = gameOfferGeo(quest.getRequirements());
         if (!geo.isEmpty()) about.add(geo);
+        about.addAll(gameOfferNotes(quest.getRequirements()));   // возраст и условия игры («нужна своя GTA 5»)
         if (!about.isEmpty()) sb.append("<blockquote><i>").append(escape(String.join("\n", about))).append("</i></blockquote>\n");
-        sb.append(activeDeadline.contains("с момента старта") ? "" : activeDeadline).append(statusLine);
         // Макет владельца 30.11.2026: сумма заголовком под названием, суммы по странам обычным текстом; шаги, возраст, страны и EXCASH - одной сворачиваемой цитатой; сроки проверки партнёром не пишем
         String head;
         List<String> rewards = new ArrayList<>();
@@ -13674,46 +13675,115 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (quest.getRequirements() != null && quest.getRequirements().contains("на следующий день")) {
             sb.append("\n⚠️ <b>Обязательно зайди в игру и на следующий день</b>\n");
         }
-        // 10.12.2026 (владелец): без строки «игра · жанр», описания игры и приписки про баланс
-        if (quest.getRequirements() != null && !quest.getRequirements().isBlank()) {
-            // 10.12.2026 (владелец): «📎 Как получить» жирным заголовком, всё что ниже - свёрнутой цитатой
-            String header = "📎 Как получить";
-            List<String> quoted = new ArrayList<>();
-            List<String> limits = new ArrayList<>();
-            List<String> money = new ArrayList<>();
-            for (String raw : quest.getRequirements().trim().split("\n")) {
-                String line = raw.trim();
-                if (line.isEmpty()) continue;
-                if (line.startsWith("Реклама")) continue;   // 27.11.2026 (владелец): «Реклама · erid» на карточке не пишем, маркировка есть на странице-лендинге
-                else if (line.startsWith("⏳")) continue;   // срок подтверждения пишем одной общей строкой ниже
-                else if (line.startsWith("💰") || line.startsWith("💵")) {
-                    // про баланс и лимиты не пишем; остальное из строки (порядок начисления по шагам) оставляем
-                    String rest = line.replaceFirst("\\s*Рубли начислим[^.]*\\.?", "").replaceFirst("^(💰|💵)\\s*", "").trim().replaceFirst("\\.$", "");
-                    if (!rest.isEmpty()) money.add("⏳ " + rest);
-                }
-                else if (line.startsWith("📎")) header = line;
-                else if (line.startsWith("Играть только с компьютера")) continue;   // устройство сказано строкой под названием
-                else if (line.startsWith("🔞") || line.startsWith("🌍")) limits.add(line.replaceFirst(" · 💻 (только )?компьютер", ""));   // уже в виде «🔞 16+ · 🌍 …» (Амазинг, Evolve, Малиновка, GTA5 RP): раньше попадало в шаги
-                else if (line.matches("(\\d{1,2}\\+\\.|Стран[аы]:).*")) limits.add(gameOfferLimitsLine(line.replace(" Только компьютер.", "")));
-                else quoted.add(gameOfferStepLine(line));
-            }
-            // Сумма в конце шага («...: 5,40 ₽») - жирным
-            List<String> footer = new ArrayList<>();
-            for (String limit : limits) {
-                String rest = java.util.Arrays.stream(limit.split(" · ")).filter(part -> !part.startsWith("🌍")).collect(java.util.stream.Collectors.joining(" · "));
-                if (!rest.isEmpty()) footer.add(rest);
-            }
-            footer.addAll(money);
-            if (money.stream().noneMatch(moneyLine -> moneyLine.contains("подтвержд"))) footer.add("⏳ Награду начислим после подтверждения партнёра");
-            List<String> blocks = new ArrayList<>();
-            if (!quoted.isEmpty()) blocks.add(escape(String.join("\n", quoted)).replaceAll("(?m): (\\d+(?:,\\d{2})? ₽)$", ": <b>$1</b>")
-                    .replaceAll("(\\d+(?:,\\d{2})? ₽)(?= из (?:России|других стран))", "<b>$1</b>"));
-            blocks.add(escape(String.join("\n", footer)));
-            if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) blocks.replaceAll(b -> rewardsInMain(user, b));
-            sb.append("\n<b>").append(escape(header)).append("</b>\n<blockquote expandable>")
-                    .append(String.join("\n\n", blocks)).append("</blockquote>");
+        // 30.12.2026 (владелец): шаги видно сразу; карточка до и после «Взять» одинаковая, отличаются только значки перед шагами
+        List<String> steps = gameOfferSteps(user, quest, coins);
+        if (!steps.isEmpty()) {
+            String text = escape(String.join("\n", steps));
+            if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
+            sb.append("\n").append(text.replaceAll("(?m): (\\d[^:\n]*)$", ": <b>$1</b>"));   // жирным - только награда за шаг, не пороги покупок
         }
         return sb.toString().trim();
+    }
+
+    /** Строки условий, не являющиеся шагами: возраст и особые требования игры. Страны и устройство - отдельными строками выше. */
+    private static List<String> gameOfferNotes(String requirements) {
+        List<String> notes = new ArrayList<>();
+        if (requirements == null) return notes;
+        for (String raw : requirements.split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("Для игры")) notes.add(line.replaceFirst("\\.$", ""));
+            java.util.regex.Matcher age = java.util.regex.Pattern.compile("^(?:🔞\\s*)?(\\d{1,2}\\+)").matcher(line);
+            if (age.find()) notes.add("🔞 " + age.group(1));
+        }
+        return notes;
+    }
+
+    /** Шаги игры для карточки: «значок текст: сумма». Пока квест не взят - номера, после - где игрок сейчас по постбекам партнёра:
+     *  ✅ начислено, ⏳ партнёр проверяет, ❌ не подтверждено, ⬜ ещё не выполнено. Об установке и прокачке партнёр не сообщает:
+     *  шаг без суммы отмечается ✅, когда дальше по цепочке уже есть засчитанный. */
+    private List<String> gameOfferSteps(AppUser user, Quest quest, long coins) {
+        if (quest.getRequirements() == null) return List.of();
+        String offer = quest.getExternalOfferId();
+        List<String> texts = new ArrayList<>();
+        List<Long> amounts = new ArrayList<>();   // null - сумма в шаге не названа
+        java.util.regex.Pattern amountTail = java.util.regex.Pattern.compile("^(.*?):\\s*(\\d+)(?:,(\\d{2}))? ₽$");
+        for (String raw : quest.getRequirements().split("\n")) {
+            java.util.regex.Matcher step = java.util.regex.Pattern.compile("^\\d\\.\\s+(.*?)\\.?$").matcher(raw.trim());
+            if (!step.matches()) continue;
+            String text = step.group(1);
+            Long amount = null;
+            java.util.regex.Matcher tail = amountTail.matcher(text);
+            if (tail.matches()) {
+                text = tail.group(1);
+                amount = Long.parseLong(tail.group(2)) * 100 + (tail.group(3) == null ? 0 : Long.parseLong(tail.group(3)));
+            }
+            if (text.startsWith("Нажми «Взять»")) {
+                if (!text.contains("зарегистр")) continue;   // «открой страницу игры» - это кнопка «Играть»
+                text = "Зарегистрируйся по кнопке «Играть»";
+                if (amount == null && raw.contains("без награды")) amount = 0L;
+            }
+            if (text.endsWith(": без награды")) { text = text.substring(0, text.length() - ": без награды".length()); amount = 0L; }
+            if (text.startsWith("Если игра попросит")) continue;
+            text = text.replace("по этой ссылке", "по кнопке «Играть»").replace("на этой странице", "по кнопке «Играть»")
+                    .replace("(установочный файл APK)", "(файл APK)").replace(" новым аккаунтом", "");
+            texts.add(text);
+            amounts.add(amount);
+        }
+        if (texts.isEmpty()) return List.of();
+        var russiaExtra = offer == null ? null : ru.gamebot.platform.service.GameStageRewardService.RUSSIA_EXTRAS.get(offer);
+        // одна награда за весь квест: сумма на последнем шаге, остальные - 0
+        if (amounts.stream().allMatch(a -> a == null || a == 0)) {
+            long total = coins + (russiaExtra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0);
+            for (int i = 0; i < amounts.size(); i++) amounts.set(i, i == amounts.size() - 1 ? total : 0L);
+        }
+
+        QuestSubmission latest = questService.getLatestSubmission(user, quest);
+        boolean approved = latest != null && latest.getStatus() == SubmissionStatus.APPROVED;
+        boolean taken = approved || (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
+                && !questService.isExpired(latest));
+        var stages = offer == null ? null : ru.gamebot.platform.service.GameStageRewardService.stagesOf(offer);
+        List<String> stageKeys = new ArrayList<>();   // ключ этапа для каждого шага (по сумме), null - не этап
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (Long amount : amounts) {
+            String key = null;
+            if (stages != null && amount != null && amount > 0) {
+                for (var e : stages.entrySet()) {
+                    if (e.getValue().exc() == amount && !used.contains(e.getKey())) { key = e.getKey(); break; }
+                }
+            }
+            if (key != null) used.add(key);
+            stageKeys.add(key);
+        }
+        List<String> icons = new ArrayList<>();
+        var held = offer == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
+                : partnerHoldRepository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(user.getTelegramId(), ru.gamebot.platform.domain.model.PartnerHold.HELD);
+        var revoked = offer == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
+                : partnerHoldRepository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(user.getTelegramId(), ru.gamebot.platform.domain.model.PartnerHold.REVOKED);
+        for (int i = 0; i < texts.size(); i++) {
+            String key = stageKeys.get(i);
+            boolean finalStep = stages == null && i == texts.size() - 1;
+            java.util.Set<String> offerKeys = key != null ? java.util.Set.of(offer + "_" + key)
+                    : finalStep && offer != null ? java.util.Set.of(offer, offer + "_ru") : java.util.Set.of();
+            String icon = null;
+            if (approved && stages == null) icon = "✅";
+            else if (key != null && appSettingRepository.findById("gamestage." + offer + "." + key + "." + user.getId()).isPresent()) icon = "✅";
+            else if (held.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "⏳";
+            else if (revoked.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "❌";
+            icons.add(icon);
+        }
+        boolean anySignal = icons.stream().anyMatch(java.util.Objects::nonNull);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < texts.size(); i++) {
+            String icon = icons.get(i);
+            if (icon == null) {
+                boolean laterSignal = icons.subList(i + 1, icons.size()).stream().anyMatch(x -> "✅".equals(x) || "⏳".equals(x));
+                boolean noReward = amounts.get(i) != null && amounts.get(i) == 0;
+                icon = laterSignal && noReward ? "✅" : taken || anySignal ? "⬜" : (i + 1) + "\uFE0F\u20E3";
+            }
+            Long amount = amounts.get(i);
+            out.add(icon + " " + texts.get(i) + (amount == null ? "" : ": " + (amount == 0 ? "0 ₽" : rubWithKopecks(amount) + " ₽")));
+        }
+        return out;
     }
 
     /** Суммы наград в тексте условий - в основной валюте игрока (24.12.2026, владелец). Пороги покупок («от 100 ₽», «больше 100 ₽ своими») остаются в рублях. */
@@ -14539,10 +14609,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         QuestSubmission submission = result.submission();
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         if (isGameOfferQuest(freshQuest)) {
-            // Игровой оффер: сразу после «Взять» - персональная ссылка кнопкой первой строкой
-            String gameLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
-            if (gameLink != null) buttons.add(keyboardFactory.url(gameLinkLabel(freshQuest), gameLink));
-        } else if (sponsoredGoLinkApplies(freshQuest)) {
+            // 30.12.2026 (владелец): после «Взять» открывается та же карточка, меняются только значки шагов и кнопки
+            sendQuestCard(user, questId, !livesInLimits(freshQuest) ? currentQuestBackData(user) : isLimitGame(freshQuest) ? "wd:lim:games" : "wd:lim:services", "⬅️ Назад", null);
+            return true;
+        }
+        if (sponsoredGoLinkApplies(freshQuest)) {
             String goLink = firstUrl(questService.personalizeInstruction(freshQuest.getInstruction(), user.getTelegramId()));
             if (goLink != null) buttons.add(keyboardFactory.url("🔗 Перейти к выполнению", goLink));
         }
