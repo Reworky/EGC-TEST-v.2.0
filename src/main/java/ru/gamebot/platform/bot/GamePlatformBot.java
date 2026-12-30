@@ -33257,6 +33257,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String label = pm.listLabel() == null ? pm.key() : pm.listLabel();
                 if (label.length() > 24) label = label.substring(0, 23).trim() + "…";
                 String status = questService.bankStatus(user, pm);
+                // 28.12.2026 (владелец): взятая карта, по которой банк ещё не ответил, помечается в общем списке
+                if (status.isEmpty() && "DRAFT".equals(questService.bankStatusFull(user, pm))) label = "📌 " + label;
                 (status.isEmpty() ? open : done).add(new BankRow(pm.key(), label, rub, status));
             }
             open.sort((a, b) -> Long.compare(b.rub(), a.rub()));
