@@ -453,6 +453,8 @@ public class QuestController {
                 .rewardCoins(quest.getRewardCoins())
                 .sponsorReward(sponsorBalanceService.applies(quest))
                 .limitReward(gamePlatformBot.limitRewardLabel(quest, null))
+                .cardSteps(gamePlatformBot.siteCardSteps(quest, null))
+                .cardAbout(gamePlatformBot.siteCardAbout(quest))
                 .ticketReward(quest.getTicketReward())
                 .councilOnly(quest.isCouncilOnly())
                 .externalAutoApprove(quest.isExternalAutoApprove())
@@ -477,6 +479,7 @@ public class QuestController {
                 builder.rewardCoins(displayRewardCoins(user, quest, weekly));
                 builder.rewardDiminished(weekly.reached());
                 builder.limitReward(gamePlatformBot.limitRewardLabel(quest, user.getId()));
+                builder.cardSteps(gamePlatformBot.siteCardSteps(quest, user.getId()));
                 builder.weeklyLimit(weekly.limit());
                 builder.weeklyCompleted(weekly.completed());
                 if (userService.isEgcPassActive(user)) {

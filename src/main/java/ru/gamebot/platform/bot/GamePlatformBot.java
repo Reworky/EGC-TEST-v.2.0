@@ -11906,6 +11906,40 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return (several ? "до +" : "+") + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(max) + " ₽";
     }
 
+    /** Шаги карточки для сайта - те же, что в боте (30.12.2026): игровые партнёры и банковские карты. Пустой список - у квеста таких шагов нет. */
+    public List<String> siteCardSteps(Quest quest, Long userId) {
+        AppUser user = userId == null ? null : userService.findById(userId).orElse(null);
+        String text = null;
+        if (isGameOfferQuest(quest) && !"yandexplus".equals(quest.getExternalOfferId())) {
+            List<String> steps = gameOfferSteps(user, quest, user == null ? quest.getRewardCoins() : displayRewardCoins(user, quest));
+            text = String.join("\n", steps);
+            if (user != null && withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
+        } else if (isBankCardQuest(quest)) {
+            ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+            String[] info = bankCardInfo(quest, pm);
+            if (info != null) text = bankStepLines(user, quest, pm, info).replaceAll("</?b>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+        }
+        return text == null || text.isBlank() ? List.of() : List.of(text.trim().split("\n"));
+    }
+
+    /** Строки «кому доступно» над шагами на сайте - как в карточке бота. */
+    public List<String> siteCardAbout(Quest quest) {
+        List<String> about = new ArrayList<>();
+        if (isGameOfferQuest(quest)) {
+            if (!deviceIcon(quest).isEmpty()) about.add(deviceLine(quest));
+            String geo = gameOfferGeo(quest.getRequirements());
+            if (!geo.isEmpty()) about.add(geo);
+            about.addAll(gameOfferNotes(quest.getRequirements()));
+        } else if (isBankCardQuest(quest)) {
+            String[] info = bankCardInfo(quest, ru.gamebot.platform.service.PartnerMissions.forQuest(quest));
+            if (info != null) {
+                java.util.regex.Matcher age = java.util.regex.Pattern.compile("\\d\\d\\s*\\+").matcher(info[2]);
+                about.add("🔞 " + (age.find() ? age.group().replace(" ", "") : "18+") + " · паспорт РФ · живёшь в России");
+            }
+        }
+        return about;
+    }
+
     public String gameOfferRewardLabel(Quest q, Long userId) {
         if (!isGameOfferQuest(q) || !sponsorBalanceService.applies(q)) return null;
         long maxExc = gameStageRewardService.remainingMaxExc(q, userId);
@@ -13799,11 +13833,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         var russiaExtra = offer == null ? null : ru.gamebot.platform.service.GameStageRewardService.RUSSIA_EXTRAS.get(offer);
         // одна награда за весь квест: сумма на последнем шаге, остальные - 0
         if (amounts.stream().allMatch(a -> a == null || a == 0)) {
-            long total = coins + (russiaExtra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0);
+            long total = coins + (russiaExtra != null && user != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0);
             for (int i = 0; i < amounts.size(); i++) amounts.set(i, i == amounts.size() - 1 ? total : 0L);
         }
 
-        QuestSubmission latest = questService.getLatestSubmission(user, quest);
+        QuestSubmission latest = user == null ? null : questService.getLatestSubmission(user, quest);
         boolean approved = latest != null && latest.getStatus() == SubmissionStatus.APPROVED;
         boolean taken = approved || (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
                 && !questService.isExpired(latest));
@@ -13821,9 +13855,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             stageKeys.add(key);
         }
         List<String> icons = new ArrayList<>();
-        var held = offer == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
+        var held = offer == null || user == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
                 : partnerHoldRepository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(user.getTelegramId(), ru.gamebot.platform.domain.model.PartnerHold.HELD);
-        var revoked = offer == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
+        var revoked = offer == null || user == null ? List.<ru.gamebot.platform.domain.model.PartnerHold>of()
                 : partnerHoldRepository.findByTelegramIdAndHoldStateOrderByCreatedAtDesc(user.getTelegramId(), ru.gamebot.platform.domain.model.PartnerHold.REVOKED);
         for (int i = 0; i < texts.size(); i++) {
             String key = stageKeys.get(i);
@@ -13832,7 +13866,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     : finalStep && offer != null ? java.util.Set.of(offer, offer + "_ru") : java.util.Set.of();
             String icon = null;
             if (approved && stages == null) icon = "✅";
-            else if (key != null && appSettingRepository.findById("gamestage." + offer + "." + key + "." + user.getId()).isPresent()) icon = "✅";
+            else if (key != null && user != null && appSettingRepository.findById("gamestage." + offer + "." + key + "." + user.getId()).isPresent()) icon = "✅";
             else if (held.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "⏳";
             else if (revoked.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "❌";
             icons.add(icon);
