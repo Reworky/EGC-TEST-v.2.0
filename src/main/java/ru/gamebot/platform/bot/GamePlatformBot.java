@@ -6768,14 +6768,28 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "onboarding:choice"), keyboardFactory.callback("🏠 Меню", "menu:main")));
         String head = "🎮 <b>Выбери игру</b>\n\n"; // о подарке уже сказано на экране «Как тут всё устроено»: второй раз не повторяем
         String pickerText = head
-                + "🎯 <b>Первая цель: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC (" + fmtExc(FIRST_WITHDRAWAL_EXC / 100) + " ₽)</b>\n"
-                + progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC) + "\n\n"
+                + firstGoalBlock(user, coins)
                 + unifiedBalanceBlock(user) + processingBlock(user) + "\n\n" // 17.12.2026 (владелец): единый вид баланса и «В обработке»
                 + "<b>Для какой игры хочешь взять квест?👇</b>";
         // 15.11.2026 (владелец): у приветствия после регистрации - свой баннер «Добро пожаловать в EGC» (Экси у входа в игровую комнату).
         // С 17.11.2026 баннер и при возврате (не только fresh): экран выбора пути <-> выбор игры правятся на месте
         // Картинка раздела «Игровые квесты» (все игры веером): экран «Играть» - это тот же выбор игры (владелец 17.11.2026)
         sendResourceBanner(user.getTelegramId(), "game_quests_banner.jpg", pickerText, keyboardFactory.rowsLayout(rows));
+    }
+
+    /** «Первая цель» на выборе игры. При замке вывода сразу говорим, что лимит открывают задания партнёров (30.12.2026, владелец). */
+    private String firstGoalBlock(AppUser user, long coins) {
+        String bar = progressBar(coins, FIRST_WITHDRAWAL_EXC) + " " + fmtExc(Math.min(coins, FIRST_WITHDRAWAL_EXC)) + " / " + fmtExc(FIRST_WITHDRAWAL_EXC);
+        String rub = fmtExc(FIRST_WITHDRAWAL_EXC / 100) + " ₽";
+        if (!withdrawBudgetService.lockOn()) {
+            return "🎯 <b>Первая цель: " + fmtExc(FIRST_WITHDRAWAL_EXC) + " EXC (" + rub + ")</b>\n" + bar + "\n\n";
+        }
+        long limit = withdrawBudgetService.budgetUnits(user.getId());
+        String how = limit > 0
+                ? "Выводить можно в пределах лимита, его открывают задания партнёров."
+                : "Чтобы вывести, выполни задание партнёра: оно открывает лимит.";
+        return "🎯 <b>Первая цель: накопить " + rub + "</b>\n" + bar + "\n"
+                + "<i>" + how + " Сейчас лимит " + ru.gamebot.platform.service.RubleText.rub(limit) + ".</i>\n\n";
     }
 
     private List<String> starterTitles(StarterGame g) {
