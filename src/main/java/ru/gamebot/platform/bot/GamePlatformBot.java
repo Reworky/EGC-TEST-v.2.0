@@ -6961,10 +6961,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "✅ " + ru.gamebot.platform.service.PartnerMissions.OTP.bankRewardRub() + " ₽ от банка на твою карту\n"
                         + (OTP_QUEST_REWARD_EXC > 0 ? "✅ " + fmtExc(OTP_QUEST_REWARD_EXC) + " EXC после проверки\n" : "")
                         + "✅ " + ru.gamebot.platform.service.PartnerMissions.OTP.bonusItem() + ", когда банк выплатит бонус, и вывод всей суммы разом\n\n"
-                        + "<b>Что нужно сделать:</b>\n"
+                        + "<b>Что нужно сделать:</b>\n<blockquote expandable>"
                         + "1️⃣ Оформить бесплатную карту по нашей ссылке\n"
                         + "2️⃣ Выбрать доставку курьером и оплатить картой любую покупку от 100 ₽\n"
-                        + "3️⃣ Прислать подтверждение\n\n"
+                        + "3️⃣ Прислать подтверждение</blockquote>\n\n"
                         + "⏳ Банк платит с 25-го числа месяца, следующего за покупкой, потом мы отправим подарок.\n"
                         + "Подходит, если тебе 18+, ты живёшь в РФ и карты этого банка у тебя ещё нет.\n\n"
                         + "Мест: " + Math.max(0, (quest.getParticipantLimit() == null ? 0 : quest.getParticipantLimit()) - questService.countApprovedByQuest(quest)),
@@ -12921,10 +12921,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (cardOnly) {
             // 28.12.2026 (владелец): без повтора - если возраст, паспорт или Россия уже есть в «Условиях банка», строку над шагами не пишем
             if (!BANK_WHO_HAS_BASICS.matcher(info[2]).find()) sb.append("🔞 18+ · паспорт РФ · живёшь в России\n\n");
-            sb.append(bankStepLines(viewer, quest, pm, info));
+            // 28.12.2026 (владелец): шаги в раскрывающейся цитате, заголовок - жирным над ней
+            sb.append("<b>Что нужно сделать:</b>\n<blockquote expandable>").append(bankStepLines(viewer, quest, pm, info).trim()).append("</blockquote>\n");
         } else {
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
-        sb.append("<b>Что сделать</b>\n<blockquote expandable>");
+        sb.append("<b>Что нужно сделать:</b>\n<blockquote expandable>");
         sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке\nпосле кнопки «Увеличить лимит».\n" : " по ссылке\nпосле «Взять».\n") + "Без VPN, иначе банк\nможет не засчитать.\n");
         // 17.12.2026 (владелец): до «Взять» шаги общими словами, без сумм и сроков; подробная инструкция - после «Взять»
         sb.append(cardOnly ? "2. Пользуйся картой по условиям\nбанка: что именно сделать,\nпокажем после кнопки\n«Увеличить лимит».\n" : "2. Пользуйся картой по условиям\nбанка: что именно сделать,\nпокажем после «Взять».\n");
@@ -13066,7 +13067,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             List<String> stepLines = new ArrayList<>();
             // Заголовки шагов 1️⃣-4️⃣; длинный общий четвёртый шаг на карточке сокращаем: подпись под баннером ограничена, иначе картинка уходит отдельно от текста
             for (String[] step : steps) stepLines.add(escape(step[0].replace(LONG_AUTO_STEP, SHORT_AUTO_STEP)));
-            sb.append("\n<blockquote expandable><b>Как это работает:</b>\n").append(String.join("\n", stepLines)).append("</blockquote>\n");
+            sb.append("\n<b>Что нужно сделать:</b>\n<blockquote expandable>").append(String.join("\n", stepLines)).append("</blockquote>\n");
         }
         // Квест со скином-наградой: пометка о замене курсивом между шагами и «Кому подходит», сумма - из настроек скина этого квеста
         ru.gamebot.platform.service.PartnerMission skinNoteMission = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
@@ -13297,7 +13298,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 sb.append(isBankCardQuest(sub.getQuest()) ? "📝 <b>Заявка взята</b>\n\nОсталось оформить карту\nна сайте банка,\nнажми кнопку ниже." : takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
                         .append("\n\n🎯 <b>").append(isBankCardQuest(sub.getQuest()) ? "Карта: " + escape(pm.shortTitle()) : pm.missionTitle()).append("</b>\n\n")
-                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
+                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote expandable>")
                         ;
                 String detailed = bankDetailedSteps(sub.getQuest(), user.getTelegramId());
                 if (detailed != null) {
@@ -13317,7 +13318,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 }
                 sb.append(takenRub == null || takenRub.isEmpty() ? "✅ <b>Квест активен!</b>" : "✅ <b>Квест активен! +" + takenRub + " добавлены в «В обработке»!</b>")
                         .append("\n\n🎯 <b>").append(pm.missionTitle()).append("</b>\n\n")
-                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote>")
+                        .append("📎 <b>Что нужно сделать:</b>\n<blockquote expandable>")
                         .append("1️⃣ Нажми «💬 Начать выполнять квест»: менеджер @").append(manager).append(" пришлёт ссылку для ").append(tomobile ? "заказа SIM" : "оформления карты").append("\n\n")
                         .append("2️⃣ ").append(escape(startClause)).append(", останется только ждать, награда придёт автоматически после одобрения банком</blockquote>");
                 // Нажатие считаем в воронке (URL-кнопка Telegram о нажатии не сообщает): сначала callback с записью, затем сообщение с кнопкой в чат менеджера
@@ -13780,7 +13781,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!steps.isEmpty()) {
             String text = escape(String.join("\n", steps));
             if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
-            sb.append("\n").append(text.replaceAll("(?m): (\\d[^:\n]*)$", ": <b>$1</b>").replace(": <b>", ":\u00A0<b>").replace(" ₽", "\u00A0₽"));   // жирным - только награда за шаг, не пороги покупок
+            sb.append("\n<b>Что нужно сделать:</b>\n<blockquote expandable>").append(text.replaceAll("(?m): (\\d[^:\n]*)$", ": <b>$1</b>").replace(": <b>", ":\u00A0<b>").replace(" ₽", "\u00A0₽")).append("</blockquote>");   // жирным - только награда за шаг, не пороги покупок
         }
         return sb.toString().trim();
     }
@@ -14798,7 +14799,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + deadlineLine
                         + "\n"
                         + questRewardLine(user, freshQuest)
-                        + "\n\n📎 <b>Что нужно сделать:</b>\n" + escape(gameSteps);
+                        + "\n\n📎 <b>Что нужно сделать:</b>\n<blockquote expandable>" + escape(gameSteps) + "</blockquote>";
             } else {
                 // 17.12.2026 (макет владельца): сумма «В обработке» в заголовке, условия цитатой, награда и пояснение одним абзацем в конце
                 boolean limit = withdrawBudgetService.limitOnly(freshQuest);
@@ -14833,7 +14834,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     + "🎯 <b>" + escape(freshQuest.getTitle()) + "</b>\n"
                     + (freshQuest.getGameName() == null || freshQuest.getGameName().isBlank() ? "" : escape(freshQuest.getGameName()) + "\n")
                     + deadlineLine
-                    + (bankSteps.isEmpty() ? "" : "\n📎 <b>Что нужно сделать:</b>\n<blockquote>" + escape(bankSteps) + "</blockquote>\n")
+                    + (bankSteps.isEmpty() ? "" : "\n📎 <b>Что нужно сделать:</b>\n<blockquote expandable>" + escape(bankSteps) + "</blockquote>\n")
                     + "\n" + TAKEN_MAX_NOTE_PLAIN;
             String bankBanner = questCardBanner(freshQuest);
             if (bankBanner != null) sendResourceBanner(user.getTelegramId(), bankBanner, bankText, keyboardFactory.smartLayout(buttons));
