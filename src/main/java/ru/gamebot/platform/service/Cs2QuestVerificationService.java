@@ -36,6 +36,7 @@ public class Cs2QuestVerificationService {
     private final QuestService questService;
     private final ApplicationEventPublisher eventPublisher;
     private final QuestProgressNotifier questProgressNotifier;
+    private final SteamPollPacer pacer;
 
     public record AccountLookupResult(boolean success, String error, Long steamId64, long matchesPlayed) {}
 
@@ -109,13 +110,35 @@ public class Cs2QuestVerificationService {
     /** Точка входа шедулера. Не @Transactional — последовательные сетевые вызовы, как у остальных Steam/Clash-сервисов. */
     public void checkInProgressSubmissions() {
         List<QuestSubmission> pending = questSubmissionRepository.findInProgressCs2AutoVerify();
-        log.info("[Cs2AutoVerify] poll cycle: {} submission(s) in progress", pending.size());
+        java.util.Map<String, List<QuestSubmission>> byPlayer = new java.util.LinkedHashMap<>();
+        java.util.Set<String> urgent = new java.util.HashSet<>();
         for (QuestSubmission submission : pending) {
+            String key = "cs2:" + submission.getUser().getCs2SteamId64();
+            byPlayer.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(submission);
+            if (submission.getCs2BaselineValue() == null) urgent.add(key);
+        }
+        for (String key : pacer.due("cs2", byPlayer.keySet(), urgent)) {
+            List<QuestSubmission> submissions = byPlayer.get(key);
+            Long signature = null;
             try {
-                checkOne(submission);
+                // Один запрос на игрока, сколько бы квестов у него ни было
+                Optional<Cs2ApiService.PlayerStats> stats = cs2ApiService.fetchStats(submissions.get(0).getUser().getCs2SteamId64());
+                if (stats.isEmpty()) {
+                    log.debug("[Cs2AutoVerify] {} - no data (private stats), skipping", key);
+                } else {
+                    signature = (long) stats.get().all().hashCode();
+                    for (QuestSubmission submission : submissions) {
+                        try {
+                            checkOne(submission, stats.get());
+                        } catch (Exception e) {
+                            log.warn("CS2 auto-verify check failed for submission {}", submission.getId(), e);
+                        }
+                    }
+                }
             } catch (Exception e) {
-                log.warn("CS2 auto-verify check failed for submission {}", submission.getId(), e);
+                log.warn("CS2 auto-verify stats request failed for {}", key, e);
             }
+            pacer.polled(key, signature);
             sleepBetweenCalls();
         }
     }
@@ -125,17 +148,8 @@ public class Cs2QuestVerificationService {
             Cs2VerifyType.LAST_MATCH_MVPS, Cs2VerifyType.LAST_MATCH_SCORE, Cs2VerifyType.LAST_MATCH_KD_RATIO,
             Cs2VerifyType.LAST_MATCH_DAMAGE);
 
-    private void checkOne(QuestSubmission submission) throws Cs2ApiService.Cs2ApiTransientException {
+    private void checkOne(QuestSubmission submission, Cs2ApiService.PlayerStats stats) {
         Quest quest = submission.getQuest();
-        long steamId64 = submission.getUser().getCs2SteamId64();
-        Optional<Cs2ApiService.PlayerStats> statsOpt = cs2ApiService.fetchStats(steamId64);
-        if (statsOpt.isEmpty()) {
-            log.warn("[Cs2AutoVerify] submission={} steamId64={} — fetchStats returned empty (private/no data), skipping cycle",
-                    submission.getId(), steamId64);
-            return; // статистика временно недоступна/стала приватной — пропускаем цикл
-        }
-        Cs2ApiService.PlayerStats stats = statsOpt.get();
-
         if (LAST_MATCH_TYPES.contains(quest.getCs2VerifyType())) {
             checkLastMatch(submission, quest, stats);
         } else {
@@ -172,7 +186,7 @@ public class Cs2QuestVerificationService {
     /** cs2BaselineValue переиспользован под другой смысл для LAST_MATCH_* типов: не "стартовое значение
      *  счётчика", а "total_matches_played на момент последней проверки" — курсор, чтобы понять, появился
      *  ли НОВЫЙ матч с прошлого опроса (last_match_* иначе показывал бы один и тот же матч раз за разом).
-     *  Если между опросами (раз в 10 мин) сыграно НЕСКОЛЬКО матчей — виден только последний, промежуточные
+     *  Если между опросами (раз в 20-90 секунд) сыграно НЕСКОЛЬКО матчей — виден только последний, промежуточные
      *  подходящие матчи можно пропустить; это принятое ограничение открытого API (нет истории матчей). */
     private void checkLastMatch(QuestSubmission submission, Quest quest, Cs2ApiService.PlayerStats stats) {
         // Новый матч определяем по «отпечатку» только last_match_*. Общие счётчики матчей и раундов в отпечаток не входят
@@ -241,7 +255,10 @@ public class Cs2QuestVerificationService {
     }
 
     private void completeSubmission(QuestSubmission submission) {
-        QuestSubmission approved = questService.approveSubmission(submission.getId());
+        QuestSubmission approved;
+        synchronized (AutoApproveLock.MONITOR) {
+            approved = questService.approveSubmission(submission.getId());
+        }
         eventPublisher.publishEvent(new Cs2QuestAutoVerifiedEvent(this, approved.getId()));
     }
 

@@ -11,6 +11,21 @@ public class SchedulingConfig {
 
     public static final String GAME_CHECKS = "gameCheckScheduler";
 
+    /** CS2 и Dota 2 (30.12.2026): отдельно, чтобы не ждать остальные игры. */
+    public static final String STEAM_CHECKS = "steamCheckScheduler";
+    /** PUBG: 6,5 секунды на игрока из-за лимита их API, поэтому своя очередь. */
+    public static final String PUBG_CHECKS = "pubgCheckScheduler";
+
+    @Bean(STEAM_CHECKS)
+    public ThreadPoolTaskScheduler steamCheckScheduler() {
+        return singleThread("steam-check-");
+    }
+
+    @Bean(PUBG_CHECKS)
+    public ThreadPoolTaskScheduler pubgCheckScheduler() {
+        return singleThread("pubg-check-");
+    }
+
     /** Общая очередь. Имя taskScheduler обязательно: по нему Spring выбирает очередь для @Scheduled без явного scheduler. */
     @Bean
     public ThreadPoolTaskScheduler taskScheduler() {

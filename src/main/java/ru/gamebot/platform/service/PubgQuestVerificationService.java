@@ -77,24 +77,36 @@ public class PubgQuestVerificationService {
     /** Точка входа шедулера. Не @Transactional — последовательные сетевые вызовы, как у Dota/CS2. */
     public void checkInProgressSubmissions() {
         List<QuestSubmission> pending = questSubmissionRepository.findInProgressPubgAutoVerify();
+        java.util.Map<String, List<QuestSubmission>> byPlayer = new java.util.LinkedHashMap<>();
         for (QuestSubmission submission : pending) {
+            byPlayer.computeIfAbsent(submission.getUser().getPubgAccountId(), k -> new java.util.ArrayList<>()).add(submission);
+        }
+        byPlayer.forEach((accountId, submissions) -> {
             try {
-                checkOne(submission);
+                Optional<PubgApiService.PlayerLookupResult> lookup = pubgApiService.fetchRecentMatches(accountId);
+                java.util.Map<String, Optional<PubgApiService.MatchResult>> fetched = new java.util.HashMap<>();
+                for (QuestSubmission submission : submissions) {
+                    try {
+                        checkOne(submission, lookup, fetched);
+                    } catch (Exception e) {
+                        log.warn("PUBG auto-verify check failed for submission {}", submission.getId(), e);
+                    }
+                }
             } catch (Exception e) {
-                log.warn("PUBG auto-verify check failed for submission {}", submission.getId(), e);
+                log.warn("PUBG auto-verify player request failed for {}", accountId, e);
             }
             sleepBetweenPlayerLookups();
-        }
+        });
     }
 
-    private void checkOne(QuestSubmission submission) throws PubgApiService.PubgTransientException {
+    private void checkOne(QuestSubmission submission, Optional<PubgApiService.PlayerLookupResult> lookup,
+            java.util.Map<String, Optional<PubgApiService.MatchResult>> fetched) {
         Quest quest = submission.getQuest();
         String accountId = submission.getUser().getPubgAccountId();
         // null = ещё не опрашивался — первый опрос учитывает всё, что сыграно ПОСЛЕ взятия квеста.
         LocalDateTime sinceTime = submission.getPubgLastProcessedMatchTime() != null
                 ? submission.getPubgLastProcessedMatchTime() : submission.getCreatedAt();
 
-        Optional<PubgApiService.PlayerLookupResult> lookup = pubgApiService.fetchRecentMatches(accountId);
         if (lookup.isEmpty()) return;
         List<String> matchIds = lookup.get().matchIds();
         if (matchIds.isEmpty()) return;
@@ -107,10 +119,14 @@ public class PubgQuestVerificationService {
         for (String matchId : matchIds) {
             Optional<PubgApiService.MatchResult> details;
             try {
-                details = pubgApiService.fetchMatch(matchId, accountId);
+                details = fetched.get(matchId);
+                if (details == null) {
+                    details = pubgApiService.fetchMatch(matchId, accountId);
+                    fetched.put(matchId, details);
+                }
             } catch (PubgApiService.PubgTransientException e) {
                 // Известный риск: временная недоступность после патча/обслуживания — не двигаем курсор
-                // мимо этого матча, следующий цикл поллера (через 10 минут) попробует снова.
+                // мимо этого матча, следующий цикл поллера (на следующем проходе) попробует снова.
                 log.warn("PUBG fetchMatch failed for matchId={}, will retry next cycle", matchId, e);
                 continue;
             }
@@ -153,7 +169,10 @@ public class PubgQuestVerificationService {
     }
 
     private void completeSubmission(QuestSubmission submission) {
-        QuestSubmission approved = questService.approveSubmission(submission.getId());
+        QuestSubmission approved;
+        synchronized (AutoApproveLock.MONITOR) {
+            approved = questService.approveSubmission(submission.getId());
+        }
         eventPublisher.publishEvent(new PubgQuestAutoVerifiedEvent(this, approved.getId()));
     }
 

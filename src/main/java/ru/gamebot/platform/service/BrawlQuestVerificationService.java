@@ -283,7 +283,10 @@ public class BrawlQuestVerificationService {
     }
 
     private void completeSubmission(QuestSubmission submission) {
-        QuestSubmission approved = questService.approveSubmission(submission.getId());
+        QuestSubmission approved;
+        synchronized (AutoApproveLock.MONITOR) {
+            approved = questService.approveSubmission(submission.getId());
+        }
         eventPublisher.publishEvent(new BrawlQuestAutoVerifiedEvent(this, approved.getId()));
     }
 

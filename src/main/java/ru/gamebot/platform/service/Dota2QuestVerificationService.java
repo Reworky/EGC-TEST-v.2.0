@@ -34,6 +34,7 @@ public class Dota2QuestVerificationService {
     private final AppUserRepository appUserRepository;
     private final QuestService questService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SteamPollPacer pacer;
 
     public record AccountLookupResult(boolean success, String error, Long accountId, int matchesFound) {}
 
@@ -85,23 +86,45 @@ public class Dota2QuestVerificationService {
     /** Точка входа шедулера. Не @Transactional — последовательные сетевые вызовы, как у Brawl. */
     public void checkInProgressSubmissions() {
         List<QuestSubmission> pending = questSubmissionRepository.findInProgressDotaAutoVerify();
+        java.util.Map<String, List<QuestSubmission>> byPlayer = new java.util.LinkedHashMap<>();
+        java.util.Set<String> urgent = new java.util.HashSet<>();
+        java.time.LocalDateTime justTaken = java.time.LocalDateTime.now().minusMinutes(2);
         for (QuestSubmission submission : pending) {
+            String key = "dota:" + submission.getUser().getDotaAccountId();
+            byPlayer.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(submission);
+            if (submission.getCreatedAt().isAfter(justTaken)) urgent.add(key);
+        }
+        for (String key : pacer.due("dota", byPlayer.keySet(), urgent)) {
+            List<QuestSubmission> submissions = byPlayer.get(key);
+            Long signature = null;
             try {
-                checkOne(submission);
+                // Одна история матчей на игрока, сколько бы квестов у него ни было
+                List<Dota2ApiService.MatchSummary> matches =
+                        dota2ApiService.fetchRecentMatches(submissions.get(0).getUser().getDotaAccountId(), null);
+                signature = matches.stream().mapToLong(Dota2ApiService.MatchSummary::matchId).max().orElse(0L);
+                java.util.Map<Long, Optional<Dota2ApiService.MatchResult>> details = new java.util.HashMap<>();
+                for (QuestSubmission submission : submissions) {
+                    try {
+                        checkOne(submission, matches, details);
+                    } catch (Exception e) {
+                        log.warn("Dota auto-verify check failed for submission {}", submission.getId(), e);
+                    }
+                }
             } catch (Exception e) {
-                log.warn("Dota auto-verify check failed for submission {}", submission.getId(), e);
+                log.warn("Dota auto-verify history request failed for {}", key, e);
             }
+            pacer.polled(key, signature);
             sleepBetweenCalls();
         }
     }
 
-    private void checkOne(QuestSubmission submission) throws Dota2ApiService.Dota2TransientException {
+    private void checkOne(QuestSubmission submission, List<Dota2ApiService.MatchSummary> matches,
+            java.util.Map<Long, Optional<Dota2ApiService.MatchResult>> fetched) {
         Quest quest = submission.getQuest();
         long accountId = submission.getUser().getDotaAccountId();
         Long cursor = submission.getDotaLastProcessedMatchId();
         long sinceEpochSeconds = submission.getCreatedAt().toEpochSecond(ZoneOffset.UTC);
 
-        List<Dota2ApiService.MatchSummary> matches = dota2ApiService.fetchRecentMatches(accountId, null);
         if (matches.isEmpty()) return;
 
         // Только матчи, сыгранные после взятия квеста, и ещё не обработанные (курсор — максимальный
@@ -118,10 +141,14 @@ public class Dota2QuestVerificationService {
         for (Dota2ApiService.MatchSummary m : newMatches) {
             Optional<Dota2ApiService.MatchResult> details;
             try {
-                details = dota2ApiService.fetchMatchDetails(m.matchId(), accountId);
+                details = fetched.get(m.matchId());
+                if (details == null) {
+                    details = dota2ApiService.fetchMatchDetails(m.matchId(), accountId);
+                    fetched.put(m.matchId(), details);
+                }
             } catch (Dota2ApiService.Dota2TransientException e) {
                 // Известный риск: GetMatchDetails периодически 500-ит после патчей — не двигаем курсор
-                // мимо этого матча, следующий цикл поллера (через 10 минут) попробует снова.
+                // мимо этого матча, следующий цикл поллера (на следующем проходе) попробует снова.
                 log.warn("Dota GetMatchDetails failed for matchId={}, will retry next cycle", m.matchId(), e);
                 break;
             }
@@ -175,7 +202,10 @@ public class Dota2QuestVerificationService {
     }
 
     private void completeSubmission(QuestSubmission submission) {
-        QuestSubmission approved = questService.approveSubmission(submission.getId());
+        QuestSubmission approved;
+        synchronized (AutoApproveLock.MONITOR) {
+            approved = questService.approveSubmission(submission.getId());
+        }
         eventPublisher.publishEvent(new DotaQuestAutoVerifiedEvent(this, approved.getId()));
     }
 

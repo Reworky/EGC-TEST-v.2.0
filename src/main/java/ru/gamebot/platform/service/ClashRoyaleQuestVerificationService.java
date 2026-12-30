@@ -129,7 +129,10 @@ public class ClashRoyaleQuestVerificationService {
     }
 
     private void completeSubmission(QuestSubmission submission) {
-        QuestSubmission approved = questService.approveSubmission(submission.getId());
+        QuestSubmission approved;
+        synchronized (AutoApproveLock.MONITOR) {
+            approved = questService.approveSubmission(submission.getId());
+        }
         eventPublisher.publishEvent(new ClashRoyaleQuestAutoVerifiedEvent(this, approved.getId()));
     }
 
