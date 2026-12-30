@@ -57,6 +57,11 @@ public class SponsoredQuestsService {
         return questService.findAllSponsored().stream().filter(Quest::isActive).toList();
     }
 
+    /** Квесты, доступные игроку по стране (30.12.2026: на сайте и в мини-аппе как в боте). Без игрока не показываем только War Thunder, Enlisted и Crossout. */
+    public List<Quest> visibleFor(AppUser user, List<Quest> quests) {
+        return quests.stream().filter(q -> user == null ? !ForeignGames.isForeign(q) : GeoRules.allowed(user, q)).toList();
+    }
+
     /** Квесты, которые игрок ещё не выполнил (последняя заявка не одобрена). */
     public List<Quest> notDone(AppUser user, List<Quest> quests) {
         return notDone(questService.getLatestSubmissions(user, quests), quests);
@@ -146,7 +151,7 @@ public class SponsoredQuestsService {
 
     /** Сумма «до N ₽» по всем активным квестам, которые игрок ещё не выполнил. */
     public long prizeRub(AppUser user) {
-        return bankRub(user, notDone(user, activeQuests()));
+        return bankRub(user, notDone(user, visibleFor(user, activeQuests())));
     }
 
     /** done - сколько квестов раздела игрок уже выполнил (03.12.2026): мини-апп показывает «осталось N». */
@@ -155,10 +160,11 @@ public class SponsoredQuestsService {
     /** «🤝 Экси рекомендует»: партнёрские рекомендации без наград EXC. */
     public record PickView(String key, String title, String description, String buttonLabel, String url, String adLabel) { }
 
-    public record Overview(long prizeRub, List<CategoryView> categories, List<PickView> picks) { }
+    /** needsCountry - страна игрока неизвестна: карты и игры скрыты, пока он не выберет её в боте. */
+    public record Overview(long prizeRub, List<CategoryView> categories, List<PickView> picks, boolean needsCountry) { }
 
     public Overview overview(AppUser user) {
-        List<Quest> active = activeQuests();
+        List<Quest> active = visibleFor(user, activeQuests());
         java.util.Map<Long, QuestSubmission> latest = questService.getLatestSubmissions(user, active);
         List<CategoryView> cats = new ArrayList<>();
         for (Category c : CATEGORIES) {
@@ -168,6 +174,6 @@ public class SponsoredQuestsService {
         }
         // «Экси рекомендует» убран 03.12.2026 (владелец): поле оставлено пустым для старых версий мини-аппа
         List<PickView> picks = List.of();
-        return new Overview(bankRub(user, notDone(latest, active)), cats, picks);
+        return new Overview(bankRub(user, notDone(latest, active)), cats, picks, user != null && GeoRules.needsCountry(user));
     }
 }

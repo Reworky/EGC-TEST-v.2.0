@@ -317,9 +317,7 @@ public class QuestController {
     public List<QuestDto> sponsored(@AuthenticationPrincipal Long telegramId) {
         AppUser currentUser = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
         // Как в боте (sendSponsoredQuestList): только активные квесты; завершённая кампания пропадает у всех, в том числе у выполнивших (решение владельца 23.10.2026).
-        var quests = new java.util.ArrayList<>(questService.findAllSponsored().stream()
-                .filter(Quest::isActive)
-                .toList());
+        var quests = new java.util.ArrayList<>(sponsoredQuestsService.visibleFor(currentUser, sponsoredQuestsService.activeQuests()));
         quests.sort(java.util.Comparator.comparing(ru.gamebot.platform.service.SponsoredQuestsService::isFresh, java.util.Comparator.reverseOrder()));   // новые сверху, как в боте (02.12.2026)
         Map<Long, String> statusByQuestId = new java.util.HashMap<>();
         if (currentUser != null) {
@@ -336,7 +334,7 @@ public class QuestController {
         Map<String, Boolean> flatByGame = new HashMap<>();
         Map<String, QuestService.WeeklyLimitStatus> weeklyCache = new HashMap<>();
         return quests.stream().map(q -> QuestDto.builder()
-                .id(q.getId()).title(q.getTitle()).description(gamePlatformBot.sponsoredCardDescription(q))
+                .id(q.getId()).title(q.getTitle()).description(gamePlatformBot.siteDescription(q))
                 .gameName(q.getGameName())
                 .category(flatByGame.computeIfAbsent(q.getGameName(), gameCatalogService::isFlat) ? null : q.getCategory())
                 .platform(q.getPlatform())
@@ -406,9 +404,9 @@ public class QuestController {
         QuestDetailDto.QuestDetailDtoBuilder builder = QuestDetailDto.builder()
                 .id(quest.getId())
                 .title(quest.getTitle())
-                .description(quest.isSponsored() ? gamePlatformBot.sponsoredCardDescription(quest) : quest.getDescription())
-                .instruction(instruction)
-                .requirements(quest.getRequirements())
+                .description(gamePlatformBot.siteDescription(quest))
+                .instruction(gamePlatformBot.siteInstruction(quest, instruction))
+                .requirements(gamePlatformBot.siteRequirements(quest))
                 .gameName(quest.getGameName())
                 .category(gameCatalogService.isFlat(quest.getGameName()) ? null : quest.getCategory())
                 .platform(quest.getPlatform())
@@ -560,6 +558,18 @@ public class QuestController {
             quest = questService.getQuest(id);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
+        }
+
+        // Страна: как в боте, квест из недоступной страны взять нельзя (админу и уже бравшему - можно)
+        if (!ru.gamebot.platform.service.GeoRules.allowed(user, quest) && !gamePlatformBot.isEffectiveAdmin(user)
+                && questService.getLatestSubmission(user, quest) == null) {
+            return ResponseEntity.ok(QuestActionResponseDto.builder()
+                    .success(false)
+                    .status("GEO_BLOCKED")
+                    .message(ru.gamebot.platform.service.GeoRules.needsCountry(user)
+                            ? "Сначала выбери страну в боте: раздел «Увеличить лимит»."
+                            : "Этот квест недоступен в твоей стране.")
+                    .build());
         }
 
         // Спонсор платит за НОВЫХ подписчиков: кто уже в канале, квест взять не может (та же проверка, что в боте).

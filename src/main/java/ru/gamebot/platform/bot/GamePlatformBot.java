@@ -11140,6 +11140,47 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return listEnd > 0 ? desc.substring(0, listEnd) + rateLine + desc.substring(listEnd) : desc;
     }
 
+    /** Тексты квеста для сайта и мини-аппа (30.12.2026): в базе остались старые строки про скин, деньги на баланс и награду клуба;
+     *  при схеме «карта = лимит» убираем их так же, как это делает бот при показе карточки. */
+    public String siteDescription(Quest quest) {
+        String desc = quest.isSponsored() ? sponsoredCardDescription(quest) : quest.getDescription();
+        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+        if (desc == null || pm == null || !withdrawBudgetService.lockOn()) return desc;
+        desc = java.util.Arrays.stream(desc.split("\n", -1))
+                .filter(l -> !(l.startsWith("✅") && (l.contains("скин") || l.contains("от клуба") || l.contains("EXC") || l.contains("часть твоей траты")))
+                        && !l.startsWith("Уже есть такой"))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        long limitRub = withdrawBudgetService.missionBudgetRub(pm);
+        if (limitRub > 0) desc = desc.replaceFirst("Что ты получаешь:\n+", "Что ты получаешь:\n✅ +" + fmtExc(limitRub) + " ₽ к лимиту вывода\n");
+        return desc.replaceAll("\\s*Как это работает:\\s*$", "");
+    }
+
+    public String siteRequirements(Quest quest) {
+        String req = quest.getRequirements();
+        if (req == null || !withdrawBudgetService.lockOn()) return req;
+        if (ru.gamebot.platform.service.PartnerMissions.forQuest(quest) == null) return req.replaceAll(" ?Рубли начислим[^.\n]*\\.?", "");
+        return java.util.Arrays.stream(req.split("\n", -1))
+                .map(line -> java.util.Arrays.stream(line.split("(?<=\\.)\\s+(?=[А-ЯЁA-Z0-9])"))
+                        .filter(s -> !s.toLowerCase(java.util.Locale.ROOT).contains("награду на выбор") && !s.toLowerCase(java.util.Locale.ROOT).contains("steam"))
+                        .collect(java.util.stream.Collectors.joining(" ")))
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    public String siteInstruction(Quest quest, String instruction) {
+        if (instruction == null || !withdrawBudgetService.lockOn()) return instruction;
+        ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
+        if (pm == null) return instruction.replace("Вернём: ", "К лимиту вывода: ");
+        List<String> steps = new ArrayList<>();
+        for (String block : instruction.split("\n\\s*\n")) {
+            if (!block.matches("(?isu).*(скин|steam|excash|выбери награду|награда придёт|от клуба).*")) steps.add(block.trim());
+        }
+        long limitRub = withdrawBudgetService.missionBudgetRub(pm);
+        steps.add((steps.size() + 1) + "\uFE0F\u20E3 "
+                + (pm.bankRewardRub() > 0 ? "Банк выплатит " + fmtExc(pm.bankRewardRub()) + " ₽ на карту, а лимит" : "Лимит")
+                + " вывода увеличится" + (limitRub > 0 ? " на " + fmtExc(limitRub) + " ₽" : ""));
+        return String.join("\n\n", steps);
+    }
+
     /** Для мини-аппа (экран вывода): «до N ₽» по ещё не выполненным игроком спонсорским квестам; партнёрам 0 (как в боте). */
     public long sponsoredPrizeForWithdrawal(AppUser user) {
         return healthRatioService.isPartner(user) ? 0 : sponsoredPrizeRub(user);
@@ -42392,7 +42433,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return adminService.isModerator(user.getTelegramId());
     }
 
-    private boolean isEffectiveAdmin(AppUser user) {
+    public boolean isEffectiveAdmin(AppUser user) {
         return adminService.isAdmin(user.getTelegramId())
                 && ROLE_ADMIN.equals(getActiveRole(sessionService.get(user.getTelegramId())));
     }
