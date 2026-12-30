@@ -12904,9 +12904,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sb.append(cardOnly ? "" : escape(pm.bonusItem())).append(".</blockquote>\n");
         }
-        sb.append(cardOnly ? (info[2].isEmpty() ? "\n<blockquote expandable>" : "\n<b>Условия банка</b>\n<blockquote expandable>")
+        sb.append(cardOnly ? (info[2].replaceFirst("^\\d\\d\\s*\\+,? паспорт РФ(, жив[её]шь в России)?(\\.\\s*|$)", "").isEmpty() ? "\n<blockquote expandable>" : "\n<b>Условия банка</b>\n<blockquote expandable>")
                 : "\n<b>Кому подходит</b>\n<blockquote expandable>");
-        if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
+        String who = cardOnly ? info[2].replaceFirst("^\\d\\d\\s*\\+,? паспорт РФ(, жив[её]шь в России)?(\\.\\s*|$)", "") : info[2];
+        if (!who.isEmpty()) sb.append(escape(who)).append("\n\n");
         sb.append("🔒 Паспорт и коды из СМС нам\nне нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
     }
@@ -12935,8 +12936,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         String reward = rub <= 0 ? "лимит вывода вырастет"
                 : "<b>+" + (viewer == null ? ru.gamebot.platform.service.RubleText.rub(rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)
                         : limitAll(viewer, rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)) + " к лимиту</b>";
-        return icons[0] + " " + escape(info[0]) + " по ссылке, без VPN: 0 ₽\n"
-                + icons[1] + " " + escape(info[1].replaceFirst("\\.$", "")) + ": 0 ₽\n"
+        return icons[0] + " " + escape(info[0]) + " по ссылке, без\u00A0VPN:\u00A00\u00A0₽\n"
+                + icons[1] + " " + escape(info[1].replaceFirst("\\.$", "")).replace(" ₽", "\u00A0₽") + ":\u00A00\u00A0₽\n"
                 + icons[2] + " Дождись подтверждения банка: " + reward + "\n";
     }
 
@@ -13745,7 +13746,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!steps.isEmpty()) {
             String text = escape(String.join("\n", steps));
             if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
-            sb.append("\n").append(text.replaceAll("(?m): (\\d[^:\n]*)$", ": <b>$1</b>"));   // жирным - только награда за шаг, не пороги покупок
+            sb.append("\n").append(text.replaceAll("(?m): (\\d[^:\n]*)$", ": <b>$1</b>").replace(": <b>", ":\u00A0<b>").replace(" ₽", "\u00A0₽"));   // жирным - только награда за шаг, не пороги покупок
         }
         return sb.toString().trim();
     }
