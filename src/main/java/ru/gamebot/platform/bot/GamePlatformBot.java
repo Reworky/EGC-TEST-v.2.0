@@ -13810,10 +13810,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n\n");
         sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода").replace("К лимиту аккаунта", "К лимиту вывода")).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
-        sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n");
+        sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n\n");
         String text = escape(String.join("\n", gameOfferSteps(user, quest, coins)));
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
-        sb.append("<b>Что нужно сделать:</b>\n<blockquote expandable>")
+        sb.append("<b>Что нужно сделать:</b>\n\n<blockquote expandable>")
                 .append(text.replaceAll("(?m): (\\+?\\d[^:\n]*)$", ":\u00A0<b>$1</b>").replace(" ₽", "\u00A0₽")).append("</blockquote>");
         return sb.toString();
     }
