@@ -215,7 +215,7 @@ public class PayoutFeedController {
         return user != null && partnerStatusService.isPartnerUserId(user.getId()) ? "🤝 " : "";
     }
 
-    private static String maskNickname(String nickname) {
+    static String maskNickname(String nickname) {
         if (nickname == null || nickname.isBlank()) return "Игрок";
         int[] cps = nickname.trim().codePoints().toArray();
         if (cps.length <= 3) return new String(cps, 0, 1) + "…";

@@ -234,6 +234,12 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT s FROM QuestSubmission s WHERE s.user = :user AND s.status = 'APPROVED' ORDER BY s.updatedAt DESC")
     List<QuestSubmission> findAllApprovedByUserOrderByUpdatedAtDesc(@Param("user") AppUser user);
 
+    /** Последние засчитанные игровые квесты (не партнёрские) для бегущей строки на сайте, свежие первыми. */
+    @EntityGraph(attributePaths = {"user", "quest"})
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'APPROVED' AND s.updatedAt >= :since "
+            + "AND s.quest.sponsored = false AND s.quest.externalAutoApprove = false ORDER BY s.updatedAt DESC")
+    List<QuestSubmission> findRecentApprovedGameQuests(@Param("since") java.time.LocalDateTime since, org.springframework.data.domain.Pageable page);
+
     /** Первая заявка каждого игрока (по времени создания): пары [id игрока, квест] для разрезов когортной аналитики (RetentionService). */
     @Query("SELECT s.user.id, q FROM QuestSubmission s JOIN s.quest q WHERE s.createdAt IS NOT NULL "
             + "AND s.createdAt = (SELECT MIN(s2.createdAt) FROM QuestSubmission s2 WHERE s2.user = s.user)")

@@ -49,6 +49,7 @@ public class QuestController {
     private final ru.gamebot.platform.service.WithdrawBudgetService withdrawBudgetService;
     private final ru.gamebot.platform.service.UgcPilotService ugcPilotService;
     private final AppUserRepository appUserRepository;
+    private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository questSubmissionRepository;
     private final TelegramFileService telegramFileService;
     private final GamePlatformBot gamePlatformBot;
     private final BrawlQuestVerificationService brawlQuestVerificationService;
@@ -312,6 +313,25 @@ public class QuestController {
     public ru.gamebot.platform.service.SponsoredQuestsService.Overview sponsoredOverview(@AuthenticationPrincipal Long telegramId) {
         AppUser user = telegramId != null ? appUserRepository.findByTelegramId(telegramId).orElse(null) : null;
         return sponsoredQuestsService.overview(user);
+    }
+
+    /** Бегущая строка в «Квестах» на сайте: последние выполненные игровые квесты за неделю, ники замаскированы. */
+    @GetMapping("/recent-completed")
+    public List<Map<String, Object>> recentCompleted() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        return questSubmissionRepository.findRecentApprovedGameQuests(now.minusDays(7), org.springframework.data.domain.PageRequest.of(0, 30)).stream()
+                .filter(s -> !QuestService.isUgcQuest(s.getQuest()))
+                .limit(15)
+                .map(s -> {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("game", s.getQuest().getGameName());
+                    item.put("title", s.getQuest().getTitle());
+                    item.put("coins", s.getAwardedCoins() == null ? 0L : s.getAwardedCoins());
+                    item.put("minutesAgo", Math.max(0, java.time.Duration.between(s.getUpdatedAt(), now).toMinutes()));
+                    item.put("name", PayoutFeedController.maskNickname(s.getUser().getNickname()));
+                    return item;
+                })
+                .toList();
     }
 
     /** Выбор страны на сайте (30.12.2026), как «Выбрать страну» в боте. Страна по номеру телефона главнее выбранной. */
