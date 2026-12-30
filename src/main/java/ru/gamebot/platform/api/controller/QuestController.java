@@ -505,6 +505,7 @@ public class QuestController {
                         builder.partnerManagerUrl(ru.gamebot.platform.service.ManagerMessage.link(appProperties.getSupportUsername(), text));
                     }
                     builder.submissionStatus(latest.getStatus().name());
+                    builder.submissionId(latest.getId());
                     builder.moderatorComment(latest.getModeratorComment());
                     if (latest.getExpiresAt() != null) {
                         builder.expiresAt(latest.getExpiresAt().format(ISO_FMT));

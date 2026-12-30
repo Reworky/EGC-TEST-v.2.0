@@ -62,6 +62,8 @@ public class QuestDetailDto {
 
     /** null, если пользователь ещё не брал этот квест */
     private String submissionStatus;
+    /** Номер этой заявки для кнопки «Отменить»: банковских заявок в «Моих квестах» нет. */
+    private Long submissionId;
     private String moderatorComment;
     private String expiresAt;
 
