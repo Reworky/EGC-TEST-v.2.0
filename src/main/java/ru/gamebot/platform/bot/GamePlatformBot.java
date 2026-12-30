@@ -11932,10 +11932,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             about.addAll(gameOfferNotes(quest.getRequirements()));
         } else if (isBankCardQuest(quest)) {
             String[] info = bankCardInfo(quest, ru.gamebot.platform.service.PartnerMissions.forQuest(quest));
-            if (info != null) {
-                java.util.regex.Matcher age = java.util.regex.Pattern.compile("\\d\\d\\s*\\+").matcher(info[2]);
-                about.add("🔞 " + (age.find() ? age.group().replace(" ", "") : "18+") + " · паспорт РФ · живёшь в России");
-            }
+            // как в карточке бота: без повтора того, что уже есть в «Условиях банка»
+            if (info != null && !BANK_WHO_HAS_BASICS.matcher(info[2]).find()) about.add("🔞 18+ · паспорт РФ · живёшь в России");
         }
         return about;
     }
@@ -12887,6 +12885,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Короткая карточка банковского квеста (дебетовые и кредитные карты; 06.12.2026, текст одобрен владельцем). null - квест не подходит (не банковская миссия,
      *  нет ссылки на заявку или награды клуба, шаги не в формате «1️⃣ …»): тогда показывается прежняя полная карточка.
      *  Шаги и «Кому подходит» - из текстов самой карточки (instruction/requirements, их одобрял владелец), суммы - из миссии. */
+    /** Возраст, паспорт или страна в тексте «Кому подходит». */
+    private static final java.util.regex.Pattern BANK_WHO_HAS_BASICS =
+            java.util.regex.Pattern.compile("\\d\\d\\s*(\\+|-\\s*\\d\\d\\s*лет)|паспорт РФ|гражданство РФ|Жител|(в|из) России");
+
     private String shortBankCardText(Quest quest) {
         return shortBankCardText(quest, null);
     }
@@ -12917,8 +12919,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!places.isEmpty()) sb.append(places).append("\n");
         // 30.12.2026 (владелец): шаги на виду, карточка до и после «Взять» одинаковая, отличаются только значки перед шагами
         if (cardOnly) {
-            java.util.regex.Matcher age = java.util.regex.Pattern.compile("\\d\\d\\s*\\+").matcher(info[2]);
-            sb.append("🔞 ").append(age.find() ? age.group().replace(" ", "") : "18+").append(" · паспорт РФ · живёшь в России\n\n");
+            // 28.12.2026 (владелец): без повтора - если возраст, паспорт или Россия уже есть в «Условиях банка», строку над шагами не пишем
+            if (!BANK_WHO_HAS_BASICS.matcher(info[2]).find()) sb.append("🔞 18+ · паспорт РФ · живёшь в России\n\n");
             sb.append(bankStepLines(viewer, quest, pm, info));
         } else {
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
@@ -12938,10 +12940,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         sb.append(cardOnly ? "" : escape(pm.bonusItem())).append(".</blockquote>\n");
         }
-        sb.append(cardOnly ? (info[2].replaceFirst("^\\d\\d\\s*\\+,? паспорт РФ(, жив[её]шь в России)?(\\.\\s*|$)", "").isEmpty() ? "\n<blockquote expandable>" : "\n<b>Условия банка</b>\n<blockquote expandable>")
-                : "\n<b>Кому подходит</b>\n<blockquote expandable>");
-        String who = cardOnly ? info[2].replaceFirst("^\\d\\d\\s*\\+,? паспорт РФ(, жив[её]шь в России)?(\\.\\s*|$)", "") : info[2];
-        if (!who.isEmpty()) sb.append(escape(who)).append("\n\n");
+        sb.append(cardOnly ? "\n<b>Условия банка</b>\n<blockquote expandable>" : "\n<b>Кому подходит</b>\n<blockquote expandable>");
+        if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
         sb.append("🔒 Паспорт и коды из СМС нам\nне нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
     }
