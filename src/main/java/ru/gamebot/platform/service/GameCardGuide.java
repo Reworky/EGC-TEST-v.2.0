@@ -98,6 +98,14 @@ public final class GameCardGuide {
         put("sacralium", account("Sacralium"), install(), character(), level(20),
                 paid("Активный игрок", "Стань активным игроком", "Играй с компьютера регулярно, пока партнёр не засчитает тебя активным игроком.", SACRALIUM_FIRST),
                 step("Активный игрок 2", "Дойди до «Активный игрок 2»", "Продолжай играть до второго этапа. Присылать ничего не нужно: партнёр подтвердит сам."));
+
+        // Раннее начисление (владелец 25.12, postback-admitad.js): лимит растёт по первой конверсии, ждать подтверждения не нужно.
+        // Без раннего: игры «зайди на следующий день» (NO_EARLY_PAY там же) и World of Warships (ActionPay, только «Принято»)
+        var noEarly = java.util.Set.of("lineage2", "lineage2essence", "ragnarok", "blackdesert", "bladesoul", "pointblank", "wows");
+        Step counted = step("Партнёр засчитал", "Партнёр засчитал выполнение",
+                "Присылать ничего не нужно. Лимит вывода вырастет сам, как только партнёр засчитает выполнение.");
+        GUIDES.replaceAll((offer, guide) -> noEarly.contains(offer) ? guide
+                : new Guide(guide.about(), guide.steps().stream().map(s -> s.equals(waiting()) ? counted : s).toList()));
     }
 
     private static void put(String offer, Step... steps) {
