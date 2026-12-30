@@ -1145,7 +1145,6 @@ public class QuestService {
         // (RefCode), чтобы по SubID нельзя было понять, что трафик из Telegram. Остальные сети - по-прежнему с ID.
         String code = telegramId == null ? null : RefCode.encode(telegramId);
         if (code != null) {
-            text = AfishaLinks.direct(text, code);   // 30.12.2026 (владелец): игры - сразу по ссылке партнёра, мимо афиши
             text = text.replace("igro-afisha.pages.dev/?tg={TG_ID}", "igro-afisha.pages.dev/?r=" + code)
                     .replace("igro-afisha.online/?tg={TG_ID}", "igro-afisha.online/?r=" + code)
                     .replace("&subid={TG_ID}", "&subid=" + code);
