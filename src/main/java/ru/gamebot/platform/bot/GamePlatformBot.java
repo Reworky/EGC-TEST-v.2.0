@@ -12912,13 +12912,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Три шага банковской карты со значками. Пока квест не взят - номера; после: ✅ банк подтвердил, ⏳ банк принял заявку и проверяет,
-     *  ❌ банк не подтвердил, 🔹 ещё нет. Отдельного сигнала о покупке банк не присылает: шаг 2 отмечается вместе с подтверждением. */
+     *  ❌ банк не подтвердил, ⚪ ещё нет. Отдельного сигнала о покупке банк не присылает: шаг 2 отмечается вместе с подтверждением. */
     private String bankStepLines(AppUser viewer, Quest quest, ru.gamebot.platform.service.PartnerMission pm, String[] info) {
         String[] icons = {"1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3"};
         QuestSubmission latest = viewer == null ? null : questService.getLatestSubmission(viewer, quest);
         if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
                 && (latest.getStatus() == SubmissionStatus.APPROVED || latest.getBonusPaidAt() != null || !questService.isExpired(latest))) {
-            icons = new String[]{"🔹", "🔹", "🔹"};
+            icons = new String[]{"⚪", "⚪", "⚪"};
             if (latest.getBonusPaidAt() != null) {
                 icons = new String[]{"✅", "✅", "✅"};
             } else if (latest.getBankDeclinedAt() != null) {
@@ -13764,7 +13764,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Шаги игры для карточки: «значок текст: сумма». Пока квест не взят - номера, после - где игрок сейчас по постбекам партнёра:
-     *  ✅ начислено, ⏳ партнёр проверяет, ❌ не подтверждено, 🔹 ещё не выполнено. Об установке и прокачке партнёр не сообщает:
+     *  ✅ начислено, ⏳ партнёр проверяет, ❌ не подтверждено, ⚪ ещё не выполнено. Об установке и прокачке партнёр не сообщает:
      *  шаг без суммы отмечается ✅, когда дальше по цепочке уже есть засчитанный. */
     private List<String> gameOfferSteps(AppUser user, Quest quest, long coins) {
         if (quest.getRequirements() == null) return List.of();
@@ -13843,7 +13843,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (icon == null) {
                 boolean laterSignal = icons.subList(i + 1, icons.size()).stream().anyMatch(x -> "✅".equals(x) || "⏳".equals(x));
                 boolean noReward = amounts.get(i) != null && amounts.get(i) == 0;
-                icon = laterSignal && noReward ? "✅" : taken || anySignal ? "🔹" : (i + 1) + "\uFE0F\u20E3";
+                icon = laterSignal && noReward ? "✅" : taken || anySignal ? "⚪" : (i + 1) + "\uFE0F\u20E3";
             }
             Long amount = amounts.get(i);
             out.add(icon + " " + texts.get(i) + (amount == null ? "" : ": " + (amount == 0 ? "0 ₽" : rubWithKopecks(amount) + " ₽")));
