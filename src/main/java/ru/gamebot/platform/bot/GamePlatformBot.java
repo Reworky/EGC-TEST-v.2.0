@@ -7249,6 +7249,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             AppUser cardTarget = userService.findByTelegramId(targetId).orElse(null);
             if (cardTarget != null) {
                 QuestSubmission cardSub = questService.latestApprovedPartnerSubmission(cardTarget.getId(), pm.gameName());
+                if (cardSub == null && withdrawBudgetService.missionBudgetRub(pm) > 0) {
+                    // 30.12.2026: отчётов по картам нет - подтверждаем взятую заявку
+                    cardSub = questService.findLatestPartnerSubmission(cardTarget.getId(), pm.gameName());
+                }
                 if (cardSub == null) {
                     sendText(admin.getTelegramId(), "⚠️ У игрока " + escape(String.valueOf(cardTarget.getNickname())) + " (" + targetId + ") нет одобренной заявки по «" + escape(pm.shortTitle()) + "». Сначала одобри заявку.", null);
                     return;
@@ -12865,6 +12869,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         String places = placesLeftLine(quest);
         if (!places.isEmpty()) sb.append(places).append("\n");
+        // 30.12.2026 (владелец): шаги на виду, карточка до и после «Взять» одинаковая, отличаются только значки перед шагами
+        if (cardOnly) {
+            java.util.regex.Matcher age = java.util.regex.Pattern.compile("\\d\\d\\s*\\+").matcher(info[2]);
+            sb.append("🔞 ").append(age.find() ? age.group().replace(" ", "") : "18+").append(" · паспорт РФ · живёшь в России\n\n");
+            sb.append(bankStepLines(viewer, quest, pm, info));
+        } else {
         // 10.12.2026 (владелец): заголовки жирным, под каждым своя свёрнутая цитата
         sb.append("<b>Что сделать</b>\n<blockquote expandable>");
         sb.append("1. ").append(escape(info[0])).append((cardOnly ? " по ссылке\nпосле кнопки «Увеличить лимит».\n" : " по ссылке\nпосле «Взять».\n") + "Без VPN, иначе банк\nможет не засчитать.\n");
@@ -12881,12 +12891,41 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("Когда банк подтвердит,\nвыбери награду клуба:\n");
         }
         sb.append(cardOnly ? "" : escape(pm.bonusItem())).append(".</blockquote>\n");
-        sb.append("\n<b>Кому подходит</b>\n<blockquote expandable>");
-        // 21.12.2026 (владелец): «мне 18+, я из РФ» убрано с кнопки карты - условие всегда есть в карточке
-        if (cardOnly && !info[2].matches("(?s).*\\d\\d\\s*\\+.*")) sb.append("18+, паспорт РФ, живёшь в России.\n\n");
+        }
+        sb.append(cardOnly ? (info[2].isEmpty() ? "\n<blockquote expandable>" : "\n<b>Условия банка</b>\n<blockquote expandable>")
+                : "\n<b>Кому подходит</b>\n<blockquote expandable>");
         if (!info[2].isEmpty()) sb.append(escape(info[2])).append("\n\n");
         sb.append("🔒 Паспорт и коды из СМС нам\nне нужны: заявку принимает банк.</blockquote>");
         return sb.toString();
+    }
+
+    /** Три шага банковской карты со значками. Пока квест не взят - номера; после: ✅ банк подтвердил, ⏳ банк принял заявку и проверяет,
+     *  ❌ банк не подтвердил, ⬜ ещё нет. Отдельного сигнала о покупке банк не присылает: шаг 2 отмечается вместе с подтверждением. */
+    private String bankStepLines(AppUser viewer, Quest quest, ru.gamebot.platform.service.PartnerMission pm, String[] info) {
+        String[] icons = {"1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3"};
+        QuestSubmission latest = viewer == null ? null : questService.getLatestSubmission(viewer, quest);
+        if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && latest.getStatus() != SubmissionStatus.REJECTED
+                && (latest.getStatus() == SubmissionStatus.APPROVED || latest.getBonusPaidAt() != null || !questService.isExpired(latest))) {
+            icons = new String[]{"⬜", "⬜", "⬜"};
+            if (latest.getBonusPaidAt() != null) {
+                icons = new String[]{"✅", "✅", "✅"};
+            } else if (latest.getBankDeclinedAt() != null) {
+                icons[2] = "❌";
+            } else if (latest.getStatus() == SubmissionStatus.APPROVED || latest.getStatus() == SubmissionStatus.PENDING) {
+                icons = new String[]{"✅", "✅", "⏳"};
+            } else if (partnerHoldRepository.findByNetworkAndActionId("leadgid", "sub-" + latest.getId())
+                    .map(h -> ru.gamebot.platform.domain.model.PartnerHold.HELD.equals(h.getHoldState())).orElse(false)) {
+                icons[0] = "✅";
+                icons[2] = "⏳";
+            }
+        }
+        long rub = withdrawBudgetService.missionBudgetRub(pm);
+        String reward = rub <= 0 ? "лимит вывода вырастет"
+                : "<b>+" + (viewer == null ? ru.gamebot.platform.service.RubleText.rub(rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)
+                        : limitAll(viewer, rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB)) + " к лимиту</b>";
+        return icons[0] + " " + escape(info[0]) + " по ссылке, без VPN: 0 ₽\n"
+                + icons[1] + " " + escape(info[1].replaceFirst("\\.$", "")) + ": 0 ₽\n"
+                + icons[2] + " Дождись подтверждения банка: " + reward + "\n";
     }
 
     /** {шаг 1 без «онлайн», шаг 2 с точкой, кому подходит (все предложения, кроме служебных про VPN, EXCASH, Steam, условия банка)} или null. */
@@ -13044,6 +13083,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         try {
+            QuestSubmission current = questService.getSubmission(submissionId);
+            if (current.getUser() != null && current.getUser().getTelegramId().equals(user.getTelegramId()) && isBankCardQuest(current.getQuest())) {
+                sendMissionStep(user, current.getQuest(), current, null, null);
+                return;
+            }
             QuestSubmission sub = switch (p[0]) {
                 case "next" -> questService.advanceMissionStep(submissionId, user.getTelegramId(), stepArg.intValue());
                 case "actd" -> questService.setMissionCardActivated(submissionId, user.getTelegramId(), stepArg.intValue());
@@ -13240,6 +13284,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", currentQuestBackData(user)),
                 keyboardFactory.callback(myQuestsLabelFor(sub.getQuest()).replace("📂 Мои", "📂 Мои квесты"), myQuestsCallbackFor(sub.getQuest())), keyboardFactory.callback("🏠 Меню", "menu:main")));
+        // 30.12.2026 (владелец): банковская карта - тот же текст, что до «Взять», меняются только значки шагов
+        String sameCard = st != SubmissionStatus.REJECTED && isBankCardQuest(sub.getQuest()) ? shortBankCardText(sub.getQuest(), sub.getUser()) : null;
+        if (sameCard != null) {
+            sb.setLength(0);
+            sb.append(sameCard);
+            banner = questCardBanner(sub.getQuest());
+            if (sub.getBonusPaidAt() != null) rows.removeIf(row -> String.valueOf(row.get(0).getCallbackData()).startsWith("myquest:cancel:"));
+        }
         if (banner != null && getClass().getResource("/" + banner) != null) {
             sendResourceBanner(user.getTelegramId(), banner, sb.toString(), keyboardFactory.rowsLayout(rows));
         } else {
@@ -13257,7 +13309,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private void sendOtpMission(AppUser user, Quest quest, QuestSubmission sub, String notice, String takenRub) {
         ru.gamebot.platform.service.PartnerMission pm = ru.gamebot.platform.service.PartnerMissions.forQuest(quest);
         if (pm == null) return;
-        if (isManagerFlowMission(sub)) {
+        // 30.12.2026 (владелец): у банковских карт даты получения и отчёта со скриншотом больше нет - и у заявок, начатых по-старому
+        if (isManagerFlowMission(sub) || isBankCardQuest(sub.getQuest())) {
             sendPartnerManagerMission(user, pm, sub, takenRub);
             return;
         }
@@ -14927,6 +14980,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         QuestSubmission latest = questService.getLatestSubmission(user, quest);
+        if (latest != null && latest.getStatus() != SubmissionStatus.CANCELLED && isMissionQuest(quest) && isBankCardQuest(quest)) {
+            answerSilently(callbackQuery.getId());
+            sendMissionStep(user, quest, latest, null, null);   // отчётов по картам нет (30.12.2026): подтверждает банк
+            return;
+        }
         if (latest == null || latest.getStatus() == SubmissionStatus.CANCELLED) {
             if (!alert(callbackQuery.getId(), "⚠️ Квест ещё не взят\n\nСначала нажми кнопку «Взять».")) {
                 sendQuestCard(user, questId, currentQuestBackData(user), "⬅️ Назад",

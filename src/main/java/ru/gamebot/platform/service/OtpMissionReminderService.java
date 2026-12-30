@@ -40,6 +40,7 @@ public class OtpMissionReminderService {
     private final AppSettingRepository appSettingRepository;
     private final NotificationGateService notificationGate;
     private final ApplicationEventPublisher eventPublisher;
+    private final WithdrawBudgetService withdrawBudgetService;
 
     @Scheduled(fixedDelay = 1_800_000, initialDelay = 180_000)
     public void sendReminders() {
@@ -54,6 +55,8 @@ public class OtpMissionReminderService {
     }
 
     private void processMission(PartnerMission pm, LocalDate today, LocalDateTime now) {
+        // 30.12.2026 (владелец): у банковских карт нет даты получения и отчётов - напоминания о них не шлём
+        if (withdrawBudgetService.lockOn() && withdrawBudgetService.missionBudgetRub(pm) > 0) return;
         List<QuestSubmission> open = questSubmissionRepository.findPartnerMissionOpen(pm.gameName(), now.minusDays(120));
         for (QuestSubmission s : open) {
             try {

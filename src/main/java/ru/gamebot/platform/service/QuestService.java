@@ -2108,6 +2108,11 @@ public class QuestService {
             if (!any.isEmpty()) {
                 QuestSubmission last = any.get(0);
                 last.setBonusPaidAt(LocalDateTime.now());
+                // 30.12.2026: у банковских карт отчётов нет - взятая заявка закрывается подтверждением банка
+                PartnerMission card = PartnerMissions.forQuest(last.getQuest());
+                if (last.getStatus() == SubmissionStatus.DRAFT && card != null && withdrawBudgetService.lockOn() && withdrawBudgetService.missionBudgetRub(card) > 0) {
+                    last.setStatus(SubmissionStatus.APPROVED);
+                }
                 questSubmissionRepository.save(last);
             }
             return false;
