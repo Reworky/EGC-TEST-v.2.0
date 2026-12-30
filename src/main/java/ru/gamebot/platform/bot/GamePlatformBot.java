@@ -13640,7 +13640,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Подпись кнопки со ссылкой у игрового оффера: у подписки Яндекс Плюс - «страница подписки» (21.12.2026). */
     private static String gameLinkLabel(Quest quest) {
-        return "yandexplus".equals(quest.getExternalOfferId()) ? "🔗 Открыть страницу подписки" : "🔗 Открыть страницу игры";
+        return "yandexplus".equals(quest.getExternalOfferId()) ? "🔗 Открыть страницу подписки" : "🎮 Играть";
     }
 
     private static long yandexPlusExtraExc() {
