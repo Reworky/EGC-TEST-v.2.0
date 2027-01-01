@@ -1166,23 +1166,24 @@ public class ChannelContentService {
         } else {
             sb.append("«").append(esc(safeName(top.get(0).squad().getName()))).append("» впереди с ").append(num(top.get(0).weeklyXp())).append(" XP!</b>\n\n");
         }
-        sb.append("Отряды:\n");
+        // 01.01.2027 (владелец): подзаголовки жирным, места - цитатой, последняя строка жирная
+        sb.append("<b>Отряды:</b>\n<blockquote>");
         for (int i = 0; i < top.size(); i++) {
             SquadService.SquadRankEntry e = top.get(i);
-            sb.append(marks[i]).append(" «").append(esc(safeName(e.squad().getName()))).append("» - ").append(num(e.weeklyXp())).append(" XP · ")
-              .append(e.memberCount()).append(" чел.\n");
+            sb.append(i > 0 ? "\n" : "").append(marks[i]).append(" «").append(esc(safeName(e.squad().getName()))).append("» - ").append(num(e.weeklyXp())).append(" XP · ")
+              .append(e.memberCount()).append(" чел.");
         }
-        sb.append("\n");
+        sb.append("</blockquote>\n\n");
         // 26.10.2026: сюда влита «Гонка за Зал славы» - топ-3 игроков по XP на этот момент (при 10+ активных игроков или ручном запуске)
         List<AppUser> topPlayers = appUserRepository.findTop20ByRegistrationCompletedTrueAndWeeklyXpGreaterThanOrderByWeeklyXpDescTelegramIdAsc(0)
                 .stream().limit(3).toList();
         if (!topPlayers.isEmpty() && (force || appUserRepository.countActiveThisWeek() >= MIN_ACTIVE_FOR_WEEK_POSTS)) {
-            sb.append("Игроки:\n");
+            sb.append("<b>Игроки:</b>\n<blockquote>");
             for (int i = 0; i < topPlayers.size(); i++) {
-                sb.append(marks[i]).append(" ").append(esc(publicNick(topPlayers.get(i).getNickname()))).append(" - ")
-                  .append(num(topPlayers.get(i).getWeeklyXp())).append(" XP\n");
+                sb.append(i > 0 ? "\n" : "").append(marks[i]).append(" ").append(esc(publicNick(topPlayers.get(i).getNickname()))).append(" - ")
+                  .append(num(topPlayers.get(i).getWeeklyXp())).append(" XP");
             }
-            sb.append("\n");
+            sb.append("</blockquote>\n\n");
         }
         // Сколько полных суток до финиша (понедельник 00:00 UTC = 03:00 МСК): в среду 4, в четверг 3 и т. д.
         LocalDateTime nowUtc = LocalDateTime.now(java.time.ZoneOffset.UTC);
@@ -1190,7 +1191,7 @@ public class ChannelContentService {
         sb.append("🤩 ").append(daysLeft >= 1 ? "До финала ещё " + daysLeft + " " + plural((int) daysLeft, "день", "дня", "дней") : "До финала меньше суток")
           .append(": приз лучшему отряду <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>, финиш в понедельник в 03:00 по Москве.");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n📲 Отряды в нашем боте ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_squads\">Отряды EGC</a>");
+            sb.append("\n\n<b>📲 Отряды в нашем боте 👉 <a href=\"https://t.me/").append(botUsername).append("?start=go_squads\">Отряды EGC</a></b>");
         }
         String vpnLine = vpnLine("ОБМЕНЯТЬ");
         if (!vpnLine.isEmpty()) sb.append("\n\n").append(vpnLine);
