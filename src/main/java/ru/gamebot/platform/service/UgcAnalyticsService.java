@@ -35,7 +35,7 @@ public class UgcAnalyticsService {
     private record Spend(long rubExc, long excash, long exc) {}
 
     private static boolean pilotPaid(QuestSubmission s) {
-        return UgcPilotService.HELD.equals(s.getHeldStatus()) || UgcPilotService.RELEASED.equals(s.getHeldStatus());
+        return UgcPilotService.isRubPayout(s.getHeldStatus());
     }
 
     private static Spend spendOf(List<QuestSubmission> list) {

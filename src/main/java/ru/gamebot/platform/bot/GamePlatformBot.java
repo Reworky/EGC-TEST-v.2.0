@@ -206,6 +206,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
     private final ru.gamebot.platform.service.SponsoredQuestsService sponsoredQuestsService;
     private final ru.gamebot.platform.service.UgcPilotService ugcPilotService;
+    private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository questSubmissionRepository;
     private final ru.gamebot.platform.service.SquadService squadService;
     private final ru.gamebot.platform.service.WheelService wheelService;
     private final ru.gamebot.platform.service.ExcWheelService excWheelService;
@@ -1879,6 +1880,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("ugc:ideas".equals(data)) {
             // Раздел «Идеи и примеры» пока закрыт для всех (владелец, 21.11.2026)
             answer(callbackQuery.getId(), "💡 Идеи и примеры скоро откроются");
+            return;
+        }
+        if (data.startsWith("ugc:pick")) {
+            answerSilently(callbackQuery.getId());
+            handleUgcPick(user, data);
             return;
         }
         if (data.startsWith("ugc:banner")) {
@@ -9492,6 +9498,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!userService.dailyTasksEnabled()) {
             balanceRows.add(List.of(keyboardFactory.callback(dailyBonusWalletLabel(user), "menu:daily")));
         }
+        long ugcPicks = questSubmissionRepository.countByUserAndHeldStatus(user, ru.gamebot.platform.service.UgcPilotService.CHOICE);
+        if (ugcPicks > 0) {
+            balanceRows.add(0, List.of(keyboardFactory.callback("🎬 Ролик принят: выбрать (" + ugcPicks + ")", "ugc:picks")));
+        }
         balanceRows.add(List.of(keyboardFactory.callback("🎬 Забери EXC", "wallet:section:ads")));
         if (!partnerCompareLines(user, user.getCoins()).isEmpty()) addPartnerRow(balanceRows, user, "bl");
         balanceRows.add(List.of(keyboardFactory.callback("⬅️ Назад", backData)));
@@ -15571,6 +15581,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } else if (ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus()) && submission.getHeldCoins() != null && submission.getHeldReleaseAt() != null) {
             heldNote = "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(submission.getHeldCoins()) + " ₽</b> придут "
                     + "" + submission.getHeldReleaseAt().format(DATE_TIME_FORMATTER).substring(0, 10) + "\n";
+        } else if (ru.gamebot.platform.service.UgcPilotService.CHOICE.equals(submission.getHeldStatus())) {
+            heldNote = "🎬 Ролик принят: выбери, что получить, в «Кошельке»\n";
+        } else if (ru.gamebot.platform.service.UgcPilotService.LIMIT.equals(submission.getHeldStatus())) {
+            heldNote = "✅ За этот ролик увеличен лимит вывода\n";
         } else if (ru.gamebot.platform.service.UgcPilotService.RELEASED.equals(submission.getHeldStatus())) {
             heldNote = "💵 Рубли за этот ролик уже на балансе\n";
         } else if ("RELEASED".equals(submission.getHeldStatus())) {
@@ -18971,10 +18985,48 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1] / 100);
     }
 
+    /** Выбор по принятому ролику: ugc:picks - первый ждущий, ugc:pick:id - экран выбора, ugc:pick:id:m|f - деньги или нафармленное. */
+    private void handleUgcPick(AppUser user, String data) {
+        String[] p = data.split(":");
+        QuestSubmission s = p.length > 2
+                ? questSubmissionRepository.findWithUserAndQuestById(parseLong(p[2])).orElse(null)
+                : questSubmissionRepository.findFirstByUserAndHeldStatusOrderByIdAsc(user, ru.gamebot.platform.service.UgcPilotService.CHOICE).orElse(null);
+        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
+        if (s == null || !s.getUser().getId().equals(user.getId()) || !ru.gamebot.platform.service.UgcPilotService.CHOICE.equals(s.getHeldStatus())) {
+            rows.add(List.of(keyboardFactory.callback("💎 Кошелёк", "menu:cat:wallet")));
+            sendText(user.getTelegramId(), "Выбор по этому ролику уже сделан.", keyboardFactory.rowsLayout(rows));
+            return;
+        }
+        String rub = ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(s.getHeldCoins()) + " ₽";
+        if (p.length < 4) {
+            rows.add(List.of(keyboardFactory.callback("💵 Получить " + rub, "ugc:pick:" + s.getId() + ":m")));
+            rows.add(List.of(keyboardFactory.callback("💸 Вывести нафармленное на " + rub, "ugc:pick:" + s.getId() + ":f")));
+            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:wallet")));
+            sendText(user.getTelegramId(),
+                    "🎬 <b>Ролик принят: " + rub + "</b>\n\n"
+                            + "<b>Получить деньги</b>\n" + rub + " придут на баланс, их можно вывести.\n\n"
+                            + "<b>Вывести нафармленное</b>\nНовых денег не будет, лимит вывода вырастет на " + rub + ".\n\n"
+                            + "Сейчас у тебя: " + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins()))
+                            + " и " + fmtExc(user.getCoins()) + " EXC.",
+                    keyboardFactory.rowsLayout(rows));
+            return;
+        }
+        boolean money = "m".equals(p[3]);
+        if (ugcPilotService.choose(user, s.getId(), money) == 0) {
+            handleUgcPick(user, "ugc:pick:" + s.getId());
+            return;
+        }
+        rows.add(List.of(keyboardFactory.callback("💸 Вывести", "menu:myrub"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
+        rows.add(List.of(keyboardFactory.callback("💎 Кошелёк", "menu:cat:wallet")));
+        sendText(user.getTelegramId(),
+                money ? "✅ <b>+" + rub + " на балансе</b>\n\nИх можно вывести."
+                        : "✅ <b>Лимит вывода +" + rub + "</b>\n\nЕсли рублей на балансе не хватает, обменяй EXC.",
+                keyboardFactory.rowsLayout(rows));
+    }
+
     /** Ролик оплачен (полностью или частично) в EXCASH. */
     private static boolean isUgcExcashSubmission(QuestSubmission submission) {
-        return (ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus())
-                || ru.gamebot.platform.service.UgcPilotService.RELEASED.equals(submission.getHeldStatus()))
+        return ru.gamebot.platform.service.UgcPilotService.isRubPayout(submission.getHeldStatus())
                 && submission.getHeldCoins() != null && submission.getHeldCoins() > 0;
     }
 
@@ -18991,7 +19043,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("<b>Сколько платим за просмотры?</b>\n<blockquote>").append(scale).append("</blockquote>\n");
         if (pilotOn) {
             sb.append("\n💵 От 500 просмотров начисляем рубли через ").append(ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS)
-                    .append(" дня после проверки. Вывод без лимитов. Рублями можно получить до ")
+                    .append(" дня после проверки. ")
+                    .append(withdrawBudgetService.lockOn() ? "Получи их деньгами или выведи на эту сумму нафармленное. " : "")
+                    .append("Рублями можно получить до ")
                     .append(ugcNum(ru.gamebot.platform.service.UgcPilotService.DAILY_CAP_EXCASH / 100)).append(" ₽ в сутки.\n");
         }
 
@@ -22983,7 +23037,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // Пилот «UGC в EXCASH»: часть награды лежит в удержании и придёт на спонсорский баланс через 3 дня
         long pilotExcash = ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus()) && submission.getHeldCoins() != null ? submission.getHeldCoins() : 0L;
         String pilotLine = pilotExcash > 0
-                ? "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(pilotExcash) + " ₽</b> придут через " + ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS + " дня\n" : "";
+                ? "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(pilotExcash) + " ₽</b> через " + ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS + " дня\n"
+                        + (withdrawBudgetService.lockOn() ? "Тогда выберешь: получить деньги или вывести нафармленное на эту сумму.\n" : "") : "";
         long excNow = Math.max(0, rewardGrant.totalExc() - pilotExcash);
         try {
             notifyQuestApproved(submission.getUser().getTelegramId(),
@@ -40607,8 +40662,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!withdrawBudgetService.lockOn()) rows.add(List.of(keyboardFactory.callback("💎 Спонсорские квесты", "quests:section:sponsored")));
         // 22.12.2026 (владелец): VPN с кэшбэком перенесён в «Спонсорские квесты» → «Подписки и сервисы»; пока кэшбэк выключен, прежняя кнопка VPN остаётся
         if (!vpnCashbackService.enabled()) rows.add(List.of(vpnMenuButton(user))); // 23.12.2026 (владелец): «VPN с кэшбэком» пока скрыт
-        // 20.12.2026 (владелец): вкладка UGC скрыта из главного меню, вернём позже
-        // rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
+        // 01.01.2027 (владелец): UGC вернулся; пока раздел закрыт на техработы (/ugcmaint), кнопки нет
+        if (!ugcPilotService.isClosed()) {
+            rows.add(List.of(keyboardFactory.callback(ugcPilotService.isActive() ? "🤳 UGC · до " + ugcMaxRub() + " ₽ за ролик" : "🤳 UGC · до " + ugcNum(QuestService.UGC_VIEW_TIER_COINS[QuestService.UGC_VIEW_TIER_COINS.length - 1]) + " EXC", "quests:section:ugc")));
+        }
         if (userService.dailyTasksEnabled()) {
             rows.add(List.of(keyboardFactory.callback(dailyTasksMenuLabel(user), "menu:dtasks")));
         }
@@ -43494,8 +43551,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Строка награды в карточке ролика («Мои UGC-квесты»): у одобренного - сколько реально начислено (EXC и EXCASH пилота), у остальных - потолок «до 25 000» по просмотрам. XP у UGC нет. */
     private String ugcMyCardRewardLine(QuestSubmission submission) {
         if (submission.getStatus() == SubmissionStatus.APPROVED && submission.getAwardedCoins() != null && submission.getAwardedCoins() > 0) {
-            boolean pilotPaid = ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus())
-                    || ru.gamebot.platform.service.UgcPilotService.RELEASED.equals(submission.getHeldStatus());
+            boolean pilotPaid = ru.gamebot.platform.service.UgcPilotService.isRubPayout(submission.getHeldStatus());
             long excash = pilotPaid && submission.getHeldCoins() != null ? submission.getHeldCoins() : 0L;
             long exc = Math.max(0L, submission.getAwardedCoins() - excash);
             StringBuilder sb = new StringBuilder();

@@ -20,7 +20,7 @@ import ru.gamebot.platform.event.PlayerPushEvent;
 
 /**
  * UGC в EXCASH (пилот 21.11.2026, с 27.11.2026 по решению владельца постоянно, без срока и общего бюджета): за ролики от 500 просмотров платим EXCASH
- * (100 EXCASH = 1 ₽, вывод без лимитов), в разделе UGC игрок видит рубли. Защита: проверка модератором, зачисление через 3 дня после одобрения (удержание
+ * (100 EXCASH = 1 ₽; при замке вывода игрок выбирает деньги или только лимит на нафармленное, см. choose), в разделе UGC игрок видит рубли. Защита: проверка модератором, зачисление через 3 дня после одобрения (удержание
  * от накрутки) и граница 150 000 EXCASH в сутки на игрока (равна максимальной награде за один ролик). Ступень «до 500 просмотров» остаётся в обычных EXC. Включено по умолчанию, пока работает
  * спонсорский баланс; аварийно остановить и вернуть EXC (вместе с прежними текстами) можно командой /ugcpilot stop.
  *
@@ -33,6 +33,15 @@ public class UgcPilotService {
 
     public static final String HELD = "UGC_HOLD";
     public static final String RELEASED = "UGC_RELEASED";
+    /** 01.01.2027 (владелец): ролик проверен, игрок выбирает «деньги» или «вывести нафармленное». */
+    public static final String CHOICE = "UGC_CHOICE";
+    /** Игрок выбрал «вывести нафармленное»: денег не начисляли, только лимит вывода. */
+    public static final String LIMIT = "UGC_LIMIT";
+
+    /** Награда за ролик идёт рублями (в любом состоянии: ждёт, ждёт выбора, получена). */
+    public static boolean isRubPayout(String status) {
+        return HELD.equals(status) || CHOICE.equals(status) || RELEASED.equals(status) || LIMIT.equals(status);
+    }
     public static final long DAILY_CAP_EXCASH = 150_000L;
     public static final int HOLD_DAYS = 3;
     /** Ступень просмотров, с которой платим EXCASH (индекс в QuestService.UGC_VIEW_TIER_COINS: 1 = «500+»). */
@@ -48,6 +57,7 @@ public class UgcPilotService {
     private final ExcTransactionService excTx;
     private final ApplicationEventPublisher eventPublisher;
     private final PlatformTransactionManager transactionManager;
+    private final WithdrawBudgetService withdrawBudgetService;
 
     private String get(String key) {
         return appSettingRepository.findById(key).map(AppSetting::getValue).orElse(null);
@@ -61,7 +71,8 @@ public class UgcPilotService {
     }
 
     private long spent() {
-        return questSubmissionRepository.sumHeldCoinsByStatus(HELD) + questSubmissionRepository.sumHeldCoinsByStatus(RELEASED);
+        return questSubmissionRepository.sumHeldCoinsByStatus(HELD) + questSubmissionRepository.sumHeldCoinsByStatus(CHOICE)
+                + questSubmissionRepository.sumHeldCoinsByStatus(RELEASED) + questSubmissionRepository.sumHeldCoinsByStatus(LIMIT);
     }
 
     private void alertAdmins(String html) {
@@ -126,7 +137,8 @@ public class UgcPilotService {
         long spent = spent();
         long held = questSubmissionRepository.sumHeldCoinsByStatus(HELD);
         long heldCount = questSubmissionRepository.countByHeldStatus(HELD);
-        long releasedCount = questSubmissionRepository.countByHeldStatus(RELEASED);
+        long releasedCount = questSubmissionRepository.countByHeldStatus(RELEASED) + questSubmissionRepository.countByHeldStatus(LIMIT)
+                + questSubmissionRepository.countByHeldStatus(CHOICE);
         long players = questSubmissionRepository.countUgcPilotPlayers();
         return "🤳 <b>UGC в EXCASH</b>\n\n"
                 + "Статус: <b>" + (isActive() ? "платим в EXCASH" : "остановлено, платим в EXC") + "</b>\n"
@@ -178,12 +190,40 @@ public class UgcPilotService {
         if (s == null || !HELD.equals(s.getHeldStatus()) || s.getHeldCoins() == null || s.getHeldCoins() <= 0) return;
         AppUser user = s.getUser();
         long amount = s.getHeldCoins();
+        String rubText = GameStageRewardService.rubWithKopecks(amount) + " ₽";
+        if (withdrawBudgetService.lockOn()) {
+            // Вывод ограничен лимитом: сначала игрок выбирает, что получить за ролик (choose)
+            s.setHeldStatus(CHOICE);
+            questSubmissionRepository.save(s);
+            eventPublisher.publishEvent(new PlayerPushEvent(this, user.getTelegramId(),
+                    "💎 <b>Ролик принят: " + rubText + "</b>\n\n"
+                            + "«" + escape(s.getQuest().getTitle()) + "» прошёл проверку.\n\n"
+                            + "Выбери: получить деньги или вывести нафармленное на эту сумму.",
+                    "🎬 Выбрать", "ugc:pick:" + s.getId(), null));
+            return;
+        }
         excTx.creditSponsor(user, amount, ExcTransactionService.QUEST, "UGC: " + s.getQuest().getTitle() + " (пилот, рубли)");
         s.setHeldStatus(RELEASED);
         questSubmissionRepository.save(s);
         eventPublisher.publishEvent(new PlayerPushEvent(this, user.getTelegramId(),
-                "💎 <b>UGC: +" + GameStageRewardService.rubWithKopecks(amount) + " ₽ зачислено</b>\n\n"
-                        + "Ролик «" + escape(s.getQuest().getTitle()) + "» прошёл проверку. Начислили " + RubleText.rub(amount) + ", их можно вывести без лимитов.",
+                "💎 <b>UGC: +" + rubText + " зачислено</b>\n\n"
+                        + "Ролик «" + escape(s.getQuest().getTitle()) + "» прошёл проверку. Деньги на балансе.",
                 "💎 Баланс", "menu:cat:wallet", null));
+    }
+
+    /** Выбор игрока по принятому ролику: money - деньги на баланс и тот же лимит вывода, иначе только лимит (на нафармленное).
+     *  Статус меняется одним условным UPDATE, повторное нажатие и чужая заявка ничего не дают. Возвращает сумму в единицах (0 - выбирать нечего). */
+    public long choose(AppUser player, Long submissionId, boolean money) {
+        Long amount = new TransactionTemplate(transactionManager).execute(st -> {
+            if (questSubmissionRepository.claimUgcChoice(submissionId, player.getId(), money ? RELEASED : LIMIT) == 0) return 0L;
+            QuestSubmission s = questSubmissionRepository.findWithUserAndQuestById(submissionId).orElseThrow();
+            long units = s.getHeldCoins();
+            if (money) {
+                excTx.creditSponsor(s.getUser(), units, ExcTransactionService.QUEST, "UGC: " + s.getQuest().getTitle() + " (рубли)");
+            }
+            withdrawBudgetService.grantForUgc(player.getId(), units);
+            return units;
+        });
+        return amount == null ? 0 : amount;
     }
 }

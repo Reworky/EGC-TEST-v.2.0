@@ -79,10 +79,19 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
 
     long countByHeldStatus(String heldStatus);
 
-    @Query("SELECT COALESCE(SUM(s.heldCoins), 0) FROM QuestSubmission s WHERE s.user = :user AND (s.heldStatus = 'UGC_HOLD' OR s.heldStatus = 'UGC_RELEASED') AND s.heldReleaseAt >= :since")
+    long countByUserAndHeldStatus(AppUser user, String heldStatus);
+
+    java.util.Optional<QuestSubmission> findFirstByUserAndHeldStatusOrderByIdAsc(AppUser user, String heldStatus);
+
+    /** Выбор по UGC-ролику делается один раз и только владельцем заявки. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE QuestSubmission s SET s.heldStatus = :to WHERE s.id = :id AND s.user.id = :userId AND s.heldStatus = 'UGC_CHOICE'")
+    int claimUgcChoice(@Param("id") Long id, @Param("userId") Long userId, @Param("to") String to);
+
+    @Query("SELECT COALESCE(SUM(s.heldCoins), 0) FROM QuestSubmission s WHERE s.user = :user AND s.heldStatus IN ('UGC_HOLD', 'UGC_CHOICE', 'UGC_RELEASED', 'UGC_LIMIT') AND s.heldReleaseAt >= :since")
     long sumUgcPilotHeldByUserSince(@Param("user") AppUser user, @Param("since") LocalDateTime since);
 
-    @Query("SELECT COUNT(DISTINCT s.user.id) FROM QuestSubmission s WHERE s.heldStatus = 'UGC_HOLD' OR s.heldStatus = 'UGC_RELEASED'")
+    @Query("SELECT COUNT(DISTINCT s.user.id) FROM QuestSubmission s WHERE s.heldStatus IN ('UGC_HOLD', 'UGC_CHOICE', 'UGC_RELEASED', 'UGC_LIMIT')")
     long countUgcPilotPlayers();
 
     /** Вкладка аналитики UGC (UgcAnalyticsService): заявки UGC-квестов, взятые или одобренные в окне, и дата первого взятого автором одобренного UGC-квеста. */

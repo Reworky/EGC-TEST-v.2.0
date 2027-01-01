@@ -91,6 +91,14 @@ public class WithdrawBudgetService {
         return units;
     }
 
+    /** Принятый UGC-ролик поднимает лимит вывода 1:1 (01.01.2027, владелец). Не зависит от выключателя спонсорских квестов. */
+    @Transactional
+    public void grantForUgc(Long userId, long units) {
+        if (units <= 0) return;
+        appUserRepository.addWithdrawBudget(userId, units);
+        log.info("Withdraw budget +{} units for user {} (UGC video)", units, userId);
+    }
+
     /** Ручная выдача/списание бюджета админом, ₽ (может быть отрицательным; ниже нуля не уходит). Возвращает новый остаток в единицах. */
     @Transactional
     public long adjust(Long userId, long rub) {
