@@ -1253,14 +1253,14 @@ public class ChannelContentService {
         long fresh = active.stream().filter(sq -> sq.getCreatedAt() != null && sq.getCreatedAt().isAfter(weekAgo)).count();
         // Живая подача (владелец 07.12.2026): шапка - сюжет с цифрами, один абзац про новые отряды и самый большой, приз недели и приглашение
         StringBuilder sb = new StringBuilder("📈 <b>").append(active.size()).append(" ").append(plural(active.size(), "отряд", "отряда", "отрядов"))
-                .append(" и ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(": клуб растёт на глазах</b>\n\n");
+                .append(" и ").append(members).append(" ").append(plural((int) members, "игрок", "игрока", "игроков")).append(fresh > 0 ? ": клуб растёт на глазах</b>\n\n" : ": найди свой</b>\n\n");
         String freshPart = fresh > 0 ? "За неделю " + plural((int) fresh, "появился", "появилось", "появилось") + " " + fresh + " "
                 + plural((int) fresh, "новый отряд", "новых отряда", "новых отрядов") : null;
-        String bigPart = biggest != null ? "«" + esc(safeName(biggest.getName())) + "» уже собрал " + biggestCount + " "
-                + plural((int) biggestCount, "человека", "человека", "человек") : null;
-        if (freshPart != null && bigPart != null) sb.append(freshPart).append(", а самый большой, ").append(bigPart).append(".\n\n");
+        String bigPart = biggest != null ? "Самый большой сейчас «" + esc(safeName(biggest.getName())) + "», в нём " + biggestCount + " "
+                + plural((int) biggestCount, "человек", "человека", "человек") : null;
+        if (freshPart != null && bigPart != null) sb.append(freshPart).append(". ").append(bigPart).append(".\n\n");
         else if (freshPart != null) sb.append(freshPart).append(".\n\n");
-        else if (bigPart != null) sb.append("Самый большой отряд, ").append(bigPart).append(".\n\n");
+        else if (bigPart != null) sb.append(bigPart).append(".\n\n");
         sb.append("Лучшая команда недели делит приз <b>").append(num(seasonalEventService.squadPoolNow())).append(" EXC</b>. Найди место в сильном отряде или собери свой.");
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n⚔️ Выбрать отряд ➡️ <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a>");
