@@ -1155,7 +1155,7 @@ public class QuestService {
     private static final String UGC_LADDER_EXC = "до 500 просмотров - 3 000 EXC, от 500 - 5 000, от 2 000 - 8 000, от 10 000 - 15 000, от 50 000 - 25 000.";
     private static final String UGC_STEP5_OLD = "5️⃣ Награда: " + UGC_LADDER_EXC + " ";
     /** Все ступени UGC по строкам (цифры владельца 27.11.2026): от 500 просмотров в рублях, до 500 - EXC. Строки короткие, чтобы карточка влезала в подпись фото. */
-    public static final String UGC_LADDER_RUB = "До 500: 3 000 EXC\nОт 500 до 2 000: 30 ₽\nОт 2 000 до 10 000: 50 ₽\nОт 10 000: 150 ₽\nОт 50 000: 750 ₽\nОт 100 000: 1 500 ₽";
+    public static final String UGC_LADDER_RUB = "До 500 просмотров: 3 000 EXC\nОт 500: 30 ₽\nОт 2 000: 50 ₽\nОт 10 000: 150 ₽\nОт 50 000: 750 ₽\nОт 100 000: 1 500 ₽";
     /** Те же ступени в EXC: показываются, только если выплаты в EXCASH остановлены (/ugcpilot stop). */
     public static final String UGC_LADDER_EXC_NOW = "До 500: 3 000 EXC\nОт 500 до 2 000: 3 000 EXC\nОт 2 000 до 10 000: 5 000 EXC\nОт 10 000: 15 000 EXC\nОт 50 000: 75 000 EXC\nОт 100 000: 150 000 EXC";
     public static final String UGC_STEP5_HEAD = "5️⃣ Награда за просмотры:";

@@ -12385,9 +12385,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // UGC (19.11.2026, владелец): «Мои UGC-квесты» - проверить взятые ролики и их статус
         if ("UGC".equalsIgnoreCase(gameName)) {
-            keyboardRows.add(List.of(
-                    keyboardFactory.callback("📖 Как это работает", "ugc:how"),
-                    keyboardFactory.callback("🔒 Идеи и примеры", "ugc:ideas")));
+            keyboardRows.add(List.of(keyboardFactory.callback("📖 Как это работает", "ugc:how")));
             keyboardRows.addAll(ugcBannerButtonRows());
             keyboardRows.add(List.of(keyboardFactory.callback(myQuestsLabel(user, "ugc"), "myquests:list:ugc")));
         }
@@ -15170,9 +15168,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (QuestService.isUgcLinkQuest(quest)) {
             sendText(user.getTelegramId(),
-                    "🔗 <b>Сдать ролик</b>\n\n"
-                            + "Пришли ссылку на опубликованный ролик одним сообщением. Скриншот не нужен.\n"
-                            + "Ролик должен быть публичным, с нашим баннером на 6-й секунде и реферальной ссылкой.\n\n"
+                    "🔗 <b>Пришли ссылку на ролик</b>\n\n"
+                            + "Одним сообщением, скриншот не нужен.\n\n"
+                            + "Проверь: ролик открыт для всех, в нём есть наш баннер и твоя реферальная ссылка.\n\n"
                             + "🎯 Квест: <b>" + escape(quest.getTitle()) + "</b>",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("❌ Отмена", "myquests:list:ugc")))));
             answer(callbackQuery.getId(), "Жду ссылку");
@@ -19028,13 +19026,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String has = held.isEmpty() ? ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins()))
                     : held.stream().map(c -> currencyAmountText(c, balanceOf(fresh, c))).collect(java.util.stream.Collectors.joining(", "));
             rows.add(List.of(keyboardFactory.callback("💵 Получить " + rub, "ugc:pick:" + s.getId() + ":m")));
-            rows.add(List.of(keyboardFactory.callback("💸 Вывести нафармленное на " + rub, "ugc:pick:" + s.getId() + ":f")));
+            rows.add(List.of(keyboardFactory.callback("💸 Вывести накопленное на " + rub, "ugc:pick:" + s.getId() + ":f")));
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:wallet")));
             sendText(user.getTelegramId(),
                     "🎬 <b>Ролик принят: " + rub + "</b>\n\n"
-                            + "<b>Получить деньги</b>\n" + rub
+                            + "<b>Забрать деньги</b>\n" + rub
                             + (otherCurrency ? " переведём в твою валюту (" + ru.gamebot.platform.service.MainCurrency.name(main) + "), её можно вывести.\n\n" : " придут на баланс, их можно вывести.\n\n")
-                            + "<b>Вывести нафармленное</b>\nНовых денег не будет, лимит вывода вырастет на " + rub + ".\n\n"
+                            + "<b>Вывести накопленное</b>\nНовых денег не будет, зато лимит вывода вырастет на " + rub + ". Выбирай, если деньги или EXC уже есть, а лимита не хватает.\n\n"
                             + "Сейчас у тебя: " + has + " и " + fmtExc(Math.max(0, fresh.getCoins())) + " EXC.",
                     keyboardFactory.rowsLayout(rows));
             return;
@@ -19065,20 +19063,16 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Подпись главного экрана раздела UGC (21.11.2026, текст владельца): обещание, шкала наград, прогресс игрока, оплачено всего, срок проверки. */
     private String ugcEntryText(AppUser user, List<Quest> quests) {
-        long[] tiers = QuestService.UGC_VIEW_TIER_COINS;
         boolean pilotOn = ugcPilotService.isActive();
         String scale = pilotOn ? QuestService.UGC_LADDER_RUB : QuestService.UGC_LADDER_EXC_NOW;
-        long maxCoins = tiers[tiers.length - 1];
 
-        StringBuilder sb = new StringBuilder("🎬 <b>UGC · видео-квесты</b>\n\n");
-        sb.append(pilotOn ? "Сними видео про клуб, вставь наш баннер и зарабатывай на просмотрах.\n" : "Сними видео про клуб, вставь наш баннер и получи EXC за просмотры.\n");
-        sb.append("До <b>").append(pilotOn ? ugcMaxRub() + " ₽" : ugcNum(maxCoins) + " EXC").append("</b> за ролик.\n\n");
-        sb.append("<b>Сколько платим за просмотры?</b>\n<blockquote>").append(scale).append("</blockquote>\n");
+        StringBuilder sb = new StringBuilder("🎬 <b>Снимай ролики и получай награду</b>\n\n");
+        sb.append("Сними ролик на любую тему. Добавь наш баннер и свою реферальную ссылку.\n\n");
+        sb.append("<b>Сколько платим за один ролик</b>\n<blockquote>").append(scale).append("</blockquote>\n\n");
+        sb.append("Минимум просмотров: Reels 30, TikTok 50, YouTube 100.\n");
         if (pilotOn) {
-            sb.append("\n💵 От 500 просмотров начисляем рубли через ").append(ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS)
-                    .append(" дня после проверки.\n\n")
-                    .append(withdrawBudgetService.lockOn() ? "Получи их деньгами или выведи на эту сумму нафармленное.\n\n" : "")
-                    .append("Рублями можно получить до ")
+            sb.append("\nРубли придут через ").append(ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS)
+                    .append(" дня после проверки, до ")
                     .append(ugcNum(ru.gamebot.platform.service.UgcPilotService.DAILY_CAP_EXCASH / 100)).append(" ₽ в сутки.\n");
         }
 
@@ -19111,32 +19105,21 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             log.warn("ugcEntryText stats failed", e);
         }
         if (stats.length() > 0) sb.append("\n").append(stats);
-        sb.append("\n⏱ Проверяем ролик в течение 15 минут.\n\nПросмотры считаются один раз, в момент проверки.");
+        sb.append("\nПросмотры считаем один раз, поэтому отправляй ролик, когда они набрались.");
         return sb.toString();
     }
 
     /** «Как это работает» раздела UGC: четыре шага, правила и разница между вертикальными и горизонтальными роликами. */
     private void sendUgcHowItWorks(AppUser user) {
         String text = "📖 <b>Как это работает</b>\n\n"
-                + "<blockquote expandable>1️⃣ Скачай любой баннер или плашку по кнопке.\n"
-                + "2️⃣ Вставь баннер по условиям своего вида, они ниже.\n"
-                + "3️⃣ Опубликуй видео и размести реферальную ссылку в описании, комментарии или в самом видео. Ссылка лежит в разделе «Реферальная программа».\n"
-                + "4️⃣ Возьми квест нужной площадки и пришли ссылку на ролик. Отправляй, когда ролик уже набрал просмотры: считаем один раз, в момент проверки.</blockquote>\n\n"
-                + "📱🖥 <b>Обычный баннер: вертикальный или горизонтальный</b>\n"
-                + "<blockquote>• Вставь с 6-й секунды на все 10 секунд\n"
-                + "• На весь экран или поверх ролика, сверху или по центру\n"
-                + "• Целиком, без обрезки и ускорения</blockquote>\n\n"
-                + "💸 <b>Баннер «Токены на рубли»</b>\n"
-                + "<blockquote>• Вставь в первой половине ролика, на все 7 секунд\n"
-                + "• По центру, на всю ширину\n"
-                + "• Не ускоряй и не обрезай, зелёный фон убери</blockquote>\n\n"
-                + "🎮 <b>Плашка «Вакансия: игрок»</b>\n"
-                + "<blockquote>• Держи на экране весь ролик\n"
-                + "• На всю ширину: по центру, сверху или снизу\n"
-                + "• Не прячь под кнопками и подписью площадки</blockquote>\n\n"
-                + "📱 Вертикальные ролики: Reels, TikTok, YouTube Shorts.\n"
-                + "🖥 Горизонтальные ролики: отдельный квест «Видео на YouTube».\n\n"
-                + "<b>Не засчитаем:</b> нет баннера или ссылки, закрытый аккаунт, чужое видео, накрутка просмотров.";
+                + "<b>1. Скачай баннер</b> кнопкой ниже.\n\n"
+                + "<b>2. Вставь его в ролик</b>\n"
+                + "<blockquote>Обычный баннер: с 6-й секунды, все 10 секунд.\n\n"
+                + "«Токены на рубли»: в первой половине ролика, все 7 секунд.\n\n"
+                + "Плашка «Вакансия: игрок»: весь ролик.</blockquote>\n\n"
+                + "<b>3. Выложи ролик</b> и добавь свою реферальную ссылку в описание, комментарий или само видео. Ссылка лежит в разделе «Реферальная программа».\n\n"
+                + "<b>4. Пришли нам ссылку на ролик</b> в квесте нужной площадки.\n\n"
+                + "Не засчитаем ролик без баннера или ссылки, из закрытого аккаунта, чужой или с накруткой.";
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.addAll(ugcBannerButtonRows());
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "quests:section:ugc"), keyboardFactory.callback("🏠 Меню", "menu:main")));
@@ -19167,9 +19150,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         session.reset();
         notifyModeratorsAboutSubmission(submission.getId());
         sendText(user.getTelegramId(),
-                "📨 <b>Ролик принят</b>\n\n"
-                        + "Проверим в течение 15 минут. Статус смотри в «Мои UGC-квесты».\n"
-                        + "После одобрения награда по ступени просмотров начислится автоматически.",
+                "📨 <b>Ролик на проверке</b>\n\n"
+                        + "Обычно это 15 минут. О результате напишем.",
                 backMenuKeyboard("myquests:list:ugc"));
     }
 
@@ -23073,7 +23055,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long pilotExcash = ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus()) && submission.getHeldCoins() != null ? submission.getHeldCoins() : 0L;
         String pilotLine = pilotExcash > 0
                 ? "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(pilotExcash) + " ₽</b> через " + ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS + " дня\n"
-                        + (withdrawBudgetService.lockOn() ? "\nТогда выберешь: получить деньги или вывести нафармленное на эту сумму.\n\n" : "") : "";
+                        + (withdrawBudgetService.lockOn() ? "\nТогда выберешь: забрать деньги или вывести накопленное на эту сумму.\n\n" : "") : "";
         long excNow = Math.max(0, rewardGrant.totalExc() - pilotExcash);
         try {
             notifyQuestApproved(submission.getUser().getTelegramId(),

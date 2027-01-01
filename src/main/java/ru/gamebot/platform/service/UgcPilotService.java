@@ -198,7 +198,7 @@ public class UgcPilotService {
             eventPublisher.publishEvent(new PlayerPushEvent(this, user.getTelegramId(),
                     "💎 <b>Ролик принят: " + rubText + "</b>\n\n"
                             + "«" + escape(s.getQuest().getTitle()) + "» прошёл проверку.\n\n"
-                            + "Выбери: получить деньги или вывести нафармленное на эту сумму.",
+                            + "Выбери: забрать деньги или вывести накопленное на эту сумму.",
                     "🎬 Выбрать", "ugc:pick:" + s.getId(), null));
             return;
         }
