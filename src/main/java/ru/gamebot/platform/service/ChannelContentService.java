@@ -1198,6 +1198,9 @@ public class ChannelContentService {
         return Optional.of(saveDraft(SQUAD_MIDWEEK, sb.toString(), null, SQUAD_MIDWEEK_BANNER));
     }
 
+    /** Баннер «Отряды EGC» (01.01.2027, согласован владельцем) - для «Отрядов в цифрах» и «Итогов недели у отрядов». */
+    private static final String SQUADS_BANNER = "resource:squads_egc_banner.jpg";
+
     /** «Итоги недели у отрядов»: создаётся в момент выплаты приза (понедельник 00:00 UTC, до сброса недельных очков), публикуется после согласования. */
     @EventListener
     public void onSquadPrize(SquadPrizeEvent e) {
@@ -1231,7 +1234,7 @@ public class ChannelContentService {
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n⚔️ Собери свой отряд в боте: <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a>");
         }
-        return Optional.of(saveDraft(SQUAD_RESULTS, sb.toString(), null));
+        return Optional.of(saveDraft(SQUAD_RESULTS, sb.toString(), null, SQUADS_BANNER));
     }
 
     /** «Отряды в цифрах»: сколько отрядов и игроков в них, новые за неделю, самый большой отряд. Автопост - только если отрядов не меньше порога. */
@@ -1265,7 +1268,7 @@ public class ChannelContentService {
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n<b>⚔️ Выбрать отряд 👉 <a href=\"https://t.me/").append(botUsername).append("\">@").append(botUsername).append("</a></b>");
         }
-        return Optional.of(saveDraft(SQUAD_STATS, sb.toString(), null));
+        return Optional.of(saveDraft(SQUAD_STATS, sb.toString(), null, SQUADS_BANNER));
     }
 
     // ───────────────────────── турниры ─────────────────────────
