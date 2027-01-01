@@ -6284,8 +6284,9 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String UGC_STEP2_OLD = "2️⃣ Вставь его в видео на 6-й секунде, целиком, без обрезки и ускорения.";
     private static final String UGC_STEP2_PREV = "2️⃣ Вставь баннер в видео на 6-й секунде на все 10 секунд: на весь экран или поверх своего ролика, сверху или по центру. Главное, чтобы он был виден целиком, не обрезан и не ускорен.";
     private static final String UGC_STEP2_PREV2 = "2️⃣ Вставь его с 6-й секунды, на весь экран или поверх ролика (сверху или по центру), целиком, без обрезки и ускорения.";
-    /** 28.11.2026 (владелец): у обычных баннеров и у «Кейса» разные условия. */
-    private static final String UGC_STEP2_NEW = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, все 10 секунд.\n🎁 «Кейс»: на весь ролик, сверху или снизу.";
+    private static final String UGC_STEP2_PREV3 = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, все 10 секунд.\n🎁 «Кейс»: на весь ролик, сверху или снизу.";
+    /** У каждого баннера свои условия (28.11.2026); вместо «Кейса» - «Токены на рубли» и плашка (01.01.2027, владелец). */
+    private static final String UGC_STEP2_NEW = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, 10 секунд.\n💸 «Рубли»: в первой половине, 7 секунд.\n🎮 Плашка: на весь ролик.";
     /** Карточка с баннером обязана укладываться в подпись фото (1000 знаков): шкала наград осталась только в шаге 5, описание и условия сжаты (21.11.2026). */
     private static final String UGC_DESC_OLD = " просмотров: чем больше просмотров, тем выше награда, от 3 000 до 25 000 EXC.";
     private static final String UGC_DESC_NEW = " просмотров.";
@@ -6294,7 +6295,8 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String UGC_REQ_PREV2 = "Видео публичное, баннер виден целиком, есть реферальная ссылка.";
     private static final String UGC_REQ_NEW = "Видео публичное, баннер вставлен по правилам своего вида и виден целиком, есть реферальная ссылка.";
     private static final String UGC_CHECK_BANNERS = "2️⃣ Проверь баннер по его виду:\n• обычный: начинается примерно на 6-й секунде (±1 с), идёт 10 секунд, виден целиком;\n"
-            + "• «Кейс»: на экране весь ролик, сверху или снизу, хорошо виден, зелёный фон убран.\nНе ускорен и не перекрыт.";
+            + "• «Токены на рубли»: в первой половине ролика, все 7 секунд, зелёный фон убран;\n"
+            + "• плашка «Вакансия: игрок»: на экране весь ролик, хорошо видна.\nНе ускорен и не перекрыт.";
     private static final String UGC_YT_STEP3_OLD = "3️⃣ Опубликуй видео на YouTube обычным видео (публично).";
     private static final String UGC_YT_STEP3_NEW = "3️⃣ Опубликуй видео на YouTube (обычное, не Shorts, публично).";
 
@@ -6304,10 +6306,10 @@ public class QuestSeeder implements CommandLineRunner {
             boolean changed = false;
             String instruction = q.getInstruction();
             if (instruction != null && (instruction.contains(UGC_STEP1_OLD) || instruction.contains(UGC_STEP1_PREV) || instruction.contains(UGC_STEP2_OLD)
-                    || instruction.contains(UGC_STEP1_PREV2) || instruction.contains(UGC_STEP2_PREV) || instruction.contains(UGC_STEP2_PREV2))) {
+                    || instruction.contains(UGC_STEP1_PREV2) || instruction.contains(UGC_STEP2_PREV) || instruction.contains(UGC_STEP2_PREV2) || instruction.contains(UGC_STEP2_PREV3))) {
                 q.setInstruction(instruction.replace(UGC_STEP1_OLD, UGC_STEP1_NEW).replace(UGC_STEP1_PREV, UGC_STEP1_NEW).replace(UGC_STEP2_OLD, UGC_STEP2_NEW)
                         .replace(UGC_STEP1_PREV2, UGC_STEP1_NEW).replace(UGC_STEP2_PREV, UGC_STEP2_NEW)
-                        .replace(UGC_STEP2_PREV2, UGC_STEP2_NEW));
+                        .replace(UGC_STEP2_PREV2, UGC_STEP2_NEW).replace(UGC_STEP2_PREV3, UGC_STEP2_NEW));
                 changed = true;
             }
             String instructionNow = q.getInstruction();
@@ -6329,6 +6331,13 @@ public class QuestSeeder implements CommandLineRunner {
             String checklist = q.getModeratorChecklist();
             if (checklist != null && checklist.contains("2️⃣ Баннер EGC вставлен")) {
                 q.setModeratorChecklist(checklist.replaceFirst("(?m)^2️⃣ Баннер EGC вставлен.*$", java.util.regex.Matcher.quoteReplacement(UGC_CHECK_BANNERS)));
+                changed = true;
+            }
+            // Чек-лист с «Кейсом» (28.11) заменяется новым (01.01.2027)
+            String checklistNow = q.getModeratorChecklist();
+            if (checklistNow != null && checklistNow.contains("• «Кейс»:")) {
+                q.setModeratorChecklist(checklistNow.replaceFirst("(?s)2️⃣ Проверь баннер по его виду:.*?Не ускорен и не перекрыт\\.",
+                        java.util.regex.Matcher.quoteReplacement(UGC_CHECK_BANNERS)));
                 changed = true;
             }
             if (changed) {

@@ -848,11 +848,18 @@ function QuestCard({ q, expanded, onToggle, details, onDetailChanged }) {
                 Обычный: с 6-й секунды, все 10 сек, без обрезки и ускорения.
               </p>
               <a className="quest-btn" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 8 }}
-                href="/ugc/egc-banner-case.mp4" download="EGC-banner-case.mp4" target="_blank" rel="noopener noreferrer">
-                🎁 Скачать баннер: «Кейс» с сундуком
+                href="/ugc/egc-banner-rubli.mp4" download="EGC-banner-rubli.mp4" target="_blank" rel="noopener noreferrer">
+                💸 Скачать баннер: «Токены на рубли»
               </a>
               <p className="quest-desc" style={{ marginTop: 6 }}>
-                {'❗️ «Кейс»: весь ролик, на виду сверху или снизу. Длится 11 сек — ставь копии подряд.\nФон в CapCut: «Оверлей» → «Удалить фон» → «Хромакей».'}
+                {'«Рубли»: в первой половине ролика, по центру, все 7 сек.\nФон в CapCut: «Оверлей» → «Удалить фон» → «Хромакей».'}
+              </p>
+              <a className="quest-btn" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 8 }}
+                href="/ugc/egc-plashka.png" download="EGC-plashka.png" target="_blank" rel="noopener noreferrer">
+                🎮 Скачать плашку «Вакансия: игрок»
+              </a>
+              <p className="quest-desc" style={{ marginTop: 6 }}>
+                Плашка: на экране весь ролик, на всю ширину.
               </p>
             </>
           )}

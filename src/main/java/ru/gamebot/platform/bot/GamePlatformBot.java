@@ -1889,10 +1889,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         if (data.startsWith("ugc:banner")) {
             answerSilently(callbackQuery.getId());
-            if (data.startsWith("ugc:banner:k")) {
-                // ugc:banner:k[:id квеста] - баннер «Кейс» поверх ролика (27.11.2026)
-                String[] caseParts = data.split(":");
-                sendUgcCaseBanner(user.getTelegramId(), caseParts.length > 3 ? parseLong(caseParts[3]) : null);
+            if (data.startsWith("ugc:banner:p")) {
+                // ugc:banner:p[:id квеста] - плашка «Вакансия: игрок» на весь ролик (01.01.2027)
+                String[] parts = data.split(":");
+                sendUgcPlashka(user.getTelegramId(), parts.length > 3 ? parseLong(parts[3]) : null);
+            } else if (data.startsWith("ugc:banner:r") || data.startsWith("ugc:banner:k")) {
+                // ugc:banner:r[:id квеста] - баннер «Токены на рубли»; k - старые кнопки «Кейса» в чатах
+                String[] parts = data.split(":");
+                sendUgcRubBanner(user.getTelegramId(), parts.length > 3 ? parseLong(parts[3]) : null);
             } else if (data.startsWith("ugc:banner:v") || data.startsWith("ugc:banner:h")) {
                 // ugc:banner:v|h[:id квеста] - игрок сам выбирает формат баннера; id нужен для кнопки «Назад» под видео
                 String[] bannerParts = data.split(":");
@@ -12718,7 +12722,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if ("UGC".equalsIgnoreCase(quest.getGameName()) && (ugcBannerAvailable() || ugcBannerVerticalAvailable())) {
             if (ugcBannerVerticalAvailable()) buttons.add(keyboardFactory.callback("📱 Скачать баннер: вертикальный", "ugc:banner:v:" + quest.getId()));
             if (ugcBannerAvailable()) buttons.add(keyboardFactory.callback("🖥 Скачать баннер: горизонтальный", "ugc:banner:h:" + quest.getId()));
-            if (ugcCaseBannerAvailable()) buttons.add(keyboardFactory.callback("🎁 Скачать баннер: «Кейс» поверх ролика", "ugc:banner:k:" + quest.getId()));
+            buttons.add(keyboardFactory.callback("💸 Скачать баннер: «Токены на рубли»", "ugc:banner:r:" + quest.getId()));
+            buttons.add(keyboardFactory.callback("🎮 Скачать плашку «Вакансия: игрок»", "ugc:banner:p:" + quest.getId()));
         }
         if (prevQuestData != null) {
             buttons.add(keyboardFactory.callback("⬅️ Предыдущий", prevQuestData));
@@ -18916,51 +18921,67 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (ugcBannerAvailable()) row.add(keyboardFactory.callback("🖥 Баннер горизонтальный", "ugc:banner:h"));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (!row.isEmpty()) rows.add(row);
-        if (ugcCaseBannerAvailable()) rows.add(List.of(keyboardFactory.callback("🎁 Баннер «Кейс» поверх ролика", "ugc:banner:k")));
+        rows.add(List.of(keyboardFactory.callback("💸 Баннер «Токены на рубли»", "ugc:banner:r")));
+        rows.add(List.of(keyboardFactory.callback("🎮 Плашка «Вакансия: игрок»", "ugc:banner:p")));
         return rows;
     }
 
-    /** Анимированный баннер «Кейс» на зелёном фоне (27.11.2026, владелец): накладывается поверх ролика через «Хромакей». */
-    private static final String UGC_BANNER_CASE_RESOURCE = "ugc_banner_case.mp4";
-    private volatile String ugcBannerCaseFileId;
+    /** Баннер «Токены на рубли» на зелёном фоне (из нарезок стримов, 01.01.2027): накладывается поверх ролика через «Хромакей». */
+    private static final String UGC_BANNER_RUB_RESOURCE = "ugc_banner_rub.mp4";
+    /** Плашка «Вакансия: игрок» (из нарезок стримов, 01.01.2027): картинка, стоит на экране весь ролик. */
+    private static final String UGC_PLASHKA_RESOURCE = "ugc_banner_plashka.png";
+    private final Map<String, String> ugcDocumentFileIds = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private boolean ugcCaseBannerAvailable() {
-        return getClass().getResource("/" + UGC_BANNER_CASE_RESOURCE) != null;
+    private void sendUgcRubBanner(Long chatId, Long questId) {
+        sendUgcDocument(chatId, questId, UGC_BANNER_RUB_RESOURCE, "EGC_banner_rubli.mp4",
+                "💸 <b>Баннер «Токены на рубли»</b>\n\n"
+                        + "❗️ Вставь его <b>в первой половине ролика</b>, по центру, на все 7 секунд.\n\n"
+                        + "Зелёный фон убирается в CapCut. Инструкция ниже 👇\n\n"
+                        + "<blockquote expandable>1️⃣ Сохрани файл в галерею и открой свой ролик\n\n"
+                        + "2️⃣ Поставь ползунок на интересный момент в первой половине\n\n"
+                        + "3️⃣ «Оверлей» → «Добавить оверлей» → выбери баннер\n\n"
+                        + "4️⃣ Выдели баннер → «Удалить фон» → «Хромакей»\n\n"
+                        + "5️⃣ Наведи пипетку на зелёный и увеличивай «Интенсивность», пока фон не исчезнет\n\n"
+                        + "6️⃣ Растяни баннер на всю ширину и оставь по центру</blockquote>\n\n"
+                        + "Названия кнопок зависят от версии CapCut.");
     }
 
-    /** Отправляется файлом без распознавания типа: так Telegram не сжимает видео и не превращает ролик без звука в GIF. */
-    private void sendUgcCaseBanner(Long chatId, Long questId) {
+    private void sendUgcPlashka(Long chatId, Long questId) {
+        sendUgcDocument(chatId, questId, UGC_PLASHKA_RESOURCE, "EGC_plashka.png",
+                "🎮 <b>Плашка «Вакансия: игрок»</b>\n\n"
+                        + "❗️ Она стоит на экране <b>весь ролик</b>.\n\n"
+                        + "<blockquote expandable>1️⃣ Сохрани картинку и открой свой ролик в CapCut\n\n"
+                        + "2️⃣ «Оверлей» → «Добавить оверлей» → выбери плашку\n\n"
+                        + "3️⃣ Растяни на всю ширину ролика\n\n"
+                        + "4️⃣ Поставь по центру, сверху или снизу, чтобы кнопки площадки её не закрывали\n\n"
+                        + "5️⃣ Потяни край плашки до конца ролика</blockquote>\n\n"
+                        + "Названия кнопок зависят от версии CapCut.");
+    }
+
+    /** Отправляется файлом без распознавания типа: так Telegram не сжимает картинку и видео. */
+    private void sendUgcDocument(Long chatId, Long questId, String resource, String fileName, String caption) {
         try {
             SendDocument doc = new SendDocument();
             doc.setChatId(chatId.toString());
             doc.setDisableContentTypeDetection(true);
-            if (ugcBannerCaseFileId != null) {
-                doc.setDocument(new InputFile(ugcBannerCaseFileId));
+            String cached = ugcDocumentFileIds.get(resource);
+            if (cached != null) {
+                doc.setDocument(new InputFile(cached));
             } else {
-                try (java.io.InputStream is = getClass().getResourceAsStream("/" + UGC_BANNER_CASE_RESOURCE)) {
-                    if (is == null) throw new java.io.IOException(UGC_BANNER_CASE_RESOURCE + " not found");
-                    doc.setDocument(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), "EGC_banner_case.mp4"));
+                try (java.io.InputStream is = getClass().getResourceAsStream("/" + resource)) {
+                    if (is == null) throw new java.io.IOException(resource + " not found");
+                    doc.setDocument(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), fileName));
                 }
             }
-            doc.setCaption("🎁 <b>Баннер «Кейс»: свои условия</b>\n\n"
-                    + "❗️ Он стоит на экране <b>весь ролик</b>, на видном месте сверху или снизу.\n\n"
-                    + "Зелёный фон убирается в CapCut. Инструкция ниже 👇\n"
-                    + "<blockquote expandable>1️⃣ Сохрани файл в галерею и открой свой ролик\n"
-                    + "2️⃣ Поставь ползунок в самое начало\n"
-                    + "3️⃣ «Оверлей» → «Добавить оверлей» → выбери баннер\n"
-                    + "4️⃣ Выдели баннер → «Удалить фон» → «Хромакей»\n"
-                    + "5️⃣ Наведи пипетку на зелёный и увеличивай «Интенсивность», пока фон не исчезнет\n"
-                    + "6️⃣ Поставь баннер сверху или снизу, чтобы его было хорошо видно\n"
-                    + "7️⃣ Баннер длится 11 секунд: копируй его и ставь копии подряд до конца ролика. Последнюю можно обрезать по концу ролика</blockquote>\n"
-                    + "Названия кнопок зависят от версии CapCut.");
+            doc.setCaption(caption);
             doc.setParseMode("HTML");
             if (questId != null) {
                 doc.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "ugc:back:" + questId)))));
             }
             org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(doc));
-            if (ugcBannerCaseFileId == null && sent.getDocument() != null) ugcBannerCaseFileId = sent.getDocument().getFileId();
+            if (cached == null && sent.getDocument() != null) ugcDocumentFileIds.put(resource, sent.getDocument().getFileId());
         } catch (Exception e) {
-            log.warn("Failed to send UGC case banner", e);
+            log.warn("Failed to send UGC banner {}", resource, e);
             sendText(chatId, "⚠️ Не получилось прислать баннер. Попробуй ещё раз чуть позже или напиши в поддержку.", null);
         }
     }
@@ -19097,7 +19118,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** «Как это работает» раздела UGC: четыре шага, правила и разница между вертикальными и горизонтальными роликами. */
     private void sendUgcHowItWorks(AppUser user) {
         String text = "📖 <b>Как это работает</b>\n\n"
-                + "<blockquote expandable>1️⃣ Скачай любой баннер по кнопке: вертикальный, горизонтальный или «Кейс» поверх ролика.\n"
+                + "<blockquote expandable>1️⃣ Скачай любой баннер или плашку по кнопке.\n"
                 + "2️⃣ Вставь баннер по условиям своего вида, они ниже.\n"
                 + "3️⃣ Опубликуй видео и размести реферальную ссылку в описании, комментарии или в самом видео. Ссылка лежит в разделе «Реферальная программа».\n"
                 + "4️⃣ Возьми квест нужной площадки и пришли ссылку на ролик. Отправляй, когда ролик уже набрал просмотры: считаем один раз, в момент проверки.</blockquote>\n\n"
@@ -19105,12 +19126,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "<blockquote>• Вставь с 6-й секунды на все 10 секунд\n"
                 + "• На весь экран или поверх ролика, сверху или по центру\n"
                 + "• Целиком, без обрезки и ускорения</blockquote>\n\n"
-                + "🎁 <b>Баннер «Кейс» с сундуком</b>\n"
-                + "<blockquote>• Держи на экране весь ролик: с первой секунды до последней\n"
-                + "• Ролик длиннее баннера? Поставь копии баннера друг за другом без пауз\n"
-                + "• Размести на видном месте сверху или снизу\n"
-                + "• Не прячь его под кнопками и подписью площадки\n"
-                + "• Не ускоряй и не закрывай другими элементами, зелёный фон убери</blockquote>\n\n"
+                + "💸 <b>Баннер «Токены на рубли»</b>\n"
+                + "<blockquote>• Вставь в первой половине ролика, на все 7 секунд\n"
+                + "• По центру, на всю ширину\n"
+                + "• Не ускоряй и не обрезай, зелёный фон убери</blockquote>\n\n"
+                + "🎮 <b>Плашка «Вакансия: игрок»</b>\n"
+                + "<blockquote>• Держи на экране весь ролик\n"
+                + "• На всю ширину: по центру, сверху или снизу\n"
+                + "• Не прячь под кнопками и подписью площадки</blockquote>\n\n"
                 + "📱 Вертикальные ролики: Reels, TikTok, YouTube Shorts.\n"
                 + "🖥 Горизонтальные ролики: отдельный квест «Видео на YouTube».\n\n"
                 + "<b>Не засчитаем:</b> нет баннера или ссылки, закрытый аккаунт, чужое видео, накрутка просмотров.";
