@@ -18998,29 +18998,41 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
         String rub = ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(s.getHeldCoins()) + " ₽";
+        // GRAM и звёзды: рубли за ролик сразу переводятся в валюту игрока (ExcTransactionService.creditSponsor)
+        String main = mainCurrency(user);
+        boolean otherCurrency = "gram".equals(main) || "stars".equals(main);
         if (p.length < 4) {
+            AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+            List<String> held = heldCurrencies(fresh);
+            String has = held.isEmpty() ? ru.gamebot.platform.service.RubleText.rub(Math.max(0, fresh.getSponsorCoins()))
+                    : held.stream().map(c -> currencyAmountText(c, balanceOf(fresh, c))).collect(java.util.stream.Collectors.joining(", "));
             rows.add(List.of(keyboardFactory.callback("💵 Получить " + rub, "ugc:pick:" + s.getId() + ":m")));
             rows.add(List.of(keyboardFactory.callback("💸 Вывести нафармленное на " + rub, "ugc:pick:" + s.getId() + ":f")));
             rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:cat:wallet")));
             sendText(user.getTelegramId(),
                     "🎬 <b>Ролик принят: " + rub + "</b>\n\n"
-                            + "<b>Получить деньги</b>\n" + rub + " придут на баланс, их можно вывести.\n\n"
+                            + "<b>Получить деньги</b>\n" + rub
+                            + (otherCurrency ? " переведём в твою валюту (" + ru.gamebot.platform.service.MainCurrency.name(main) + "), её можно вывести.\n\n" : " придут на баланс, их можно вывести.\n\n")
                             + "<b>Вывести нафармленное</b>\nНовых денег не будет, лимит вывода вырастет на " + rub + ".\n\n"
-                            + "Сейчас у тебя: " + ru.gamebot.platform.service.RubleText.rub(Math.max(0, user.getSponsorCoins()))
-                            + " и " + fmtExc(user.getCoins()) + " EXC.",
+                            + "Сейчас у тебя: " + has + " и " + fmtExc(Math.max(0, fresh.getCoins())) + " EXC.",
                     keyboardFactory.rowsLayout(rows));
             return;
         }
         boolean money = "m".equals(p[3]);
+        long before = otherCurrency ? balanceOf(userService.findByTelegramId(user.getTelegramId()).orElse(user), main) : 0;
         if (ugcPilotService.choose(user, s.getId(), money) == 0) {
             handleUgcPick(user, "ugc:pick:" + s.getId());
             return;
         }
         rows.add(List.of(keyboardFactory.callback("💸 Вывести", "menu:myrub"), keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw:myrub")));
         rows.add(List.of(keyboardFactory.callback("💎 Кошелёк", "menu:cat:wallet")));
+        // Без курса GRAM рубли остаются рублями, поэтому смотрим, пополнилась ли валюта игрока на деле
+        boolean converted = money && otherCurrency
+                && balanceOf(userService.findByTelegramId(user.getTelegramId()).orElse(user), main) > before;
         sendText(user.getTelegramId(),
-                money ? "✅ <b>+" + rub + " на балансе</b>\n\nИх можно вывести."
-                        : "✅ <b>Лимит вывода +" + rub + "</b>\n\nЕсли рублей на балансе не хватает, обменяй EXC.",
+                converted ? "✅ <b>Ролик оплачен: " + rub + "</b>\n\nЗачислили в твою валюту (" + ru.gamebot.platform.service.MainCurrency.name(main) + "), её можно вывести."
+                        : money ? "✅ <b>+" + rub + " на балансе</b>\n\nИх можно вывести."
+                        : "✅ <b>Лимит вывода +" + rub + "</b>\n\nЕсли на балансе не хватает, обменяй EXC.",
                 keyboardFactory.rowsLayout(rows));
     }
 
@@ -19043,8 +19055,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("<b>Сколько платим за просмотры?</b>\n<blockquote>").append(scale).append("</blockquote>\n");
         if (pilotOn) {
             sb.append("\n💵 От 500 просмотров начисляем рубли через ").append(ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS)
-                    .append(" дня после проверки. ")
-                    .append(withdrawBudgetService.lockOn() ? "Получи их деньгами или выведи на эту сумму нафармленное. " : "")
+                    .append(" дня после проверки.\n\n")
+                    .append(withdrawBudgetService.lockOn() ? "Получи их деньгами или выведи на эту сумму нафармленное.\n\n" : "")
                     .append("Рублями можно получить до ")
                     .append(ugcNum(ru.gamebot.platform.service.UgcPilotService.DAILY_CAP_EXCASH / 100)).append(" ₽ в сутки.\n");
         }
@@ -23038,7 +23050,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long pilotExcash = ru.gamebot.platform.service.UgcPilotService.HELD.equals(submission.getHeldStatus()) && submission.getHeldCoins() != null ? submission.getHeldCoins() : 0L;
         String pilotLine = pilotExcash > 0
                 ? "💎 <b>+" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(pilotExcash) + " ₽</b> через " + ru.gamebot.platform.service.UgcPilotService.HOLD_DAYS + " дня\n"
-                        + (withdrawBudgetService.lockOn() ? "Тогда выберешь: получить деньги или вывести нафармленное на эту сумму.\n" : "") : "";
+                        + (withdrawBudgetService.lockOn() ? "\nТогда выберешь: получить деньги или вывести нафармленное на эту сумму.\n\n" : "") : "";
         long excNow = Math.max(0, rewardGrant.totalExc() - pilotExcash);
         try {
             notifyQuestApproved(submission.getUser().getTelegramId(),
