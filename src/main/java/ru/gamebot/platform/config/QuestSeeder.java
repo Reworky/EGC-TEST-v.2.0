@@ -3195,7 +3195,7 @@ public class QuestSeeder implements CommandLineRunner {
             ml.setRewardCoins(MALINOVKA_REWARD_EXC);
             ml.setDescription("Онлайн-игра про Россию с большим открытым миром и свободой действий. Зарегистрируйся и дойди до 2 уровня: награду начислим, когда партнёр подтвердит цель.");
             ml.setInstruction("Открой страницу игры, установи её и зарегистрируйся:\n"
-                    + "https://igro-afisha.pages.dev/?tg={TG_ID}#malinovka\n\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#malinovka\n\n"
                     + "Награда: 300 ₽ за 2 уровень.");
             ml.setRequirements("📎 Как получить\n"
                     + "1. Нажми «Взять» и открой страницу игры.\n"
@@ -3660,7 +3660,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(SIGILFLAME_TITLE, "Сигил пламени", "quest.enable.sigilflame.v1");
         enableGameOfferOnce(DEMONSEALANDROID_TITLE, "Печать демонов на Android", "quest.enable.demonsealandroid.v1");
         enableGameOfferOnce(DARKGENESIS2_TITLE, "Тёмный Исток 2", "quest.enable.darkgenesis2.v1");
-        enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v1");
+        enableGameOfferOnce(MALINOVKA_TITLE, "Малиновка", "quest.enable.malinovka.v2");
         enableGameOfferOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.enable.evolve.v1");
         enableGameOfferOnce(AMAZING_TITLE, "Амазинг Онлайн", "quest.enable.amazing.v1");
         enableGameOfferOnce(ARIZONA_TITLE, "Аризона РП", "quest.enable.arizona.v1");
@@ -5220,7 +5220,7 @@ public class QuestSeeder implements CommandLineRunner {
 
     private static final String MALINOVKA_TITLE = "Малиновка: дойди до 2 уровня";
     private static final long MALINOVKA_REWARD_EXC = 30_000L;
-    private static final String MALINOVKA_CARD_KEY = "malinovka.card.v1.done";
+    private static final String MALINOVKA_CARD_KEY = "malinovka.card.v2.done";
 
     private static final String THRONE_TITLE = "Throne and Liberty: пройди шаги в игре";
     private static final long THRONE_REWARD_EXC = 7_800L;   // сумма всех шагов (GameStageRewardService.THRONE_STAGES)
