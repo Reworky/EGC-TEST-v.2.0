@@ -711,6 +711,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
 
+        if (text != null && text.equals("/paths") && (isEffectiveAdmin(user) || isEffectiveModerator(user))) {
+            gamePathService.sendPending(user.getTelegramId());
+            return;
+        }
         if (text != null && (text.equals("/wowpay") || text.startsWith("/wowpay ")) && isEffectiveAdmin(user)) {
             handleGameOfferPayCommand(user, text.trim());
             return;
@@ -1241,6 +1245,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if ("/menu".equalsIgnoreCase(text)) {
             sendMainMenu(user, mainMenuText(user));
+            return;
+        }
+
+        if (handlePathMessage(user, session, message)) {
             return;
         }
 
@@ -1835,6 +1843,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (data.startsWith("gp:")) {
+            handlePathCallback(callbackQuery, user, session, data);
+            return;
+        }
         if (data.startsWith("wl:")) {
             handleWebLoginCallback(callbackQuery, data);
             return;
@@ -10391,6 +10403,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
             new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
+            new AdminCommand("paths", "", "Скриншоты «пути бойца» Warface (звания), которые ждут проверки"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|zveromorf|zveromorfweb|nextrp|sigilflamepc|amazing_ШАГ|arizona_ШАГ|throne_ШАГ|lostark_ШАГ|archeage_ШАГ|allods_ШАГ|atomicheart_ШАГ|perfectworld_ШАГ|warface_ШАГ|lineage2|lineage2essence|ragnarok|blackdesert|pointblank|bladesoul]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
             new AdminCommand("ubrrbonus", "ID [скин|вручную|повтор|отказ]", "Квест УБРиР (скин AWP | Green Energy): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -12434,6 +12447,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 && !quest.isSponsored() && !quest.isExternalAutoApprove() && !quest.isRepeatableNoCooldownEligible()) {
             buttons.add(keyboardFactory.callback("⏱️ Снять кулдаун — " + SinkShopService.PRICE_COOLDOWN_REMOVAL + " EXC", "sink:cooldown_info"));
         }
+        if (isGameOfferQuest(quest) && "warface".equals(quest.getExternalOfferId()) && gamePathService.has(user.getTelegramId())) {
+            buttons.add(keyboardFactory.callback("🗺 Мой путь", "gp:path:warface"));
+        }
         if (hasActiveSubmission && !questClosed && isGameOfferQuest(quest)) {
             // Игровой оффер: персональная ссылка кнопкой (после «Взять»)
             String gameLink = firstUrl(questService.personalizeInstruction(quest.getInstruction(), user.getTelegramId()));
@@ -13609,6 +13625,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (ru.gamebot.platform.service.GameCardGuide.SACRALIUM_FIRST.equals(step.stage())) {
                 exc = user != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user))
                         ? ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_RU_EXC : ru.gamebot.platform.service.GameStageRewardService.SACRALIUM_STAGE1_EXC;
+            } else if (ru.gamebot.platform.service.GameCardGuide.WARFACE_RANKS.equals(step.stage())) {
+                exc = java.util.Arrays.stream(ru.gamebot.platform.service.GamePathService.RANK_EXC).sum();
             } else if (step.stage() != null && paidStages != null && paidStages.get(step.stage()) != null) {
                 exc = paidStages.get(step.stage()).exc();
             }
@@ -13881,7 +13899,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 String stage = offerKey.startsWith("warface_") ? offerKey.substring("warface_".length()) : "";
                 if (!ru.gamebot.platform.service.GameStageRewardService.WARFACE_STAGES.containsKey(stage)) {
                     sendText(admin.getTelegramId(), "⚠️ «Warface» оплачивается по шагам: <code>/wowpay ID warface_login</code> (первый вход, 18 ₽), "
-                            + "<code>warface_active</code> (активный игрок, 88,50 ₽).", null);
+                            + "<code>warface_active</code> (активный игрок, 66,50 ₽).", null);
                     return;
                 }
                 String wfResult = gameStageRewardService.payStage("warface", String.valueOf(targetId), stage, null);
@@ -14810,6 +14828,80 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Альбомы, на которые уже ответили подсказкой вне шага отчёта: на пять фото - одно сообщение. */
     private final java.util.Set<String> strayAlbums = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    // ───────── «Путь бойца» (GamePathService): отправка сообщений сервиса и приём скриншотов ─────────
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private ru.gamebot.platform.service.GamePathService gamePathService;
+
+    public void pathSend(Long chatId, String text, InlineKeyboardMarkup keyboard) {
+        sendText(chatId, text, keyboard);
+    }
+
+    public void pathPhoto(Long chatId, String fileId, String caption, InlineKeyboardMarkup keyboard) {
+        sendPhotoCaption(chatId, fileId, caption, keyboard);
+    }
+
+    public void awaitPathShot(Long telegramId) {
+        UserSession session = sessionService.get(telegramId);
+        session.reset();
+        session.setState(SessionState.GAME_PATH_SHOT);
+    }
+
+    private void handlePathCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String data) {
+        String toast = null;
+        if (data.startsWith("gp:ok:") || data.startsWith("gp:no:")) {
+            if (isEffectiveAdmin(user) || isEffectiveModerator(user)) toast = gamePathService.onReview(data);
+        } else if (data.startsWith("gp:path:")) {
+            if (session.getState() == SessionState.GAME_PATH_SHOT) session.reset();
+            toast = gamePathService.onPlayer(user, "path");
+        } else if (data.startsWith("gp:shot:")) {
+            toast = gamePathService.onPlayer(user, "shot");
+        } else if ("gp:yes".equals(data)) {
+            String fileId = session.getData().get("gpFile");
+            String uniqueId = session.getData().get("gpUnique");
+            session.reset();
+            if (fileId == null) toast = "Пришли скриншот ещё раз через «Мой путь»";
+            else gamePathService.onShot(user, fileId, uniqueId);
+        } else if ("gp:skip".equals(data)) {
+            session.reset();
+            sendText(user.getTelegramId(), "Хорошо. Если это отчёт по другому квесту, открой «Мои квесты», выбери квест и пришли файл ещё раз.",
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("📂 Мои квесты", "menu:myquests")),
+                            List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
+        }
+        if (toast == null || !alert(callbackQuery.getId(), toast)) answerSilently(callbackQuery.getId());
+    }
+
+    /** true - сообщение относится к пути и уже обработано. */
+    private boolean handlePathMessage(AppUser user, UserSession session, Message message) {
+        boolean waiting = session.getState() == SessionState.GAME_PATH_SHOT;
+        if (!waiting && session.getState() != SessionState.NONE) return false;
+        if (message.hasPhoto()) {
+            List<PhotoSize> photos = message.getPhoto();
+            PhotoSize photo = photos.get(photos.size() - 1);
+            if (waiting) {
+                session.reset();
+                gamePathService.onShot(user, photo.getFileId(), photo.getFileUniqueId());
+                return true;
+            }
+            String goal = gamePathService.limitsLine(user.getTelegramId());
+            if (goal == null || goal.contains("Проверяем")) return false;
+            session.getData().put("gpFile", photo.getFileId());
+            session.getData().put("gpUnique", photo.getFileUniqueId());
+            sendText(user.getTelegramId(), "📸 <b>Это скриншот для Warface?</b>\n\n" + goal,
+                    keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("✅ Да", "gp:yes"), keyboardFactory.callback("Нет", "gp:skip")))));
+            return true;
+        }
+        if (waiting) {
+            if (message.hasDocument()) {
+                sendText(user.getTelegramId(), "⚠️ Пришли скриншот как фото, не файлом.", null);
+                return true;
+            }
+            session.reset();   // игрок написал что-то другое - дальше обычный разбор
+        }
+        return false;
+    }
 
     /** Фото, видео или файл вне шага отчёта. Чаще всего это отчёт, шаг которого потерялся после перезапуска бота: подсказываем, куда нажать.
      *  false - активных квестов с отчётом нет, дальше обычное главное меню. */
@@ -32898,9 +32990,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         List<LimitGame> games = takenOffers(user, false);
         List<LimitGame> services = takenOffers(user, true);
+        String pathLine = gamePathService.limitsLine(user.getTelegramId());
         var vpnClaim = vpnCashbackService.enabled() ? vpnCashbackService.pendingOf(user.getTelegramId()).orElse(null) : null;
         boolean vpnTaken = vpnCashbackService.enabled() && vpnCashbackService.taken(user.getTelegramId());
-        if (!pending.isEmpty() || !games.isEmpty() || !services.isEmpty() || vpnTaken) sb.append("\n\n<b>В процессе:</b>");
+        if (!pending.isEmpty() || !games.isEmpty() || !services.isEmpty() || vpnTaken || pathLine != null) sb.append("\n\n<b>В процессе:</b>");
         for (MyCardRow c : pending) {
             String label = c.pm().listLabel() == null ? c.pm().key() : c.pm().listLabel();
             boolean declined = "DECLINED".equals(c.status());
@@ -32914,6 +33007,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         // 23.12.2026 (владелец): всё взятое в одном месте - рядом с картами игры, сервисы и чек VPN
         for (LimitGame g : games) appendTaken(user, sb, rows, g, "🎮", "🎮 Выполняй задание");
         for (LimitGame g : services) appendTaken(user, sb, rows, g, "🛍️", "⏳ В процессе");
+        if (pathLine != null) {
+            sb.append("\n<blockquote>").append(pathLine).append("</blockquote>");
+            rows.add(List.of(keyboardFactory.callback("🗺 Мой путь в Warface", "gp:path:warface")));
+        }
         if (vpnTaken) {
             sb.append("\n<blockquote><b>LiteVPN</b> · ").append(vpnClaim != null ? "+" + limitAll(user, vpnClaim.getExcAmount()) : "до +" + limitAll(user, vpnMaxRub() * 100))
                     .append(vpnClaim != null ? "\n⏳ Чек на проверке" : "\n⏳ В процессе").append("</blockquote>");

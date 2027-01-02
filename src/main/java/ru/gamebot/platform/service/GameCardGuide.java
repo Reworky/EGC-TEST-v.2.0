@@ -11,6 +11,8 @@ public final class GameCardGuide {
 
     /** Первый этап Sacralium: его нет в stagesOf, сумма зависит от страны. */
     public static final String SACRALIUM_FIRST = "sacralium1";
+    /** Шаги Warface по званиям: их сумма - GamePathService.RANK_EXC. */
+    public static final String WARFACE_RANKS = "warfaceRanks";
 
     /** shortText - строка в боте (влезает в одну строку телефона), title - на сайте, how - описание в «Как выполнить», stage - этап с оплатой или null. */
     public record Step(String shortText, String title, String how, String stage) {}
@@ -97,7 +99,8 @@ public final class GameCardGuide {
         // Warface: шутер, поэтому вместо персонажа и уровня - обучение и бои
         GUIDES.put("warface", new Guide(null, List.of(account("Warface"),
                 paid("Установи и войди", "Установи игру и войди", "Скачай игру так, как предложит открывшийся сайт, установи и войди под новым аккаунтом.", "login"),
-                tutorial(), matches(5),
+                tutorial(),
+                paid("Звания с 3 по 19 (8 шагов)", "Получи звания с 3 по 19", "После входа открой в боте «Мой путь»: за каждое звание присылай скриншот профиля, на путь 30 дней.", WARFACE_RANKS),
                 paid("Активный игрок", "Стань активным игроком", "Заходи регулярно и играй, пока партнёр не засчитает тебя активным игроком.", "active"))));
 
         put("sacralium", account("Sacralium"), install(), character(), level(20),

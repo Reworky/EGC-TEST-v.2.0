@@ -134,11 +134,11 @@ public class GameStageRewardService {
         PERFECTWORLD_STAGES.put("active", new Stage("активный игрок", 4_800L));
     }
 
-    /** Warface (02.01.2027): первый вход 60 ₽ -> 18 ₽, активный игрок 295 ₽ -> 88,50 ₽ (30%). Регистрация 0 ₽. */
+    /** Warface (02.01.2027): первый вход 60 ₽ -> 18 ₽, активный игрок 295 ₽ -> 66,50 ₽ игроку (ещё 22 ₽ - звания, GamePathService). Регистрация 0 ₽. */
     public static final java.util.Map<String, Stage> WARFACE_STAGES = new java.util.LinkedHashMap<>();
     static {
         WARFACE_STAGES.put("login", new Stage("первый вход в игру", 1_800L));
-        WARFACE_STAGES.put("active", new Stage("активный игрок", 8_850L));
+        WARFACE_STAGES.put("active", new Stage("активный игрок", 6_650L));
     }
 
     /** Игры с оплатой по шагам: ключ оффера -> шаги. */
@@ -167,12 +167,15 @@ public class GameStageRewardService {
     private final GamePlayNudgeService gamePlayNudgeService;
     private final TransactionTemplate tx;
     private final WithdrawBudgetService withdrawBudgetService;
+    private final GamePathService gamePathService;
 
     public GameStageRewardService(AppUserRepository appUserRepository, AppSettingRepository appSettingRepository, QuestRepository questRepository,
                                   ExcTransactionService excTransactionService, UserService userService, SponsorBalanceService sponsorBalanceService,
                                   @Lazy GamePlatformBot bot, PlatformTransactionManager txManager,
                                   QuestService questService, org.springframework.context.ApplicationEventPublisher eventPublisher,
-                                  WithdrawBudgetService withdrawBudgetService, GamePlayNudgeService gamePlayNudgeService) {
+                                  WithdrawBudgetService withdrawBudgetService, GamePlayNudgeService gamePlayNudgeService,
+                                  @Lazy GamePathService gamePathService) {
+        this.gamePathService = gamePathService;
         this.gamePlayNudgeService = gamePlayNudgeService;
         this.withdrawBudgetService = withdrawBudgetService;
         this.questService = questService;
@@ -274,11 +277,21 @@ public class GameStageRewardService {
             credit(user, amount, game + ": " + stages.get(key).label());
             return new StagePaid("ok", key, done, null);
         });
+        // «Путь бойца» (02.01.2027): вход открывает путь по званиям, «активный игрок» - его главная награда; своё сообщение шлёт сам путь
+        boolean told = false;
+        if (GamePathService.OFFER.equals(offer) && paid.stageKey() != null) {
+            try {
+                told = gamePathService.onStagePaid(telegramId, paid.stageKey());
+            } catch (Exception e) {
+                log.error("[GameStage] path update failed for {}", telegramId, e);
+            }
+        }
         if (paid.closedSubmissionId() != null) {
             eventPublisher.publishEvent(new ru.gamebot.platform.event.ExternalQuestApprovedEvent(this, paid.closedSubmissionId()));
         } else if (paid.stageKey() != null) {
             Stage stage = stages.get(paid.stageKey());
             gamePlayNudgeService.counted(telegramId, offer);
+            if (told) return paid.answer();
             try {
                 bot.caseAutoNotify(telegramId, "✅ <b>" + game + ": шаг засчитан</b>\n\n" + Character.toUpperCase(stage.label().charAt(0)) + stage.label().substring(1)
                         + (sponsorBalanceService.enabled() ? (withdrawBudgetService.sponsorLimitShown() ? "\n💰 Лимит вывода вырос на <b>" + rubWithKopecks(stage.exc()) + " ₽</b>" : "\n💰 <b>+" + rubWithKopecks(stage.exc()) + " ₽</b> на баланс")
@@ -315,6 +328,12 @@ public class GameStageRewardService {
         RussiaExtra extra = ru ? RUSSIA_EXTRAS.get(base) : null;
         if (extra != null) units += extra.exc();
         return units > 0 ? new Preview(units, quest.getTitle()) : null;
+    }
+
+    /** Сколько начислено за этап; 0 - этап не оплачен. */
+    public long paidStageAmount(Long userId, String offer, String stageKey) {
+        Stage stage = stagesOf(offer).get(stageKey);
+        return stage != null && paidStage(userId, offer, stageKey) ? stage.exc() : 0;
     }
 
     private boolean paidStage(Long userId, String offer, String stageKey) {
@@ -357,12 +376,17 @@ public class GameStageRewardService {
             for (var stage : stagesOf(offer).entrySet()) {
                 if (paidStage(userId, offer, stage.getKey())) total -= stage.getValue().exc();
             }
+            if (GamePathService.OFFER.equals(offer)) {   // звания «пути бойца» входят в награду квеста
+                for (int i = 0; i < GamePathService.RANKS.length; i++) {
+                    if (paidStage(userId, offer, "rank" + GamePathService.RANKS[i])) total -= GamePathService.RANK_EXC[i];
+                }
+            }
         }
         return Math.max(0, total);
     }
 
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */
-    private boolean payOnce(Long userId, String key, long amount, String reason) {
+    public boolean payOnce(Long userId, String key, long amount, String reason) {
         return Boolean.TRUE.equals(tx.execute(st -> {
             AppUser user = appUserRepository.findByIdForUpdate(userId).orElseThrow();
             if (appSettingRepository.findById(key).isPresent()) return false;

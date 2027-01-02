@@ -63,6 +63,7 @@ public class PostbackController {
 
     private final ru.gamebot.platform.service.GameStageRewardService gameStageRewardService;
     private final ru.gamebot.platform.service.PartnerHoldService partnerHoldService;
+    private final ru.gamebot.platform.service.GamePathService gamePathService;
 
     private final ru.gamebot.platform.domain.repository.LeadgidConversionRepository leadgidConversionRepository;
     private final ru.gamebot.platform.domain.repository.QuestSubmissionRepository questSubmissionRepository;
@@ -271,6 +272,10 @@ public class PostbackController {
             return ResponseEntity.status(403).body("forbidden");
         }
         try {
+            if ("declined".equals(params.get("state")) && String.valueOf(params.get("offer")).startsWith("warface")) {
+                gamePathService.decline(params.get("subid"));
+                if ("warface_login".equals(params.get("offer"))) return ResponseEntity.ok("ok");   // вход уже оплачен заранее, строки ожидания нет
+            }
             return ResponseEntity.ok(partnerHoldService.handle(params.get("state"), params.get("subid"), params.get("offer"), params.get("id")));
         } catch (Exception e) {
             log.warn("[LandingHold] failed: {}", e.getMessage());

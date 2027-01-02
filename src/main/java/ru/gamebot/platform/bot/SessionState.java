@@ -167,5 +167,7 @@ public enum SessionState {
     /** Ввод ника друга для подарка EGC Pass (sink:passgift / start=passgift). */
     PASS_GIFT_INPUT,
     /** Причина запрета реквизита (сотрудник, кнопка «🚩 Запретить реквизит» в карточке вывода). */
-    WITHDRAWAL_BLOCK_REASON
+    WITHDRAWAL_BLOCK_REASON,
+    /** «Путь бойца»: ждём скриншот профиля со званием (gp:shot). */
+    GAME_PATH_SHOT
 }

@@ -3714,6 +3714,25 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
         enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
         enableGameOfferOnce(WARFACE_TITLE, "Warface", "quest.enable.warface.v1");
+        // «Путь бойца» (02.01.2027): новые тексты квеста - вход сразу, звания по скриншотам, «активный игрок» 66,50 ₽
+        if (appSettingRepository.findById("warface.path.v1.done").isEmpty()) {
+            Quest wfp = questRepository.findFirstByTitleAndGameName(WARFACE_TITLE, "Warface").orElse(null);
+            if (wfp != null) {
+                wfp.setDescription("Бесплатная онлайн-игра от первого лица на компьютере. Войди в игру и открой путь бойца: награда за каждое звание.");
+                wfp.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#warface\n\n"
+                        + "Дальше проходи шаги: первый вход (18 ₽), звания с 3 по 19 (22 ₽), активный игрок (66,50 ₽).");
+                wfp.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 18 ₽\n"
+                        + "3. Получай звания с 3 по 19 и присылай скриншоты: 22 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 66,50 ₽\n\n"
+                        + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                        + "💰 За вход начисляем сразу, звания - после проверки скриншота, активного игрока - после подтверждения партнёра.");
+                questRepository.save(wfp);
+                saveSetting("warface.path.v1.done");
+            }
+        }
         enableGameOfferOnce(ZVEROMORF_TITLE, "Звероморф", "quest.enable.zveromorf.v1");
         enableGameOfferOnce(ZVEROMORFWEB_TITLE, "Звероморф в браузере", "quest.enable.zveromorfweb.v1");
 
