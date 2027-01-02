@@ -13648,7 +13648,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (advanceLine != null) sb.append(withdrawBudgetService.lockOn() ? rewardsInMain(user, advanceLine) : advanceLine).append("\n");
         List<String> about = new ArrayList<>(siteCardAbout(quest));
         if ("💻".equals(deviceIcon(quest))) {   // «Нужен компьютер» уже стоит крупной строкой выше
-            about.replaceAll(line -> line.replaceFirst("^💻 (Нужен|Только) компьютер( · )?", ""));
+            about.replaceAll(line -> line.replaceFirst("^💻 (Нужен|Только) компьютер( · |, )?", ""));
             about.removeIf(String::isBlank);
         }
         sb.append("\n<blockquote><i>").append(escape(String.join("\n", about))).append("</i></blockquote>\n\n");
