@@ -64,6 +64,7 @@ public class QuestController {
     private final ru.gamebot.platform.config.AppProperties appProperties;
     private final ru.gamebot.platform.service.SponsorBalanceService sponsorBalanceService;
     private final ru.gamebot.platform.service.SquadService squadService;
+    private final ru.gamebot.platform.service.GamePathService gamePathService;
 
     /** Награда для списка «Мои квесты» — там вперемешку активные и уже закрытые заявки, поэтому недельное
      *  снижение (правило 3.4) сюда НЕ подмешиваем: для уже одобренного квеста цифра «как если бы брали
@@ -748,6 +749,51 @@ public class QuestController {
 
     private QuestActionResponseDto channelCheckReply(boolean success, String status, String message) {
         return QuestActionResponseDto.builder().success(success).status(status).message(message).build();
+    }
+
+    /** «Мой путь» по игре квеста (сайт). Пустой ответ 204 - пути нет. */
+    @GetMapping("/{id}/path")
+    public ResponseEntity<?> gamePath(@PathVariable Long id, @AuthenticationPrincipal Long telegramId) {
+        String offer = pathOffer(id);
+        var view = telegramId == null || offer == null ? null : gamePathService.webPath(telegramId, offer);
+        return view == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(view);
+    }
+
+    /** Скриншот для текущей цели пути с сайта: фото уходит в чат игрока с ботом (как отчёт), оттуда берётся file_id. */
+    @PostMapping("/{id}/path")
+    public ResponseEntity<QuestActionResponseDto> gamePathShot(@PathVariable Long id, @AuthenticationPrincipal Long telegramId,
+                                                               @RequestParam(required = false) MultipartFile photo) {
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        String offer = pathOffer(id);
+        if (user == null || offer == null) return ResponseEntity.notFound().build();
+        if (photo == null || photo.isEmpty() || photo.getContentType() == null || !photo.getContentType().startsWith("image/")) {
+            return pathAnswer(false, "Прикрепи скриншот картинкой.");
+        }
+        String refusal = gamePathService.webBlocked(telegramId, offer);   // до загрузки: чтобы не слать лишнее фото в чат
+        if (refusal != null) return pathAnswer(false, refusal);
+        String[] uploaded;
+        try {
+            uploaded = telegramFileService.uploadPhotoFull(photo.getBytes(), "path.jpg", telegramId);
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            log.warn("Failed to upload path screenshot for user {}", telegramId, e);
+            return pathAnswer(false, "Не удалось загрузить скриншот. Попробуй ещё раз.");
+        }
+        refusal = gamePathService.webShot(user, offer, uploaded[0], uploaded[1]);
+        return pathAnswer(refusal == null, refusal == null ? "Скриншот на проверке. Напишем в Telegram." : refusal);
+    }
+
+    private String pathOffer(Long questId) {
+        try {
+            String offer = questService.getQuest(questId).getExternalOfferId();
+            return ru.gamebot.platform.service.GamePathService.game(offer) == null ? null : offer;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static ResponseEntity<QuestActionResponseDto> pathAnswer(boolean success, String message) {
+        return ResponseEntity.ok(QuestActionResponseDto.builder().success(success).status(success ? "OK" : "REFUSED").message(message).build());
     }
 
     @PostMapping("/{id}/report")

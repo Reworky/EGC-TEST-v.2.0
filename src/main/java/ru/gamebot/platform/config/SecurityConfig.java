@@ -26,6 +26,7 @@ public class SecurityConfig {
                         // Действия с квестом — нужен JWT (проверяем раньше общего правила ниже)
                         .requestMatchers(HttpMethod.POST, "/api/quests/*/take", "/api/quests/*/report", "/api/quests/geo").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/quests/mine").authenticated()
+                        .requestMatchers("/api/quests/*/path").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/quests/mine/*/cancel").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/shop/items/*/purchase").authenticated()
                         // Публичные эндпоинты — без токена

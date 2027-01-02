@@ -299,6 +299,66 @@ public class GamePathService {
         send(chatId, sb.toString(), keyboards.rowsLayout(rows));
     }
 
+    // ───────────────────────── сайт ─────────────────────────
+
+    /** Ступень на сайте: state - done, now (текущая цель) или lock. */
+    public record WebStep(String title, String sum, String state) {}
+
+    /** Экран «Мой путь» на сайте egc-club.online - те же цифры, что в боте. canShoot - можно прислать скриншот сейчас. */
+    public record WebPath(String title, String got, String total, String status, String goal, boolean canShoot, String shotHint,
+                          List<WebStep> steps, String mainReward, boolean mainPaid) {}
+
+    /** Путь игрока для сайта или null, если по этой игре его нет. */
+    public synchronized WebPath webPath(Long telegramId, String offer) {
+        Game g = game(offer);
+        GamePath path = g == null ? null : find(telegramId, g);
+        AppUser user = path == null ? null : users.findByTelegramId(telegramId).orElse(null);
+        if (user == null) return null;
+        int done = path.getStepsDone();
+        long login = stageRewards.paidStageAmount(user.getId(), g.offer(), "login");
+        long active = stageRewards.paidStageAmount(user.getId(), g.offer(), "active");
+        long got = login + active;
+        for (int i = 0; i < done && i < g.size(); i++) got += g.exc()[i];
+        var stages = GameStageRewardService.stagesOf(g.offer());
+        long total = stages.values().stream().mapToLong(GameStageRewardService.Stage::exc).sum() + g.total();
+
+        String status = path.isClosed() ? "Путь закрыт: партнёр не подтвердил игру."
+                : expired(path) ? "Срок пути закончился." : "Осталось: " + daysLeft(path) + " дн.";
+        String goal = null;
+        if (open(path) && done < g.size()) {
+            if (path.getPendingFileId() != null) goal = "Проверяем " + g.label(done) + ". Напишем в Telegram, как посмотрим.";
+            else if (locked(g, path)) goal = "Заходи в игру. Скриншот за " + g.label(done) + " можно прислать с "
+                    + unlockDate(g, path).format(DAY_MONTH) + ".";
+            else goal = (g.days() ? "Зайди в игру и пришли скриншот персонажа." : "Получи " + g.label(done) + " в игре и пришли скриншот профиля.");
+        }
+        List<WebStep> steps = new ArrayList<>();
+        if (login > 0) steps.add(new WebStep("Вход в игру", RubleText.rub(login), "done"));
+        for (int i = 0; i < g.size(); i++) {
+            String state = i < done ? "done" : i == done && open(path) ? "now" : "lock";
+            steps.add(new WebStep(g.label(i), RubleText.rub(g.exc()[i]), state));
+        }
+        String hint = g.days() ? "На скриншоте должны быть видны ник и уровень." : "На скриншоте должны быть видны ник и звание.";
+        return new WebPath("Мой путь в " + g.name(), RubleText.rub(got), RubleText.rub(total), status, goal,
+                blocked(g, path) == null, hint, steps,
+                RubleText.rub(path.isActivePaid() ? active : stages.get("active").exc()), path.isActivePaid());
+    }
+
+    /** Почему сейчас нельзя прислать скриншот с сайта; null - можно. */
+    public synchronized String webBlocked(Long telegramId, String offer) {
+        Game g = game(offer);
+        GamePath path = g == null ? null : find(telegramId, g);
+        return path == null ? "Путь откроется, когда партнёр увидит твой вход в игру." : blocked(g, path);
+    }
+
+    /** Скриншот с сайта: null - принят и ушёл на проверку, иначе текст отказа. */
+    public synchronized String webShot(AppUser user, String offer, String fileId, String uniqueId) {
+        String refusal = webBlocked(user.getTelegramId(), offer);
+        if (refusal != null) return refusal;
+        if (paths.existsByProofIdsContaining(uniqueId + ";")) return "Этот скриншот уже присылали. Сделай новый.";
+        onShot(user, offer, fileId, uniqueId);
+        return null;
+    }
+
     // ───────────────────────── проверка ─────────────────────────
 
     private void sendReviewCard(Long staffId, GamePath path) {
