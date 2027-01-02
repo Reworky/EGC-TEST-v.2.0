@@ -400,10 +400,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     /** Серия новичку «возьми первый квест»: идёт, пока человек не взял ни одного квеста (а не пока не нажал кнопку онбординга),
      * только в окне после старта (since) - накопленная до деплоя база не получит залп. Подписку на канал не прошедшие
-     * органические игроки тоже в списке: им уйдёт напоминание про подписку (заявки трафиковых разбирает админ). */
+     * тоже в списке, в том числе пришедшие с рекламы (02.01.2027, владелец: канал пускает по ссылке сразу). */
     @Query("SELECT u FROM AppUser u WHERE u.profileCompleted = true AND u.onboardingStartedAt IS NOT NULL AND u.onboardingStartedAt > :since "
-            + "AND u.onboardingNotificationsSent < 3 AND u.blocked = false AND u.lastQuestTakenAt IS NULL AND u.completedQuests = 0 "
-            + "AND (u.registrationCompleted = true OR u.trafficSourceCode IS NULL)")
+            + "AND u.onboardingNotificationsSent < 3 AND u.blocked = false AND u.lastQuestTakenAt IS NULL AND u.completedQuests = 0")
     List<AppUser> findUsersAwaitingFirstQuest(@Param("since") java.time.LocalDateTime since);
 
     /** Приглашённые, зарегистрировавшиеся в окне [from, to] и не выполнившие первый квест, пригласившему о них ещё не напоминали (напоминание «твой друг не начал»). */

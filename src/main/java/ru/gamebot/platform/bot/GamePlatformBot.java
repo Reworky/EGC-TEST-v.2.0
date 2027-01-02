@@ -35652,6 +35652,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (user == null) return;
             // Не прошёл подписку на канал: квест взять нельзя, зовём подписаться, а не «выбрать квест»
             if (!user.isRegistrationCompleted() && !isFirstQuestFree(user)) {
+                if (user.getTrafficSourceCode() != null) {
+                    sendPaidTrafficSubscribeReminder(user, event.getNotificationNumber());
+                    return;
+                }
                 sendCommunityActivationPrompt(user, user.getCompletedQuests() > 0
                         ? "🎉 <b>Ты уже получил первую награду</b>\nОстался один шаг, чтобы брать новые квесты."
                         : "👋 <b>Остался один шаг до первого квеста</b>");
@@ -35682,6 +35686,25 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.warn("Failed to send onboarding reminder to {}", event.getTelegramId(), e);
         }
+    }
+
+    /** Пришедшим с рекламы без подписки на канал (тексты владельца 02.01.2027). */
+    private void sendPaidTrafficSubscribeReminder(AppUser user, int number) {
+        long coins = Math.max(0, user.getCoins());
+        String text = switch (number) {
+            case 1 -> "👋 <b>Ты в шаге от первого квеста</b>\n\n"
+                    + (coins > 0 ? "Твои <b>" + fmtExc(coins) + " EXC</b> уже на балансе.\n\n" : "")
+                    + "Подпишись на канал клуба, и откроются все квесты.\n\n"
+                    + "Это займёт 10 секунд.";
+            case 2 -> "🎮 <b>Квесты ждут тебя</b>\n\n"
+                    + "Осталось только подписаться на канал.";
+            default -> "🔔 <b>Последнее напоминание</b>\n\n"
+                    + (coins > 0 ? fmtExc(coins) + " EXC лежат на балансе.\n\n" : "")
+                    + "Подпишись на канал и возьми первый квест.";
+        };
+        sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.url("📢 Подписаться на канал", requiredChannelUrl())),
+                List.of(keyboardFactory.callback("✅ Я подписался", "activation:check")))));
     }
 
     @org.springframework.context.event.EventListener
