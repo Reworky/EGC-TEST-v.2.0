@@ -8962,13 +8962,40 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sb.append("\n");
             for (ru.gamebot.platform.service.PartnerQuestNudgeService.Row r : d.rows()) {
                 String nick = escape(String.valueOf(r.nickname())) + (r.username() != null && !r.username().isBlank() ? " (@" + escape(r.username()) + ")" : "");
-                sb.append("• ").append(nick).append(" - ").append(r.status()).append(", ").append(r.days()).append(" дн.\n");
+                sb.append("• ").append(nick).append(" - ").append(r.status()).append(", ").append(r.days()).append(" дн.\n")
+                  .append("   <i>").append(escape(String.valueOf(r.quest()))).append("</i>\n");
             }
             for (ru.gamebot.platform.service.PartnerQuestNudgeService.Row r : d.rows().stream().limit(5).toList()) {
                 rows.add(List.of(keyboardFactory.callback("📥 " + trim(String.valueOf(r.nickname()), 24), "mod:view:" + r.submissionId())));
             }
         }
+        appendSponsorTakes(sb, d.takes());
         sendText(chatId, sb.toString(), rows.isEmpty() ? null : keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Блок сводки «взяли за сутки»: квесты по убыванию числа взятий, под каждым - кто взял. Обрезается, чтобы влезть в сообщение Telegram. */
+    private void appendSponsorTakes(StringBuilder sb, List<ru.gamebot.platform.service.PartnerQuestNudgeService.Take> takes) {
+        sb.append("\n🎯 <b>Спонсорские квесты, взято за сутки: ").append(takes.size()).append("</b>\n");
+        var byQuest = takes.stream()
+                .collect(java.util.stream.Collectors.groupingBy(t -> String.valueOf(t.quest()), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()))
+                .entrySet().stream()
+                .sorted((a, b) -> b.getValue().size() - a.getValue().size())
+                .toList();
+        int shown = 0;
+        for (var e : byQuest) {
+            StringBuilder block = new StringBuilder("\n<b>").append(escape(e.getKey())).append("</b> - ").append(e.getValue().size()).append("\n");
+            block.append(e.getValue().stream().limit(8)
+                    .map(t -> escape(String.valueOf(t.nickname()))
+                            + (t.username() != null && !t.username().isBlank() ? " (@" + escape(t.username()) + ")" : "")
+                            + (t.cancelled() ? " - отменил" : ""))
+                    .collect(java.util.stream.Collectors.joining(", ")));
+            if (e.getValue().size() > 8) block.append(" и ещё ").append(e.getValue().size() - 8);
+            block.append("\n");
+            if (sb.length() + block.length() > 3900) break;
+            sb.append(block);
+            shown++;
+        }
+        if (shown < byQuest.size()) sb.append("\n…и ещё квестов: ").append(byQuest.size() - shown);
     }
 
     /** Админ: /partnernudge status | player on|off | manager on|off | digest - напоминания и сводка по партнёрскому квесту. */

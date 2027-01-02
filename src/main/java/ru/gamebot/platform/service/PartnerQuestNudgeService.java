@@ -57,9 +57,12 @@ public class PartnerQuestNudgeService {
     private final NotificationGateService notificationGate;
     private final ApplicationEventPublisher eventPublisher;
 
-    public record Row(Long submissionId, String nickname, String username, String status, long days) { }
+    public record Row(Long submissionId, String nickname, String username, String status, long days, String quest) { }
 
-    public record Digest(int noClick, int clickedStale, int waitingBank, int bankDue, List<Row> rows) {
+    /** Взятие спонсорского квеста за последние сутки. */
+    public record Take(String quest, String nickname, String username, boolean cancelled) { }
+
+    public record Digest(int noClick, int clickedStale, int waitingBank, int bankDue, List<Row> rows, List<Take> takes) {
         public int total() { return noClick + clickedStale + waitingBank; }
     }
 
@@ -245,10 +248,19 @@ public class PartnerQuestNudgeService {
             mark.setKey(DIGEST_LAST_KEY);
             mark.setValue(today);
             settingRepository.save(mark);
-            if (digest.total() > 0) eventPublisher.publishEvent(new PartnerQuestDigestEvent(this, digest));
+            if (digest.total() > 0 || !digest.takes().isEmpty()) eventPublisher.publishEvent(new PartnerQuestDigestEvent(this, digest));
         } catch (Exception e) {
             log.warn("Failed to build partner quest digest", e);
         }
+    }
+
+    /** Кто взял спонсорские квесты (партнёрские, с оплатой от спонсора, карты банков) начиная с since. */
+    private List<Take> takesSince(LocalDateTime since) {
+        return submissionRepository.findTakenSince(since).stream()
+                .filter(s -> s.getQuest().isSponsored() || s.getQuest().isExternalAutoApprove() || PartnerMissions.forQuest(s.getQuest()) != null)
+                .map(s -> new Take(s.getQuest().getTitle(), s.getUser().getNickname(), s.getUser().getTelegramUsername(),
+                        s.getStatus() == SubmissionStatus.CANCELLED))
+                .toList();
     }
 
     /** Считает сводку по заявкам последних 30 дней (используется и командой /partnernudge digest). */
@@ -265,21 +277,21 @@ public class PartnerQuestNudgeService {
                 LocalDateTime click = eventRepository.findFirstClickAt(s.getUser().getTelegramId(), s.getCreatedAt());
                 if (click == null) {
                     noClick++;
-                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "не открыл чат", days));
+                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "не открыл чат", days, s.getQuest().getTitle()));
                 } else if (Duration.between(click, now).toHours() >= 24) {
                     clickedStale++;
-                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "открыл чат, нет проверки", days));
+                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "открыл чат, нет проверки", days, s.getQuest().getTitle()));
                 }
             } else if (s.getStatus() == SubmissionStatus.APPROVED && s.getBonusPaidAt() == null) {
                 waitingBank++;
                 LocalDate base = s.getUpdatedAt() != null ? s.getUpdatedAt().toLocalDate() : s.getCreatedAt().toLocalDate();
                 if (!pm.bankDate(base).isAfter(today)) {
                     bankDue++;
-                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "банк мог выплатить", days));
+                    rows.add(new Row(s.getId(), s.getUser().getNickname(), s.getUser().getTelegramUsername(), "банк мог выплатить", days, s.getQuest().getTitle()));
                 }
             }
         }
         rows.sort(Comparator.comparingLong(Row::days).reversed());
-        return new Digest(noClick, clickedStale, waitingBank, bankDue, rows.size() > 10 ? new ArrayList<>(rows.subList(0, 10)) : rows);
+        return new Digest(noClick, clickedStale, waitingBank, bankDue, rows.size() > 10 ? new ArrayList<>(rows.subList(0, 10)) : rows, takesSince(now.minusHours(24)));
     }
 }

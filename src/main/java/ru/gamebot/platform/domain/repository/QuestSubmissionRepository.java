@@ -378,6 +378,11 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
     @Query("SELECT s FROM QuestSubmission s WHERE s.quest.gameName = :gameName AND s.status IN ('DRAFT', 'APPROVED') AND s.createdAt >= :after")
     List<QuestSubmission> findPartnerMissionOpen(@Param("gameName") String gameName, @Param("after") LocalDateTime after);
 
+    /** Все заявки, взятые начиная с since (для сводки по спонсорским квестам за сутки). */
+    @EntityGraph(attributePaths = {"user", "quest"})
+    @Query("SELECT s FROM QuestSubmission s WHERE s.createdAt >= :since ORDER BY s.createdAt")
+    List<QuestSubmission> findTakenSince(@Param("since") LocalDateTime since);
+
     /** Заявки на Brawl-квесты «сыграй/выиграй N боёв» (N от 2), взятые между after и before, по которым прогресс всё ещё 0 и напоминание «не играл» не отправлялось. */
     @EntityGraph(attributePaths = {"user", "quest"})
     @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.noPlayNudgeSentAt IS NULL AND s.brawlProgressCount = 0 " +
