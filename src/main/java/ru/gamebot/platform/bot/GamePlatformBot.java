@@ -29475,6 +29475,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "💵 Заработано: <b>" + ru.gamebot.platform.service.RubleText.rub(st.earnedRub() * 100) + "</b>"
                 + (st.earnedExc() > 0 ? " и <b>" + fmtExc(st.earnedExc()) + " EXC</b>" : "") + "\n"
                 + "\n" + unifiedBalanceBlock(user) + "\n\n"
+                + streamerLimitLines(user, rub)
                 + "<blockquote expandable>"
                 + "Ты зарабатываешь " + ru.gamebot.platform.service.RubleText.rub(rub * 100) + " за каждого активного зрителя: на рублёвый баланс, вывод кнопкой ниже. "
                 + "Плюс 10% от EXC, которые он заработает, пока играет.\n"
@@ -29490,6 +29491,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("📋 Мои заявки на вывод", "menu:my-withdrawals")));
         rows.add(List.of(keyboardFactory.callback("🎮 Игровой аккаунт", "streamer:mode:game")));
         sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Лимит вывода в кабинете стримера (02.01.2027, владелец): только при включённом замке вывода. */
+    private String streamerLimitLines(AppUser user, long rub) {
+        if (!withdrawBudgetService.lockOn()) return "";
+        return "🔓 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(user.getId())) + "</b>\n"
+                + (rub > 0 && sponsorBalanceService.enabled()
+                        ? "<i>Растёт на " + ru.gamebot.platform.service.RubleText.rub(rub * 100) + " за каждого активного зрителя.</i>\n" : "")
+                + "\n";
     }
 
     /** QR-код ссылки стримера - поставить на экран эфира. */
