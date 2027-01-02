@@ -431,6 +431,20 @@ public class GameStageRewardService {
         });
     }
 
+    /** Строка карточки квеста про аванс; null - игра без аванса, он уже выдан или квест уже засчитан. */
+    public String registrationAdvanceLine(AppUser user, ru.gamebot.platform.domain.model.Quest quest) {
+        String offer = quest.getExternalOfferId();
+        if (user == null || offer == null || !"landing".equals(quest.getExternalNetwork()) || !REG_ADVANCE_OFFERS.contains(offer)) return null;
+        if (!sponsorBalanceService.enabled() || appSettingRepository.findById(advanceKey(offer, user.getId())).isPresent()) return null;
+        var submission = questService.getLatestSubmission(user, quest);
+        if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return null;
+        RussiaExtra extra = RUSSIA_EXTRAS.get(offer);
+        long total = quest.getRewardCoins() + (extra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? extra.exc() : 0);
+        long advance = total * REG_ADVANCE_PERCENT / 100;
+        if (advance <= 0) return null;
+        return "⚡ <b>" + RubleText.rub(advance) + " сразу после регистрации</b>, ещё " + RubleText.rub(total - advance) + " когда партнёр подтвердит.";
+    }
+
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */
     public boolean payOnce(Long userId, String key, long amount, String reason) {
         return Boolean.TRUE.equals(tx.execute(st -> {

@@ -13568,6 +13568,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (guide != null) return guideCardText(user, quest, coins, notice, head, rewards);
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
+        String advanceLine = gameStageRewardService.registrationAdvanceLine(user, quest);
+        if (advanceLine != null) sb.append(advanceLine).append("\n");
         // 12.12.2026 (владелец): условие партнёра «зайти на следующий день» (hard KPI удержания) - жирной строкой на виду, а не внутри свёрнутой цитаты
         if (quest.getRequirements() != null && quest.getRequirements().contains("на следующий день")) {
             sb.append("\n⚠️ <b>Обязательно зайди в игру и на следующий день</b>\n");
@@ -13589,6 +13591,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n\n");
         sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода").replace("К лимиту аккаунта", "К лимиту вывода")).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
+        String advanceLine = gameStageRewardService.registrationAdvanceLine(user, quest);
+        if (advanceLine != null) sb.append(advanceLine).append("\n");
         sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n\n");
         String text = escape(String.join("\n", gameOfferSteps(user, quest, coins)));
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
