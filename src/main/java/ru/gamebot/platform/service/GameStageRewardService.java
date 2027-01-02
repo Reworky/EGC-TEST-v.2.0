@@ -91,7 +91,7 @@ public class GameStageRewardService {
     public static final java.util.Map<String, Stage> THRONE_STAGES = new java.util.LinkedHashMap<>();
     static {
         THRONE_STAGES.put("login", new Stage("первый вход в игру", 2_400L));   // 80 ₽ -> 24 ₽
-        THRONE_STAGES.put("active", new Stage("активный игрок", 5_400L));      // 180 ₽ -> 54 ₽
+        THRONE_STAGES.put("active", new Stage("активный игрок", 4_000L));      // 180 ₽ -> 40 ₽ (ещё 14 ₽ - дни в игре, GamePathService)
     }
 
     /** Lost Ark (12.12.2026): первый вход 48 ₽ -> 14,40 ₽, активный игрок 133,30 ₽ -> 40 ₽ (30%, округлено). Регистрация 0 ₽. */

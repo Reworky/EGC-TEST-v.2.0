@@ -3742,6 +3742,25 @@ public class QuestSeeder implements CommandLineRunner {
         seedForeignGame("crossout", "Crossout", 30_600L, "Бесплатный постапокалиптический экшен на компьютере: собираешь боевую машину и сражаешься.");
         enableGameOfferOnce(NEXTRP_TITLE, "Nextrp", "quest.enable.nextrp.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
+        // 02.01.2027 (владелец): «путь героя» в Throne and Liberty - как в Аллодах
+        if (appSettingRepository.findById("throne.path.v1.done").isEmpty()) {
+            Quest tlp = questRepository.findFirstByTitleAndGameName(THRONE_TITLE, "Throne and Liberty").orElse(null);
+            if (tlp != null) {
+                tlp.setDescription("Бесплатная ролевая онлайн-игра на компьютере. Войди в игру и открой путь героя: награда за возвращение на 2-й, 5-й и 10-й день.");
+                tlp.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#throne\n\n"
+                        + "Дальше проходи шаги: первый вход (24 ₽), дни в игре (14 ₽), активный игрок (40 ₽).");
+                tlp.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 24 ₽\n"
+                        + "3. Заходи на 2-й, 5-й и 10-й день и присылай скриншоты: 14 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 40 ₽\n\n"
+                        + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                        + "💰 Каждый шаг начисляем отдельно.");
+                questRepository.save(tlp);
+                saveSetting("throne.path.v1.done");
+            }
+        }
         // 02.01.2027 (владелец): «путь героя» в Аллодах - дни в игре между входом и активным игроком, вход платим сразу
         if (appSettingRepository.findById("allods.path.v1.done").isEmpty()) {
             Quest alp = questRepository.findFirstByTitleAndGameName(ALLODS_TITLE, "Аллоды Онлайн").orElse(null);
