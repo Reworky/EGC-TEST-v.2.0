@@ -1418,6 +1418,9 @@ public class ChannelContentService {
         return "\n\n💸 " + lead + " <a href=\"https://t.me/" + botUsername + "\">@" + botUsername + "</a>";
     }
 
+    /** Баннер «Выплаты EGC» (02.01.2027, согласован владельцем): Экси с телефоном, из которого летят рубли. */
+    private static final String PAYOUTS_BANNER = "resource:payouts_egc_banner.jpg";
+
     /** «Пруф от Экси»: сводка выплат за 2 недели (при малом числе - за месяц), без имён игроков, только цифры; скорость выплаты - если данных достаточно и она честная. */
     public Optional<ChannelPostDraft> createWithdrawSummaryDraft(boolean force) {
         LocalDateTime now = LocalDateTime.now();
@@ -1467,7 +1470,7 @@ public class ChannelContentService {
         String link = payoutsLink("Свой вывод можно оформить в боте:").stripLeading();
         if (!link.isEmpty()) sb.append(link).append("\n");
         sb.append("\nЕсли заработал конечно))");
-        return Optional.of(saveDraft(WITHDRAW_SUMMARY, sb.toString(), null));
+        return Optional.of(saveDraft(WITHDRAW_SUMMARY, sb.toString(), null, PAYOUTS_BANNER));
     }
 
     /** «Как вывести EXC»: один утверждённый владельцем текст (06.10.2026), путь «Кошелёк → Баланс → 💸 Вывести EXC» сверен с ботом (sendBalance), плюс абзац про магазин наград. */
