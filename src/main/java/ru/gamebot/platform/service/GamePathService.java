@@ -116,18 +116,40 @@ public class GamePathService {
         return find(telegramId) != null;
     }
 
-    /** Строка для «Мои лимиты»; null - пути нет или добавить по нему уже нечего. */
+    /** Строка для «Мои лимиты»; null - пути нет, он закрыт или всё по нему уже получено. */
     public String limitsLine(Long telegramId) {
         GamePath path = find(telegramId);
-        if (path == null || !open(path) || path.getStepsDone() >= RANKS.length) return null;
+        if (path == null || path.isClosed()) return null;
         int i = path.getStepsDone();
-        return "<b>" + GAME + " · путь бойца</b>\n" + (path.getPendingFileId() != null
-                ? "⏳ Проверяем " + RANKS[i] + "-е звание"
-                : "Цель: " + RANKS[i] + "-е звание · " + gain(RANK_EXC[i]));
+        boolean ranksLeft = i < RANKS.length && !expired(path);
+        if (path.getPendingFileId() == null && !ranksLeft && path.isActivePaid()) return null;
+        return "<b>" + GAME + " · путь бойца</b>\n" + (path.getPendingFileId() != null ? "⏳ Проверяем " + RANKS[i] + "-е звание"
+                : ranksLeft ? "Цель: " + RANKS[i] + "-е звание · " + gain(RANK_EXC[i])
+                : "⏳ Ждём, пока партнёр засчитает активного игрока");
     }
 
-    /** Кнопки игрока gp:path, gp:shot. Возвращает текст всплывающего окна или null. */
-    public String onPlayer(AppUser user, String action) {
+    /** Цель, по которой сейчас можно прислать скриншот; null - присылать нечего. */
+    public String awaitingGoal(Long telegramId) {
+        GamePath path = find(telegramId);
+        if (path == null || blocked(path) != null) return null;
+        return "Цель: " + RANKS[path.getStepsDone()] + "-е звание · " + gain(RANK_EXC[path.getStepsDone()]);
+    }
+
+    /** true - прошлый скриншот ещё на проверке. */
+    public boolean checking(Long telegramId) {
+        GamePath path = find(telegramId);
+        return path != null && !path.isClosed() && path.getPendingFileId() != null;
+    }
+
+    /** Значок шага «Звания» в карточке квеста: ✅ все зачтены, ⏳ скриншот на проверке, null - ничего особенного. */
+    public String ranksIcon(Long telegramId) {
+        GamePath path = paths.findByTelegramIdAndOffer(telegramId, OFFER).orElse(null);
+        if (path == null) return null;
+        return path.getStepsDone() >= RANKS.length ? "✅" : path.getPendingFileId() != null ? "⏳" : null;
+    }
+
+    /** Кнопки игрока gp:path, gp:shot; back - куда ведёт «Назад» с экрана пути. Возвращает текст всплывающего окна или null. */
+    public String onPlayer(AppUser user, String action, String back) {
         Long chatId = user.getTelegramId();
         GamePath path = find(chatId);
         if (path == null) return "Путь откроется, когда партнёр увидит твой вход в игру.";
@@ -137,10 +159,10 @@ public class GamePathService {
             int i = path.getStepsDone();
             bot.awaitPathShot(chatId);
             send(chatId, "📸 <b>" + GAME + ": " + RANKS[i] + "-е звание</b>\n\nПришли скриншот профиля.\nНа нём должны быть видны <b>ник и звание</b>.",
-                    rows(button("⬅️ Назад", "gp:path:" + OFFER)));
+                    rows(button("⬅️ Назад", "gp:back")));
             return null;
         }
-        showPath(chatId, path, null);
+        showPath(chatId, path, null, back);
         return null;
     }
 
@@ -151,7 +173,7 @@ public class GamePathService {
         if (path == null) return;
         String blocked = blocked(path);
         if (blocked != null) {
-            showPath(chatId, path, "⚠️ " + blocked);
+            showPath(chatId, path, "⚠️ " + blocked, "wd:cards");
             return;
         }
         String mark = uniqueId + ";";
@@ -170,11 +192,11 @@ public class GamePathService {
         paths.save(path);
         int i = path.getStepsDone();
         send(chatId, "⏳ <b>" + GAME + ": проверяем " + RANKS[i] + "-е звание</b>\n\nНапишем, как посмотрим.",
-                rows(button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+                rows(button("🗺 Мой путь в " + GAME, "gp:back")));
         for (Long staffId : adminService.allModeratorIds()) sendReviewCard(staffId, path);
     }
 
-    private void showPath(Long chatId, GamePath path, String notice) {
+    private void showPath(Long chatId, GamePath path, String notice, String back) {
         AppUser user = users.findByTelegramId(chatId).orElse(null);
         if (user == null) return;
         int done = path.getStepsDone();
@@ -217,7 +239,7 @@ public class GamePathService {
             sb.append("\n\n🏁 <b>Главная награда: ").append(RubleText.rub(GameStageRewardService.WARFACE_STAGES.get("active").exc())).append("</b>\n")
                     .append("Придёт, когда партнёр засчитает тебя активным игроком. Заходи и играй регулярно.");
         }
-        rows.add(List.of(button("⬅️ Назад", "wd:cards"), button("🏠 Меню", "menu:main")));
+        rows.add(List.of(button("⬅️ Назад", back), button("🏠 Меню", "menu:main")));
         send(chatId, sb.toString(), keyboards.rowsLayout(rows));
     }
 

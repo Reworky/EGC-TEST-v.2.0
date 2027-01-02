@@ -1219,6 +1219,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (text != null && session.getState() == SessionState.GAME_PATH_SHOT) session.setState(SessionState.NONE);
         if (text != null && session.getState() != SessionState.NONE) {
             // Навигационные команды всегда сбрасывают текущее состояние
             if (text.equals("/moder") || text.equals("/admin") || text.equals("/user") || text.equals("/menu")) {
@@ -1843,6 +1844,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        if (session.getState() == SessionState.GAME_PATH_SHOT && !data.startsWith("gp:")) session.setState(SessionState.NONE);
         if (data.startsWith("gp:")) {
             handlePathCallback(callbackQuery, user, session, data);
             return;
@@ -12448,7 +12450,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             buttons.add(keyboardFactory.callback("⏱️ Снять кулдаун — " + SinkShopService.PRICE_COOLDOWN_REMOVAL + " EXC", "sink:cooldown_info"));
         }
         if (isGameOfferQuest(quest) && "warface".equals(quest.getExternalOfferId()) && gamePathService.has(user.getTelegramId())) {
-            buttons.add(keyboardFactory.callback("🗺 Мой путь", "gp:path:warface"));
+            buttons.add(keyboardFactory.callback("🗺 Мой путь", "gp:path:warface:" + questId));
         }
         if (hasActiveSubmission && !questClosed && isGameOfferQuest(quest)) {
             // Игровой оффер: персональная ссылка кнопкой (после «Взять»)
@@ -13592,6 +13594,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
         sb.append("<b>Что нужно сделать:</b>\n\n<blockquote expandable>")
                 .append(text.replaceAll("(?m): (\\+?\\d[^:\n]*)$", ":\u00A0<b>$1</b>").replace(" ₽", "\u00A0₽")).append("</blockquote>");
+        if ("warface".equals(quest.getExternalOfferId()) && (user == null || !gamePathService.has(user.getTelegramId()))) {
+            sb.append("\n\n⏳ Путь по званиям откроется, как только партнёр увидит твой вход в игру. Мы пришлём уведомление с кнопкой «Мой путь».");
+        }
         return sb.toString();
     }
 
@@ -13696,6 +13701,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             else if (key != null && user != null && appSettingRepository.findById("gamestage." + offer + "." + key + "." + user.getId()).isPresent()) icon = "✅";
             else if (held.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "⏳";
             else if (revoked.stream().anyMatch(h -> h.getOfferKey() != null && offerKeys.contains(h.getOfferKey()))) icon = "❌";
+            if (icon == null && user != null && "warface".equals(offer) && texts.get(i).startsWith("Звания")) icon = gamePathService.ranksIcon(user.getTelegramId());
             icons.add(icon);
         }
         boolean anySignal = icons.stream().anyMatch(java.util.Objects::nonNull);
@@ -14845,32 +14851,56 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     public void awaitPathShot(Long telegramId) {
         UserSession session = sessionService.get(telegramId);
-        session.reset();
         session.setState(SessionState.GAME_PATH_SHOT);
     }
 
     private void handlePathCallback(CallbackQuery callbackQuery, AppUser user, UserSession session, String data) {
         String toast = null;
+        // состояние «ждём скриншот» снимаем без reset(): он стёр бы, откуда игрок пришёл к карточке и разделам лимита
+        if (session.getState() == SessionState.GAME_PATH_SHOT && !data.startsWith("gp:shot:")) session.setState(SessionState.NONE);
         if (data.startsWith("gp:ok:") || data.startsWith("gp:no:")) {
-            if (isEffectiveAdmin(user) || isEffectiveModerator(user)) toast = gamePathService.onReview(data);
+            if (adminService.isAdmin(user.getTelegramId()) || adminService.isModerator(user.getTelegramId())) {
+                toast = gamePathService.onReview(data);
+                removePathButtons(callbackQuery);
+            }
         } else if (data.startsWith("gp:path:")) {
-            if (session.getState() == SessionState.GAME_PATH_SHOT) session.reset();
-            toast = gamePathService.onPlayer(user, "path");
+            // gp:path:warface:ID - открыли из карточки квеста, «Назад» вернёт в неё; без ID (уведомление, «Мои лимиты») - в «Мои лимиты»
+            String[] parts = data.split(":");
+            if (parts.length > 3) session.getData().put("gp_back", "gp:card:" + parts[3]);
+            else session.getData().remove("gp_back");
+            toast = gamePathService.onPlayer(user, "path", session.getData().getOrDefault("gp_back", "wd:cards"));
+        } else if ("gp:back".equals(data)) {
+            toast = gamePathService.onPlayer(user, "path", session.getData().getOrDefault("gp_back", "wd:cards"));
         } else if (data.startsWith("gp:shot:")) {
-            toast = gamePathService.onPlayer(user, "shot");
+            toast = gamePathService.onPlayer(user, "shot", "wd:cards");
+        } else if (data.startsWith("gp:card:")) {
+            sendQuestCard(user, parseLongSafe(data.substring("gp:card:".length())), currentQuestBackData(user), "⬅️ Назад", null);
         } else if ("gp:yes".equals(data)) {
-            String fileId = session.getData().get("gpFile");
-            String uniqueId = session.getData().get("gpUnique");
-            session.reset();
+            String fileId = session.getData().remove("gpFile");
+            String uniqueId = session.getData().remove("gpUnique");
             if (fileId == null) toast = "Пришли скриншот ещё раз через «Мой путь»";
             else gamePathService.onShot(user, fileId, uniqueId);
         } else if ("gp:skip".equals(data)) {
-            session.reset();
+            session.getData().remove("gpFile");
+            session.getData().remove("gpUnique");
             sendText(user.getTelegramId(), "Хорошо. Если это отчёт по другому квесту, открой «Мои квесты», выбери квест и пришли файл ещё раз.",
                     keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("📂 Мои квесты", "menu:myquests")),
                             List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
         }
         if (toast == null || !alert(callbackQuery.getId(), toast)) answerSilently(callbackQuery.getId());
+    }
+
+    /** Карточка проверки отработана: убираем кнопки, чтобы по ней не нажимали повторно. */
+    private void removePathButtons(CallbackQuery callbackQuery) {
+        if (callbackQuery.getMessage() == null) return;
+        try {
+            EditMessageReplyMarkup edit = new EditMessageReplyMarkup();
+            edit.setChatId(callbackQuery.getMessage().getChatId().toString());
+            edit.setMessageId(callbackQuery.getMessage().getMessageId());
+            execute(edit);
+        } catch (TelegramApiException e) {
+            log.warn("[GamePath] cannot remove review buttons: {}", e.getMessage());
+        }
     }
 
     /** true - сообщение относится к пути и уже обработано. */
@@ -14881,12 +14911,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             List<PhotoSize> photos = message.getPhoto();
             PhotoSize photo = photos.get(photos.size() - 1);
             if (waiting) {
-                session.reset();
+                session.setState(SessionState.NONE);
                 gamePathService.onShot(user, photo.getFileId(), photo.getFileUniqueId());
                 return true;
             }
-            String goal = gamePathService.limitsLine(user.getTelegramId());
-            if (goal == null || goal.contains("Проверяем")) return false;
+            String goal = gamePathService.awaitingGoal(user.getTelegramId());
+            if (goal == null) {   // остальные фото того же альбома - молча: скриншот уже принят
+                return message.getMediaGroupId() != null && gamePathService.checking(user.getTelegramId());
+            }
             session.getData().put("gpFile", photo.getFileId());
             session.getData().put("gpUnique", photo.getFileUniqueId());
             sendText(user.getTelegramId(), "📸 <b>Это скриншот для Warface?</b>\n\n" + goal,
@@ -14894,11 +14926,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return true;
         }
         if (waiting) {
-            if (message.hasDocument()) {
-                sendText(user.getTelegramId(), "⚠️ Пришли скриншот как фото, не файлом.", null);
+            if (message.hasDocument() || message.hasVideo()) {
+                sendText(user.getTelegramId(), "⚠️ Пришли скриншот как фото, не файлом и не видео.",
+                        keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("⬅️ Назад", "gp:back")))));
                 return true;
             }
-            session.reset();   // игрок написал что-то другое - дальше обычный разбор
+            session.setState(SessionState.NONE);   // прислали что-то другое - дальше обычный разбор
         }
         return false;
     }
