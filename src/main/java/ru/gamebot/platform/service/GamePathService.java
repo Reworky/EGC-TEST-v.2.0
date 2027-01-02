@@ -27,7 +27,7 @@ import ru.gamebot.platform.domain.repository.GamePathRepository;
 /**
  * «Мой путь» (02.01.2027, владелец: как лестница у Freecash). После входа в игру (партнёр прислал первую конверсию) игрок 30 дней
  * проходит ступени и присылает скриншоты: за каждую растёт лимит. «Активный игрок» - главная награда, его подтверждает только
- * партнёр. Warface - звания; Аллоды Онлайн и Throne and Liberty - дни в игре (ступень открывается не раньше своего дня). Суммы за ступени выдаются
+ * партнёр. Warface - звания; остальные (Аллоды, Throne and Liberty, Perfect World, ArcheAge, Lost Ark) - дни в игре (ступень открывается не раньше своего дня). Суммы за ступени выдаются
  * один раз (отметки gamestage.{offer}.rank{N} / day{N}.{userId}).
  */
 @Slf4j
@@ -50,6 +50,12 @@ public class GamePathService {
                 new int[] {2, 5, 10}, new long[] {500L, 700L, 800L}));   // всего 20 ₽
         GAMES.put("throne", new Game("throne", "Throne and Liberty", "путь героя", true,
                 new int[] {2, 5, 10}, new long[] {300L, 500L, 600L}));   // всего 14 ₽
+        GAMES.put("perfectworld", new Game("perfectworld", "Perfect World", "путь героя", true,
+                new int[] {2, 5, 10}, new long[] {300L, 400L, 500L}));   // всего 12 ₽
+        GAMES.put("archeage", new Game("archeage", "ArcheAge", "путь героя", true,
+                new int[] {2, 5, 10}, new long[] {200L, 300L, 500L}));   // всего 10 ₽
+        GAMES.put("lostark", new Game("lostark", "Lost Ark", "путь героя", true,
+                new int[] {2, 5, 10}, new long[] {200L, 300L, 500L}));   // всего 10 ₽
     }
 
     private static final int DAYS = 30;

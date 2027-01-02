@@ -3761,6 +3761,60 @@ public class QuestSeeder implements CommandLineRunner {
                 saveSetting("throne.path.v1.done");
             }
         }
+        if (appSettingRepository.findById("perfectworld.path.v1.done").isEmpty()) {
+            Quest pathPerfectworld = questRepository.findFirstByTitleAndGameName(PERFECTWORLD_TITLE, "Perfect World").orElse(null);
+            if (pathPerfectworld != null) {
+                pathPerfectworld.setDescription("Бесплатная MMORPG на компьютере. Войди в игру и открой путь героя: награда за возвращение на 2-й, 5-й и 10-й день.");
+                pathPerfectworld.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#perfectworld\n\n"
+                        + "Дальше проходи шаги: первый вход (12 ₽), дни в игре (12 ₽), активный игрок (36 ₽).");
+                pathPerfectworld.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 12 ₽\n"
+                        + "3. Заходи на 2-й, 5-й и 10-й день и присылай скриншоты: 12 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 36 ₽\n\n"
+                        + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                        + "💰 Каждый шаг начисляем отдельно.");
+                questRepository.save(pathPerfectworld);
+                saveSetting("perfectworld.path.v1.done");
+            }
+        }
+        if (appSettingRepository.findById("archeage.path.v1.done").isEmpty()) {
+            Quest pathArcheage = questRepository.findFirstByTitleAndGameName(ARCHEAGE_TITLE, "ArcheAge").orElse(null);
+            if (pathArcheage != null) {
+                pathArcheage.setDescription("Бесплатная MMORPG на компьютере. Войди в игру и открой путь героя: награда за возвращение на 2-й, 5-й и 10-й день.");
+                pathArcheage.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#archeage\n\n"
+                        + "Дальше проходи шаги: первый вход (12 ₽), дни в игре (10 ₽), активный игрок (30,68 ₽).");
+                pathArcheage.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 12 ₽\n"
+                        + "3. Заходи на 2-й, 5-й и 10-й день и присылай скриншоты: 10 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 30,68 ₽\n\n"
+                        + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                        + "💰 Каждый шаг начисляем отдельно.");
+                questRepository.save(pathArcheage);
+                saveSetting("archeage.path.v1.done");
+            }
+        }
+        if (appSettingRepository.findById("lostark.path.v1.done").isEmpty()) {
+            Quest pathLostark = questRepository.findFirstByTitleAndGameName(LOSTARK_TITLE, "Lost Ark").orElse(null);
+            if (pathLostark != null) {
+                pathLostark.setDescription("Бесплатная action-RPG с элементами MMO на компьютере. Войди в игру и открой путь героя: награда за возвращение на 2-й, 5-й и 10-й день.");
+                pathLostark.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#lostark\n\n"
+                        + "Дальше проходи шаги: первый вход (14,40 ₽), дни в игре (10 ₽), активный игрок (30 ₽).");
+                pathLostark.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 14,40 ₽\n"
+                        + "3. Заходи на 2-й, 5-й и 10-й день и присылай скриншоты: 10 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 30 ₽\n\n"
+                        + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                        + "💰 Каждый шаг начисляем отдельно.");
+                questRepository.save(pathLostark);
+                saveSetting("lostark.path.v1.done");
+            }
+        }
         // 02.01.2027 (владелец): «путь героя» в Аллодах - дни в игре между входом и активным игроком, вход платим сразу
         if (appSettingRepository.findById("allods.path.v1.done").isEmpty()) {
             Quest alp = questRepository.findFirstByTitleAndGameName(ALLODS_TITLE, "Аллоды Онлайн").orElse(null);

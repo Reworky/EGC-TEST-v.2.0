@@ -98,14 +98,14 @@ public class GameStageRewardService {
     public static final java.util.Map<String, Stage> LOSTARK_STAGES = new java.util.LinkedHashMap<>();
     static {
         LOSTARK_STAGES.put("login", new Stage("первый вход в игру", 1_440L));
-        LOSTARK_STAGES.put("active", new Stage("активный игрок", 4_000L));
+        LOSTARK_STAGES.put("active", new Stage("активный игрок", 3_000L));   // остальное до прежней доли - дни в игре, GamePathService
     }
 
     /** ArcheAge (12.12.2026): первый вход 40 ₽ -> 12 ₽, активный игрок 135,60 ₽ -> 40,68 ₽ (30%). Регистрация 0 ₽. */
     public static final java.util.Map<String, Stage> ARCHEAGE_STAGES = new java.util.LinkedHashMap<>();
     static {
         ARCHEAGE_STAGES.put("login", new Stage("первый вход в игру", 1_200L));
-        ARCHEAGE_STAGES.put("active", new Stage("активный игрок", 4_068L));
+        ARCHEAGE_STAGES.put("active", new Stage("активный игрок", 3_068L));   // остальное до прежней доли - дни в игре, GamePathService
     }
 
     /** Аллоды Онлайн: первый вход 52,50 ₽ -> 15,75 ₽, активный игрок 262,50 ₽ -> 58,75 ₽ игроку (ещё 20 ₽ - дни в игре, GamePathService). Регистрация 0 ₽. */
@@ -131,7 +131,7 @@ public class GameStageRewardService {
     public static final java.util.Map<String, Stage> PERFECTWORLD_STAGES = new java.util.LinkedHashMap<>();
     static {
         PERFECTWORLD_STAGES.put("login", new Stage("первый вход в игру", 1_200L));
-        PERFECTWORLD_STAGES.put("active", new Stage("активный игрок", 4_800L));
+        PERFECTWORLD_STAGES.put("active", new Stage("активный игрок", 3_600L));   // остальное до прежней доли - дни в игре, GamePathService
     }
 
     /** Warface (02.01.2027): первый вход 60 ₽ -> 18 ₽, активный игрок 295 ₽ -> 66,50 ₽ игроку (ещё 22 ₽ - звания, GamePathService). Регистрация 0 ₽. */
