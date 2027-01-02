@@ -443,6 +443,20 @@ public class GameStageRewardService {
         });
     }
 
+    /** Сколько аванса ещё не выдано по конверсии (для разового начисления по висящим); 0 - не положен или уже выдан. Ничего не начисляет. */
+    public long advanceDue(Long telegramId, String offerKey, long rewardExc) {
+        if (offerKey == null) return 0;
+        String offer = offerKey.trim();
+        if (offer.endsWith("_ru")) offer = offer.substring(0, offer.length() - 3);
+        if (!hasAdvance(offer)) return 0;
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offer).orElse(null);
+        if (user == null || quest == null || appSettingRepository.findById(advanceKey(offer, user.getId())).isPresent()) return 0;
+        var submission = questService.getLatestSubmission(user, quest);
+        if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return 0;
+        return rewardExc * REG_ADVANCE_PERCENT / 100;
+    }
+
     /** Строка карточки квеста про аванс; null - игра без аванса, он уже выдан или квест уже засчитан. */
     public String registrationAdvanceLine(AppUser user, ru.gamebot.platform.domain.model.Quest quest) {
         String offer = quest.getExternalOfferId();

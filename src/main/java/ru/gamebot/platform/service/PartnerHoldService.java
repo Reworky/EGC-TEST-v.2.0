@@ -117,6 +117,46 @@ public class PartnerHoldService {
         return "ok";
     }
 
+    /** Разовое начисление аванса по конверсиям, которые уже ждут подтверждения (02.01.2027, владелец). apply = false - только отчёт.
+     *  Повторный запуск безопасен: выданный аванс отмечен и второй раз не считается. */
+    public String backfillAdvance(boolean apply) {
+        if (!sponsorBalanceService.enabled()) return "Спонсорский баланс выключен - аванс не начисляется.";
+        StringBuilder lines = new StringBuilder();
+        java.util.Set<String> seen = new java.util.HashSet<>();   // две конверсии одной игры у игрока - аванс один
+        int count = 0;
+        int failed = 0;
+        long total = 0;
+        for (PartnerHold h : repository.findByHoldStateOrderByCreatedAtAsc(PartnerHold.HELD)) {
+            try {
+                long due = gameStageRewardService.advanceDue(h.getTelegramId(), h.getOfferKey(), h.getAmountUnits());
+                if (due <= 0 || !seen.add(h.getTelegramId() + ":" + h.getOfferKey().replaceFirst("_ru$", ""))) continue;
+                if (apply) {
+                    due = gameStageRewardService.payRegistrationAdvance(h.getTelegramId(), h.getOfferKey(), h.getAmountUnits());
+                    if (due <= 0) continue;
+                    h.setAmountUnits(h.getAmountUnits() - due);
+                    repository.save(h);
+                    try {
+                        bot.caseAutoNotify(h.getTelegramId(), "🎮 <b>«" + esc(h.getTitle()) + "»: +" + RubleText.rub(due)
+                                + (withdrawBudgetService.sponsorLimitShown() ? " к лимиту вывода" : "") + "</b>\n\nПартнёр ещё проверяет выполнение, а эту часть награды начислили уже сейчас.\n\n"
+                                + "Остальные " + RubleText.rub(h.getAmountUnits()) + " - после подтверждения.", null);
+                    } catch (Exception e) {
+                        log.warn("[PartnerHold] advance notice failed for {}", h.getTelegramId(), e);
+                    }
+                }
+                count++;
+                total += due;
+                if (count <= 40) lines.append("\n").append(h.getTelegramId()).append(" · ").append(esc(h.getTitle())).append(" · ").append(RubleText.rub(due));
+            } catch (Exception e) {
+                failed++;
+                log.error("[PartnerHold] advance backfill failed for hold {}", h.getId(), e);
+            }
+        }
+        String head = (apply ? "✅ Начислено авансов: " : "Положен аванс: ") + count + ", всего " + RubleText.rub(total)
+                + (failed > 0 ? "\n⚠️ Не вышло: " + failed + " (см. лог)" : "");
+        return head + (count > 0 ? "\n" + lines : "") + (count > 40 ? "\n… и ещё " + (count - 40) : "")
+                + (!apply && count > 0 ? "\n\nНачислить и написать игрокам: <code>/regadvance go</code>" : "");
+    }
+
     /** Партнёр подтвердил: строка «ожидает» исчезает (деньги пришли обычным начислением). Нет записи - ничего не делает. */
     public void release(String network, String actionId) {
         if (actionId == null || actionId.isBlank()) return;

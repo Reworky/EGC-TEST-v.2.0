@@ -784,6 +784,17 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
+        // /regadvance - кому положен аванс по уже висящим конверсиям; /regadvance go - начислить и написать игрокам
+        if (text != null && (text.equals("/regadvance") || text.startsWith("/regadvance ")) && isEffectiveAdmin(user)) {
+            try {
+                sendText(user.getTelegramId(), partnerHoldService.backfillAdvance(text.trim().endsWith(" go")), null);
+            } catch (Exception e) {
+                log.error("regadvance failed", e);
+                sendText(user.getTelegramId(), "⚠️ Не вышло: " + escape(String.valueOf(e.getMessage())), null);
+            }
+            return;
+        }
+
         if (text != null && text.equals("/commands") && isEffectiveAdmin(user)) {
             sendAdminCommands(user);
             return;
@@ -10405,6 +10416,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("tocash", "ID сумма", "Перенести EXC с игрового баланса на спонсорский (EXCASH) 1 к 1, для игроков, которые просят перенести старые спонсорские заработки. Одна транзакция, оба баланса показываются в ответе"),
             new AdminCommand("partnerhold", "ID оффер ID_действия", "Вручную поставить в кошелёк игрока «Ждёт подтверждения партнёра» (для конверсий, пришедших до включения этой строки). Игроку уйдёт сообщение «Квест засчитан»"),
             new AdminCommand("flyercheck", "[ID|ник]", "С ID или ником - только посмотреть ответ Flyer по этому игроку. Без них - Задания партнёров (Flyer): сверить начисления по всем, кто открывал задания, доначислить пропущенное и по кнопке дослать уведомления тем, у кого нет отметки об отправке"),
+            new AdminCommand("regadvance", "[go]", "Аванс 25% по конверсиям, которые уже ждут подтверждения: список, go - начислить"),
             new AdminCommand("paths", "", "Скриншоты «Моего пути» (звания и дни в игре), которые ждут проверки"),
             new AdminCommand("wowpay", "ID [rodina_ШАГ|sacralium|jade|dragonegg|pathofdoom|demonslayer|armored|pathofdoompc|eldenquest|demonseal|evolve|malinovka|gta5rp|darkgenesis2|demonsealandroid|sigilflame|akmaira|demonslayerandroid|zveromorf|zveromorfweb|nextrp|sigilflamepc|amazing_ШАГ|arizona_ШАГ|throne_ШАГ|lostark_ШАГ|archeage_ШАГ|allods_ШАГ|atomicheart_ШАГ|perfectworld_ШАГ|warface_ШАГ|lineage2|lineage2essence|ragnarok|blackdesert|pointblank|bladesoul]", "Награда за игровой квест (по умолчанию World of Warships, «rodina_ticket|org|active|deposit» - шаг Родины РП): игрок есть в списке конверсий лендинга (партнёр подтвердил игру). Начисляет награду квеста и уведомляет игрока; повторно тому же игроку не начисляет"),
             new AdminCommand("psbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ПСБ (скин AK-47 | Searing Rage): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),

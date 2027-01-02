@@ -13,6 +13,8 @@ public interface PartnerHoldRepository extends JpaRepository<PartnerHold, Long> 
 
     List<PartnerHold> findByTelegramIdAndHoldStateOrderByCreatedAtDesc(Long telegramId, String holdState);
 
+    List<PartnerHold> findByHoldStateOrderByCreatedAtAsc(String holdState);
+
     @Query("select coalesce(sum(h.amountUnits), 0) from PartnerHold h where h.telegramId = :tg and h.holdState = 'HELD'")
     long sumHeld(@Param("tg") Long telegramId);
 }
