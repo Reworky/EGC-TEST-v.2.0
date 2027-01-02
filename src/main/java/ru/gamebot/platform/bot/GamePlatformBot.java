@@ -11746,10 +11746,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         AppUser user = userId == null ? null : userService.findById(userId).orElse(null);
         String text = null;
         if (isGameOfferQuest(quest) && !"yandexplus".equals(quest.getExternalOfferId())) {
-            List<String> steps = gameOfferSteps(user, quest, user == null ? quest.getRewardCoins() : displayRewardCoins(user, quest));
+            long coins = user == null ? quest.getRewardCoins() : displayRewardCoins(user, quest);
             ru.gamebot.platform.service.GameCardGuide.Guide guide = ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId());
+            // у игр с подробной карточкой шаги те же, что в боте: без «0 ₽», с авансом у регистрации или входа
+            List<String> steps = guide == null ? gameOfferSteps(user, quest, coins) : guideStepLines(user, quest, coins);
             if (guide != null) for (int i = 0; i < steps.size(); i++) {
-                steps.set(i, steps.get(i).replace(guide.steps().get(i).shortText() + ":", guide.steps().get(i).title() + ":"));
+                String shortText = java.util.regex.Pattern.quote(guide.steps().get(i).shortText()) + "(?=:|$)";
+                steps.set(i, steps.get(i).replaceFirst(shortText, java.util.regex.Matcher.quoteReplacement(guide.steps().get(i).title())));
             }
             text = String.join("\n", steps);
             if (user != null && withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
@@ -11759,6 +11762,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if (info != null) text = bankStepLines(user, quest, pm, info).replaceAll("</?b>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
         }
         return text == null || text.isBlank() ? List.of() : List.of(text.trim().split("\n"));
+    }
+
+    /** «X сразу, Y после проверки партнёра» для карточки на сайте; null - аванса нет. */
+    public String siteAdvanceLine(Quest quest, Long userId) {
+        AppUser user = userId == null ? null : userService.findById(userId).orElse(null);
+        String line = gameStageRewardService.registrationAdvanceLine(user, quest);
+        if (line == null) return null;
+        return withdrawBudgetService.lockOn() ? rewardsInMain(user, line) : line;
     }
 
     /** Строки «кому доступно» над шагами на сайте - как в карточке бота. */

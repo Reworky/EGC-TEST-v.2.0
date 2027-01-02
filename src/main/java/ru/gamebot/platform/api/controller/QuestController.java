@@ -483,6 +483,13 @@ public class QuestController {
                 builder.rewardDiminished(weekly.reached());
                 builder.limitReward(gamePlatformBot.limitRewardLabel(quest, user.getId()));
                 builder.cardSteps(gamePlatformBot.siteCardSteps(quest, user.getId()));
+                String advance = gamePlatformBot.siteAdvanceLine(quest, user.getId());
+                if (advance != null) {   // аванс - первой плашкой под наградой
+                    List<String> about = new java.util.ArrayList<>();
+                    about.add(advance);
+                    about.addAll(gamePlatformBot.siteCardAbout(quest));
+                    builder.cardAbout(about);
+                }
                 builder.weeklyLimit(weekly.limit());
                 builder.weeklyCompleted(weekly.completed());
                 if (userService.isEgcPassActive(user)) {
