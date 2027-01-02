@@ -1512,19 +1512,16 @@ public class ChannelContentService {
             if (countUp) put("cc.wmil.count", String.valueOf(crossedCount));
             if (rubUp) put("cc.wmil.rub", String.valueOf(crossedRub));
             // Один пост на обе вехи (владелец, 04.10): заголовок по числу выплат, если пересечено оно, иначе по сумме; в тексте обе цифры
-            String forms = plural((int) Math.min(count, Integer.MAX_VALUE), "заявку", "заявки", "заявок");
             StringBuilder sb = new StringBuilder();
             // Живая подача (владелец 07.12.2026)
             if (countUp) {
-                sb.append("🏁 <b>Выплата №").append(crossedCount).append(": клуб перевёл игрокам уже ").append(count).append(" ").append(forms).append("</b>\n\n");
-                sb.append("Всего выведено <b>").append(num(all.totalExc())).append(" EXC</b>");
-                if (crossedRub > 0) sb.append(", из них рублями и в GRAM более <b>").append(num(crossedRub)).append(" ₽</b>");
-                sb.append(". Чеки выкладываем в канале выплат.\n\n");
+                sb.append("🏁 <b>Выплата №").append(crossedCount).append(": столько заявок клуб уже оплатил</b>\n\n");
+                if (crossedRub > 0) sb.append("Рублями и в GRAM игроки получили более <b>").append(num(crossedRub)).append(" ₽</b>. ");
+                sb.append("Чеки выкладываем в канале выплат.\n\n");
                 sb.append("Спасибо всем, кто играет и закрывает квесты: без вас этих цифр не было бы.\n\n");
             } else {
                 sb.append("💸 <b>Больше ").append(num(crossedRub)).append(" ₽ выплачено игрокам</b>\n\n");
-                sb.append("Рублями и в GRAM игроки клуба вывели уже более <b>").append(num(crossedRub)).append(" ₽</b>: ")
-                  .append(count).append(" ").append(forms).append(", ").append(num(all.totalExc())).append(" EXC. Чеки выкладываем в канале выплат.\n\n");
+                sb.append("Столько игроки клуба вывели рублями и в GRAM, всего заявок: ").append(count).append(". Чеки выкладываем в канале выплат.\n\n");
                 sb.append("Каждая заявка обрабатывается в течение 24 часов.\n\n");
             }
             String link = payoutsLink().stripLeading();
