@@ -11516,6 +11516,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     /** Порядок «Игровых партнёров»: сначала дорогие, выполненные - в конце. Общий для списка и листания карточек. */
+    private static final List<String> BROWSER_GAMES = List.of("jade", "dragonegg", "demonslayer", "zveromorfweb", "eldenquest", "demonseal", "darkgenesis2");
+
+    private static int browserRank(Quest q) {
+        int i = q.getExternalOfferId() == null ? -1 : BROWSER_GAMES.indexOf(q.getExternalOfferId());
+        return i < 0 ? BROWSER_GAMES.size() : i;
+    }
+
     private void sortGamePartners(AppUser user, List<Quest> quests) {
         Map<Long, Boolean> done = new java.util.HashMap<>();
         Map<Long, Long> reward = new java.util.HashMap<>();
@@ -11530,6 +11537,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         boolean newFirst = gamePartnersNewFirst(user);
         quests.sort(java.util.Comparator.comparing((Quest q) -> done.get(q.getId()))
+                .thenComparingInt((Quest q) -> browserRank(q))   // 02.01.2027 (владелец): браузерные игры наверх
                 .thenComparingInt((Quest q) -> pinRank(q))
                 .thenComparing((Quest q) -> newFirst && !fresh.get(q.getId()))   // новые (🔥), которые игрок ещё не брал, выше остальных
                 .thenComparing((Quest q) -> reward.get(q.getId()), java.util.Comparator.reverseOrder()));
@@ -13457,7 +13465,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return switch (deviceIcon(quest)) {
             case "📱💻" -> "📱💻 Телефон или компьютер";
             case "📱" -> "📱 Только Android-телефон";
-            case "💻" -> "💻 Только компьютер";
+            case "💻" -> "💻 Нужен компьютер";
             default -> quest.getPlatform() == null ? "" : quest.getPlatform();
         };
     }
@@ -13601,6 +13609,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         if (notice != null && !notice.isBlank()) sb.append(notice).append("\n\n");
         sb.append("🎯 <b>").append(escape(quest.getTitle())).append("</b>\n\n");
+        if ("💻".equals(deviceIcon(quest))) sb.append("💻 <b>Нужен компьютер</b>\n\n");
         sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода").replace("К лимиту аккаунта", "К лимиту вывода")).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         String advanceLine = gameStageRewardService.registrationAdvanceLine(user, quest);
@@ -32846,7 +32855,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             if ("🎯 ".equals(tag) && ru.gamebot.platform.service.SponsoredQuestsService.isFresh(q)) tag = "🔥 ";
             list.add(new LimitGame(q, max, several, "🎯 ".equals(tag) ? "" : tag));
         }
-        list.sort(java.util.Comparator.comparingInt((LimitGame g) -> pinRank(g.quest()))
+        list.sort(java.util.Comparator.comparingInt((LimitGame g) -> browserRank(g.quest()))   // браузерные игры наверх (02.01.2027)
+                .thenComparingInt((LimitGame g) -> pinRank(g.quest()))
                 .thenComparing((LimitGame g) -> !"🔥 ".equals(g.tag()))
                 .thenComparing(java.util.Comparator.comparingLong(LimitGame::units).reversed()));
         return list;
