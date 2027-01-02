@@ -392,6 +392,18 @@ public class GameStageRewardService {
         return Math.max(0, total);
     }
 
+    /** Игры с одной оплатой за первый вход в игру - аванс тот же (02.01.2027, владелец). */
+    private static final java.util.Set<String> LOGIN_ADVANCE_OFFERS = java.util.Set.of("demonslayerandroid", "pathofdoom", "pathofdoompc",
+            "akmaira", "blackdesert", "bladesoul", "pointblank", "ragnarok", "lineage2", "lineage2essence");
+
+    private static boolean hasAdvance(String offer) {
+        return REG_ADVANCE_OFFERS.contains(offer) || LOGIN_ADVANCE_OFFERS.contains(offer);
+    }
+
+    private static String advanceStep(String offer) {
+        return LOGIN_ADVANCE_OFFERS.contains(offer) ? "первого входа в игру" : "регистрации";
+    }
+
     /** Игры, где партнёр платит один раз за регистрацию: четверть нашей награды отдаём сразу по «ожидающей» конверсии, остаток - после
      *  подтверждения (02.01.2027, владелец: без лимита на число игр). */
     private static final java.util.Set<String> REG_ADVANCE_OFFERS = java.util.Set.of("jade", "dragonegg", "demonslayer", "eldenquest", "demonseal",
@@ -408,7 +420,7 @@ public class GameStageRewardService {
         if (offerKey == null) return 0;
         String offer = offerKey.trim();
         if (offer.endsWith("_ru")) offer = offer.substring(0, offer.length() - 3);
-        if (!REG_ADVANCE_OFFERS.contains(offer)) return 0;
+        if (!hasAdvance(offer)) return 0;
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offer).orElse(null);
         long advance = rewardExc * REG_ADVANCE_PERCENT / 100;
@@ -416,7 +428,7 @@ public class GameStageRewardService {
         var submission = questService.getLatestSubmission(user, quest);
         if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return 0;   // награда уже выдана целиком
         String key = advanceKey(offer, user.getId());
-        String reason = quest.getTitle() + ": за регистрацию";
+        String reason = quest.getTitle() + ": аванс после " + advanceStep(offer);
         Long userId = user.getId();
         return tx.execute(st -> {
             AppUser locked = appUserRepository.findByIdForUpdate(userId).orElseThrow();
@@ -434,7 +446,7 @@ public class GameStageRewardService {
     /** Строка карточки квеста про аванс; null - игра без аванса, он уже выдан или квест уже засчитан. */
     public String registrationAdvanceLine(AppUser user, ru.gamebot.platform.domain.model.Quest quest) {
         String offer = quest.getExternalOfferId();
-        if (user == null || offer == null || !"landing".equals(quest.getExternalNetwork()) || !REG_ADVANCE_OFFERS.contains(offer)) return null;
+        if (user == null || offer == null || !"landing".equals(quest.getExternalNetwork()) || !hasAdvance(offer)) return null;
         if (!sponsorBalanceService.enabled() || appSettingRepository.findById(advanceKey(offer, user.getId())).isPresent()) return null;
         var submission = questService.getLatestSubmission(user, quest);
         if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return null;
@@ -442,7 +454,7 @@ public class GameStageRewardService {
         long total = quest.getRewardCoins() + (extra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? extra.exc() : 0);
         long advance = total * REG_ADVANCE_PERCENT / 100;
         if (advance <= 0) return null;
-        return "⚡ <b>" + RubleText.rub(advance) + " сразу после регистрации</b>, ещё " + RubleText.rub(total - advance) + " когда партнёр подтвердит.";
+        return "⚡ <b>" + RubleText.rub(advance) + " сразу после " + advanceStep(offer) + "</b>, ещё " + RubleText.rub(total - advance) + " когда партнёр подтвердит.";
     }
 
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */
