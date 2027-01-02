@@ -390,6 +390,29 @@ public interface QuestSubmissionRepository extends JpaRepository<QuestSubmission
            "AND s.quest.brawlVerifyType = 'BATTLES' AND s.quest.brawlTargetCount >= 2 AND s.user.brawlStarsTag IS NOT NULL")
     List<QuestSubmission> findBrawlBattlesNotStarted(@Param("before") LocalDateTime before, @Param("after") LocalDateTime after);
 
+    /** То же для Dota 2: после взятия не обработан ни один матч (курсор пуст). */
+    @EntityGraph(attributePaths = {"user", "quest"})
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.noPlayNudgeSentAt IS NULL " +
+           "AND s.createdAt <= :before AND s.createdAt >= :after AND (s.expiresAt IS NULL OR s.expiresAt > CURRENT_TIMESTAMP) " +
+           "AND s.quest.dotaVerifyType IS NOT NULL AND s.dotaLastProcessedMatchId IS NULL AND s.user.dotaAccountId IS NOT NULL")
+    List<QuestSubmission> findDotaNotStarted(@Param("before") LocalDateTime before, @Param("after") LocalDateTime after);
+
+    /** То же для CS2: статистика читается (база снята), прогресса нет. Для квестов «за один матч» сыгранный матч
+     *  помечает заявку в Cs2QuestVerificationService, поэтому сыгравшим напоминание не уходит. */
+    @EntityGraph(attributePaths = {"user", "quest"})
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.noPlayNudgeSentAt IS NULL " +
+           "AND s.createdAt <= :before AND s.createdAt >= :after AND (s.expiresAt IS NULL OR s.expiresAt > CURRENT_TIMESTAMP) " +
+           "AND s.quest.cs2VerifyType IS NOT NULL AND s.cs2BaselineValue IS NOT NULL AND s.cs2ProgressCount = 0 AND s.user.cs2SteamId64 IS NOT NULL")
+    List<QuestSubmission> findCs2NotStarted(@Param("before") LocalDateTime before, @Param("after") LocalDateTime after);
+
+    /** То же для PUBG: после взятия не было матчей (курсор пуст или стоит на времени взятия). */
+    @EntityGraph(attributePaths = {"user", "quest"})
+    @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.noPlayNudgeSentAt IS NULL " +
+           "AND s.createdAt <= :before AND s.createdAt >= :after AND (s.expiresAt IS NULL OR s.expiresAt > CURRENT_TIMESTAMP) " +
+           "AND s.quest.pubgVerifyType IS NOT NULL AND s.pubgProgressCount = 0 AND s.user.pubgAccountId IS NOT NULL " +
+           "AND (s.pubgLastProcessedMatchTime IS NULL OR s.pubgLastProcessedMatchTime <= s.createdAt)")
+    List<QuestSubmission> findPubgNotStarted(@Param("before") LocalDateTime before, @Param("after") LocalDateTime after);
+
     /** То же для Clash Royale: только «игровые» типы (бои, победы, три короны, кубки) - донат/кланвойны/прокачка от самой игры не зависят. */
     @EntityGraph(attributePaths = {"user", "quest"})
     @Query("SELECT s FROM QuestSubmission s WHERE s.status = 'DRAFT' AND s.noPlayNudgeSentAt IS NULL AND s.clashRoyaleProgressCount = 0 " +

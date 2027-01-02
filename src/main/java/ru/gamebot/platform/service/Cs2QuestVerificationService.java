@@ -226,6 +226,8 @@ public class Cs2QuestVerificationService {
                 stored, stats.matchesPlayed(), stats.lastMatchKills(), stats.lastMatchDeaths(),
                 stats.lastMatchMvps(), stats.lastMatchScore(), qualifies);
         submission.setCs2BaselineValue(fingerprint);
+        // Матч сыгран: напоминание «прогресса пока нет» по этой заявке уже не нужно
+        if (submission.getNoPlayNudgeSentAt() == null) submission.setNoPlayNudgeSentAt(LocalDateTime.now());
         questSubmissionRepository.save(submission);
         if (qualifies) {
             completeSubmission(submission);

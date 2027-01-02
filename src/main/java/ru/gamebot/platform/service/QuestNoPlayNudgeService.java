@@ -49,6 +49,9 @@ public class QuestNoPlayNudgeService {
         candidates.addAll(questSubmissionRepository.findBrawlBattlesNotStarted(before, after));
         candidates.addAll(questSubmissionRepository.findClashRoyaleNotStarted(before, after));
         candidates.addAll(questSubmissionRepository.findClashNotStarted(before, after));
+        candidates.addAll(questSubmissionRepository.findDotaNotStarted(before, after));
+        candidates.addAll(questSubmissionRepository.findCs2NotStarted(before, after));
+        candidates.addAll(questSubmissionRepository.findPubgNotStarted(before, after));
         for (QuestSubmission s : candidates) {
             try {
                 if (s.getUser().isBlocked()) continue;
