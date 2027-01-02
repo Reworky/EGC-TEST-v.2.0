@@ -42484,8 +42484,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     public boolean isEffectiveAdmin(AppUser user) {
+        // resolveMenuRole, а не сырое значение сессии: после перезапуска роль ещё не выставлена, и первое нажатие админа отклонялось (02.01.2027).
+        // Осознанный переход в режим игрока или модератора он не отменяет.
         return adminService.isAdmin(user.getTelegramId())
-                && ROLE_ADMIN.equals(getActiveRole(sessionService.get(user.getTelegramId())));
+                && ROLE_ADMIN.equals(resolveMenuRole(user, sessionService.get(user.getTelegramId())));
     }
 
     private String getActiveRole(UserSession session) {
