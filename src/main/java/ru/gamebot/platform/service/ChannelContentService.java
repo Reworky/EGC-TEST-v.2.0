@@ -1601,24 +1601,25 @@ public class ChannelContentService {
           .append(" XP</b> и звание чемпиона клуба!\n\n");
         List<HallOfFameEvent.HallEntry> rest = top3.stream().filter(en -> en != champion).toList();
         if (!rest.isEmpty()) {
-            sb.append("Следом идут:\n");
+            // 02.01.2027 (владелец): как остальные посты - подзаголовки жирным, списки цитатой
+            sb.append("<b>Следом идут:</b>\n<blockquote>");
             for (HallOfFameEvent.HallEntry en : rest) {
-                sb.append(en.rank() == 2 ? "🥈" : "🥉").append(" <b>").append(hallNick(en)).append("</b> - ").append(num(en.weeklyXp())).append(" XP\n");
+                sb.append(en == rest.get(0) ? "" : "\n").append(en.rank() == 2 ? "🥈" : "🥉").append(" <b>").append(hallNick(en)).append("</b> - ").append(num(en.weeklyXp())).append(" XP");
             }
-            sb.append("\n");
+            sb.append("</blockquote>\n\n");
         }
         if (leagues != null) {
-            sb.append("Опыт набрали <b>").append(leagues.getActivePlayers()).append("</b> ")
-              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков")).append(":\n\n");
-            for (LeagueWeekEvent.LeagueRow r : leagues.getRows()) {
-                if (r.players() > 0) sb.append(esc(r.displayName())).append(" <b>").append(r.players()).append("</b>\n");
-            }
+            sb.append("<b>Опыт набрали ").append(leagues.getActivePlayers()).append(" ")
+              .append(plural(leagues.getActivePlayers(), "игрок", "игрока", "игроков")).append(":</b>\n");
+            List<String> leagueLines = leagues.getRows().stream().filter(r -> r.players() > 0)
+                    .map(r -> esc(r.displayName()) + " <b>" + r.players() + "</b>").toList();
+            if (!leagueLines.isEmpty()) sb.append("<blockquote>").append(String.join("\n", leagueLines)).append("</blockquote>\n");
             sb.append("\n");
             if (leagues.getTotalPrize() > 0) sb.append("Лиги выплатили <b>").append(num(leagues.getTotalPrize())).append(" EXC</b> 🔥\n\n");
         }
         sb.append("Таблица уже обнулилась: целая неделя, чтобы отобрать корону у <b>").append(hallNick(champion)).append("</b>!");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n<b>📲 Все квесты ждут в боте: <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
+            sb.append("\n\n<b>📲 Все квесты ждут в боте 👉 <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
         }
         return sb.toString();
     }
