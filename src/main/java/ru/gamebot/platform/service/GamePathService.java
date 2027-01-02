@@ -76,10 +76,12 @@ public class GamePathService {
     private final AdminService adminService;
     private final KeyboardFactory keyboards;
     private final GamePlatformBot bot;
+    private final NotificationGateService notificationGate;
 
     public GamePathService(GamePathRepository paths, AppUserRepository users, AppSettingRepository settings,
                            @Lazy GameStageRewardService stageRewards, WithdrawBudgetService withdrawBudgetService,
-                           AdminService adminService, KeyboardFactory keyboards, @Lazy GamePlatformBot bot) {
+                           AdminService adminService, KeyboardFactory keyboards, @Lazy GamePlatformBot bot,
+                           NotificationGateService notificationGate) {
         this.paths = paths;
         this.users = users;
         this.settings = settings;
@@ -88,6 +90,7 @@ public class GamePathService {
         this.adminService = adminService;
         this.keyboards = keyboards;
         this.bot = bot;
+        this.notificationGate = notificationGate;
     }
 
     // ───────────────────────── события партнёра ─────────────────────────
@@ -492,6 +495,8 @@ public class GamePathService {
                 } else {
                     continue;
                 }
+                AppUser user = users.findByTelegramId(path.getTelegramId()).orElse(null);
+                if (user == null || !notificationGate.tryAcquire(user, NudgeType.GAME_PATH)) continue; // до отметки: повтор завтра
                 paths.save(path);
                 send(path.getTelegramId(), title + "\n\n" + goal + "\nОсталось: " + daysLeft(path) + " дн.",
                         rows(pathButton(g, "🗺 Мой путь в " + g.name())));

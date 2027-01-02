@@ -35,15 +35,30 @@ public class ExcConvertNudgeService {
     private final AppSettingRepository appSettingRepository;
     private final NotificationGateService notificationGate;
     private final GamePlatformBot bot;
+    private final NudgeLaunch nudgeLaunch;
 
     public ExcConvertNudgeService(UserService userService, ExcTransactionRepository excTransactionRepository,
                                   AppSettingRepository appSettingRepository, NotificationGateService notificationGate,
-                                  @Lazy GamePlatformBot bot) {
+                                  @Lazy GamePlatformBot bot, NudgeLaunch nudgeLaunch) {
         this.userService = userService;
         this.excTransactionRepository = excTransactionRepository;
         this.appSettingRepository = appSettingRepository;
         this.notificationGate = notificationGate;
         this.bot = bot;
+        this.nudgeLaunch = nudgeLaunch;
+    }
+
+    /** При первом запуске все, у кого EXC накоплены уже сейчас, помечаются как закрытые: рассылки по накопленному нет. */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void skipAccumulated() {
+        String done = PREFIX + "snapshot";
+        if (appSettingRepository.findById(done).isPresent()) return;
+        String now = LocalDateTime.now().toString();
+        for (AppUser user : userService.allRegisteredUsers()) {
+            if (user.getCoins() < RewardService.MIN_CONVERT_EXC) continue;
+            if (appSettingRepository.findById(PREFIX + user.getId()).isEmpty()) mark(PREFIX + user.getId(), "2|" + now);
+        }
+        mark(done, now);
     }
 
     @Scheduled(cron = "0 0 12 * * *", zone = "Europe/Moscow")

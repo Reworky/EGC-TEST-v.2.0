@@ -16,8 +16,8 @@ import ru.gamebot.platform.domain.repository.NotificationLogRepository;
 /**
  * Шлюз частоты напоминаний (решение владельца 2026-09-24: «никакого спама, редко внутри дня»). Каждая рассылка-напоминание
  * спрашивает {@link #tryAcquire} ДО отправки и ДО отметки своего состояния (иначе отклонённое напоминание «сгорело» бы):
- *  - в скользящие {@value #WINDOW_HOURS} ч после последнего напоминания идёт только более важное (см. NudgeType.priority);
- *  - не больше {@value #MAX_PER_24H} напоминаний за 24 ч;
+ *  - не больше одного напоминания за {@value #WINDOW_HOURS} ч и {@value #MAX_PER_7D} за 7 дней (02.01.2027, владелец);
+ *  - ночью по Москве (22:00-09:00) напоминания не уходят;
  *  - дедлайн квеста (bypassLimit) идёт всегда, но пишется в журнал и учитывается для остальных.
  * Отклонённое напоминание не копится: одноразовые повторяются на следующем тике планировщика, окно-запросы просто пропускаются.
  */
@@ -27,7 +27,13 @@ import ru.gamebot.platform.domain.repository.NotificationLogRepository;
 public class NotificationGateService {
 
     public static final int WINDOW_HOURS = 20;
-    public static final int MAX_PER_24H = 2;
+    public static final int MAX_PER_7D = 5;
+    /** Тихие часы по Москве: с 22:00 до 09:00 напоминания не уходят. */
+    private static final int QUIET_FROM_HOUR = 22;
+    private static final int QUIET_UNTIL_HOUR = 9;
+    /** Тихие часы не касаются рассылок, которые админ отправляет вручную. */
+    private static final java.util.Set<NudgeType> NO_QUIET = java.util.Set.of(NudgeType.WEEKEND_BOOST, NudgeType.GOLDEN_HOUR,
+            NudgeType.SQUAD_RACE, NudgeType.HALL_RACE, NudgeType.PACK_ROTATION, NudgeType.WITHDRAWAL_OPEN);
     /** «Вернулся» - активность игрока в течение этого срока после напоминания. */
     public static final int RETURN_WINDOW_HOURS = 48;
 
@@ -42,11 +48,10 @@ public class NotificationGateService {
         LocalDateTime now = LocalDateTime.now();
         if (!type.isBypassLimit()) {
             LocalDateTime last = user.getLastNudgeAt();
-            if (last != null && last.isAfter(now.minusHours(WINDOW_HOURS)) && user.getLastNudgePriority() >= type.getPriority()) {
-                blocked.computeIfAbsent(type, k -> new AtomicLong()).incrementAndGet();
-                return false;
-            }
-            if (logRepository.countByUserIdAndSentAtAfter(user.getId(), now.minusHours(24)) >= MAX_PER_24H) {
+            int hour = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Moscow")).getHour();
+            boolean quiet = !NO_QUIET.contains(type) && (hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR);
+            if (quiet || (last != null && last.isAfter(now.minusHours(WINDOW_HOURS)))
+                    || logRepository.countByUserIdAndSentAtAfter(user.getId(), now.minusDays(7)) >= MAX_PER_7D) {
                 blocked.computeIfAbsent(type, k -> new AtomicLong()).incrementAndGet();
                 return false;
             }

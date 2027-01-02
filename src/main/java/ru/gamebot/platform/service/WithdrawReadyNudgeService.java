@@ -33,15 +33,17 @@ public class WithdrawReadyNudgeService {
     private final AppSettingRepository appSettingRepository;
     private final NotificationGateService notificationGate;
     private final GamePlatformBot bot;
+    private final NudgeLaunch nudgeLaunch;
 
     public WithdrawReadyNudgeService(UserService userService, ExcTransactionRepository excTransactionRepository,
                                      AppSettingRepository appSettingRepository, NotificationGateService notificationGate,
-                                     @Lazy GamePlatformBot bot) {
+                                     @Lazy GamePlatformBot bot, NudgeLaunch nudgeLaunch) {
         this.userService = userService;
         this.excTransactionRepository = excTransactionRepository;
         this.appSettingRepository = appSettingRepository;
         this.notificationGate = notificationGate;
         this.bot = bot;
+        this.nudgeLaunch = nudgeLaunch;
     }
 
     @Scheduled(cron = "0 30 12 * * *", zone = "Europe/Moscow")
@@ -65,7 +67,7 @@ public class WithdrawReadyNudgeService {
                 }
                 LocalDateTime exchanged = excTransactionRepository.findFirstByUserAndTypeOrderByCreatedAtDesc(user, ExcTransactionService.CONVERT)
                         .map(ExcTransaction::getCreatedAt).orElse(null);
-                if (exchanged == null || exchanged.isAfter(now.minusDays(FIRST_DAYS))) continue;
+                if (exchanged == null || exchanged.isAfter(now.minusDays(FIRST_DAYS)) || exchanged.isBefore(nudgeLaunch.since())) continue; // обмены до деплоя не догоняем
                 Runnable message = bot.withdrawReminder(user);
                 if (message == null || !notificationGate.tryAcquire(user, NudgeType.WITHDRAW_READY)) continue;
                 AppSetting mark = appSettingRepository.findById(key).orElseGet(AppSetting::new);

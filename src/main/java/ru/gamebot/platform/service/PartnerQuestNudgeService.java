@@ -55,6 +55,7 @@ public class PartnerQuestNudgeService {
     private final LeadgidConversionRepository leadgidRepository;
     private final AppSettingRepository settingRepository;
     private final NotificationGateService notificationGate;
+    private final NudgeLaunch nudgeLaunch;
     private final ApplicationEventPublisher eventPublisher;
 
     public record Row(Long submissionId, String nickname, String username, String status, long days, String quest) { }
@@ -188,6 +189,8 @@ public class PartnerQuestNudgeService {
                 if (s == null || s.getUser() == null || s.getUser().isBlocked() || s.getCreatedAt() == null) continue;
                 int sent = s.getMissionRemindersSent();
                 if ((sent & (bit | BIT_ACT_DONE)) != 0) continue;
+                // Накопившимся до деплоя, кому о действии ещё ни разу не писали, не пишем (02.01.2027, владелец)
+                if (entry.getValue().isBefore(nudgeLaunch.since()) && (sent & (BIT_ACT_1 | BIT_ACT_2 | BIT_ACT_3)) == 0) continue;
                 if (s.getStatus() == SubmissionStatus.REJECTED || s.getStatus() == SubmissionStatus.CANCELLED
                         || s.getBonusPaidAt() != null || s.getBankDeclinedAt() != null) continue;
                 if (leadgidRepository.existsBySubmissionIdAndStatusNorm(s.getId(), ru.gamebot.platform.domain.model.LeadgidConversion.APPROVED)) continue;

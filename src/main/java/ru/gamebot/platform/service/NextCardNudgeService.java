@@ -36,14 +36,16 @@ public class NextCardNudgeService {
     private final PromoGateService gate;
     private final QuestService questService;
     private final GamePlatformBot bot;
+    private final NudgeLaunch nudgeLaunch;
 
     public NextCardNudgeService(QuestSubmissionRepository submissionRepository, AppSettingRepository appSettingRepository,
-                                PromoGateService gate, QuestService questService, @Lazy GamePlatformBot bot) {
+                                PromoGateService gate, QuestService questService, @Lazy GamePlatformBot bot, NudgeLaunch nudgeLaunch) {
         this.submissionRepository = submissionRepository;
         this.appSettingRepository = appSettingRepository;
         this.gate = gate;
         this.questService = questService;
         this.bot = bot;
+        this.nudgeLaunch = nudgeLaunch;
     }
 
     @Scheduled(cron = "0 0 13 * * *", zone = "Europe/Moscow")
@@ -73,7 +75,7 @@ public class NextCardNudgeService {
                 if (mine.stream().anyMatch(s -> isCard(s) && isOpen(s))) continue;
                 int step = 1;
                 if (value == null) {
-                    if (e.getValue().isAfter(now.minusDays(FIRST_DAYS))) continue;
+                    if (e.getValue().isAfter(now.minusDays(FIRST_DAYS)) || e.getValue().isBefore(nudgeLaunch.since())) continue; // подтверждённые до деплоя не догоняем
                 } else {
                     String[] parts = value.split("\\|");
                     LocalDateTime first = LocalDateTime.parse(parts[1]);

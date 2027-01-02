@@ -65,6 +65,7 @@ public class WeeklyResetScheduler {
     private final ScheduledBroadcastService scheduledBroadcastService;
     private final AchievementCheckService achievementCheckService;
     private final NotificationGateService notificationGate;
+    private final NudgeLaunch nudgeLaunch;
     private final QuestService questService;
 
     private static final int[] DORMANCY_TIER_DAYS = {14, 30, 60};
@@ -462,6 +463,9 @@ public class WeeklyResetScheduler {
         for (AppUser user : appUserRepository.findUsersAwaitingFirstQuest(now.minusDays(ONBOARDING_SERIES_WINDOW_DAYS))) {
             try {
                 if (user.getOnboardingStartedAt() == null) continue;
+                // Пришедшие с рекламы без подписки получают серию только если зашли после деплоя: накопленных не догоняем
+                if (!user.isRegistrationCompleted() && user.getTrafficSourceCode() != null
+                        && user.getOnboardingStartedAt().isBefore(nudgeLaunch.since())) continue;
                 int sent = user.getOnboardingNotificationsSent();
                 LocalDateTime lastSent = user.getLastOnboardingNotification();
 
@@ -507,6 +511,8 @@ public class WeeklyResetScheduler {
             try {
                 Long referrerId = friend.getReferredByTelegramId();
                 if (referrerId == null || referrerId.equals(friend.getTelegramId()) || !notifiedReferrers.add(referrerId)) continue;
+                AppUser referrer = appUserRepository.findByTelegramId(referrerId).orElse(null);
+                if (referrer == null || referrer.isBlocked() || !notificationGate.tryAcquire(referrer, NudgeType.REFERRAL)) continue;
                 friend.setReferrerNudgeSentAt(now);
                 appUserRepository.save(friend);
                 eventPublisher.publishEvent(new ru.gamebot.platform.event.ReferredFriendStalledEvent(
@@ -522,7 +528,7 @@ public class WeeklyResetScheduler {
     // и без EXC, этот — редкий, с обещанием бонуса за возвращение (сам бонус выдаётся при одобрении
     // ближайшего квеста, а не при рассылке — см. ниже). Число сообщений не меняется: та же отметка
     // lastDormancyTierNotified, так что накопленный бэклог не даст всплеска рассылок после деплоя.
-    @Scheduled(cron = "0 30 0 * * *")
+    @Scheduled(cron = "0 30 8 * * *")
     public void checkDormancyTiers() {
         LocalDate today = LocalDate.now();
         for (AppUser user : userService.allRegisteredUsers()) {
@@ -821,7 +827,7 @@ public class WeeklyResetScheduler {
     private static final int REFERRAL_INACTIVITY_DAYS = 14;
 
     // Друг молчит 14+ дней без одобренного квеста — приостанавливаем комиссию рефереру, уведомляем один раз
-    @Scheduled(cron = "0 20 0 * * *")
+    @Scheduled(cron = "0 20 8 * * *")
     public void checkReferralFriendActivity() {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(REFERRAL_INACTIVITY_DAYS);
         for (AppUser invited : appUserRepository.findAllByReferredByTelegramIdIsNotNullAndReferralActiveTrue()) {
@@ -829,8 +835,12 @@ public class WeeklyResetScheduler {
                 if (questSubmissionRepository.existsApprovedByUserSince(invited, cutoff)) continue;
                 invited.setReferralActive(false);
                 appUserRepository.save(invited);
-                eventPublisher.publishEvent(new ru.gamebot.platform.event.ReferralFriendInactiveEvent(
-                        this, invited.getReferredByTelegramId(), invited.getNickname()));
+                // Комиссия приостанавливается всегда, а сообщение об этом - в пределах общего лимита напоминаний
+                AppUser referrer = appUserRepository.findByTelegramId(invited.getReferredByTelegramId()).orElse(null);
+                if (referrer != null && !referrer.isBlocked() && notificationGate.tryAcquire(referrer, NudgeType.REFERRAL)) {
+                    eventPublisher.publishEvent(new ru.gamebot.platform.event.ReferralFriendInactiveEvent(
+                            this, invited.getReferredByTelegramId(), invited.getNickname()));
+                }
             } catch (Exception e) {
                 log.warn("Failed to check referral activity for user {}", invited.getTelegramId(), e);
             }

@@ -30504,9 +30504,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("Отсеяно лимитом с запуска бота: <b>").append(blockedTotal).append("</b>\n");
         blocked.forEach((t, n) -> sb.append("   ").append(t.getLabel()).append(": ").append(n).append("\n"));
         sb.append("\n<i>Лимит: не больше 1 напоминания за ").append(ru.gamebot.platform.service.NotificationGateService.WINDOW_HOURS)
-                .append(" ч (более важное может идти следом, но не больше ")
-                .append(ru.gamebot.platform.service.NotificationGateService.MAX_PER_24H)
-                .append(" за сутки); предупреждение о дедлайне квеста идёт без лимита. Ответы на действия игрока (награды, призы, оплата) "
+                .append(" ч и ").append(ru.gamebot.platform.service.NotificationGateService.MAX_PER_7D)
+                .append(" за неделю, ночью (22:00-09:00 МСК) не шлём; предупреждение о дедлайне квеста идёт без лимита. Ответы на действия игрока (награды, призы, оплата) "
                         + "лимитом не считаются. «Вернулись» - игрок открыл бота или мини-апп в течение 48 ч после сообщения; "
                         + "считаются сообщения старше 48 ч.</i>");
         sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(List.of(

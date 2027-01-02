@@ -33,13 +33,15 @@ public class PayoutReturnNudgeService {
     private final AppSettingRepository appSettingRepository;
     private final NotificationGateService notificationGate;
     private final GamePlatformBot bot;
+    private final NudgeLaunch nudgeLaunch;
 
     public PayoutReturnNudgeService(RewardRequestRepository rewardRequestRepository, AppSettingRepository appSettingRepository,
-                                    NotificationGateService notificationGate, @Lazy GamePlatformBot bot) {
+                                    NotificationGateService notificationGate, @Lazy GamePlatformBot bot, NudgeLaunch nudgeLaunch) {
         this.rewardRequestRepository = rewardRequestRepository;
         this.appSettingRepository = appSettingRepository;
         this.notificationGate = notificationGate;
         this.bot = bot;
+        this.nudgeLaunch = nudgeLaunch;
     }
 
     @Scheduled(cron = "0 0 14 * * *", zone = "Europe/Moscow")
@@ -54,7 +56,7 @@ public class PayoutReturnNudgeService {
         for (RewardRequest r : latest.values()) {
             AppUser user = r.getUser();
             try {
-                if (user.isBlocked() || r.getPaidAt().isAfter(now.minusDays(AFTER_DAYS))) continue;
+                if (user.isBlocked() || r.getPaidAt().isAfter(now.minusDays(AFTER_DAYS)) || r.getPaidAt().isBefore(nudgeLaunch.since())) continue;
                 if (user.getLastQuestTakenAt() != null && user.getLastQuestTakenAt().isAfter(r.getPaidAt())) continue;
                 String key = PREFIX + user.getId();
                 String value = appSettingRepository.findById(key).map(AppSetting::getValue).orElse(null);
