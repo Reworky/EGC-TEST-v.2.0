@@ -2818,6 +2818,45 @@ public class QuestSeeder implements CommandLineRunner {
             log.info("[QuestSeeder] Game offer quest created: Perfect World (landing), reward {} EXC", PERFECTWORLD_REWARD_EXC);
         }
 
+        // ── Игровой оффер: Warface [CPP] RU+CIS (Admitad, ПК), 02.01.2027 ──
+        // Две цели: первый вход 60 ₽ (игроку 18 ₽) и активный игрок 295 ₽ (игроку 88,50 ₽); всего 106,50 ₽. Регистрация 0 ₽. Без Балтии.
+        // Правила: в своих артах и текстах нельзя оружие и сражения (баннеры партнёра - как есть); тестовый лимит - 100 эффективных регистраций.
+        gameCatalogService.setDifficultyMode("Warface", "FLAT", WARFACE_REWARD_EXC, 0);
+        if (appSettingRepository.findById(WARFACE_CARD_KEY).isEmpty()) {
+            Quest wf = questRepository.findFirstByTitleAndGameName(WARFACE_TITLE, "Warface").orElse(null);
+            if (wf == null) {
+                wf = new Quest();
+                wf.setGameName("Warface");
+                wf.setTitle(WARFACE_TITLE);
+                wf.setParticipantLimit(100);
+                wf.setActive(false);
+                wf.setCreatedAt(LocalDateTime.now());
+            }
+            wf.setPlatform("ПК · Россия и СНГ");
+            wf.setDurationDays(0);
+            wf.setDurationText("Бессрочно");
+            wf.setRewardXp(0);
+            wf.setRewardCoins(WARFACE_REWARD_EXC);
+            wf.setDescription("Бесплатная онлайн-игра от первого лица на компьютере. Проходи шаги в игре: за каждый засчитанный шаг своя награда.");
+            wf.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                    + "https://igro-afisha.online/?tg={TG_ID}#warface\n\n"
+                    + "Дальше проходи шаги: первый вход (18 ₽), активный игрок (88,50 ₽).");
+            wf.setRequirements("📎 Как получить\n"
+                    + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                    + "2. Установи игру и войди в неё: 18 ₽\n"
+                    + "3. Играй дальше, пока партнёр не засчитает тебя активным игроком: 88,50 ₽\n\n"
+                    + "🔞 12+ · 🌍 Россия и СНГ · 💻 компьютер\n"
+                    + "💰 Каждый шаг начисляем отдельно, после подтверждения партнёра.");
+            wf.setExternalAutoApprove(true);
+            wf.setExternalOfferId("warface");
+            wf.setExternalNetwork("landing");
+            wf.setExternalTargetType("REGISTRATION");
+            wf.setExternalMinPaymentRub(null);
+            questRepository.save(wf);
+            saveSetting(WARFACE_CARD_KEY);
+            log.info("[QuestSeeder] Game offer quest created: Warface (landing), reward {} EXC", WARFACE_REWARD_EXC);
+        }
+
         // ── Игровой оффер: Ragnarok Online Prime [CPP] RU+CIS (Admitad, ПК), 12.12.2026 ──
         // Одна цель «Первый логин»: 144 ₽ партнёра, игроку 30% = 43,20 ₽. Мобильный трафик запрещён, iOS исключать; hard KPI: удержание 1 дня больше 15%; тестовый лимит - 50 действий.
         gameCatalogService.setDifficultyMode("Ragnarok Online Prime", "FLAT", RAGNAROK_REWARD_EXC, 0);
@@ -3674,6 +3713,7 @@ public class QuestSeeder implements CommandLineRunner {
         enableGameOfferOnce(BLACKDESERT_TITLE, "Black Desert", "quest.enable.blackdesert.v1");
         enableGameOfferOnce(RAGNAROK_TITLE, "Ragnarok Online Prime", "quest.enable.ragnarok.v1");
         enableGameOfferOnce(PERFECTWORLD_TITLE, "Perfect World", "quest.enable.perfectworld.v1");
+        enableGameOfferOnce(WARFACE_TITLE, "Warface", "quest.enable.warface.v1");
         enableGameOfferOnce(ZVEROMORF_TITLE, "Звероморф", "quest.enable.zveromorf.v1");
         enableGameOfferOnce(ZVEROMORFWEB_TITLE, "Звероморф в браузере", "quest.enable.zveromorfweb.v1");
 
@@ -5231,6 +5271,10 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String ALLODS_TITLE = "Аллоды Онлайн: пройди шаги в игре";
     private static final long ALLODS_REWARD_EXC = 9_450L;   // сумма шагов (GameStageRewardService.ALLODS_STAGES)
     private static final String ALLODS_CARD_KEY = "allods.card.v1.done";
+    private static final String WARFACE_TITLE = "Warface: пройди шаги в игре";
+    private static final long WARFACE_REWARD_EXC = 10_650L;   // сумма шагов (GameStageRewardService.WARFACE_STAGES)
+    private static final String WARFACE_CARD_KEY = "warface.card.v1.done";
+
     private static final String PERFECTWORLD_TITLE = "Perfect World: пройди шаги в игре";
     private static final long PERFECTWORLD_REWARD_EXC = 6_000L;   // сумма шагов (GameStageRewardService.PERFECTWORLD_STAGES)
     private static final String PERFECTWORLD_CARD_KEY = "perfectworld.card.v1.done";

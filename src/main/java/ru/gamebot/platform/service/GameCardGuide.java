@@ -94,6 +94,11 @@ public final class GameCardGuide {
         staged("archeage", "ArcheAge");
         staged("allods", "Аллоды Онлайн");
         staged("perfectworld", "Perfect World");
+        // Warface: шутер, поэтому вместо персонажа и уровня - обучение и бои
+        GUIDES.put("warface", new Guide(null, List.of(account("Warface"),
+                paid("Установи и войди", "Установи игру и войди", "Скачай игру так, как предложит открывшийся сайт, установи и войди под новым аккаунтом.", "login"),
+                tutorial(), matches(5),
+                paid("Активный игрок", "Стань активным игроком", "Заходи регулярно и играй, пока партнёр не засчитает тебя активным игроком.", "active"))));
 
         put("sacralium", account("Sacralium"), install(), character(), level(20),
                 paid("Активный игрок", "Стань активным игроком", "Играй с компьютера регулярно, пока партнёр не засчитает тебя активным игроком.", SACRALIUM_FIRST),
