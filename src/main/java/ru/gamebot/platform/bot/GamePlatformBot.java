@@ -13585,6 +13585,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         ru.gamebot.platform.service.GameCardGuide.Guide guide = ru.gamebot.platform.service.GameCardGuide.of(quest.getExternalOfferId());
+        // 02.01.2027 (владелец): страна известна - в карточке только сумма игрока
+        if (guide != null && user != null && russiaExtra != null && !"sacralium".equals(quest.getExternalOfferId())
+                && withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest) && !ru.gamebot.platform.service.GeoRules.needsCountry(user)) {
+            long own = coins + ("Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? russiaExtra.exc() : 0);
+            head = "+" + limitAll(user, own) + " к лимиту вывода";
+            rewards.clear();
+        }
         if (guide != null) return guideCardText(user, quest, coins, notice, head, rewards);
         sb.append("\n💰 <b>").append(head).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
@@ -13604,6 +13611,30 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sb.toString().trim();
     }
 
+    /** Шаги подробной карточки (02.01.2027, макет владельца): без «0 ₽»; в играх с авансом он стоит у шага регистрации или входа, остаток - у подтверждения. */
+    private List<String> guideStepLines(AppUser user, Quest quest, long coins) {
+        List<String> lines = new ArrayList<>(gameOfferSteps(user, quest, coins));
+        lines.replaceAll(line -> line.replaceFirst(": 0 ₽$", ""));
+        long[] split = gameStageRewardService.advanceSplit(user, quest);
+        if (split == null || lines.size() < 2) return lines;
+        int at = 0;
+        if (ru.gamebot.platform.service.GameStageRewardService.advanceOnLogin(quest.getExternalOfferId())) {
+            at = 1;
+            for (int i = 0; i < lines.size() - 1; i++) {
+                if (lines.get(i).contains("войди")) {
+                    at = i;
+                    break;
+                }
+            }
+        }
+        String first = lines.get(at).replace("Новый аккаунт", "Зарегистрируй новый аккаунт");
+        lines.set(at, first + ": +" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(split[0]) + " ₽");
+        int last = lines.size() - 1;
+        lines.set(last, lines.get(last).replaceFirst(": [^:]*₽$", "").replace("Ждём партнёра", "Партнёр подтвердил")
+                + ": +" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(split[1]) + " ₽");
+        return lines;
+    }
+
     /** Подробная карточка игры (30.12.2026, макет владельца): название, награда, ограничения цитатой, шаги свёрнутой цитатой. */
     private String guideCardText(AppUser user, Quest quest, long coins, String notice, String head, List<String> rewards) {
         StringBuilder sb = new StringBuilder();
@@ -13613,9 +13644,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sb.append("💰 <b>").append(head.replace("к лимиту аккаунта", "к лимиту вывода").replace("К лимиту аккаунта", "К лимиту вывода")).append("</b>\n");
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         String advanceLine = gameStageRewardService.registrationAdvanceLine(user, quest);
-        if (advanceLine != null) sb.append(advanceLine).append("\n");
-        sb.append("<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n\n");
-        String text = escape(String.join("\n", gameOfferSteps(user, quest, coins)));
+        if (advanceLine != null) sb.append(withdrawBudgetService.lockOn() ? rewardsInMain(user, advanceLine) : advanceLine).append("\n");
+        sb.append("\n<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n\n");
+        String text = escape(String.join("\n", guideStepLines(user, quest, coins)));
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
         sb.append("<b>Что нужно сделать:</b>\n\n<blockquote expandable>")
                 .append(text.replaceAll("(?m): (\\+?\\d[^:\n]*)$", ":\u00A0<b>$1</b>").replace(" ₽", "\u00A0₽")).append("</blockquote>");

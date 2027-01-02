@@ -457,6 +457,26 @@ public class GameStageRewardService {
         return rewardExc * REG_ADVANCE_PERCENT / 100;
     }
 
+    /** Аванс и остаток для шагов карточки {аванс, остаток}; уже выданный аванс берётся из отметки. null - игра без аванса. */
+    public long[] advanceSplit(AppUser user, ru.gamebot.platform.domain.model.Quest quest) {
+        String offer = quest.getExternalOfferId();
+        if (user == null || offer == null || !"landing".equals(quest.getExternalNetwork()) || !hasAdvance(offer) || !sponsorBalanceService.enabled()) return null;
+        RussiaExtra extra = RUSSIA_EXTRAS.get(offer);
+        long total = quest.getRewardCoins() + (extra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? extra.exc() : 0);
+        var paid = appSettingRepository.findById(advanceKey(offer, user.getId()));
+        if (paid.isEmpty()) {
+            var submission = questService.getLatestSubmission(user, quest);
+            if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return null;   // выдано целиком без аванса
+        }
+        long advance = paid.map(x -> Long.parseLong(x.getValue())).orElse(total * REG_ADVANCE_PERCENT / 100);
+        return advance <= 0 || advance >= total ? null : new long[] {advance, total - advance};
+    }
+
+    /** true - аванс даётся за первый вход, а не за регистрацию. */
+    public static boolean advanceOnLogin(String offer) {
+        return LOGIN_ADVANCE_OFFERS.contains(offer);
+    }
+
     /** Строка карточки квеста про аванс; null - игра без аванса, он уже выдан или квест уже засчитан. */
     public String registrationAdvanceLine(AppUser user, ru.gamebot.platform.domain.model.Quest quest) {
         String offer = quest.getExternalOfferId();
@@ -468,7 +488,7 @@ public class GameStageRewardService {
         long total = quest.getRewardCoins() + (extra != null && "Россия".equals(ru.gamebot.platform.service.GeoRules.country(user)) ? extra.exc() : 0);
         long advance = total * REG_ADVANCE_PERCENT / 100;
         if (advance <= 0) return null;
-        return "⚡ <b>" + RubleText.rub(advance) + " сразу после " + advanceStep(offer) + "</b>, ещё " + RubleText.rub(total - advance) + " когда партнёр подтвердит.";
+        return "⚡ " + RubleText.rub(advance) + " сразу, " + RubleText.rub(total - advance) + " после проверки партнёра";
     }
 
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */
