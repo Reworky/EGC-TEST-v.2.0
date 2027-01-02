@@ -1231,7 +1231,7 @@ public class ChannelContentService {
         }
         sb.append("Приз поделили ").append(winnersCount).append(" ")
           .append(plural(winnersCount, "лучший участник", "лучших участника", "лучших участников")).append(" отряда, каждому по <b>")
-          .append(num(prizePerMember)).append(" EXC</b>. EXC уже у победителей.\n\n");
+          .append(num(prizePerMember)).append(" EXC</b>. Приз уже у победителей.\n\n");
         sb.append("Отряд - это команда до 50 игроков: вместе выполняете квесты в CS2, PUBG PC, Brawl Stars, Clash Royale и других играх, XP всех складывается.\n\n");
         sb.append("Новая неделя началась, таблица пустая. Собери свой отряд и поборись за приз.");
         if (botUsername != null && !botUsername.isBlank()) {
