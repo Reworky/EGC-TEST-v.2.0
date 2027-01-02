@@ -317,6 +317,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         setupAdminCommandMenus();
         drainNewsQueue();
         notifyAdminsStartup();
+        proposeUgcAnnounceOnce();
     }
 
     /** Кнопка рядом с полем ввода. 20.12.2026 (владелец): кнопку «Открыть» (мини-апп) убрали, вместо неё обычная кнопка «Меню» со списком команд.
@@ -24012,6 +24013,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 } else if (action.equals("flyerbc") || action.startsWith("flyerbc:")) {
                     handleFlyerBroadcast(callbackQuery, user, action);
                     return;
+                } else if (action.equals("ugcann") || action.startsWith("ugcann:")) {
+                    handleUgcAnnounce(callbackQuery, user, action);
+                    return;
                 } else if (action.equals("cardsbc") || action.startsWith("cardsbc:")) {
                     handleCardsBroadcast(callbackQuery, user, action);
                     return;
@@ -25030,6 +25034,152 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.rowsLayout(rows));
     }
 
+    // ─── «UGC вернулся»: пост в канал и рассылка по кнопкам админа (02.01.2027, тексты владельца) ───
+
+    private static final String UGC_ANNOUNCE_PROPOSED_KEY = "ugc.announce.v1.proposed";
+    private static final String UGC_ANNOUNCE_CHANNEL_KEY = "ugc.announce.v1.channel";
+    private static final String UGC_ANNOUNCE_BROADCAST_KEY = "ugc.announce.v1.broadcast";
+
+    private static final String UGC_ANNOUNCE_POST = "🎬 <b>UGC вернулся: до 1 500 ₽ за ролик</b>\n\n"
+            + "Снимай ролик на любую тему: нарезку, момент из катки, мем. Добавь наш баннер и свою реферальную ссылку, выложи в Reels, TikTok или YouTube.\n\n"
+            + "<b>Сколько платим</b>\n"
+            + "<blockquote>До 500 просмотров: 3 000 EXC\nОт 500: 30 ₽\nОт 2 000: 50 ₽\nОт 10 000: 150 ₽\nОт 50 000: 750 ₽\nОт 100 000: 1 500 ₽</blockquote>\n\n"
+            + "Минимум просмотров: Reels 30, TikTok 50, YouTube 100.\n\n"
+            + "Уже накопил EXC, а лимита на вывод не хватает? Вместо денег за ролик можно поднять лимит на ту же сумму.\n\n"
+            + "Рубли начисляются через 3 дня после проверки, до 1 500 ₽ в сутки. Всё нужное лежит в боте, в разделе «UGC».";
+
+    private static final String UGC_ANNOUNCE_MAILING = "🎬 <b>Получай до 1 500 ₽ за ролик</b>\n\n"
+            + "Раздел UGC снова открыт. Сними ролик, добавь наш баннер и свою ссылку, пришли нам.\n\n"
+            + "От 500 просмотров платим рублями, от 30 ₽. Вместо денег можно поднять лимит на вывод накопленного.\n\n"
+            + "Открой в меню «UGC · до 1 500 ₽ за ролик».";
+
+    private InlineKeyboardMarkup ugcAnnouncePlayerKeyboard() {
+        return keyboardFactory.rowsLayout(List.of(
+                List.of(keyboardFactory.callback("🤳 UGC · до 1 500 ₽ за ролик", "quests:section:ugc")),
+                List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
+    }
+
+    /** Фото с баннером раздела без навигационной чистки экранов: пост в канал и рассылка должны остаться в ленте. */
+    private void sendUgcAnnouncePhoto(String chatId, String text, InlineKeyboardMarkup keyboard) throws Exception {
+        SendPhoto photo = new SendPhoto();
+        photo.setChatId(chatId);
+        String cached = resourceBannerFileIds.get("ugc_banner.jpg");
+        if (cached != null) {
+            photo.setPhoto(new InputFile(cached));
+        } else {
+            try (java.io.InputStream is = getClass().getResourceAsStream("/ugc_banner.jpg")) {
+                if (is == null) throw new java.io.IOException("ugc_banner.jpg not found");
+                photo.setPhoto(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), "ugc_banner.jpg"));
+            }
+        }
+        photo.setCaption(text);
+        photo.setParseMode("HTML");
+        if (keyboard != null) photo.setReplyMarkup(keyboard);
+        org.telegram.telegrambots.meta.api.objects.Message sent = execute(photo);
+        if (cached == null && sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
+            resourceBannerFileIds.put("ugc_banner.jpg", sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId());
+        }
+    }
+
+    /** Один раз после обновления присылает админам оба текста на одобрение. Сами никуда не уходят. */
+    private void proposeUgcAnnounceOnce() {
+        try {
+            if (appSettingRepository.findById(UGC_ANNOUNCE_PROPOSED_KEY).isPresent()) return;
+            boolean shown = false;
+            for (Long adminId : adminService.resolvedAdminIds()) {
+                shown |= sendUgcAnnouncePreview(adminId);
+            }
+            if (shown) saveUgcAnnounceMark(UGC_ANNOUNCE_PROPOSED_KEY);
+        } catch (Exception e) {
+            log.warn("[UgcAnnounce] proposal failed", e);
+        }
+    }
+
+    private void saveUgcAnnounceMark(String key) {
+        AppSetting mark = new AppSetting();
+        mark.setKey(key);
+        mark.setValue(java.time.LocalDateTime.now().toString());
+        appSettingRepository.save(mark);
+    }
+
+    private boolean sendUgcAnnouncePreview(Long adminId) {
+        try {
+            boolean posted = appSettingRepository.findById(UGC_ANNOUNCE_CHANNEL_KEY).isPresent();
+            boolean mailed = appSettingRepository.findById(UGC_ANNOUNCE_BROADCAST_KEY).isPresent();
+            sendUgcAnnouncePhoto(adminId.toString(), UGC_ANNOUNCE_POST, posted ? null : keyboardFactory.rowsLayout(List.of(
+                    List.of(keyboardFactory.callback("📢 Опубликовать в канал", "admin:ugcann:channel")))));
+            sendUgcAnnouncePhoto(adminId.toString(), UGC_ANNOUNCE_MAILING, mailed ? null : keyboardFactory.rowsLayout(List.of(
+                    List.of(keyboardFactory.callback("📤 Разослать игрокам", "admin:ugcann:ask")))));
+            sendText(adminId, "👆 <b>UGC вернулся</b>: сверху пост в канал, ниже рассылка. Без нажатия ничего не уйдёт.\n\n"
+                    + "Кнопки заработают, когда раздел открыт (/ugcmaint off) и включена оплата рублями (/ugcpilot start)."
+                    + (posted ? "\n\n✅ Пост уже опубликован." : "") + (mailed ? "\n\n✅ Рассылка уже отправлена." : ""), null);
+            return true;
+        } catch (Exception e) {
+            log.warn("[UgcAnnounce] preview not delivered to {}", adminId, e);
+            return false;
+        }
+    }
+
+    private void handleUgcAnnounce(CallbackQuery callbackQuery, AppUser admin, String action) {
+        answerSilently(callbackQuery.getId());
+        Long adminChat = admin.getTelegramId();
+        if (action.equals("ugcann")) {
+            sendUgcAnnouncePreview(adminChat);
+            return;
+        }
+        if (ugcPilotService.isClosed() || !ugcPilotService.isActive()) {
+            sendText(adminChat, "⚠️ Не отправлено: "
+                    + (ugcPilotService.isClosed() ? "раздел UGC закрыт, сначала /ugcmaint off." : "оплата рублями выключена, сначала /ugcpilot start.")
+                    + "\nПотом нажми ту же кнопку ещё раз.", null);
+            return;
+        }
+        if (action.equals("ugcann:channel")) {
+            if (appSettingRepository.findById(UGC_ANNOUNCE_CHANNEL_KEY).isPresent()) {
+                sendText(adminChat, "Пост уже опубликован.", null);
+                return;
+            }
+            try {
+                sendUgcAnnouncePhoto(requiredChannelChatId(), UGC_ANNOUNCE_POST, null);
+                saveUgcAnnounceMark(UGC_ANNOUNCE_CHANNEL_KEY);
+                sendText(adminChat, "✅ Пост опубликован в канале.", null);
+            } catch (Exception e) {
+                log.warn("[UgcAnnounce] channel post failed", e);
+                sendText(adminChat, "⚠️ Пост не вышел: " + escape(String.valueOf(e.getMessage())), null);
+            }
+            return;
+        }
+        if (appSettingRepository.findById(UGC_ANNOUNCE_BROADCAST_KEY).isPresent()) {
+            sendText(adminChat, "Рассылка уже отправлена.", null);
+            return;
+        }
+        if (action.equals("ugcann:ask")) {
+            sendText(adminChat, "⚠️ <b>Подтвердите рассылку</b>\n\nУйдёт <b>" + userService.allRegisteredUsers().size()
+                    + "</b> игрокам. Отправить можно только один раз, остановить после запуска нельзя.",
+                    keyboardFactory.rowsLayout(List.of(
+                            List.of(keyboardFactory.callback("✅ Да, разослать", "admin:ugcann:go")),
+                            List.of(keyboardFactory.callback("❌ Отмена", "admin:readybc")))));
+            return;
+        }
+        if (!action.equals("ugcann:go")) return;
+        // метка ставится до отправки: повторное нажатие не разошлёт второй раз
+        saveUgcAnnounceMark(UGC_ANNOUNCE_BROADCAST_KEY);
+        boolean queued = runBroadcastInBackground("ugc-announce", () -> {
+            int delivered = 0;
+            for (AppUser player : userService.allRegisteredUsers()) {
+                try {
+                    sendUgcAnnouncePhoto(player.getTelegramId().toString(), UGC_ANNOUNCE_MAILING, ugcAnnouncePlayerKeyboard());
+                    delivered++;
+                } catch (Exception e) {
+                    log.debug("[UgcAnnounce] not delivered to {}", player.getTelegramId(), e);
+                }
+                broadcastPause();
+            }
+            return delivered;
+        }, delivered -> sendText(adminChat, "✅ Рассылка про UGC завершена. Получателей: <b>" + delivered + "</b>.", null));
+        sendText(adminChat, (queued ? "⏳ Рассылка встала в очередь." : "🚀 Рассылка запущена.") + "\n\nОтчёт придёт, когда она закончится.",
+                backMenuKeyboard("admin:readybc"));
+    }
+
     private void sendReadyBroadcastList(AppUser user) {
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         rows.add(List.of(keyboardFactory.callback(READY_BC_W1_TITLE, "admin:readybc:" + READY_BC_W1)));
@@ -25037,6 +25187,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("⏰ Авто-запуск", "admin:readybc:auto")));
         rows.add(List.of(keyboardFactory.callback("🎯 Задания партнёров", "admin:flyerbc")));
         rows.add(List.of(keyboardFactory.callback("💳 Карты: можно оформить", "admin:cardsbc")));
+        rows.add(List.of(keyboardFactory.callback("🎬 UGC вернулся: пост и рассылка", "admin:ugcann")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:comm")));
         StringBuilder sb = new StringBuilder("📦 <b>Готовые рассылки</b>\n\nЗаготовленные посты с картинкой: откройте, посмотрите, как увидит игрок, подтвердите и разошлите. "
                 + "Тем, кому рассылка про VPN уже дошла, повторно она не уйдёт.\n");
