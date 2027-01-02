@@ -1675,6 +1675,11 @@ public class QuestService {
         RewardPreview reward = computeReward(user, quest, override != null ? override : ugcTierCoins(quest, viewsTier));
         long adjustedCoins = reward.coins();
         long adjustedXp = reward.xp();
+        // аванс за регистрацию уже отдан по «ожидающей» конверсии - здесь только остаток
+        if ("landing".equals(quest.getExternalNetwork())
+                && appSettingRepository.findById(GameStageRewardService.advanceKey(quest.getExternalOfferId(), user.getId())).isPresent()) {
+            adjustedCoins = Math.max(0, adjustedCoins - GameStageRewardService.REG_ADVANCE_EXC);
+        }
         // Подписка на канал спонсора: часть EXC удерживается до проверки «остался в канале» (см. releaseHeldReward / forfeitHeldReward).
         // Спонсорский бюджет резервируется целиком сразу; на выплату сейчас идёт adjustedCoins, в бюджете учитывается grossCoins.
         long grossCoins = adjustedCoins;

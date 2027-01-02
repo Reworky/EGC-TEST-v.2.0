@@ -369,6 +369,7 @@ public class GameStageRewardService {
         }
         RussiaExtra extra = RUSSIA_EXTRAS.get(offer);
         if (extra != null) total += extra.exc();
+        if (userId != null && appSettingRepository.findById(advanceKey(offer, userId)).isPresent()) total -= REG_ADVANCE_EXC;
         if ("sacralium".equals(offer)) {
             if (userId == null || appSettingRepository.findById("gamestage.sacralium.1." + userId).isEmpty()) total += SACRALIUM_STAGE1_RU_EXC;
         } else if (stagesOf(offer) != null && userId != null) {
@@ -384,6 +385,31 @@ public class GameStageRewardService {
             }
         }
         return Math.max(0, total);
+    }
+
+    /** Игры, где партнёр платит один раз за регистрацию: часть нашей награды (5 ₽) отдаём сразу по «ожидающей» конверсии, остаток - после
+     *  подтверждения (02.01.2027, владелец: без лимита на число игр). */
+    private static final java.util.Set<String> REG_ADVANCE_OFFERS = java.util.Set.of("jade", "dragonegg", "demonslayer", "eldenquest", "demonseal",
+            "darkgenesis2", "zveromorf", "zveromorfweb", "demonsealandroid", "sigilflame", "sigilflamepc", "nextrp", "evolve", "gta5rp");
+    public static final long REG_ADVANCE_EXC = 500L;
+
+    public static String advanceKey(String offer, Long userId) {
+        return "regadvance." + offer + "." + userId;
+    }
+
+    /** Выдаёт аванс за регистрацию (один раз на игрока и игру). Возвращает, сколько из награды этого квеста уже отдано авансом; 0 - аванса нет. */
+    public long payRegistrationAdvance(Long telegramId, String offerKey) {
+        if (offerKey == null) return 0;
+        String offer = offerKey.trim();
+        if (offer.endsWith("_ru")) offer = offer.substring(0, offer.length() - 3);
+        if (!REG_ADVANCE_OFFERS.contains(offer)) return 0;
+        AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
+        var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offer).orElse(null);
+        if (user == null || quest == null || quest.getRewardCoins() < REG_ADVANCE_EXC) return 0;
+        var submission = questService.getLatestSubmission(user, quest);
+        if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return 0;   // награда уже выдана целиком
+        payOnce(user.getId(), advanceKey(offer, user.getId()), REG_ADVANCE_EXC, quest.getTitle() + ": за регистрацию");
+        return REG_ADVANCE_EXC;
     }
 
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */

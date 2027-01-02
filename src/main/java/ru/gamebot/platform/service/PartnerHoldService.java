@@ -59,11 +59,15 @@ public class PartnerHoldService {
         if (actionId == null || actionId.isBlank()) return "missing id";
         if ("declined".equalsIgnoreCase(state)) return revoke("landing", actionId.trim());
         if (!"hold".equalsIgnoreCase(state)) return "unknown state";
-        return register("landing", subid, offer, actionId.trim(), true);
+        return register("landing", subid, offer, actionId.trim(), true, true);
     }
 
     /** Создаёт ожидаемую сумму и пишет игроку. notify = false - без сообщения (разбор накопленного вручную). */
     public String register(String network, String subid, String offer, String actionId, boolean notify) {
+        return register(network, subid, offer, actionId, notify, false);   // ручная постановка - без аванса
+    }
+
+    private String register(String network, String subid, String offer, String actionId, boolean notify, boolean payAdvance) {
         Long telegramId = RefCode.telegramIdOf(subid);
         if (telegramId == null) return "bad subaccount";
         if (!sponsorBalanceService.enabled()) return "sponsor balance off";
@@ -71,13 +75,22 @@ public class PartnerHoldService {
         if (repository.findByNetworkAndActionId(network, actionId).isPresent()) return "ok";
         GameStageRewardService.Preview preview = gameStageRewardService.previewAmount(offer);
         if (preview == null) return "no active quest for this offer";
+        long advance = 0;
+        if (payAdvance) {
+            try {
+                advance = gameStageRewardService.payRegistrationAdvance(telegramId, offer);
+            } catch (Exception e) {
+                log.error("[PartnerHold] registration advance failed for {} {}", telegramId, offer, e);
+            }
+        }
+        long waiting = Math.max(0, preview.units() - advance);
         PartnerHold hold = new PartnerHold();
         hold.setTelegramId(telegramId);
         hold.setNetwork(network);
         hold.setActionId(cut(actionId, 80));
         hold.setOfferKey(cut(offer, 48));
         hold.setTitle(cut(preview.title(), 120));
-        hold.setAmountUnits(preview.units());
+        hold.setAmountUnits(waiting);
         try {
             repository.save(hold);
         } catch (Exception e) {
@@ -88,9 +101,14 @@ public class PartnerHoldService {
             gamePlayNudgeService.counted(telegramId, offer);
             try {
                 boolean limit = withdrawBudgetService.sponsorLimitShown();
-                bot.caseAutoNotify(telegramId, "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан" + (limit ? "" : ": +" + RubleText.rub(preview.units())) + "</b>\n\n"
+                String head = "🎮 <b>Квест «" + esc(preview.title()) + "» засчитан" + (limit ? "" : ": +" + RubleText.rub(preview.units())) + "</b>\n\n";
+                if (advance > 0) {
+                    head += "<b>+" + RubleText.rub(advance) + (limit ? " к лимиту вывода" : "") + "</b> уже у тебя.\n\n";
+                }
+                bot.caseAutoNotify(telegramId, head
                         + "Партнёр проверяет выполнение.\n\nКак только подтвердит, "
-                        + (limit ? "лимит вывода вырастет на " + RubleText.rub(preview.units()) + "." : "деньги станут доступны для вывода.") + "\n\n"
+                        + (limit ? "лимит вывода вырастет " + (advance > 0 ? "ещё " : "") + "на " + RubleText.rub(waiting) + "."
+                                 : (advance > 0 ? "остальные " + RubleText.rub(waiting) : "деньги") + " станут доступны для вывода.") + "\n\n"
                         + "Мы напишем сразу, как это произойдёт.", null);
             } catch (Exception e) {
                 log.warn("[PartnerHold] notice failed for {}", telegramId, e);
