@@ -1843,6 +1843,9 @@ public class ChannelContentService {
         return Optional.of(saveDraft(REFERRAL_HOWTO, sb.toString(), null));
     }
 
+    /** Баннер «Друзья EGC» (02.01.2027, согласован владельцем) - для «Рефералов в цифрах». */
+    private static final String FRIENDS_BANNER = "resource:friends_egc_banner.jpg";
+
     /** «Рефералы в цифрах» (раз в 2 недели): сколько игроков пришло по приглашениям, сколько всего и какая доля уже выполнила квест. Только агрегаты; автопост - при 10+ новых за период. */
     public Optional<ChannelPostDraft> createReferralStatsDraft(boolean force) {
         long fresh = appUserRepository.countReferredNewUsersSince(LocalDateTime.now().minusDays(14));
@@ -1861,7 +1864,7 @@ public class ChannelContentService {
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n🤝 Взять ссылку ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_referrals\">@").append(botUsername).append("</a>");
         }
-        return Optional.of(saveDraft(REFERRAL_STATS, sb.toString(), null));
+        return Optional.of(saveDraft(REFERRAL_STATS, sb.toString(), null, FRIENDS_BANNER));
     }
 
     // ───────────────────────── вспомогательное ─────────────────────────
