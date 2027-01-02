@@ -33596,6 +33596,76 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 : "";
     }
 
+    /** Автопроверка лимита для модератора: «сходится» или список того, что посмотреть глазами. */
+    private String limitVerdict(AppUser target) {
+        java.util.function.LongFunction<String> rub = ru.gamebot.platform.service.RubleText::rub;
+        LocalDateTime start = withdrawBudgetService.journalStart();
+        List<ru.gamebot.platform.domain.model.WithdrawBudgetLog> log = withdrawBudgetService.fullHistory(target.getId());
+        List<ru.gamebot.platform.domain.model.QuestSubmission> subs = questService.findAllByUser(target);
+        List<String> problems = new ArrayList<>();
+
+        // 1-2. Каждый одобренный после запуска журнала партнёрский квест: начислен, один раз и не больше награды
+        for (ru.gamebot.platform.domain.model.QuestSubmission s : subs) {
+            if (s.getStatus() != ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) continue;
+            List<ru.gamebot.platform.domain.model.WithdrawBudgetLog> own = log.stream().filter(r -> s.getId().equals(r.getSubmissionId())).toList();
+            String title = "«" + escape(s.getQuest().getTitle()) + "»";
+            long awarded = s.getAwardedCoins() == null ? 0 : s.getAwardedCoins();
+            if (own.size() > 1) problems.add("за квест " + title + " лимит начислен " + own.size() + " раза");
+            long got = own.stream().mapToLong(r -> r.getUnits()).sum();
+            if (got > awarded) problems.add("за квест " + title + " начислено " + rub.apply(got) + ", а награда " + rub.apply(awarded));
+            boolean expected = own.isEmpty() && s.getApprovedAt() != null && s.getApprovedAt().isAfter(start)
+                    && awarded > 0 && (s.getHeldCoins() == null || s.getHeldCoins() == 0)
+                    && sponsorBalanceService.applies(s.getQuest())
+                    && ru.gamebot.platform.service.PartnerMissions.forQuest(s.getQuest()) == null
+                    && withdrawBudgetService.sponsorLimitShown();
+            if (expected) problems.add("квест " + title + " одобрен, а лимит не начислен");
+        }
+
+        // 3. Банковские карты: начисление по каждому подтверждённому банку (старые - по нынешним суммам)
+        long bankExpected = 0;
+        for (ru.gamebot.platform.service.PartnerMission pm : ru.gamebot.platform.service.PartnerMissions.ALL) {
+            LocalDateTime paidAt = subs.stream()
+                    .filter(s -> s.getBonusPaidAt() != null && pm.gameName().equals(s.getQuest().getGameName()))
+                    .map(s -> s.getBonusPaidAt()).min(java.util.Comparator.naturalOrder()).orElse(null);
+            long budget = withdrawBudgetService.missionBudgetRub(pm) * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB;
+            long entries = log.stream().filter(r -> ("Карта банка: " + pm.gameName()).equals(r.getReason())).count();
+            if (entries > 1) problems.add("за карту «" + escape(pm.gameName()) + "» лимит начислен " + entries + " раза");
+            if (paidAt == null || budget <= 0) continue;
+            bankExpected += budget;
+            if (entries == 0 && paidAt.isAfter(start)) problems.add("карта «" + escape(pm.gameName()) + "» подтверждена, а лимит не начислен");
+        }
+        long now = withdrawBudgetService.budgetUnits(target.getId());
+        long spent = rewardService.budgetSpentByUser(target);
+        if (now + spent < bankExpected) {
+            problems.add("за карты банков должно быть не меньше " + rub.apply(bankExpected) + ", а всего начислено " + rub.apply(now + spent));
+        }
+
+        // 4. Остаток сходится с журналом: лимит не менялся мимо него
+        Long prev = null;
+        boolean broken = false;
+        for (ru.gamebot.platform.domain.model.WithdrawBudgetLog r : log) {
+            if (r.getBalanceAfter() == null) continue;
+            if (prev != null && Math.max(0, prev + r.getUnits()) != r.getBalanceAfter()) broken = true;
+            prev = r.getBalanceAfter();
+        }
+        if (broken || (prev != null && prev != now)) problems.add("остаток не сходится с журналом начислений и расходов");
+
+        // 5. Ручные начисления - всегда на виду
+        long manual = log.stream()
+                .filter(r -> r.getReason() != null && (r.getReason().startsWith("Вручную") || r.getReason().startsWith("Списано админом")))
+                .mapToLong(r -> r.getUnits()).sum();
+        if (manual != 0) problems.add((manual > 0 ? "начислено вручную: " : "списано вручную: ") + rub.apply(Math.abs(manual)));
+
+        String note = "<i>Квесты сверяются с " + start.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                + ", более ранние начисления за квесты проверить нельзя. Всего начислено: " + rub.apply(now + spent)
+                + ", израсходовано: " + rub.apply(spent) + ".</i>\n";
+        if (problems.isEmpty()) return "✅ <b>Лимит сходится</b>\n" + note;
+        StringBuilder sb = new StringBuilder("⚠️ <b>Проверь</b>\n");
+        problems.stream().limit(10).forEach(p -> sb.append("• ").append(p).append("\n"));
+        if (problems.size() > 10) sb.append("…и ещё ").append(problems.size() - 10).append("\n");
+        return sb.append(note).toString();
+    }
+
     /** Лимит игрока: остаток, журнал начислений и расходов, одобренные партнёрские квесты (за время до журнала). */
     private void sendUserLimitScreen(AppUser staff, Long telegramId, long requestId, String prefix) {
         AppUser target = userService.findByTelegramId(telegramId).orElse(null);
@@ -33609,6 +33679,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "💳 Сейчас доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId())) + "</b>\n"
                 + "<i>Суммы поданных заявок уже вычтены.</i>\n"
                 + (withdrawBudgetService.lockOn() ? "" : "⚠️ Замок вывода выключен: лимит сейчас не действует.\n"));
+
+        sb.append("\n").append(limitVerdict(target));
 
         List<ru.gamebot.platform.domain.model.WithdrawBudgetLog> rows = withdrawBudgetService.history(target.getId());
         sb.append("\n<b>Начисления и расходы</b> (последние 20)\n");

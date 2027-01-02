@@ -68,6 +68,9 @@ public class QuestSubmission {
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    /** Момент одобрения (с 02.01.2027): нужен проверке лимита вывода, updatedAt меняется и позже. */
+    private LocalDateTime approvedAt;
     private LocalDateTime expiresAt;
 
     /** Когда заявку закрыла автоматика как брошенную (см. AbandonedQuestService); null - закрыта игроком/модератором или ещё открыта. */

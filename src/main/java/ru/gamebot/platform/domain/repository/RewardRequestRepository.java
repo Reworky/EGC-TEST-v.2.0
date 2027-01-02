@@ -63,6 +63,9 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     @Query("SELECT r FROM RewardRequest r WHERE r.id = :id")
     java.util.Optional<RewardRequest> findByIdForUpdate(@Param("id") Long id);
 
+    @Query("SELECT COALESCE(SUM(r.budgetSpentUnits), 0) FROM RewardRequest r WHERE r.user = :user AND r.status <> 'REJECTED' AND r.status <> 'CANCELLED'")
+    long sumBudgetSpentByUser(@Param("user") AppUser user);
+
     long countByStatus(RewardRequestStatus status);
 
     long countByStatusIn(java.util.Collection<RewardRequestStatus> statuses);

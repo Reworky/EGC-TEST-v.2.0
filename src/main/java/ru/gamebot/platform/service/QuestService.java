@@ -1714,6 +1714,7 @@ public class QuestService {
         long fixedRub = Math.round((adjustedCoins - ugcExcash) * currentHR / 100.0);
         submission.setFixedRubValue(fixedRub);
         submission.setAwardedCoins(adjustedCoins);
+        submission.setApprovedAt(LocalDateTime.now());
         submission.setAwardedXp(adjustedXp);
         submission.setAwardedEgcPassBonusCoins(reward.egcPassBonusCoins());
         submission.setAwardedEgcPassBonusXp(reward.egcPassXpBonus());
@@ -1743,11 +1744,11 @@ public class QuestService {
                 quest.getTitle() + " (" + quest.getGameName() + ")");
         if (sponsorCredit > 0 && withdrawBudgetService.limitOnly(quest)) {
             // только лимит (25.12.2026, владелец); без try: если лимит не записался, одобрение откатывается и постбек придёт ещё раз
-            withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit);
+            withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit, submission.getId());
         } else if (sponsorCredit > 0) {
             sponsorExcTx.creditSponsor(user, sponsorCredit, ExcTransactionService.QUEST, quest.getTitle() + " (" + quest.getGameName() + ")");
             try {
-                withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit); // рубли за спонсорский квест - и в лимит вывода (22.12.2026)
+                withdrawBudgetService.grantForSponsorQuest(user.getId(), quest.getGameName(), sponsorCredit, submission.getId()); // рубли за спонсорский квест - и в лимит вывода (22.12.2026)
             } catch (Exception e) {
                 log.warn("Sponsor quest withdraw budget grant failed for user {}", user.getId(), e);
             }

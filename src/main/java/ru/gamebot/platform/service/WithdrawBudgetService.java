@@ -27,12 +27,44 @@ public class WithdrawBudgetService {
         return logRepository.findTop20ByUserIdOrderByIdDesc(userId);
     }
 
+    public static final String JOURNAL_START_KEY = "wbudget.journal.start";
+
+    /** Момент, с которого проверка лимита может сверять начисления с квестами: фиксируется один раз при первом запуске. */
+    @jakarta.annotation.PostConstruct
+    void markJournalStart() {
+        try {
+            if (setting(JOURNAL_START_KEY) == null || String.valueOf(setting(JOURNAL_START_KEY)).isBlank()) {
+                saveSetting(JOURNAL_START_KEY, java.time.LocalDateTime.now().toString());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to mark withdraw budget journal start", e);
+        }
+    }
+
+    public java.time.LocalDateTime journalStart() {
+        try {
+            return java.time.LocalDateTime.parse(setting(JOURNAL_START_KEY));
+        } catch (Exception e) {
+            return java.time.LocalDateTime.now();
+        }
+    }
+
+    public java.util.List<WithdrawBudgetLog> fullHistory(Long userId) {
+        return logRepository.findByUserIdOrderByIdAsc(userId);
+    }
+
     private void journal(Long userId, long units, String reason) {
+        journal(userId, units, reason, null);
+    }
+
+    private void journal(Long userId, long units, String reason, Long submissionId) {
         if (units == 0) return;
         WithdrawBudgetLog row = new WithdrawBudgetLog();
         row.setUserId(userId);
         row.setUnits(units);
         row.setReason(reason.length() > 250 ? reason.substring(0, 250) : reason);
+        row.setSubmissionId(submissionId);
+        row.setBalanceAfter(budgetUnits(userId));
         logRepository.save(row);
     }
 
@@ -100,11 +132,16 @@ public class WithdrawBudgetService {
      *  Только для новых начислений, задним числом лимит не выдаётся. units - в единицах баланса (100 = 1 ₽). */
     @Transactional
     public long grantForSponsorQuest(Long userId, String gameName, long units) {
+        return grantForSponsorQuest(userId, gameName, units, null);
+    }
+
+    @Transactional
+    public long grantForSponsorQuest(Long userId, String gameName, long units, Long submissionId) {
         if (units <= 0 || "false".equalsIgnoreCase(String.valueOf(setting(SPONSOR_QUEST_KEY)).trim())) return 0; // по умолчанию включено, выключает только явное false
         boolean bank = gameName != null && PartnerMissions.ALL.stream().anyMatch(m -> gameName.equals(m.gameName()));
         if (bank) return 0;
         appUserRepository.addWithdrawBudget(userId, units);
-        journal(userId, units, gameName == null ? "Этап или задание партнёра" : "Партнёрский квест: " + gameName);
+        journal(userId, units, gameName == null ? "Этап или задание партнёра" : "Партнёрский квест: " + gameName, submissionId);
         log.info("Withdraw budget +{} units for user {} (sponsor quest {})", units, userId, gameName);
         return units;
     }

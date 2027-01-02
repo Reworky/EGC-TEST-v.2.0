@@ -866,6 +866,11 @@ public class RewardService {
         return rewardRequestRepository.findAllByUserOrderByCreatedAtDesc(user);
     }
 
+    /** Сколько лимита вывода игрок уже израсходовал живыми и выплаченными заявками (единицы). */
+    public long budgetSpentByUser(AppUser user) {
+        return rewardRequestRepository.sumBudgetSpentByUser(user);
+    }
+
     public long countPendingRequests() {
         return rewardRequestRepository.countNonWithdrawalByStatusIn(
                 java.util.List.of(RewardRequestStatus.PENDING, RewardRequestStatus.IN_PROGRESS));

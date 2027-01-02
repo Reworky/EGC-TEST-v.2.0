@@ -26,6 +26,12 @@ public class WithdrawBudgetLog {
     @Column(length = 255)
     private String reason;
 
+    /** Заявка на квест, за которую начислен лимит (для проверки «начислено один раз»); null у остальных записей. */
+    private Long submissionId;
+
+    /** Остаток лимита сразу после операции (единицы): по цепочке видно, менялся ли лимит мимо журнала. */
+    private Long balanceAfter;
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

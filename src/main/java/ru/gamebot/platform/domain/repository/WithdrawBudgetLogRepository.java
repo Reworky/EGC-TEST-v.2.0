@@ -7,4 +7,6 @@ import ru.gamebot.platform.domain.model.WithdrawBudgetLog;
 public interface WithdrawBudgetLogRepository extends JpaRepository<WithdrawBudgetLog, Long> {
 
     List<WithdrawBudgetLog> findTop20ByUserIdOrderByIdDesc(Long userId);
+
+    List<WithdrawBudgetLog> findByUserIdOrderByIdAsc(Long userId);
 }
