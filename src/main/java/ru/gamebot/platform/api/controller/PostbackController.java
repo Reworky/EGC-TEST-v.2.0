@@ -272,9 +272,10 @@ public class PostbackController {
             return ResponseEntity.status(403).body("forbidden");
         }
         try {
-            if ("declined".equals(params.get("state")) && String.valueOf(params.get("offer")).startsWith("warface")) {
-                gamePathService.decline(params.get("subid"));
-                if ("warface_login".equals(params.get("offer"))) return ResponseEntity.ok("ok");   // вход уже оплачен заранее, строки ожидания нет
+            String pathOffer = String.valueOf(params.get("offer")).split("_")[0];
+            if ("declined".equals(params.get("state")) && ru.gamebot.platform.service.GamePathService.game(pathOffer) != null) {
+                gamePathService.decline(params.get("subid"), pathOffer);
+                if ((pathOffer + "_login").equals(params.get("offer"))) return ResponseEntity.ok("ok");   // вход уже оплачен заранее, строки ожидания нет
             }
             return ResponseEntity.ok(partnerHoldService.handle(params.get("state"), params.get("subid"), params.get("offer"), params.get("id")));
         } catch (Exception e) {

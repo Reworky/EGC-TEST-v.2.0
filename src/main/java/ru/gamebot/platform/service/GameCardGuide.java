@@ -11,8 +11,8 @@ public final class GameCardGuide {
 
     /** Первый этап Sacralium: его нет в stagesOf, сумма зависит от страны. */
     public static final String SACRALIUM_FIRST = "sacralium1";
-    /** Шаги Warface по званиям: их сумма - GamePathService.RANK_EXC. */
-    public static final String WARFACE_RANKS = "warfaceRanks";
+    /** Ступени «Моего пути» (звания, дни в игре): сумма - GamePathService.Game.total(). */
+    public static final String PATH_STEPS = "pathSteps";
 
     /** shortText - строка в боте (влезает в одну строку телефона), title - на сайте, how - описание в «Как выполнить», stage - этап с оплатой или null. */
     public record Step(String shortText, String title, String how, String stage) {}
@@ -94,13 +94,17 @@ public final class GameCardGuide {
         staged("throne", "Throne and Liberty");
         staged("lostark", "Lost Ark");
         staged("archeage", "ArcheAge");
-        staged("allods", "Аллоды Онлайн");
+        put("allods", account("Аллоды Онлайн"),
+                paid("Установи и войди", "Установи игру и войди", "Скачай игру так, как предложит открывшийся сайт, установи и войди под новым аккаунтом.", "login"),
+                character(),
+                paid("Дни в игре (3 шага)", "Заходи на 2-й, 5-й и 10-й день", "После входа открой в боте «Мой путь»: в нужный день присылай скриншот персонажа, где видны ник и уровень.", PATH_STEPS),
+                paid("Активный игрок", "Стань активным игроком", "Заходи регулярно и играй, пока партнёр не засчитает тебя активным игроком.", "active"));
         staged("perfectworld", "Perfect World");
         // Warface: шутер, поэтому вместо персонажа и уровня - обучение и бои
         GUIDES.put("warface", new Guide(null, List.of(account("Warface"),
                 paid("Установи и войди", "Установи игру и войди", "Скачай игру так, как предложит открывшийся сайт, установи и войди под новым аккаунтом.", "login"),
                 tutorial(),
-                paid("Звания с 3 по 19 (8 шагов)", "Получи звания с 3 по 19", "После входа открой в боте «Мой путь»: за каждое звание присылай скриншот профиля, на путь 30 дней.", WARFACE_RANKS),
+                paid("Звания с 3 по 19 (8 шагов)", "Получи звания с 3 по 19", "После входа открой в боте «Мой путь»: за каждое звание присылай скриншот профиля, на путь 30 дней.", PATH_STEPS),
                 paid("Активный игрок", "Стань активным игроком", "Заходи регулярно и играй, пока партнёр не засчитает тебя активным игроком.", "active"))));
 
         put("sacralium", account("Sacralium"), install(), character(), level(20),

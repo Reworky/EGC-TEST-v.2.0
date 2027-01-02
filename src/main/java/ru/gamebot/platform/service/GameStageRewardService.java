@@ -108,11 +108,11 @@ public class GameStageRewardService {
         ARCHEAGE_STAGES.put("active", new Stage("активный игрок", 4_068L));
     }
 
-    /** Аллоды Онлайн (12.12.2026): первый вход 52,50 ₽ -> 15,75 ₽, активный игрок 262,50 ₽ -> 78,75 ₽ (30%). Регистрация 0 ₽. */
+    /** Аллоды Онлайн: первый вход 52,50 ₽ -> 15,75 ₽, активный игрок 262,50 ₽ -> 58,75 ₽ игроку (ещё 20 ₽ - дни в игре, GamePathService). Регистрация 0 ₽. */
     public static final java.util.Map<String, Stage> ALLODS_STAGES = new java.util.LinkedHashMap<>();
     static {
         ALLODS_STAGES.put("login", new Stage("первый вход в игру", 1_575L));
-        ALLODS_STAGES.put("active", new Stage("активный игрок", 7_875L));
+        ALLODS_STAGES.put("active", new Stage("активный игрок", 5_875L));
     }
 
     /** Atomic Heart (12.12.2026, платная игра, CPS): игроку 30% от выплаты партнёра. */
@@ -279,9 +279,9 @@ public class GameStageRewardService {
         });
         // «Путь бойца» (02.01.2027): вход открывает путь по званиям, «активный игрок» - его главная награда; своё сообщение шлёт сам путь
         boolean told = false;
-        if (GamePathService.OFFER.equals(offer) && paid.stageKey() != null) {
+        if (GamePathService.game(offer) != null && paid.stageKey() != null) {
             try {
-                told = gamePathService.onStagePaid(telegramId, paid.stageKey());
+                told = gamePathService.onStagePaid(telegramId, offer, paid.stageKey());
             } catch (Exception e) {
                 log.error("[GameStage] path update failed for {}", telegramId, e);
             }
@@ -376,9 +376,10 @@ public class GameStageRewardService {
             for (var stage : stagesOf(offer).entrySet()) {
                 if (paidStage(userId, offer, stage.getKey())) total -= stage.getValue().exc();
             }
-            if (GamePathService.OFFER.equals(offer)) {   // звания «пути бойца» входят в награду квеста
-                for (int i = 0; i < GamePathService.RANKS.length; i++) {
-                    if (paidStage(userId, offer, "rank" + GamePathService.RANKS[i])) total -= GamePathService.RANK_EXC[i];
+            GamePathService.Game path = GamePathService.game(offer);
+            if (path != null) {   // ступени «Моего пути» входят в награду квеста
+                for (int i = 0; i < path.marks().length; i++) {
+                    if (paidStage(userId, offer, (path.days() ? "day" : "rank") + path.marks()[i])) total -= path.exc()[i];
                 }
             }
         }

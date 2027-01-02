@@ -3742,6 +3742,25 @@ public class QuestSeeder implements CommandLineRunner {
         seedForeignGame("crossout", "Crossout", 30_600L, "Бесплатный постапокалиптический экшен на компьютере: собираешь боевую машину и сражаешься.");
         enableGameOfferOnce(NEXTRP_TITLE, "Nextrp", "quest.enable.nextrp.v1");
         enableGameOfferOnce(ALLODS_TITLE, "Аллоды Онлайн", "quest.enable.allods.v1");
+        // 02.01.2027 (владелец): «путь героя» в Аллодах - дни в игре между входом и активным игроком, вход платим сразу
+        if (appSettingRepository.findById("allods.path.v1.done").isEmpty()) {
+            Quest alp = questRepository.findFirstByTitleAndGameName(ALLODS_TITLE, "Аллоды Онлайн").orElse(null);
+            if (alp != null) {
+                alp.setDescription("Бесплатная MMORPG на компьютере. Войди в игру и открой путь героя: награда за возвращение на 2-й, 5-й и 10-й день.");
+                alp.setInstruction("Открой страницу игры на компьютере, зарегистрируйся, установи игру и войди в неё:\n"
+                        + "https://igro-afisha.online/?tg={TG_ID}#allods\n\n"
+                        + "Дальше проходи шаги: первый вход (15,75 ₽), дни в игре (20 ₽), активный игрок (58,75 ₽).");
+                alp.setRequirements("📎 Как получить\n"
+                        + "1. Нажми «Взять», открой страницу игры на компьютере и зарегистрируйся: без награды\n"
+                        + "2. Установи игру и войди в неё: 15,75 ₽\n"
+                        + "3. Заходи на 2-й, 5-й и 10-й день и присылай скриншоты: 20 ₽\n"
+                        + "4. Играй дальше, пока партнёр не засчитает тебя активным игроком: 58,75 ₽\n\n"
+                        + "🔞 16+ · 🌍 Россия и Беларусь · 💻 компьютер\n"
+                        + "💰 Каждый шаг начисляем отдельно.");
+                questRepository.save(alp);
+                saveSetting("allods.path.v1.done");
+            }
+        }
         enableGameOfferOnce(ATOMICHEART_TITLE, "Atomic Heart", "quest.enable.atomicheart.v1");
         switchAfishaHostOnce(RODINA_TITLE, "Родина РП", "quest.afishahost.rodina.v1");
         switchAfishaHostOnce(EVOLVE_TITLE, "Evolve Role Play", "quest.afishahost.evolve.v1");

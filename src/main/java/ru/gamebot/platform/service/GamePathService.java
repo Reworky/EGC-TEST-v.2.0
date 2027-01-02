@@ -1,10 +1,15 @@
 package ru.gamebot.platform.service;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -20,25 +25,40 @@ import ru.gamebot.platform.domain.repository.AppUserRepository;
 import ru.gamebot.platform.domain.repository.GamePathRepository;
 
 /**
- * «Путь бойца» Warface (02.01.2027, владелец: как лестница у Freecash). После входа в игру (партнёр прислал первую конверсию) игрок
- * 30 дней получает звания и присылает скриншот профиля: за каждое звание растёт лимит. «Активный игрок» - главная награда, его
- * подтверждает только партнёр. Суммы за звания выдаются один раз (отметки gamestage.warface.rank{N}.{userId}).
+ * «Мой путь» (02.01.2027, владелец: как лестница у Freecash). После входа в игру (партнёр прислал первую конверсию) игрок 30 дней
+ * проходит ступени и присылает скриншоты: за каждую растёт лимит. «Активный игрок» - главная награда, его подтверждает только
+ * партнёр. Warface - звания; Аллоды Онлайн - дни в игре (ступень открывается не раньше своего дня). Суммы за ступени выдаются
+ * один раз (отметки gamestage.{offer}.rank{N} / day{N}.{userId}).
  */
 @Slf4j
 @Service
 public class GamePathService {
 
-    public static final String OFFER = "warface";
-    private static final String GAME = "Warface";
-    public static final int[] RANKS = {3, 5, 7, 9, 11, 13, 16, 19};
-    public static final long[] RANK_EXC = {50L, 100L, 150L, 200L, 300L, 400L, 450L, 550L};   // 100 = 1 ₽, всего 22 ₽
+    /** Путь одной игры: marks - номера званий или дней, exc - награда за ступень (100 = 1 ₽). */
+    public record Game(String offer, String name, String pathName, boolean days, int[] marks, long[] exc) {
+        String key(int i) { return (days ? "day" : "rank") + marks[i]; }
+        String label(int i) { return marks[i] + (days ? "-й день в игре" : "-е звание"); }
+        int size() { return marks.length; }
+        public long total() { return java.util.Arrays.stream(exc).sum(); }
+    }
+
+    private static final Map<String, Game> GAMES = new LinkedHashMap<>();
+    static {
+        GAMES.put("warface", new Game("warface", "Warface", "путь бойца", false,
+                new int[] {3, 5, 7, 9, 11, 13, 16, 19}, new long[] {50L, 100L, 150L, 200L, 300L, 400L, 450L, 550L}));   // всего 22 ₽
+        GAMES.put("allods", new Game("allods", "Аллоды Онлайн", "путь героя", true,
+                new int[] {2, 5, 10}, new long[] {500L, 700L, 800L}));   // всего 20 ₽
+    }
+
     private static final int DAYS = 30;
     private static final int SILENT_DAYS = 3;
-    private static final String[] REJECT_REASONS = {
-            "Не видно ник.",
-            "Не видно звание.",
-            "Звание на скриншоте пока меньше нужного.",
-            "Это не твой профиль или не тот скриншот."};
+    private static final ZoneId MOSCOW = ZoneId.of("Europe/Moscow");
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd.MM");
+
+    /** Игра с путём или null. */
+    public static Game game(String offer) {
+        return offer == null ? null : GAMES.get(offer);
+    }
 
     private final GamePathRepository paths;
     private final AppUserRepository users;
@@ -65,121 +85,145 @@ public class GamePathService {
     // ───────────────────────── события партнёра ─────────────────────────
 
     /** Партнёр прислал этап (login или active). true - игрок уже получил своё сообщение отсюда, общее «шаг засчитан» не нужно. */
-    public synchronized boolean onStagePaid(Long telegramId, String stageKey) {
-        GamePath path = paths.findByTelegramIdAndOffer(telegramId, OFFER).orElse(null);
+    public synchronized boolean onStagePaid(Long telegramId, String offer, String stageKey) {
+        Game g = game(offer);
+        if (g == null) return false;
+        GamePath path = paths.findByTelegramIdAndOffer(telegramId, offer).orElse(null);
         boolean created = path == null;
         if (created) {
             path = new GamePath();
             path.setTelegramId(telegramId);
-            path.setOffer(OFFER);
+            path.setOffer(offer);
         }
         if ("active".equals(stageKey)) path.setActivePaid(true);
         paths.save(path);
-        long amount = GameStageRewardService.WARFACE_STAGES.get(stageKey).exc();
+        long amount = GameStageRewardService.stagesOf(offer).get(stageKey).exc();
         if ("login".equals(stageKey)) {
-            send(telegramId, "🎮 <b>" + GAME + ": вход засчитан</b>\n\n<b>" + gain(amount) + "</b>\n\n"
-                    + "Теперь открыт путь бойца на " + DAYS + " дней.\n"
-                    + "Первая цель в " + GAME + ": получить " + RANKS[0] + "-е звание. За него " + gain(RANK_EXC[0]) + ".",
-                    rows(button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+            String first = g.days()
+                    ? "Первая цель: зайди в " + g.name() + " на " + g.marks()[0] + "-й день и пришли скриншот персонажа. За него " + gain(g.exc()[0]) + "."
+                    : "Первая цель в " + g.name() + ": получить " + g.label(0) + ". За него " + gain(g.exc()[0]) + ".";
+            send(telegramId, "🎮 <b>" + g.name() + ": вход засчитан</b>\n\n<b>" + gain(amount) + "</b>\n\n"
+                    + "Теперь открыт " + g.pathName() + " на " + DAYS + " дней.\n" + first,
+                    rows(pathButton(g, "🗺 Мой путь в " + g.name())));
             return true;
         }
         if ("active".equals(stageKey)) {
-            String tail = !created && path.getStepsDone() < RANKS.length && open(path)
-                    ? "\n\nОставшиеся звания можно добирать до конца срока." : "";
-            send(telegramId, "🏁 <b>" + GAME + ": ты активный игрок</b>\n\nПартнёр это подтвердил.\n<b>" + gain(amount) + "</b>" + tail,
-                    rows(button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+            String tail = !created && path.getStepsDone() < g.size() && open(path) ? "\n\nОставшиеся цели пути можно выполнить до конца срока." : "";
+            send(telegramId, "🏁 <b>" + g.name() + ": ты активный игрок</b>\n\nПартнёр это подтвердил.\n<b>" + gain(amount) + "</b>" + tail,
+                    rows(pathButton(g, "🗺 Мой путь в " + g.name())));
             return true;
         }
         return false;
     }
 
     /** Партнёр отклонил вход или активность: путь закрываем, начисленное остаётся у игрока. */
-    public synchronized void decline(String subid) {
+    public synchronized void decline(String subid, String offer) {
+        Game g = game(offer);
+        if (g == null) return;
         Long telegramId;
         try {
             telegramId = Long.parseLong(String.valueOf(subid).trim());
         } catch (NumberFormatException e) {
             return;
         }
-        GamePath path = paths.findByTelegramIdAndOffer(telegramId, OFFER).orElse(null);
+        GamePath path = paths.findByTelegramIdAndOffer(telegramId, offer).orElse(null);
         if (path == null || path.isClosed()) return;
         path.setClosed(true);
         path.setPendingFileId(null);
         paths.save(path);
-        send(telegramId, "❌ <b>" + GAME + ": путь закрыт</b>\n\nПартнёр не подтвердил игру, поэтому новые звания не принимаем.\n"
+        send(telegramId, "❌ <b>" + g.name() + ": путь закрыт</b>\n\nПартнёр не подтвердил игру, поэтому новые скриншоты не принимаем.\n"
                 + "Всё, что ты уже получил, остаётся у тебя.", rows(button("📊 Мои лимиты", "wd:cards")));
     }
 
     // ───────────────────────── игрок ─────────────────────────
 
-    public boolean has(Long telegramId) {
-        return find(telegramId) != null;
+    public boolean has(Long telegramId, String offer) {
+        Game g = game(offer);
+        return g != null && find(telegramId, g) != null;
     }
 
-    /** Строка для «Мои лимиты»; null - пути нет, он закрыт или всё по нему уже получено. */
-    public String limitsLine(Long telegramId) {
-        GamePath path = find(telegramId);
-        if (path == null || path.isClosed()) return null;
-        int i = path.getStepsDone();
-        boolean ranksLeft = i < RANKS.length && !expired(path);
-        if (path.getPendingFileId() == null && !ranksLeft && path.isActivePaid()) return null;
-        return "<b>" + GAME + " · путь бойца</b>\n" + (path.getPendingFileId() != null ? "⏳ Проверяем " + RANKS[i] + "-е звание"
-                : ranksLeft ? "Цель: " + RANKS[i] + "-е звание · " + gain(RANK_EXC[i])
-                : "⏳ Ждём, пока партнёр засчитает активного игрока");
+    /** Строки для «Мои лимиты» по играм; пути без того, что ещё можно получить, не показываем. */
+    public Map<String, String> limitsLines(Long telegramId) {
+        Map<String, String> lines = new LinkedHashMap<>();
+        for (Game g : GAMES.values()) {
+            GamePath path = find(telegramId, g);
+            if (path == null || path.isClosed()) continue;
+            int i = path.getStepsDone();
+            boolean stepsLeft = i < g.size() && !expired(path);
+            if (path.getPendingFileId() == null && !stepsLeft && path.isActivePaid()) continue;
+            String line;
+            if (path.getPendingFileId() != null) line = "⏳ Проверяем " + g.label(i);
+            else if (!stepsLeft) line = "⏳ Ждём, пока партнёр засчитает активного игрока";
+            else if (locked(g, path)) line = "Следующий скриншот с " + unlockDate(g, path).format(DAY_MONTH) + " · " + gain(g.exc()[i]);
+            else line = "Цель: " + g.label(i) + " · " + gain(g.exc()[i]);
+            lines.put(g.offer(), "<b>" + g.name() + " · " + g.pathName() + "</b>\n" + line);
+        }
+        return lines;
     }
 
-    /** Цель, по которой сейчас можно прислать скриншот; null - присылать нечего. */
-    public String awaitingGoal(Long telegramId) {
-        GamePath path = find(telegramId);
-        if (path == null || blocked(path) != null) return null;
-        return "Цель: " + RANKS[path.getStepsDone()] + "-е звание · " + gain(RANK_EXC[path.getStepsDone()]);
+    /** Игры, по которым сейчас можно прислать скриншот, с текстом цели. */
+    public Map<String, String> awaitingGoals(Long telegramId) {
+        Map<String, String> goals = new LinkedHashMap<>();
+        for (Game g : GAMES.values()) {
+            GamePath path = find(telegramId, g);
+            if (path == null || blocked(g, path) != null) continue;
+            int i = path.getStepsDone();
+            goals.put(g.offer(), "<b>" + g.name() + "</b> · " + g.label(i) + " · " + gain(g.exc()[i]));
+        }
+        return goals;
     }
 
     /** true - прошлый скриншот ещё на проверке. */
     public boolean checking(Long telegramId) {
-        GamePath path = find(telegramId);
-        return path != null && !path.isClosed() && path.getPendingFileId() != null;
+        return GAMES.values().stream().map(g -> find(telegramId, g))
+                .anyMatch(path -> path != null && !path.isClosed() && path.getPendingFileId() != null);
     }
 
-    /** Значок шага «Звания» в карточке квеста: ✅ все зачтены, ⏳ скриншот на проверке, null - ничего особенного. */
-    public String ranksIcon(Long telegramId) {
-        GamePath path = paths.findByTelegramIdAndOffer(telegramId, OFFER).orElse(null);
+    /** Значок шага пути в карточке квеста: ✅ все зачтены, ⏳ скриншот на проверке, null - ничего особенного. */
+    public String stepsIcon(Long telegramId, String offer) {
+        Game g = game(offer);
+        if (g == null) return null;
+        GamePath path = paths.findByTelegramIdAndOffer(telegramId, offer).orElse(null);
         if (path == null) return null;
-        return path.getStepsDone() >= RANKS.length ? "✅" : path.getPendingFileId() != null ? "⏳" : null;
+        return path.getStepsDone() >= g.size() ? "✅" : path.getPendingFileId() != null ? "⏳" : null;
     }
 
     /** Кнопки игрока gp:path, gp:shot; back - куда ведёт «Назад» с экрана пути. Возвращает текст всплывающего окна или null. */
-    public String onPlayer(AppUser user, String action, String back) {
+    public String onPlayer(AppUser user, String offer, String action, String back) {
         Long chatId = user.getTelegramId();
-        GamePath path = find(chatId);
+        Game g = game(offer);
+        GamePath path = g == null ? null : find(chatId, g);
         if (path == null) return "Путь откроется, когда партнёр увидит твой вход в игру.";
         if ("shot".equals(action)) {
-            String blocked = blocked(path);
+            String blocked = blocked(g, path);
             if (blocked != null) return blocked;
             int i = path.getStepsDone();
-            bot.awaitPathShot(chatId);
-            send(chatId, "📸 <b>" + GAME + ": " + RANKS[i] + "-е звание</b>\n\nПришли скриншот профиля.\nНа нём должны быть видны <b>ник и звание</b>.",
-                    rows(button("⬅️ Назад", "gp:back")));
+            bot.awaitPathShot(chatId, offer);
+            send(chatId, "📸 <b>" + g.name() + ": " + g.label(i) + "</b>\n\n"
+                            + (g.days() ? "Пришли скриншот персонажа из игры.\nНа нём должны быть видны <b>ник и уровень</b>."
+                                        : "Пришли скриншот профиля.\nНа нём должны быть видны <b>ник и звание</b>."),
+                    rows(button("⬅️ Назад", "gp:back:" + offer)));
             return null;
         }
-        showPath(chatId, path, null, back);
+        showPath(chatId, g, path, null, back);
         return null;
     }
 
     /** Фото игрока для текущей цели. */
-    public synchronized void onShot(AppUser user, String fileId, String uniqueId) {
+    public synchronized void onShot(AppUser user, String offer, String fileId, String uniqueId) {
         Long chatId = user.getTelegramId();
-        GamePath path = find(chatId);
+        Game g = game(offer);
+        GamePath path = g == null ? null : find(chatId, g);
         if (path == null) return;
-        String blocked = blocked(path);
+        String blocked = blocked(g, path);
         if (blocked != null) {
-            showPath(chatId, path, "⚠️ " + blocked, "wd:cards");
+            showPath(chatId, g, path, "⚠️ " + blocked, "wd:cards");
             return;
         }
         String mark = uniqueId + ";";
         if (paths.existsByProofIdsContaining(mark)) {
-            send(chatId, "⚠️ <b>Этот скриншот уже присылали</b>\n\nСделай новый скриншот профиля.",
-                    rows(button("📸 Отправить заново", "gp:shot:" + OFFER), button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+            send(chatId, "⚠️ <b>Этот скриншот уже присылали</b>\n\nСделай новый скриншот.",
+                    rows(button("📸 Отправить заново", "gp:shot:" + offer), pathButton(g, "🗺 Мой путь в " + g.name())));
             return;
         }
         String proofs = (path.getProofIds() == null ? "" : path.getProofIds()) + mark;
@@ -190,53 +234,57 @@ public class GamePathService {
         path.setLastActivityAt(LocalDateTime.now().withNano(0));
         path.setRemindersSent(0);
         paths.save(path);
-        int i = path.getStepsDone();
-        send(chatId, "⏳ <b>" + GAME + ": проверяем " + RANKS[i] + "-е звание</b>\n\nНапишем, как посмотрим.",
-                rows(button("🗺 Мой путь в " + GAME, "gp:back")));
+        send(chatId, "⏳ <b>" + g.name() + ": проверяем " + g.label(path.getStepsDone()) + "</b>\n\nНапишем, как посмотрим.",
+                rows(button("🗺 Мой путь в " + g.name(), "gp:back:" + offer)));
         for (Long staffId : adminService.allModeratorIds()) sendReviewCard(staffId, path);
     }
 
-    private void showPath(Long chatId, GamePath path, String notice, String back) {
+    private void showPath(Long chatId, Game g, GamePath path, String notice, String back) {
         AppUser user = users.findByTelegramId(chatId).orElse(null);
         if (user == null) return;
         int done = path.getStepsDone();
-        long login = stageRewards.paidStageAmount(user.getId(), OFFER, "login");
-        long active = stageRewards.paidStageAmount(user.getId(), OFFER, "active");
+        long login = stageRewards.paidStageAmount(user.getId(), g.offer(), "login");
+        long active = stageRewards.paidStageAmount(user.getId(), g.offer(), "active");
         long got = login + active;
-        for (int i = 0; i < done && i < RANKS.length; i++) got += RANK_EXC[i];
-        long total = GameStageRewardService.WARFACE_STAGES.values().stream().mapToLong(GameStageRewardService.Stage::exc).sum();
-        for (long v : RANK_EXC) total += v;
+        for (int i = 0; i < done && i < g.size(); i++) got += g.exc()[i];
+        var stages = GameStageRewardService.stagesOf(g.offer());
+        long total = stages.values().stream().mapToLong(GameStageRewardService.Stage::exc).sum() + g.total();
 
         StringBuilder sb = new StringBuilder();
         if (notice != null) sb.append(notice).append("\n\n");
-        sb.append("🎮 <b>").append(GAME).append(": твой путь</b>\n\n")
+        sb.append("🎮 <b>").append(g.name()).append(": твой путь</b>\n\n")
                 .append("Уже получено: <b>").append(RubleText.rub(got)).append("</b> из ").append(RubleText.rub(total));
         if (path.isClosed()) sb.append("\nПуть закрыт: партнёр не подтвердил игру.");
         else if (expired(path)) sb.append("\nСрок пути закончился.");
         else sb.append("\nОсталось: ").append(daysLeft(path)).append(" дн.");
 
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        if (open(path) && done < RANKS.length) {
+        if (open(path) && done < g.size()) {
             if (path.getPendingFileId() != null) {
-                sb.append("\n\n⏳ <b>Проверяем ").append(RANKS[done]).append("-е звание</b>");
+                sb.append("\n\n⏳ <b>Проверяем ").append(g.label(done)).append("</b>");
+            } else if (locked(g, path)) {
+                sb.append("\n\n<b>Сейчас твоя цель</b>\nЗаходи в игру. Скриншот за ").append(g.label(done))
+                        .append(" можно прислать с <b>").append(unlockDate(g, path).format(DAY_MONTH)).append("</b>. За него <b>")
+                        .append(gain(g.exc()[done])).append("</b>.");
             } else {
-                sb.append("\n\n<b>Сейчас твоя цель</b>\nПолучи ").append(RANKS[done]).append("-е звание в игре. За него <b>")
-                        .append(gain(RANK_EXC[done])).append("</b>.");
-                rows.add(List.of(button("📸 Отправить скриншот", "gp:shot:" + OFFER)));
+                sb.append("\n\n<b>Сейчас твоя цель</b>\n")
+                        .append(g.days() ? "Зайди в игру и пришли скриншот персонажа" : "Получи " + g.label(done) + " в игре")
+                        .append(". За него <b>").append(gain(g.exc()[done])).append("</b>.");
+                rows.add(List.of(button("📸 Отправить скриншот", "gp:shot:" + g.offer())));
             }
         }
         sb.append("\n\n<b>Уже сделано</b>");
         if (login > 0) sb.append("\n✅ Вход в игру: ").append(RubleText.rub(login));
-        for (int i = 0; i < done && i < RANKS.length; i++) sb.append("\n✅ ").append(RANKS[i]).append("-е звание: ").append(RubleText.rub(RANK_EXC[i]));
+        for (int i = 0; i < done && i < g.size(); i++) sb.append("\n✅ ").append(g.label(i)).append(": ").append(RubleText.rub(g.exc()[i]));
         int from = done + (open(path) ? 1 : 0);
-        if (open(path) && from < RANKS.length) {
+        if (open(path) && from < g.size()) {
             sb.append("\n\n<b>Что дальше</b>");
-            for (int i = from; i < RANKS.length; i++) sb.append("\n🔒 ").append(RANKS[i]).append("-е звание: ").append(RubleText.rub(RANK_EXC[i]));
+            for (int i = from; i < g.size(); i++) sb.append("\n🔒 ").append(g.label(i)).append(": ").append(RubleText.rub(g.exc()[i]));
         }
         if (path.isActivePaid()) {
             sb.append("\n\n🏁 <b>Главная награда получена: ").append(RubleText.rub(active)).append("</b>");
         } else if (!path.isClosed()) {
-            sb.append("\n\n🏁 <b>Главная награда: ").append(RubleText.rub(GameStageRewardService.WARFACE_STAGES.get("active").exc())).append("</b>\n")
+            sb.append("\n\n🏁 <b>Главная награда: ").append(RubleText.rub(stages.get("active").exc())).append("</b>\n")
                     .append("Придёт, когда партнёр засчитает тебя активным игроком. Заходи и играй регулярно.");
         }
         rows.add(List.of(button("⬅️ Назад", back), button("🏠 Меню", "menu:main")));
@@ -246,31 +294,39 @@ public class GamePathService {
     // ───────────────────────── проверка ─────────────────────────
 
     private void sendReviewCard(Long staffId, GamePath path) {
+        Game g = game(path.getOffer());
         AppUser user = users.findByTelegramId(path.getTelegramId()).orElse(null);
         int from = path.getStepsDone();
-        if (user == null || from >= RANKS.length || path.getPendingFileId() == null) return;
+        if (g == null || user == null || from >= g.size() || path.getPendingFileId() == null) return;
         long stamp = path.getLastActivityAt().toEpochSecond(ZoneOffset.UTC);
         String base = path.getId() + ":" + from + ":" + stamp;
         String who = user.getTelegramUsername() != null ? "@" + html(user.getTelegramUsername())
                 : "<a href=\"tg://user?id=" + user.getTelegramId() + "\">" + html(String.valueOf(user.getNickname())) + "</a>";
-        String caption = "🎖 <b>" + GAME + " · " + RANKS[from] + "-е звание · " + RubleText.rub(RANK_EXC[from]) + "</b>\n\n"
+        String what = g.days() ? "уровень" : "звание";
+        String caption = "🎖 <b>" + g.name() + " · " + g.label(from) + " · " + RubleText.rub(g.exc()[from]) + "</b>\n\n"
                 + "Игрок: " + who + " · <code>" + user.getTelegramId() + "</code>\n"
-                + "Уже зачтено званий: " + from + " из " + RANKS.length + "\n\n"
-                + "Проверь ник и звание. Кнопка с номером зачтёт все звания до него.";
+                + "Уже зачтено: " + from + " из " + g.size() + "\n\n"
+                + (g.days() ? "Проверь ник и уровень: он должен быть не ниже прошлого и расти." : "Проверь ник и звание. Кнопка с номером зачтёт все звания до него.");
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        List<InlineKeyboardButton> row = new ArrayList<>();
-        for (int to = from; to < RANKS.length; to++) {
-            row.add(button("✅ " + RANKS[to], "gp:ok:" + base + ":" + to));
-            if (row.size() == 4) {
-                rows.add(row);
-                row = new ArrayList<>();
+        if (g.days()) {
+            rows.add(List.of(button("✅ Зачесть", "gp:ok:" + base + ":" + from)));
+        } else {
+            List<InlineKeyboardButton> row = new ArrayList<>();
+            for (int to = from; to < g.size(); to++) {
+                row.add(button("✅ " + g.marks()[to], "gp:ok:" + base + ":" + to));
+                if (row.size() == 4) {
+                    rows.add(row);
+                    row = new ArrayList<>();
+                }
             }
+            if (!row.isEmpty()) rows.add(row);
         }
-        if (!row.isEmpty()) rows.add(row);
-        rows.add(List.of(button("❌ Не видно ник", "gp:no:" + base + ":0"), button("❌ Не видно звание", "gp:no:" + base + ":1")));
-        rows.add(List.of(button("❌ Звание меньше", "gp:no:" + base + ":2"), button("❌ Чужой скриншот", "gp:no:" + base + ":3")));
-        if (path.getFirstFileId() != null && !path.getFirstFileId().equals(path.getPendingFileId())) {
-            bot.pathPhoto(staffId, path.getFirstFileId(), "Первый скриншот этого игрока: ник должен совпадать.", null);
+        rows.add(List.of(button("❌ Не видно ник", "gp:no:" + base + ":0"), button("❌ Не видно " + what, "gp:no:" + base + ":1")));
+        rows.add(List.of(button(g.days() ? "❌ Уровень не вырос" : "❌ Звание меньше", "gp:no:" + base + ":2"), button("❌ Чужой скриншот", "gp:no:" + base + ":3")));
+        String previous = g.days() ? path.getLastFileId() : path.getFirstFileId();
+        if (previous != null && !previous.equals(path.getPendingFileId())) {
+            bot.pathPhoto(staffId, previous, g.days() ? "Прошлый зачтённый скриншот этого игрока: ник тот же, уровень был ниже или такой же."
+                    : "Первый скриншот этого игрока: ник должен совпадать.", null);
         }
         bot.pathPhoto(staffId, path.getPendingFileId(), caption, keyboards.rowsLayout(rows));
     }
@@ -296,65 +352,81 @@ public class GamePathService {
                 || path.getLastActivityAt().toEpochSecond(ZoneOffset.UTC) != Long.parseLong(p[4])) {
             return "Уже обработано";
         }
+        Game g = game(path.getOffer());
+        if (g == null) return "Кнопка устарела";
         Long chatId = path.getTelegramId();
         AppUser user = users.findByTelegramId(chatId).orElse(null);
         if (user == null) return "Игрок не найден";
         int arg = Integer.parseInt(p[5]);
         if ("no".equals(p[1])) {
-            if (arg < 0 || arg >= REJECT_REASONS.length) return "Кнопка устарела";
+            String what = g.days() ? "уровень" : "звание";
+            String[] reasons = {"Не видно ник.", "Не видно " + what + ".",
+                    g.days() ? "Уровень не вырос с прошлого раза. Поиграй и пришли новый скриншот." : "Звание на скриншоте пока меньше нужного.",
+                    "Это не твой профиль или не тот скриншот."};
+            if (arg < 0 || arg >= reasons.length) return "Кнопка устарела";
             path.setPendingFileId(null);
             path.setLastActivityAt(LocalDateTime.now().withNano(0));
             paths.save(path);
-            send(chatId, "❌ <b>" + GAME + ": скриншот не принят</b>\n\n" + REJECT_REASONS[arg]
-                            + "\nСделай скриншот профиля, где есть ник и звание.",
-                    rows(button("📸 Отправить заново", "gp:shot:" + OFFER), button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+            send(chatId, "❌ <b>" + g.name() + ": скриншот не принят</b>\n\n" + reasons[arg]
+                            + "\nНа скриншоте должны быть видны ник и " + what + ".",
+                    rows(button("📸 Отправить заново", "gp:shot:" + g.offer()), pathButton(g, "🗺 Мой путь в " + g.name())));
             return "Отклонено";
         }
-        if (arg < from || arg >= RANKS.length) return "Кнопка устарела";
+        if (arg < from || arg >= g.size() || g.days() && arg != from) return "Кнопка устарела";
         long sum = 0;
         for (int i = from; i <= arg; i++) {
-            if (stageRewards.payOnce(user.getId(), "gamestage." + OFFER + ".rank" + RANKS[i] + "." + user.getId(), RANK_EXC[i],
-                    GAME + ": " + RANKS[i] + "-е звание")) sum += RANK_EXC[i];
+            if (stageRewards.payOnce(user.getId(), "gamestage." + g.offer() + "." + g.key(i) + "." + user.getId(), g.exc()[i],
+                    g.name() + ": " + g.label(i))) sum += g.exc()[i];
         }
         path.setStepsDone(arg + 1);
+        path.setLastFileId(path.getPendingFileId());
+        path.setLastDoneAt(path.getLastActivityAt());   // когда прислан: долгая проверка не отодвигает следующий срок
         path.setPendingFileId(null);
         path.setLastActivityAt(LocalDateTime.now().withNano(0));
+        path.setRemindersSent(0);
         paths.save(path);
         int next = arg + 1;
-        boolean more = next < RANKS.length && open(path);
-        send(chatId, "✅ <b>" + GAME + ": " + RANKS[arg] + "-е звание засчитано</b>\n\n<b>" + gain(sum) + "</b>\n\n"
-                        + (more ? "Следующая цель: " + RANKS[next] + "-е звание. За него " + gain(RANK_EXC[next]) + "."
-                                : path.isActivePaid() ? "Все цели пути выполнены."
-                                : "Все звания собраны. Осталась главная награда: заходи и играй, пока партнёр не засчитает тебя активным игроком."),
-                rows(button(more ? "➡️ Продолжить путь в " + GAME : "🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+        boolean more = next < g.size() && open(path);
+        String tail;
+        if (more && locked(g, path)) tail = "Следующая цель: " + g.label(next) + ". Скриншот можно прислать с " + unlockDate(g, path).format(DAY_MONTH) + ", за него " + gain(g.exc()[next]) + ".";
+        else if (more) tail = "Следующая цель: " + g.label(next) + ". За него " + gain(g.exc()[next]) + ".";
+        else if (path.isActivePaid()) tail = "Все цели пути выполнены.";
+        else tail = "Все цели пути собраны. Осталась главная награда: заходи и играй, пока партнёр не засчитает тебя активным игроком.";
+        send(chatId, "✅ <b>" + g.name() + ": " + g.label(arg) + " засчитано</b>\n\n<b>" + gain(sum) + "</b>\n\n" + tail,
+                rows(pathButton(g, more ? "➡️ Продолжить путь в " + g.name() : "🗺 Мой путь в " + g.name())));
         return "Зачтено";
     }
 
     // ───────────────────────── напоминания ─────────────────────────
 
-    /** Раз в день: не больше двух напоминаний о паузе и одно за 3 дня до конца срока. */
+    /** Раз в день: не больше двух напоминаний о паузе и одно за 3 дня до конца срока; путь по дням напоминает, когда ступень открылась. */
     @Scheduled(cron = "0 0 12 * * *", zone = "Europe/Moscow")
     public void remind() {
         LocalDateTime now = LocalDateTime.now();
         for (GamePath path : paths.findByClosedFalse()) {
             try {
+                Game g = game(path.getOffer());
+                if (g == null) continue;
                 int i = path.getStepsDone();
-                if (expired(path) || i >= RANKS.length || path.getPendingFileId() != null) continue;
-                String goal = "Цель: " + RANKS[i] + "-е звание, за него " + gain(RANK_EXC[i]) + ".";
+                if (expired(path) || i >= g.size() || path.getPendingFileId() != null || locked(g, path)) continue;
+                String goal = "Цель: " + g.label(i) + ", за него " + gain(g.exc()[i]) + ".";
                 String title;
                 if (!path.isDeadlineReminded() && daysLeft(path) <= 3) {
-                    title = "⏳ <b>" + GAME + ": до конца пути " + daysLeft(path) + " дн.</b>";
+                    title = "⏳ <b>" + g.name() + ": до конца пути " + daysLeft(path) + " дн.</b>";
                     path.setDeadlineReminded(true);
+                } else if (g.days() && path.getRemindersSent() == 0) {
+                    title = "📸 <b>" + g.name() + ": сегодня можно прислать скриншот</b>";
+                    path.setRemindersSent(1);
                 } else if (path.getRemindersSent() < 2
                         && path.getLastActivityAt().isBefore(now.minusDays((long) SILENT_DAYS * (path.getRemindersSent() + 1)))) {
-                    title = "🎖 <b>" + GAME + ": путь ждёт тебя</b>";
+                    title = "🎖 <b>" + g.name() + ": путь ждёт тебя</b>";
                     path.setRemindersSent(path.getRemindersSent() + 1);
                 } else {
                     continue;
                 }
                 paths.save(path);
                 send(path.getTelegramId(), title + "\n\n" + goal + "\nОсталось: " + daysLeft(path) + " дн.",
-                        rows(button("🗺 Мой путь в " + GAME, "gp:path:" + OFFER)));
+                        rows(pathButton(g, "🗺 Мой путь в " + g.name())));
             } catch (Exception e) {
                 log.warn("[GamePath] reminder failed for {}", path.getTelegramId(), e);
             }
@@ -364,24 +436,44 @@ public class GamePathService {
     // ───────────────────────── мелочи ─────────────────────────
 
     /** Путь игрока. Если вход оплачен, а строки пути ещё нет (начислили до появления пути) - создаём. */
-    private GamePath find(Long telegramId) {
-        GamePath path = paths.findByTelegramIdAndOffer(telegramId, OFFER).orElse(null);
+    private GamePath find(Long telegramId, Game g) {
+        GamePath path = paths.findByTelegramIdAndOffer(telegramId, g.offer()).orElse(null);
         if (path != null) return path;
         AppUser user = users.findByTelegramId(telegramId).orElse(null);
-        if (user == null || settings.findById("gamestage." + OFFER + ".login." + user.getId()).isEmpty()) return null;
+        if (user == null || settings.findById("gamestage." + g.offer() + ".login." + user.getId()).isEmpty()) return null;
         path = new GamePath();
         path.setTelegramId(telegramId);
-        path.setOffer(OFFER);
-        path.setActivePaid(settings.findById("gamestage." + OFFER + ".active." + user.getId()).isPresent());
+        path.setOffer(g.offer());
+        path.setActivePaid(settings.findById("gamestage." + g.offer() + ".active." + user.getId()).isPresent());
         return paths.save(path);
     }
 
-    private String blocked(GamePath path) {
+    private String blocked(Game g, GamePath path) {
         if (path.isClosed()) return "Путь закрыт";
-        if (path.getStepsDone() >= RANKS.length) return "Все звания уже зачтены";
+        if (path.getStepsDone() >= g.size()) return "Все цели пути уже зачтены";
         if (expired(path)) return "Срок пути закончился";
         if (path.getPendingFileId() != null) return "Прошлый скриншот ещё на проверке";
+        if (locked(g, path)) return "Скриншот можно прислать с " + unlockDate(g, path).format(DAY_MONTH);
         return null;
+    }
+
+    /** Путь по дням: ступень открывается в свой день от входа и не раньше нужной паузы после прошлого скриншота. */
+    private static LocalDate unlockDate(Game g, GamePath path) {
+        int i = path.getStepsDone();
+        LocalDate date = moscowDate(path.getStartedAt()).plusDays(g.marks()[i] - 1L);
+        if (i > 0 && path.getLastDoneAt() != null) {
+            LocalDate afterPrevious = moscowDate(path.getLastDoneAt()).plusDays(g.marks()[i] - g.marks()[i - 1]);
+            if (afterPrevious.isAfter(date)) date = afterPrevious;
+        }
+        return date;
+    }
+
+    private static boolean locked(Game g, GamePath path) {
+        return g.days() && path.getStepsDone() < g.size() && LocalDate.now(MOSCOW).isBefore(unlockDate(g, path));
+    }
+
+    private static LocalDate moscowDate(LocalDateTime serverTime) {
+        return serverTime.atZone(ZoneId.systemDefault()).withZoneSameInstant(MOSCOW).toLocalDate();
     }
 
     private static boolean expired(GamePath path) {
@@ -407,6 +499,10 @@ public class GamePathService {
 
     private InlineKeyboardButton button(String text, String data) {
         return keyboards.callback(text, data);
+    }
+
+    private InlineKeyboardButton pathButton(Game g, String text) {
+        return keyboards.callback(text, "gp:path:" + g.offer());
     }
 
     private InlineKeyboardMarkup rows(InlineKeyboardButton... buttons) {

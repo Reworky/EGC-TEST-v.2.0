@@ -63,4 +63,9 @@ public class GamePath {
 
     @Column(name = "deadline_reminded", nullable = false, columnDefinition = "boolean default false")
     private boolean deadlineReminded;
+
+    /** Последний зачтённый скриншот и когда он был прислан (путь по дням: от него считается следующий срок). */
+    private String lastFileId;
+
+    private java.time.LocalDateTime lastDoneAt;
 }
