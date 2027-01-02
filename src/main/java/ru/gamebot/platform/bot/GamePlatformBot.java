@@ -34976,6 +34976,51 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return maxLimit > 0 ? new long[] {maxLimit, maxBank} : null;
     }
 
+    /** Напоминание про вывод (тексты владельца 02.01.2027, WithdrawReadyNudgeService): «можно вывести» или «открой лимит»; null - писать не о чем. */
+    public Runnable withdrawReminder(AppUser user) {
+        if (!withdrawBudgetService.lockOn() || !sponsorBalanceService.enabled()) return null;
+        String currency = mainCurrency(user); // валют несколько - вывод закрыт, пока не соберёт в одну
+        if (currency == null || rewardService.sponsorWithdrawalBlock(user) != null || rewardService.hasWithdrawalTodayOrPending(user)) return null;
+        AppUser fresh = userService.findByTelegramId(user.getTelegramId()).orElse(user);
+        long balance = balanceOf(fresh, currency);
+        long budget = withdrawBudgetService.budgetUnits(fresh.getId());
+        long minRubUnits = ru.gamebot.platform.service.RewardService.MIN_WITHDRAWAL_EXC;
+        long available;
+        String button;
+        if ("stars".equals(currency)) {
+            int smallest = starsPackages().stream().mapToInt(GamePlatformBot::starsInPackage).findFirst().orElse(0);
+            if (!settingEnabled("wd.stars.rub.enabled") || smallest == 0 || balance < smallest) return null;
+            available = Math.min(balance, starsLimit(fresh));
+            if (budget > 0 && available < smallest) return null;
+            button = "wdst:list";
+        } else if ("gram".equals(currency)) {
+            java.math.BigDecimal rate = rewardService.liveGramRate();
+            long rubUnits = ru.gamebot.platform.service.RewardService.UNITS_PER_RUB;
+            if (ru.gamebot.platform.service.RewardService.gramRubles(balance, rate) * rubUnits < minRubUnits) return null;
+            available = ru.gamebot.platform.service.RewardService.withdrawableGram(balance, budget, rate);
+            if (budget > 0 && ru.gamebot.platform.service.RewardService.gramRubles(available, rate) * rubUnits < minRubUnits) return null;
+            button = "spwd:ton";
+        } else {
+            if (balance < minRubUnits) return null;
+            available = withdrawableUnits(balance, budget);
+            if (budget > 0 && available < minRubUnits) return null;
+            button = "spwd:start";
+        }
+        String text;
+        List<InlineKeyboardButton> row;
+        if (budget > 0) {
+            text = "💸 <b>Твои деньги можно вывести</b>\n\n"
+                    + "Сейчас доступно к выводу: <b>" + currencyAmountText(currency, available) + "</b>.\n\n"
+                    + "Заявка занимает пару минут.";
+            row = List.of(keyboardFactory.callback("💵 Вывести", button));
+        } else {
+            text = "🔒 <b>У тебя лежит " + currencyAmountText(currency, balance) + "</b>\n\n"
+                    + "Чтобы их вывести, открой лимит: это квест с картой банка-партнёра.";
+            row = List.of(keyboardFactory.callback("💳 Выбрать карту", "quests:sponsored:cat:debit"));
+        }
+        return () -> sendText(user.getTelegramId(), text, keyboardFactory.rowsLayout(List.of(row)));
+    }
+
     /** «EXC можно обменять» (текст владельца 02.01.2027, ExcConvertNudgeService): готовое к отправке сообщение или null, если обмен игроку сейчас недоступен. */
     public Runnable excConvertReminder(AppUser user) {
         if (!withdrawBudgetService.lockOn() || rewardService.sponsorWithdrawalBlock(user) != null) return null;
