@@ -13628,6 +13628,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         String first = lines.get(at).replace("Новый аккаунт", "Зарегистрируй новый аккаунт");
+        if (at > 0 && !first.contains("войди")) first = first.replace("Установи игру", "Установи игру и войди");   // платят за вход, а не за установку
         lines.set(at, first + ": +" + ru.gamebot.platform.service.GameStageRewardService.rubWithKopecks(split[0]) + " ₽");
         int last = lines.size() - 1;
         lines.set(last, lines.get(last).replaceFirst(": [^:]*₽$", "").replace("Ждём партнёра", "Партнёр подтвердил")
@@ -13645,7 +13646,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         if (!rewards.isEmpty()) sb.append(String.join("\n", rewards)).append("\n");
         String advanceLine = gameStageRewardService.registrationAdvanceLine(user, quest);
         if (advanceLine != null) sb.append(withdrawBudgetService.lockOn() ? rewardsInMain(user, advanceLine) : advanceLine).append("\n");
-        sb.append("\n<blockquote><i>").append(escape(String.join("\n", siteCardAbout(quest)))).append("</i></blockquote>\n\n");
+        List<String> about = new ArrayList<>(siteCardAbout(quest));
+        if ("💻".equals(deviceIcon(quest))) {   // «Нужен компьютер» уже стоит крупной строкой выше
+            about.replaceAll(line -> line.replaceFirst("^💻 (Нужен|Только) компьютер( · )?", ""));
+            about.removeIf(String::isBlank);
+        }
+        sb.append("\n<blockquote><i>").append(escape(String.join("\n", about))).append("</i></blockquote>\n\n");
         String text = escape(String.join("\n", guideStepLines(user, quest, coins)));
         if (withdrawBudgetService.lockOn() && sponsorBalanceService.applies(quest)) text = rewardsInMain(user, text);
         sb.append("<b>Что нужно сделать:</b>\n\n<blockquote expandable>")
