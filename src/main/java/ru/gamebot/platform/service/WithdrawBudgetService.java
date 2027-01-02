@@ -155,6 +155,15 @@ public class WithdrawBudgetService {
         log.info("Withdraw budget +{} units for user {} (UGC video)", units, userId);
     }
 
+    /** 50 ₽ стримеру за активного зрителя поднимают лимит вывода на ту же сумму (02.01.2027, владелец): иначе при замке вывода вознаграждение не вывести. */
+    @Transactional
+    public void grantForStreamer(Long userId, long units) {
+        if (units <= 0) return;
+        appUserRepository.addWithdrawBudget(userId, units);
+        journal(userId, units, "Активный зритель стрима");
+        log.info("Withdraw budget +{} units for user {} (streamer reward)", units, userId);
+    }
+
     /** Ручная выдача/списание бюджета админом, ₽ (может быть отрицательным; ниже нуля не уходит). Возвращает новый остаток в единицах. */
     @Transactional
     public long adjust(Long userId, long rub) {

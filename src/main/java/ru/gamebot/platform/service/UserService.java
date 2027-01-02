@@ -92,6 +92,7 @@ public class UserService {
     private final ru.gamebot.platform.domain.repository.AppSettingRepository appSettingRepository;
     private final StreamerPartnerService streamerPartnerService;
     private final SponsorBalanceService sponsorBalanceService;
+    private final WithdrawBudgetService withdrawBudgetService;
 
     /** Варианты текста для кнопки «Поделиться» (Telegram share-ссылка) — случайный выбор при каждом
      *  построении, чтобы сообщения разных отправителей не выглядели как рассылка одного шаблона. */
@@ -1683,6 +1684,7 @@ public class UserService {
                     long rub = streamerPartnerService.rubPerActive();
                     excTx.creditSponsor(referrer, rub * 100, ExcTransactionService.STREAMER_ACTIVE_REWARD,
                             "Стрим-пакет: активный зритель " + invitedUser.getNickname());
+                    withdrawBudgetService.grantForStreamer(referrer.getId(), rub * 100);
                     streamerPartnerService.recordPaidActive(streamer, rub);
                     if (referrer.getReferralGoalRewardedAt() == null) {
                         referrer.setReferralGoalRewardedAt(LocalDateTime.now());
