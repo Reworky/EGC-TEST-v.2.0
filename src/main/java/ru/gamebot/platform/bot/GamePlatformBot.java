@@ -8969,33 +8969,48 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("📥 " + trim(String.valueOf(r.nickname()), 24), "mod:view:" + r.submissionId())));
             }
         }
-        appendSponsorTakes(sb, d.takes());
         sendText(chatId, sb.toString(), rows.isEmpty() ? null : keyboardFactory.rowsLayout(rows));
+        sendSponsorTakes(chatId, d.takes());
     }
 
-    /** Блок сводки «взяли за сутки»: квесты по убыванию числа взятий, под каждым - кто взял. Обрезается, чтобы влезть в сообщение Telegram. */
-    private void appendSponsorTakes(StringBuilder sb, List<ru.gamebot.platform.service.PartnerQuestNudgeService.Take> takes) {
-        sb.append("\n🎯 <b>Спонсорские квесты, взято за сутки: ").append(takes.size()).append("</b>\n");
-        var byQuest = takes.stream()
-                .collect(java.util.stream.Collectors.groupingBy(t -> String.valueOf(t.quest()), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()))
-                .entrySet().stream()
-                .sorted((a, b) -> b.getValue().size() - a.getValue().size())
-                .toList();
-        int shown = 0;
-        for (var e : byQuest) {
-            StringBuilder block = new StringBuilder("\n<b>").append(escape(e.getKey())).append("</b> - ").append(e.getValue().size()).append("\n");
-            block.append(e.getValue().stream().limit(8)
-                    .map(t -> escape(String.valueOf(t.nickname()))
-                            + (t.username() != null && !t.username().isBlank() ? " (@" + escape(t.username()) + ")" : "")
-                            + (t.cancelled() ? " - отменил" : ""))
-                    .collect(java.util.stream.Collectors.joining(", ")));
-            if (e.getValue().size() > 8) block.append(" и ещё ").append(e.getValue().size() - 8);
-            block.append("\n");
-            if (sb.length() + block.length() > 3900) break;
-            sb.append(block);
-            shown++;
+    /** Взятые за сутки спонсорские квесты: итоги, список людей с их квестами и счёт по квестам. Длинный список уходит несколькими сообщениями. */
+    private void sendSponsorTakes(Long chatId, List<ru.gamebot.platform.service.PartnerQuestNudgeService.Take> takes) {
+        var byPlayer = takes.stream().collect(java.util.stream.Collectors.groupingBy(
+                t -> t.telegramId(), java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+        var byQuest = takes.stream().collect(java.util.stream.Collectors.groupingBy(
+                t -> String.valueOf(t.quest()), java.util.LinkedHashMap::new, java.util.stream.Collectors.counting()));
+
+        List<String> lines = new ArrayList<>();
+        lines.add("🎯 <b>Спонсорские квесты за сутки</b>\n"
+                + "👥 Взяли человек: <b>" + byPlayer.size() + "</b>\n"
+                + "📋 Взято квестов: <b>" + takes.size() + "</b>\n");
+        if (!takes.isEmpty()) {
+            lines.add("\n<b>Кто взял</b>\n");
+            for (var player : byPlayer.values()) {
+                var first = player.get(0);
+                StringBuilder line = new StringBuilder("\n• <b>").append(escape(String.valueOf(first.nickname()))).append("</b>");
+                if (first.username() != null && !first.username().isBlank()) line.append(" (@").append(escape(first.username())).append(")");
+                line.append(" - ").append(player.size()).append("\n");
+                for (var t : player) {
+                    line.append("   ").append(escape(String.valueOf(t.quest()))).append(t.cancelled() ? " (отменил)" : "").append("\n");
+                }
+                lines.add(line.toString());
+            }
+            lines.add("\n<b>Какие квесты взяли</b>\n");
+            byQuest.entrySet().stream()
+                    .sorted((x, y) -> Long.compare(y.getValue(), x.getValue()))
+                    .forEach(e -> lines.add("• " + escape(e.getKey()) + " - " + e.getValue() + "\n"));
         }
-        if (shown < byQuest.size()) sb.append("\n…и ещё квестов: ").append(byQuest.size() - shown);
+
+        StringBuilder msg = new StringBuilder();
+        for (String line : lines) {
+            if (msg.length() + line.length() > 3900) {
+                sendText(chatId, msg.toString(), null);
+                msg.setLength(0);
+            }
+            msg.append(line);
+        }
+        sendText(chatId, msg.toString(), null);
     }
 
     /** Админ: /partnernudge status | player on|off | manager on|off | digest - напоминания и сводка по партнёрскому квесту. */

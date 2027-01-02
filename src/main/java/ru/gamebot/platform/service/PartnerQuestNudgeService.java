@@ -60,7 +60,7 @@ public class PartnerQuestNudgeService {
     public record Row(Long submissionId, String nickname, String username, String status, long days, String quest) { }
 
     /** Взятие спонсорского квеста за последние сутки. */
-    public record Take(String quest, String nickname, String username, boolean cancelled) { }
+    public record Take(Long telegramId, String quest, String nickname, String username, boolean cancelled) { }
 
     public record Digest(int noClick, int clickedStale, int waitingBank, int bankDue, List<Row> rows, List<Take> takes) {
         public int total() { return noClick + clickedStale + waitingBank; }
@@ -258,7 +258,7 @@ public class PartnerQuestNudgeService {
     private List<Take> takesSince(LocalDateTime since) {
         return submissionRepository.findTakenSince(since).stream()
                 .filter(s -> s.getQuest().isSponsored() || s.getQuest().isExternalAutoApprove() || PartnerMissions.forQuest(s.getQuest()) != null)
-                .map(s -> new Take(s.getQuest().getTitle(), s.getUser().getNickname(), s.getUser().getTelegramUsername(),
+                .map(s -> new Take(s.getUser().getTelegramId(), s.getQuest().getTitle(), s.getUser().getNickname(), s.getUser().getTelegramUsername(),
                         s.getStatus() == SubmissionStatus.CANCELLED))
                 .toList();
     }
