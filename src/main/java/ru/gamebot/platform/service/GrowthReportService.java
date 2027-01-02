@@ -108,7 +108,7 @@ public class GrowthReportService {
         }
 
         // Выплаты
-        RewardService.WithdrawalPeriodStats w = rewardService.withdrawalStatsSince(weekAgo);
+        RewardService.WithdrawalPeriodStats w = rewardService.withdrawalStatsBetween(weekAgo, LocalDateTime.now().plusMinutes(1));
         sb.append("💸 <b>Выплаты за неделю</b>\n");
         sb.append("• заявок: ").append(w.count()).append(", рублями и в GRAM: ").append(num(w.totalRub() + w.totalTonRub())).append(" ₽");
         if (w.totalStars() > 0) sb.append(", звёздами: ").append(num(w.totalStars())).append(" ⭐");

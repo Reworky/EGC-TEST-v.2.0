@@ -212,7 +212,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     private final ru.gamebot.platform.service.ExcWheelService excWheelService;
     private final ru.gamebot.platform.service.TapService tapService;
     private final ru.gamebot.platform.service.WidgetService widgetService;
-    private final ru.gamebot.platform.service.PlatformSnapshotService platformSnapshotService;
     private final ru.gamebot.platform.service.ClaudeVisionService claudeVisionService;
     private final ru.gamebot.platform.domain.repository.QuestRepository questRepository;
     private final ru.gamebot.platform.service.ErrorMonitorService errorMonitorService;
@@ -571,17 +570,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
-        if (text != null && handleClearMeCommand(user, session, text.trim())) {
-            return;
-        }
-
         if (text != null && handleRoleSwitchCommand(user, session, text.trim())) {
-            return;
-        }
-
-        if (text != null && text.equals("/resetreqid") && isEffectiveAdmin(user)) {
-            rewardService.resetWithdrawalRequestIds();
-            sendText(user.getTelegramId(), "✅ Все заявки на вывод удалены, счётчик ID сброшен до 1.", null);
             return;
         }
 
@@ -604,7 +593,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         // Сброс произвольного игрока до состояния "только что создан" — для тестирования регистрации/
-        // воронки с нуля на отдельном тестовом Telegram ID (не self, в отличие от /clearme). Через
+        // воронки с нуля на отдельном тестовом Telegram ID (не свой аккаунт). Через
         // подтверждение с карточкой, потому что опечатка в ID стёрла бы прогресс реального игрока.
         if (text != null && text.startsWith("/resetuser") && isEffectiveAdmin(user)) {
             String[] parts = text.trim().split("\\s+");
@@ -651,11 +640,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         if (text != null && text.equals("/sponsors_list") && isEffectiveAdmin(user)) {
             handleSponsorsList(user);
-            return;
-        }
-
-        if (text != null && (text.equals("/wdrecreate") || text.startsWith("/wdrecreate ")) && isEffectiveAdmin(user)) {
-            handleWdRecreateCommand(user, text.trim());
             return;
         }
 
@@ -886,16 +870,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             return;
         }
 
-        if (text != null && (text.equals("/farmbc") || text.startsWith("/farmbc ")) && isEffectiveAdmin(user)) {
-            handleFarmBroadcastCommand(user, text.trim());
-            return;
-        }
-
-        if (text != null && (text.equals("/vpnrefbc") || text.startsWith("/vpnrefbc ")) && isEffectiveAdmin(user)) {
-            handleVpnRefBroadcastCommand(user, text.trim());
-            return;
-        }
-
         if (text != null && (text.equals("/entrylink") || text.startsWith("/entrylink ")) && isEffectiveAdmin(user)) {
             handleEntryLinkCommand(user, text.trim());
             return;
@@ -949,11 +923,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             } else {
                 sendText(user.getTelegramId(), escape(retentionService.setSourceType(parts[1], parts[2])), null);
             }
-            return;
-        }
-
-        if (text != null && text.equals("/squadretention") && isEffectiveAdmin(user)) {
-            handleSquadRetentionDiagnostic(user);
             return;
         }
 
@@ -4545,79 +4514,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "\nГолосование доступно пользователям в разделе «Голосования».",
                         backMenuKeyboard("admin:polls"));
             }
-            case SEASON_CREATE_NAME -> {
-                session.getData().put("sName", text.trim());
-                session.setState(SessionState.SEASON_CREATE_PRICE);
-                sendText(user.getTelegramId(),
-                        "💰 Стоимость Battle Pass в EXC (например: <code>7500</code>):",
-                        cancelKeyboard());
-            }
-            case SEASON_CREATE_PRICE -> {
-                long price;
-                try { price = Long.parseLong(text.trim()); } catch (NumberFormatException e) {
-                    sendText(user.getTelegramId(), "❌ Введите число.", cancelKeyboard()); return;
-                }
-                if (price <= 0) { sendText(user.getTelegramId(), "❌ Цена должна быть > 0.", cancelKeyboard()); return; }
-                session.getData().put("sPrice", String.valueOf(price));
-                session.setState(SessionState.SEASON_CREATE_XP_BOOST);
-                sendText(user.getTelegramId(),
-                        "⚡ Бонус XP для держателей пасса в % (например: <code>10</code> — это +10% XP за каждый квест):",
-                        cancelKeyboard());
-            }
-            case SEASON_CREATE_XP_BOOST -> {
-                int boost;
-                try { boost = Integer.parseInt(text.trim()); } catch (NumberFormatException e) {
-                    sendText(user.getTelegramId(), "❌ Введите целое число.", cancelKeyboard()); return;
-                }
-                if (boost < 0 || boost > 100) { sendText(user.getTelegramId(), "❌ Укажите от 0 до 100.", cancelKeyboard()); return; }
-                session.getData().put("sBoost", String.valueOf(boost));
-                session.setState(SessionState.SEASON_CREATE_START);
-                sendText(user.getTelegramId(),
-                        "🚀 Дата начала сезона (формат <code>ДД.ММ.ГГГГ ЧЧ:ММ</code>):",
-                        cancelKeyboard());
-            }
-            case SEASON_CREATE_START -> {
-                java.time.LocalDateTime startDate;
-                try {
-                    startDate = java.time.LocalDateTime.parse(text.trim(),
-                            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
-                } catch (Exception e) {
-                    sendText(user.getTelegramId(), "❌ Неверный формат. Используйте ДД.ММ.ГГГГ ЧЧ:ММ", cancelKeyboard()); return;
-                }
-                session.getData().put("sStart", text.trim());
-                session.setState(SessionState.SEASON_CREATE_END);
-                sendText(user.getTelegramId(),
-                        "⏰ Дата окончания сезона (формат <code>ДД.ММ.ГГГГ ЧЧ:ММ</code>):",
-                        cancelKeyboard());
-            }
-            case SEASON_CREATE_END -> {
-                java.time.LocalDateTime endDate;
-                try {
-                    endDate = java.time.LocalDateTime.parse(text.trim(),
-                            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
-                } catch (Exception e) {
-                    sendText(user.getTelegramId(), "❌ Неверный формат.", cancelKeyboard()); return;
-                }
-                java.time.LocalDateTime startDate = java.time.LocalDateTime.parse(
-                        session.getData().get("sStart"),
-                        java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
-                if (!endDate.isAfter(startDate)) {
-                    sendText(user.getTelegramId(), "❌ Дата окончания должна быть позже даты начала.", cancelKeyboard()); return;
-                }
-                String sName = session.getData().get("sName");
-                long price = Long.parseLong(session.getData().get("sPrice"));
-                int boost = Integer.parseInt(session.getData().get("sBoost"));
-                ru.gamebot.platform.domain.model.Season s = seasonService.create(sName, price, boost, startDate, endDate);
-                session.reset();
-                sendText(user.getTelegramId(),
-                        "✅ <b>Сезон создан!</b>\n\n"
-                        + "🎫 " + escape(s.getName()) + "\n"
-                        + "💰 Цена: <b>" + s.getPriceExc() + " EXC</b>\n"
-                        + "⚡ XP-буст: <b>+" + s.getXpBoostPercent() + "%</b>\n"
-                        + "🚀 Начало: " + s.getStartDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + "\n"
-                        + "⏰ Конец: " + s.getEndDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")),
-                        backMenuKeyboard("admin:seasons"));
-            }
             case REFERRAL_BOOST_START -> {
                 java.time.LocalDateTime startDate;
                 try {
@@ -8121,41 +8017,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    private final java.util.concurrent.atomic.AtomicBoolean vpnRefBroadcastRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
-
-    private static final String VPNREF_BC_TEXT = "🔐 <b>Экси: VPN, который поднимает лимит</b>\n\n"
-            + "Ты интересовался VPN, и у меня для тебя вариант: LiteVPN.\n\n"
-            + "Купи любой тариф и пришли мне чек: лимит на вывод вырастет от 50 ₽ за месяц до 400 ₽ за год.\n\n"
-            + "Подробности по кнопке ниже.";
-
-    /** Одна карточка рассылки: баннер, текст Экси и кнопка, открывающая экран VPN с кэшбэком (без ссылок в тексте). null - доставлено, иначе причина сбоя. */
-    private String sendVpnRefBroadcastPhoto(Long chatId) {
-        String resource = "vpn_banner.jpg";
-        try {
-            String cached = resourceBannerFileIds.get(resource);
-            SendPhoto photo = new SendPhoto();
-            photo.setChatId(chatId.toString());
-            if (cached != null) {
-                photo.setPhoto(new InputFile(cached));
-            } else {
-                try (java.io.InputStream is = getClass().getResourceAsStream("/" + resource)) {
-                    if (is == null) throw new java.io.IOException(resource + " not found");
-                    photo.setPhoto(new InputFile(new java.io.ByteArrayInputStream(is.readAllBytes()), resource));
-                }
-            }
-            photo.setCaption(VPNREF_BC_TEXT);
-            photo.setParseMode("HTML");
-            photo.setReplyMarkup(keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🔐 Узнать подробнее", "vpnref:open")))));
-            org.telegram.telegrambots.meta.api.objects.Message sent = execute(inTopic(photo));
-            if (cached == null && sent.getPhoto() != null && !sent.getPhoto().isEmpty()) {
-                resourceBannerFileIds.put(resource, sent.getPhoto().get(sent.getPhoto().size() - 1).getFileId());
-            }
-            return null;
-        } catch (Exception e) {
-            String msg = String.valueOf(e.getMessage());
-            return msg.length() > 190 ? msg.substring(0, 190) : msg;
-        }
-    }
 
     private static final String TAP_MINIAPP_URL = "https://experience-gaming-club.pages.dev";
 
@@ -8222,119 +8083,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             }
         }
         sendText(chatId, reply, null);
-    }
-
-    /** Текст рассылки «Лимиты на фарм убрали» (вариант 4, одобрен владельцем 22.12.2026). Кнопка ведёт в выбор игры. */
-    private static final String FARM_BROADCAST_TEXT = "<b>🔥 Лимиты на фарм убрали!</b>\n\n"
-            + "Теперь квесты можно брать и закрывать без ограничений!\n\n"
-            + "Сколько наиграл, столько и заработал в EXC.\n\n"
-            + "EXC меняются на рубли прямо в «Кошельке» (курс 1\u00A0000 EXC = 10 ₽), а рубли выводятся по СБП или можно потратить на звёзды ⭐️\n\n"
-            + "<b>Заходи в «Квесты», выбирай игру и вперёд!👇</b>";
-
-    private InlineKeyboardMarkup farmBroadcastKeyboard() {
-        return keyboardFactory.rowsLayout(List.of(
-                List.of(keyboardFactory.callback("🎯 Квесты", "quests:section:gaming")),
-                List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))));
-    }
-
-    /** /farmbc test - пример себе; /farmbc send - спросить подтверждение; /farmbc send go - запуск всем зарегистрированным. */
-    private void handleFarmBroadcastCommand(AppUser admin, String text) {
-        Long chatId = admin.getTelegramId();
-        String[] parts = text.split("\\s+");
-        String sub = parts.length > 1 ? parts[1].toLowerCase() : "";
-        if (!sub.equals("test") && !sub.equals("send")) {
-            sendText(chatId, "Формат: <code>/farmbc test</code> - пример себе, <code>/farmbc send</code> - запуск всем.", null);
-            return;
-        }
-        boolean noWalls = settingEnabled("farm.nowalls");
-        int audience = userService.allRegisteredUsers().size();
-        if (sub.equals("test")) {
-            sendText(chatId, FARM_BROADCAST_TEXT, farmBroadcastKeyboard());
-            sendText(chatId, "👆 Так увидит игрок.\n📊 Получателей: <b>" + audience + "</b>\n"
-                    + (noWalls ? "Фарм без стен включён, можно запускать: <code>/farmbc send</code>."
-                    : "⚠️ Фарм без стен выключен (farm.nowalls): текст был бы неправдой."), null);
-            return;
-        }
-        if (!noWalls) {
-            sendText(chatId, "⛔ Фарм без стен выключен (farm.nowalls = false): в тексте сказано «без ограничений». Сначала включите.", null);
-            return;
-        }
-        boolean confirmed = parts.length > 2 && parts[2].equalsIgnoreCase("go");
-        if (!confirmed) {
-            sendText(chatId, "⚠️ Рассылка уйдёт <b>" + audience + "</b> игрокам, остановить её нельзя. Подтверди: <code>/farmbc send go</code>", null);
-            return;
-        }
-        boolean queued = runBroadcastInBackground("farm", () -> broadcastToAll(FARM_BROADCAST_TEXT, farmBroadcastKeyboard()),
-                delivered -> sendText(chatId, "✅ Рассылка «Лимиты на фарм убрали» завершена. Получателей: <b>" + delivered + "</b>.", null));
-        sendText(chatId, queued ? "⏳ Рассылка встала в очередь: сейчас идёт другая." : "🚀 Рассылка запущена. Отчёт придёт, когда закончится.", null);
-    }
-
-    private void handleVpnRefBroadcastCommand(AppUser admin, String text) {
-        Long chatId = admin.getTelegramId();
-        String[] parts = text.split("\\s+");
-        String sub = parts.length > 1 ? parts[1].toLowerCase() : "";
-        if (!sub.equals("test") && !sub.equals("send")) {
-            sendText(chatId, "Формат: <code>/vpnrefbc test</code> - пример себе и число получателей, <code>/vpnrefbc send</code> - запуск.", null);
-            return;
-        }
-        List<AppUser> audience = vpnCashbackService.broadcastAudience();
-        if (sub.equals("test")) {
-            String error = sendVpnRefBroadcastPhoto(chatId);
-            sendText(chatId, error != null ? "❌ Не показалось: " + escape(error)
-                    : "👆 Так увидит игрок.\n📊 Получателей: <b>" + audience.size() + "</b>\n"
-                    + (vpnCashbackService.enabled() ? "Кэшбэк включён, можно запускать: <code>/vpnrefbc send</code>." : "⚠️ Кэшбэк выключен: сначала <code>/vpncashback on</code>."), null);
-            return;
-        }
-        if (!vpnCashbackService.enabled()) {
-            sendText(chatId, "⛔ Кэшбэк выключен: игроки нажмут кнопку и увидят «выключен». Сначала <code>/vpncashback on</code>.", null);
-            return;
-        }
-        boolean confirmed = parts.length > 2 && parts[2].equalsIgnoreCase("go");
-        if (!confirmed) {
-            sendText(chatId, "⚠️ Рассылка уйдёт <b>" + audience.size() + "</b> игрокам, остановить её нельзя. Подтверди: <code>/vpnrefbc send go</code>", null);
-            return;
-        }
-        if (!vpnRefBroadcastRunning.compareAndSet(false, true)) {
-            sendText(chatId, "Рассылка уже идёт, дождись итога.", null);
-            return;
-        }
-        sendText(chatId, "📤 Рассылка запущена: получателей " + audience.size() + ". Пришлю итог.", null);
-        Thread worker = new Thread(() -> {
-            int delivered = 0;
-            int failed = 0;
-            try {
-                for (AppUser player : audience) {
-                    String error = sendVpnRefBroadcastPhoto(player.getTelegramId());
-                    if (error == null) delivered++; else failed++;
-                    try {
-                        ru.gamebot.platform.domain.model.VpnBroadcastLog row = new ru.gamebot.platform.domain.model.VpnBroadcastLog();
-                        row.setTelegramId(player.getTelegramId());
-                        row.setCampaign(ru.gamebot.platform.service.VpnCashbackService.BROADCAST_CAMPAIGN);
-                        row.setVariant("-");
-                        row.setDelivered(error == null);
-                        row.setError(error);
-                        row.setSentAt(java.time.LocalDateTime.now());
-                        vpnBroadcastLogRepository.save(row);
-                    } catch (Exception logError) {
-                        log.warn("[VpnRefBroadcast] failed to write log for {}", player.getTelegramId(), logError);
-                    }
-                    try {
-                        Thread.sleep(50);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-                sendText(chatId, "✅ Рассылка завершена. Доставлено: <b>" + delivered + "</b>, не доставлено: " + failed + " (бот заблокирован и т.п.).", null);
-            } catch (Exception e) {
-                log.error("[VpnRefBroadcast] failed after {} sent", delivered, e);
-                sendText(chatId, "🚨 Рассылка прервалась после " + delivered + " сообщений, смотри лог. Повторный запуск не пошлёт тем, кому уже дошло.", null);
-            } finally {
-                vpnRefBroadcastRunning.set(false);
-            }
-        }, "vpnref-broadcast");
-        worker.setDaemon(true);
-        worker.start();
     }
 
     private void handleVpnCashbackCommand(AppUser admin, String text) {
@@ -10602,8 +10350,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("pulsethr", "reset|log|КЛЮЧ ЗЕЛЁНЫЙ КРАСНЫЙ", "Пороги вкладки «Пульс проекта»: список, изменить, вернуть стартовые, журнал"),
             new AdminCommand("entrylink", "КОД [new]", "Рекламная ссылка на закрытый канал с одобрением заявок для источника КОД: бот пишет человеку в личку, пока заявка висит, и сразу одобряет"),
             new AdminCommand("tap", "status|on|off|set ...|upg base|mult|max", "Тапалка для фарма EXC в мини-аппе: включить/выключить, EXC за тап, бак, восстановление, суточный потолок, цены улучшений"),
-            new AdminCommand("farmbc", "test|send|send go", "Рассылка «Лимиты на фарм убрали» с кнопкой «Квесты»: test - пример себе, send go - всем (только при farm.nowalls)"),
-            new AdminCommand("vpnrefbc", "test|send", "Рассылка «VPN с кэшбэком» тем, кто открывал VPN-бота: test - пример себе и число получателей, send - запустить (нужен /vpncashback on)"),
             new AdminCommand("xpfactor", "status|0.33", "Множитель XP за игровые квесты в режиме без пауз (по умолчанию 0.33; 1 = как раньше); уже накопленный XP не меняется"),
             new AdminCommand("shopclose", "status|on|off", "Закрыть/открыть магазин, Бусты и EGC Pass (оплаченный Pass работает до конца срока)"),
             new AdminCommand("cardlock", "status|on|off", "Замок вывода: рубли выводятся только в пределах бюджета за подтверждённую карту банка-партнёра"),
@@ -10628,7 +10374,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("journey", "ID", "Путь игрока по шагам воронки со временем (слайды, выбор пути, карточки, квесты, выплата)"),
             new AdminCommand("curreset", "ID|@username", "Разрешить игроку сменить валюту раньше 30 дней (по обращению в поддержку)"),
             new AdminCommand("wdfreeze", "ID on|off", "Заморозить или разморозить вывод игрока"),
-            new AdminCommand("wdrecreate", "[go]", "Вернуть EXC по всем висящим (ожидающим) заявкам на вывод и попросить игроков создать заявку заново (технический сбой). Без go - только предпросмотр"),
             new AdminCommand("otpbonus", "ID [скин|вручную|повтор|отказ]", "Квест ОТП: после выплаты банка игроку - статус партнёра и разовое открытие вывода. Скин AWP | Mortis бот запрашивает сам после постбека LeadGid; «скин» - открыть скин вручную, «отказ» - банк не подтвердил"),
             new AdminCommand("tbbonus", "ID [скин|вручную|повтор|отказ]", "Т-Банк «приведи друга» (постбека нет): после выплаты банка команда открывает игроку скин AK-47 | Elite Build и бот купит его по ссылке игрока. «вручную» - скин отправлен вами, «отказ» - банк не подтвердил"),
             new AdminCommand("vtbbonus", "ID [скин|вручную|повтор|отказ]", "Квест ВТБ (скин M4A1-S | Electrum): обычно не нужна, скин запрашивается сам после постбека LeadGid. Без слов - открыть игроку скин (вы сами проверили выплату). «вручную» - скин купили вы: отметить выплату и начислить компенсацию, «отказ» - банк не подтвердил"),
@@ -10665,10 +10410,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             new AdminCommand("add_sponsor", "(несколько строк)", "Добавить спонсора к квесту"),
             new AdminCommand("sponsor_stats", "ID квеста", "Статистика спонсора по квесту"),
             new AdminCommand("sponsors_list", "", "Список спонсоров"),
-            new AdminCommand("srctype", "КОД тип", "Тип источника трафика для вкладки «Удержание»"),
-            new AdminCommand("squadretention", "", "Диагностика удержания отрядов"),
-            new AdminCommand("clearme", "", "Стереть мой прогресс (тест регистрации с нуля)"),
-            new AdminCommand("resetreqid", "", "ОПАСНО: удалить все заявки на вывод и сбросить счётчик ID"));
+            new AdminCommand("srctype", "КОД тип", "Тип источника трафика для вкладки «Удержание»"));
 
     private static final String QK_QUESTS = "🗺️ Квесты";
     private static final String QK_WALLET = "💰 Кошелёк";
@@ -19582,7 +19324,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
 
-
     // ===== Живая карточка статуса вывода (HTML-виджет Telegram, Bot API 10.4), 04.12.2026 =====
     // Включается /wdwidget on (app_settings wd.widget.enabled). Пока заявка открыта - карточка закреплена и обновляется на месте;
     // на финальном статусе закреп снимается, старая карточка удаляется и финальная приходит вниз ленты (если удалить нельзя - обновляется на месте).
@@ -23203,26 +22944,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         "📣 Отправьте текст рассылки или фото с подписью.\n\nЯ доставлю его всем зарегистрированным игрокам.",
                         cancelKeyboard());
             }
-            case "stats" -> sendAdminStats(user);
-            case "stats:platform" -> sendAdminStatsPlatform(user);
-            case "stats:topquests" -> sendAdminStatsTopQuests(user);
             case "stats:referral" -> sendAdminReferralActivity(user);
             case "stats:referral:econ" -> sendAdminReferralEconomics(user);
-            case "stats:funnel" -> sendAdminNewCohortFunnel(user);
             case "stats:churnday" -> sendAdminChurnDayReport(user);
-            case "stats:engagement" -> sendAdminEngagementStats(user, null);
-            case "stats:engagement:all" -> sendAdminEngagementStats(user, "all");
-            case "stats:engagement:organic" -> sendAdminEngagementStats(user, "organic");
             case "stats:questpool" -> sendText(user.getTelegramId(),
-                    questPoolHealthService.format(questPoolHealthService.build(), false), backMenuKeyboard("admin:stats"));
+                    questPoolHealthService.format(questPoolHealthService.build(), false), backMenuKeyboard("admin:an"));
             case "stats:nudgefeedback" -> sendAdminNudgeFeedbackStats(user);
-            case "stats:history" -> sendAdminStatsHistory(user);
-            case "stats:snapshot" -> {
-                platformSnapshotService.takeSnapshot();
-                sendAdminStatsPlatform(user);
-                answer(callbackQuery.getId(), "📸 Снепшот сохранён");
-                return;
-            }
             case "advstats" -> sendAdminAdvertiserStats(user);
             case "an" -> sendAnalyticsHome(user);
             case "squadretention" -> handleSquadRetentionDiagnostic(user);
@@ -23269,8 +22996,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 registrationNoticeRepository.markAllSeen();
                 sendAdminRegistrations(user);
             }
-            case "stats:reset_weekly" -> sendAdminResetWeeklyConfirm(user);
-            case "stats:reset_weekly:confirm" -> doAdminResetWeeklyXp(user);
             case "live" -> sendAdminLiveStatus(user);
             case "health" -> sendAdminHealth(user);
             case "nudgereport" -> sendAdminNudgeReport(user);
@@ -23469,16 +23194,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 answerSilently(callbackQuery.getId());
                 return;
             }
-            case "seasons" -> { sendAdminSeasonList(user); answerSilently(callbackQuery.getId()); return; }
-            case "seasons:create" -> {
-                session.reset();
-                session.setState(SessionState.SEASON_CREATE_NAME);
-                sendText(user.getTelegramId(),
-                        "🎫 <b>Новый сезон Battle Pass</b>\n\nВведите название сезона (например: «Сезон 1 — Лето 2026»):",
-                        cancelKeyboard());
-                answerSilently(callbackQuery.getId());
-                return;
-            }
             case "refboost" -> { sendAdminReferralBoostStatus(user); answerSilently(callbackQuery.getId()); return; }
             case "refboost:create" -> {
                 session.reset();
@@ -23497,8 +23212,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 answerSilently(callbackQuery.getId());
                 return;
             }
-            case "xpoverpay:weekly:audit" -> { sendAdminWeeklyXpOverpayAudit(user); answerSilently(callbackQuery.getId()); return; }
-            case "xpoverpay:weekly:apply" -> { doAdminWeeklyXpOverpayApply(user); answerSilently(callbackQuery.getId()); return; }
             case "tournaments" -> { sendAdminTournamentList(user); answerSilently(callbackQuery.getId()); return; }
             case "tournaments:create" -> {
                 session.reset();
@@ -23874,10 +23587,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sendAdminGroup(user, action.substring("grp:".length()));
                     answerSilently(callbackQuery.getId());
                     return;
-                } else if (action.startsWith("stats:engagement:src:")) {
-                    sendAdminEngagementStats(user, action.substring("stats:engagement:src:".length()));
-                    answerSilently(callbackQuery.getId());
-                    return;
                 } else if (action.startsWith("traffic:page:")) {
                     sendAdminTrafficList(user, parseInteger(action.substring("traffic:page:".length())));
                     answerSilently(callbackQuery.getId());
@@ -24110,15 +23819,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     sponsorService.deactivate(parseLong(action.substring("postpay:close:".length())));
                     answer(callbackQuery.getId(), "Кампания закрыта.");
                     sendAdminPostpayList(user);
-                    return;
-                } else if (action.startsWith("seasons:view:")) {
-                    sendAdminSeasonView(user, parseLong(action.substring("seasons:view:".length())));
-                    answerSilently(callbackQuery.getId());
-                    return;
-                } else if (action.startsWith("seasons:deactivate:")) {
-                    seasonService.deactivate(parseLong(action.substring("seasons:deactivate:".length())));
-                    answer(callbackQuery.getId(), "Сезон деактивирован.");
-                    sendAdminSeasonList(user);
                     return;
                 } else if (action.startsWith("refboost:announce:edit:")) {
                     long editBoostId = parseLong(action.substring("refboost:announce:edit:".length()));
@@ -25889,8 +25589,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Отчёт по выполненным выводам за неделю и месяц — для поста в канале (2026-09-09). */
     private void sendAdminWithdrawalStats(AppUser user) {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        RewardService.WithdrawalPeriodStats week = rewardService.withdrawalStatsSince(now.minusDays(7));
-        RewardService.WithdrawalPeriodStats month = rewardService.withdrawalStatsSince(now.minusDays(30));
+        RewardService.WithdrawalPeriodStats week = rewardService.withdrawalStatsBetween(now.minusDays(7), now.plusMinutes(1));
+        RewardService.WithdrawalPeriodStats month = rewardService.withdrawalStatsBetween(now.minusDays(30), now.plusMinutes(1));
 
         String text = "📊 <b>Статистика выводов</b>\n"
                 + "🕒 Отчёт на: <b>" + now.format(DATE_TIME_FORMATTER) + "</b>\n\n"
@@ -25907,7 +25607,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         StringBuilder sb = new StringBuilder();
         sb.append("<b>").append(title).append("</b>\n")
           .append("Выполнено выводов: <b>").append(stats.count()).append("</b>\n")
-          .append("Всего EXC: <b>").append(stats.totalExc()).append("</b>");
+          .append("Из них токенами EXC: <b>").append(stats.totalExc()).append("</b>");
         if (stats.totalRub() > 0) {
             sb.append("\n💸 Рублями: <b>").append(stats.totalRub()).append(" ₽</b>");
         }
@@ -27077,62 +26777,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
-    /** /wdrecreate [go] (08.11.2026, владелец): висящие заявки на вывод созданы по старому курсу. Без go - предпросмотр (сколько заявок и EXC),
-     *  с go - каждая PENDING-заявка отклоняется штатным rejectRequest (возврат EXC, лимит вывода и бюджет курса возвращаются) и игроку уходит просьба
-     *  создать заявку заново из-за технического сбоя. Заявки «в работе» (IN_PROGRESS) не трогаем. Ошибка по одной заявке не останавливает остальные. */
-    private void handleWdRecreateCommand(AppUser admin, String text) {
-        List<RewardRequest> pending = new ArrayList<>(rewardService.findPendingWithdrawals());
-        boolean go = text.matches("(?i)/wdrecreate\\s+go");
-        if (!go) {
-            long totalExc = 0;
-            StringBuilder sb = new StringBuilder("🔁 <b>Пересоздание висящих заявок на вывод</b>\n\n");
-            for (RewardRequest r : pending) {
-                totalExc += rewardService.actualPaidPrice(r);
-            }
-            sb.append("Ожидают: <b>").append(pending.size()).append("</b> заявок на <b>").append(totalExc).append(" EXC</b> (заявки «в работе» не затрагиваются).\n\n");
-            for (RewardRequest r : pending.subList(0, Math.min(15, pending.size()))) {
-                sb.append("• В-").append(reqDisplayId(r)).append(" · ").append(escape(r.getUser().getNickname()))
-                        .append(" · ").append(reqAmt(r)).append("\n");
-            }
-            if (pending.size() > 15) {
-                sb.append("…и ещё ").append(pending.size() - 15).append("\n");
-            }
-            sb.append("\nЧтобы вернуть EXC и разослать просьбу создать заявку заново: <code>/wdrecreate go</code>");
-            sendText(admin.getTelegramId(), sb.toString(), null);
-            return;
-        }
-        int done = 0;
-        int failed = 0;
-        long returned = 0;
-        for (RewardRequest r : pending) {
-            try {
-                long price = rewardService.actualPaidPrice(r);
-                RewardRequest rejected = rewardService.rejectRequest(r.getId(), "Технический сбой: создайте заявку заново");
-                returned += price;
-                done++;
-                try {
-                    sendText(rejected.getUser().getTelegramId(),
-                            "⚠️ <b>Заявка на вывод В-" + reqDisplayId(rejected) + " возвращена</b>\n\n"
-                                    + "Из-за технического сбоя\nмы не смогли её обработать,\nEXC уже снова на балансе.\n\n"
-                                    + "Создай заявку заново,\nактуальный курс на экране вывода.\n\nИзвини за неудобства.",
-                            keyboardFactory.rowsLayout(List.of(
-                                    List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")),
-                                    List.of(keyboardFactory.callback("🏠 Меню", "menu:main")))));
-                    Thread.sleep(50);
-                } catch (Exception e) {
-                    log.warn("Failed to notify user about recreated withdrawal {}", r.getId(), e);
-                }
-            } catch (Exception e) {
-                failed++;
-                log.warn("Failed to return pending withdrawal {}", r.getId(), e);
-            }
-        }
-        sendText(admin.getTelegramId(),
-                "✅ <b>Готово</b>\n\nВозвращено заявок: <b>" + done + "</b> (" + returned + " EXC на балансы)."
-                        + (failed > 0 ? "\n⚠️ Не удалось: <b>" + failed + "</b>, смотрите логи и очередь заявок." : ""),
-                null);
-    }
-
     private void notifyUserWithdrawalRejected(RewardRequest req) {
         String comment = req.getAdminComment() != null ? req.getAdminComment() : "—";
         sendText(req.getUser().getTelegramId(),
@@ -27737,24 +27381,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 keyboardFactory.rowsLayout(rows));
     }
 
-    private void sendAdminStats(AppUser user) {
-        sendText(user.getTelegramId(),
-                "📊 <b>Статистика</b>\n\nВыберите раздел:",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(
-                                keyboardFactory.callback("📊 Платформа", "admin:stats:platform"),
-                                keyboardFactory.callback("🔥 Топ недели", "admin:stats:topquests")
-                        ),
-                        List.of(keyboardFactory.callback("🤝 Рефералы: вся активность", "admin:stats:referral")),
-                        List.of(keyboardFactory.callback("📉 Воронка новичков", "admin:stats:funnel")),
-                        List.of(keyboardFactory.callback("📈 Вовлечённость", "admin:stats:engagement")),
-                        List.of(keyboardFactory.callback("🧭 Пул квестов", "admin:stats:questpool")),
-                        List.of(keyboardFactory.callback("📋 Фидбек «не вернулся»", "admin:stats:nudgefeedback")),
-                        List.of(keyboardFactory.callback("🔄 Сбросить недельный XP", "admin:stats:reset_weekly")),
-                        List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))
-                )));
-    }
-
     /** Опрос "почему не вернулся" прямо в напоминании про второй квест (см. handleNudgeFeedback,
      *  onSecondQuestNudge) — агрегированные счётчики по причинам + последние ответы. */
     private void sendAdminNudgeFeedbackStats(AppUser user) {
@@ -27777,45 +27403,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         sendText(user.getTelegramId(), sb.toString(),
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("🔄 Обновить", "admin:stats:nudgefeedback")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"))
+                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:an"))
                 )));
-    }
-
-    /** Диагностика для конкретного вопроса (2026-09-13): куда деваются новички после закупки трафика -
-     *  не успевают взять первый квест, или берут один и не возвращаются за вторым. Окно жёстко задано
-     *  под конкретную кампанию 24.08-07.09.2026, обсуждавшуюся с пользователем; при следующей кампании
-     *  даты нужно поменять вручную на актуальные. */
-    private void sendAdminNewCohortFunnel(AppUser user) {
-        java.time.LocalDateTime from = java.time.LocalDateTime.of(2026, 8, 24, 0, 0);
-        java.time.LocalDateTime to = java.time.LocalDateTime.of(2026, 9, 7, 0, 0);
-
-        long total = userService.countRegisteredBetween(from, to);
-        long zero = userService.countRegisteredBetweenWithCompletedQuestsBetween(from, to, 0, 0);
-        long one = userService.countRegisteredBetweenWithCompletedQuestsBetween(from, to, 1, 1);
-        long twoThree = userService.countRegisteredBetweenWithCompletedQuestsBetween(from, to, 2, 3);
-        long fourPlus = userService.countRegisteredBetweenWithCompletedQuestsBetween(from, to, 4, 999_999);
-        UserService.ZeroQuestBreakdown zeroBreakdown = userService.breakdownZeroQuestUsers(from, to);
-
-        sendText(user.getTelegramId(),
-                "📉 <b>Воронка новичков 24.08-07.09</b>\n\n"
-                        + "Всего зарегистрировалось: <b>" + total + "</b>\n\n"
-                        + "0 квестов (даже не начали): <b>" + zero + "</b>"
-                        + (total > 0 ? " (" + (zero * 100 / total) + "%)" : "") + "\n"
-                        + "   ├ ни разу не заходили в бота повторно: <b>" + zeroBreakdown.neverReturned() + "</b>\n"
-                        + "   └ заходили снова, но квест не взяли: <b>" + zeroBreakdown.returnedButNoQuest() + "</b>\n"
-                        + "Ровно 1 квест (попробовали и ушли): <b>" + one + "</b>"
-                        + (total > 0 ? " (" + (one * 100 / total) + "%)" : "") + "\n"
-                        + "2-3 квеста: <b>" + twoThree + "</b>"
-                        + (total > 0 ? " (" + (twoThree * 100 / total) + "%)" : "") + "\n"
-                        + "4+ квеста (закрепились): <b>" + fourPlus + "</b>"
-                        + (total > 0 ? " (" + (fourPlus * 100 / total) + "%)" : "") + "\n",
-                backMenuKeyboard("admin:stats"));
     }
 
     /** «Момент оттока» (карта роста EGC, п.2, 2026-10-02): на какой день после регистрации игрок
      *  чаще всего заходит в последний раз — см. UserService.churnDayReport. */
     private void sendAdminChurnDayReport(AppUser user) {
-        sendText(user.getTelegramId(), formatChurnDayReport(userService.churnDayReport()), backMenuKeyboard("admin:stats"));
+        sendText(user.getTelegramId(), formatChurnDayReport(userService.churnDayReport()), backMenuKeyboard("admin:grp:growth"));
     }
 
     private String formatChurnDayReport(UserService.ChurnDayReport r) {
@@ -27898,58 +27493,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return sb.toString();
     }
 
-    /** Три метрики вовлечённости для бота — аналог ER канала (обсуждение 2026-09-14), но с нормами под
-     *  продукт, где "вовлечение" требует реального действия (сыграть + отправить отчёт), а не просто
-     *  увидеть пост. Нормы — общие ориентиры из гейм-индустрии, не измеренный бенчмарк именно EGC.
-     *  sourceFilter (2026-09-16) — null/"all" = вся аудитория, "organic" = без рекламных закупок
-     *  (trafficSourceCode IS NULL — сюда попадают реферальные приглашения, лендинг, TikTok и настоящая
-     *  органика; ключевое свойство — сюда НЕ попадают платные закупы, т.к. под каждую заводится отдельная
-     *  помеченная ссылка) И аккаунту не меньше UserService.ORGANIC_MIN_ACCOUNT_AGE_DAYS — свежерегистрации
-     *  технически "активны" просто потому что только зашли, это раздувает цифру, пока не станет ясно,
-     *  прижились они или нет; иначе код конкретной закупки из TrafficSource, без возрастного ограничения —
-     *  чтобы рекламные подписчики не размывали метрики вовлечённости обычной аудитории. */
-    private void sendAdminEngagementStats(AppUser user, String sourceFilter) {
-        String queryFilter = "organic".equals(sourceFilter) ? "ORGANIC"
-                : (sourceFilter == null || "all".equals(sourceFilter)) ? null : sourceFilter;
-        UserService.EngagementReport r = userService.getEngagementReport(queryFilter);
-        String segmentLabel = queryFilter == null ? "вся аудитория"
-                : "ORGANIC".equals(queryFilter) ? "без рекламных закупок, аккаунту 14+ дней"
-                : "закупка «" + queryFilter + "»";
-
-        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        rows.add(List.of(
-                keyboardFactory.callback((queryFilter == null ? "✅ " : "") + "🌍 Все", "admin:stats:engagement:all"),
-                keyboardFactory.callback(("ORGANIC".equals(queryFilter) ? "✅ " : "") + "🌱 Без рекламы", "admin:stats:engagement:organic")
-        ));
-        List<ru.gamebot.platform.domain.model.TrafficSource> sources = trafficSourceService.findAll();
-        List<InlineKeyboardButton> srcRow = new ArrayList<>();
-        for (ru.gamebot.platform.domain.model.TrafficSource ts : sources) {
-            srcRow.add(keyboardFactory.callback((ts.getCode().equals(queryFilter) ? "✅ " : "") + ts.getCode(), "admin:stats:engagement:src:" + ts.getCode()));
-            if (srcRow.size() == 2) { rows.add(new ArrayList<>(srcRow)); srcRow.clear(); }
-        }
-        if (!srcRow.isEmpty()) rows.add(srcRow);
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats")));
-
-        sendText(user.getTelegramId(),
-                "📈 <b>Вовлечённость</b> — " + escape(segmentLabel) + "\n\n"
-                        + "<b>1. DAU/MAU</b> — доля дневных активных от месячных\n"
-                        + "Активны за 24ч (DAU): <b>" + r.dau() + "</b>\n"
-                        + "Активны за 30д (MAU): <b>" + r.mau() + "</b>\n"
-                        + "Соотношение: <b>" + String.format("%.1f", r.dauMauPercent()) + "%</b>\n"
-                        + "Норма: 10-20% — окей, 20%+ — хорошо, 25-30%+ — уровень топ-игр\n\n"
-                        + "<b>2. Взяли квест за неделю</b> — доля от MAU, а не от всех регистраций\n"
-                        + "Выполнили ≥1 квест за 7д: <b>" + r.weeklyQuestTakers() + "</b>\n"
-                        + "Доля от MAU: <b>" + String.format("%.1f", r.weeklyQuestPercent()) + "%</b>\n"
-                        + "Норма: 5-15% — окей, 15%+ — сильно\n\n"
-                        + "<b>3. Вернулись за вторым квестом</b> — реальный ретеншен, не разовая проба\n"
-                        + "В когорте (1-й квест ≥7д назад, есть время вернуться): <b>" + r.retentionCohort() + "</b>\n"
-                        + "Вернулись за вторым в течение недели: <b>" + r.retentionReturned() + "</b>\n"
-                        + "Доля: <b>" + String.format("%.1f", r.retentionPercent()) + "%</b>\n"
-                        + "Единого стандарта нет — смотри в динамике месяц к месяцу, рост важнее абсолютного числа\n\n"
-                        + "ℹ️ DAU/MAU считаются по игрокам: прошли регистрацию (подписка на канал) или выполнили хотя бы один квест; разовые заходы без регистрации не учитываются. Активность — любое действие в боте или открытие мини-аппа за последние 24 ч / 30 дней. Так считается с 11.10.2026: значения в трендах и снимках до этой даты считались иначе (по всем аккаунтам) и выше по MAU.",
-                keyboardFactory.rowsLayout(rows));
-    }
-
     /** Снапшот экономики рефералки — для решения "разовый бонус рефереру vs текущие 10%
      * отчисления" (обсуждение 2026-09-09). Сравнивает реальный средний ручеёк на одного
      * "активированного" (сделавшего хотя бы 1 квест) реферала с кандидатом на разовый бонус. */
@@ -27961,7 +27504,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         } catch (Exception e) {
             log.error("referral activity report failed", e);
             sendText(user.getTelegramId(), "⚠️ Не удалось собрать реферальный отчёт. Подробности в логах сервера.",
-                    backMenuKeyboard("admin:stats"));
+                    backMenuKeyboard("admin:grp:money"));
             return;
         }
         java.util.function.LongFunction<String> n = v -> String.format("%,d", v).replace(',', ' ');
@@ -28013,7 +27556,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback("🔄 Обновить", "admin:stats:referral")),
                 List.of(keyboardFactory.callback("📐 Экономика: бонус vs ручеёк", "admin:stats:referral:econ")),
                 List.of(keyboardFactory.callback("🚀 Буст рефералки", "admin:refboost")),
-                List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
+                List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:money"), keyboardFactory.callback("🏠 Меню", "menu:main")))));
     }
 
     private void sendAdminReferralEconomics(AppUser user) {
@@ -28041,193 +27584,15 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "<i>Это общая сумма за всё время работы рефералки, не за месяц — для оценки динамики сравнивайте с этим же отчётом через несколько недель.</i>",
                 keyboardFactory.rowsLayout(List.of(
                         List.of(keyboardFactory.callback("🔄 Обновить", "admin:stats:referral")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"))
+                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:grp:money"))
                 )));
     }
-
-    private void sendAdminResetWeeklyConfirm(AppUser user) {
-        sendText(user.getTelegramId(),
-                "⚠️ <b>Сброс недельного рейтинга</b>\n\n"
-                        + "Это обнулит <b>weeklyXp</b> всем игрокам прямо сейчас.\n"
-                        + "Уведомления и призы лиг отправлены <b>не будут</b> — только сброс счётчика.\n\n"
-                        + "Используй один раз для выравнивания данных. Далее сброс происходит автоматически каждый понедельник в 00:00 UTC.",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("✅ Подтвердить сброс", "admin:stats:reset_weekly:confirm"),
-                                keyboardFactory.callback("❌ Отмена", "admin:stats"))
-                )));
-    }
-
-    private void doAdminResetWeeklyXp(AppUser user) {
-        long count = userService.forceResetWeeklyXp();
-        sendText(user.getTelegramId(),
-                "✅ Недельный XP сброшен у <b>" + count + "</b> игроков.\n\nРейтинг чистый.",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"))
-                )));
-    }
-
-    /** Название квеста-пилота "квесты без стен" — то же, что в QuestSeeder.markRepeatableNoCooldown.
-     *  Хардкод оправдан: это разовый корректирующий инструмент под конкретный инцидент 2026-09-23
-     *  (см. implementation_log), а не постоянная фича — при появлении второго такого квеста
-     *  придётся расширять на список, но пока лишняя абстракция не нужна. */
-    private static final String XP_OVERPAY_QUEST_TITLE = "Выиграй бой 5 раз в режиме «Захват кристаллов» или «Любое столкновение»";
-    private static final String XP_OVERPAY_QUEST_GAME = "Brawl Stars";
 
     // Общий откат XP (auditNoCooldownXpOverpay) уже применён 2026-09-23 — этот шаг сделан один раз,
     // повторный вызов задвоил бы decay поверх уже исправленных значений (см. javadoc метода в
     // QuestService). Кнопка/хендлеры намеренно убраны из UI, чтобы не нажать случайно повторно.
     // Ниже — догоняющая коррекция weeklyXp (auditNoCooldownWeeklyXpOverpay), она безопасна к повторному
     // запуску (каждый прогон пересчитывает текущую переплату заново от уже верного awardedXp).
-
-    private void sendAdminWeeklyXpOverpayAudit(AppUser user) {
-        ru.gamebot.platform.domain.model.Quest quest = questService
-                .findByTitleAndGameName(XP_OVERPAY_QUEST_TITLE, XP_OVERPAY_QUEST_GAME).orElse(null);
-        if (quest == null) {
-            sendText(user.getTelegramId(), "❌ Квест-пилот не найден.", backMenuKeyboard("menu:admin"));
-            return;
-        }
-        List<QuestService.WeeklyXpOverpayEntry> entries = questService.auditNoCooldownWeeklyXpOverpay(quest, false);
-        if (entries.isEmpty()) {
-            sendText(user.getTelegramId(),
-                    "✅ <b>Переплаты недельного XP не найдено</b>\n\nЛибо заявок за текущую неделю нет, либо weeklyXp уже верный.",
-                    backMenuKeyboard("menu:admin"));
-            return;
-        }
-        long totalOverpay = entries.stream().mapToLong(QuestService.WeeklyXpOverpayEntry::weeklyOverpayXp).sum();
-        StringBuilder sb = new StringBuilder();
-        sb.append("🩹 <b>Аудит переплаты недельного XP</b>\n")
-                .append("Квест: «").append(escape(quest.getTitle())).append("» (").append(escape(quest.getGameName())).append(")\n\n")
-                .append("Догоняющая коррекция после отката общего XP — влияет на «Зал славы» и недельный рейтинг отрядов ")
-                .append("(там весь состав считается живьём от weeklyXp участников, отдельно ничего чинить не нужно). Только заявки с текущей недели.\n\n")
-                .append("👥 Затронуто игроков: <b>").append(entries.size()).append("</b>\n")
-                .append("♾️ Суммарная переплата: <b>").append(String.format("%,d", totalOverpay).replace(',', ' ')).append(" недельного XP</b>\n\n")
-                .append("<b>Топ-15 по переплате:</b>\n");
-        int shown = 0;
-        for (QuestService.WeeklyXpOverpayEntry e : entries) {
-            if (shown >= 15) break;
-            sb.append("▫️ ").append(escape(displayUserName(e.user()))).append(" (<code>").append(e.user().getTelegramId()).append("</code>) — ")
-                    .append(String.format("%,d", e.weeklyOverpayXp()).replace(',', ' ')).append(" XP (").append(e.affectedSubmissions()).append(" заявок)\n");
-            shown++;
-        }
-        if (entries.size() > 15) {
-            sb.append("… и ещё ").append(entries.size() - 15).append(" игроков в отчёте.\n");
-        }
-        sb.append("\n⚠️ Применение спишет переплату с weeklyXp каждого игрока (не ниже 0). Без уведомлений — недельный рейтинг не так заметен, как общий XP/уровень.");
-
-        sendText(user.getTelegramId(), sb.toString(),
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("✅ Применить откат", "admin:xpoverpay:weekly:apply"),
-                                keyboardFactory.callback("❌ Отмена", "menu:admin"))
-                )));
-    }
-
-    private void doAdminWeeklyXpOverpayApply(AppUser user) {
-        ru.gamebot.platform.domain.model.Quest quest = questService
-                .findByTitleAndGameName(XP_OVERPAY_QUEST_TITLE, XP_OVERPAY_QUEST_GAME).orElse(null);
-        if (quest == null) {
-            sendText(user.getTelegramId(), "❌ Квест-пилот не найден.", backMenuKeyboard("menu:admin"));
-            return;
-        }
-        List<QuestService.WeeklyXpOverpayEntry> entries = questService.auditNoCooldownWeeklyXpOverpay(quest, true);
-        long totalOverpay = entries.stream().mapToLong(QuestService.WeeklyXpOverpayEntry::weeklyOverpayXp).sum();
-        sendText(user.getTelegramId(),
-                "✅ <b>Откат применён</b>\n\n👥 Игроков скорректировано: <b>" + entries.size() + "</b>\n"
-                        + "♾️ Всего списано с недельного XP: <b>" + String.format("%,d", totalOverpay).replace(',', ' ') + "</b>",
-                backMenuKeyboard("menu:admin"));
-    }
-
-    private void sendAdminStatsPlatform(AppUser user) {
-        java.time.LocalDate now = java.time.LocalDate.now();
-        java.time.LocalDate sevenDaysAgo = now.minusDays(7);
-        java.time.LocalDate thirtyDaysAgo = now.minusDays(30);
-        java.time.LocalDateTime nowDt = java.time.LocalDateTime.now();
-
-        long totalUsers = userService.totalRegisteredUsers();
-        long active7 = userService.countActiveSince(sevenDaysAgo);
-        long active30 = userService.countActiveSince(thirtyDaysAgo);
-        long newUsersWeek = userService.countNewUsersSince(nowDt.minusDays(7));
-
-        // Единый расчёт возврата (UserService.retention) - тот же, что в «Аналитике» и в витрине рекламодателя.
-        ru.gamebot.platform.service.UserService.RetentionReport rr = userService.retention();
-        long cohort7 = rr.cohort7();
-        long cohort30 = rr.cohort30();
-        String retention7 = cohort7 > 0 ? (rr.retained7() * 100 / cohort7) + "%" : "—";
-        String retention30 = cohort30 > 0 ? (rr.retained30() * 100 / cohort30) + "%" : "—";
-
-        long totalApproved = questService.countAllApproved();
-        long approvedMonth = questService.countApprovedSince(nowDt.minusDays(30));
-        long moderated = questService.countModerated();
-        String completionRate = moderated > 0 ? (totalApproved * 100 / moderated) + "%" : "—";
-
-        long earnedWeek = excTransactionService.sumEarnedSince(nowDt.minusDays(7));
-        long paidOutWeek = rewardService.totalPaidOutExcSince(nowDt.minusDays(7));
-        long totalPaidOut = rewardService.totalPaidOutExc();
-        long uniqueRecipients = rewardService.countUniqueWithdrawalRecipients();
-        long[] rubAndTon = rewardService.totalPaidOutRubAndTonRub();
-        long totalPaidRub = rubAndTon[0];
-        long totalPaidTonRub = rubAndTon[1];
-        long totalPaidStars = rubAndTon[2];
-        java.math.BigDecimal totalPaidGram = totalPaidTonRub > 0
-                ? exchangeRateService.rubToTon(java.math.BigDecimal.valueOf(totalPaidTonRub))
-                : java.math.BigDecimal.ZERO;
-        long totalCoins = userService.sumAllCoins();
-        long totalTickets = userService.sumAllTickets();
-        long pendingQuests = questService.pendingCount();
-        long pendingRewards = rewardService.countPendingRequests();
-        long totalQuestsCreated = questService.countActive();
-
-        // Дельты vs вчера
-        java.util.Optional<ru.gamebot.platform.domain.model.PlatformSnapshot> prev = platformSnapshotService.getYesterday();
-        String dUsers = prev.map(s -> statsDelta(totalUsers, s.getTotalUsers())).orElse("");
-        String dActive7 = prev.map(s -> statsDelta(active7, s.getActive7Days())).orElse("");
-        String dApproved = prev.map(s -> statsDelta(totalApproved, s.getTotalApprovedQuests())).orElse("");
-        String dPaidOut = prev.map(s -> statsDelta(totalPaidOut, s.getTotalPaidOutExc())).orElse("");
-        String dCoins = prev.map(s -> statsDelta(totalCoins, s.getTotalCoinsOnAccounts())).orElse("");
-
-        String pct7 = totalUsers > 0 ? " (" + (active7 * 100 / totalUsers) + "%)" : "";
-        String pct30 = totalUsers > 0 ? " (" + (active30 * 100 / totalUsers) + "%)" : "";
-
-        String gramLine = totalPaidTonRub > 0
-                ? "💎 В GRAM: <b>~" + totalPaidGram.setScale(2, java.math.RoundingMode.HALF_DOWN) + " GRAM</b> (≈ " + fmtExc(totalPaidTonRub) + " ₽)\n"
-                : "";
-        String starsLine = totalPaidStars > 0
-                ? "⭐ Звёздами Telegram: <b>" + fmtExc(totalPaidStars) + "</b>\n"
-                : "";
-
-        sendText(user.getTelegramId(),
-                "📊 <b>Статистика платформы</b>\n\n"
-                        + "👥 Всего игроков: <b>" + totalUsers + dUsers + "</b>\n"
-                        + "🆕 Новых за 7 дней: <b>" + newUsersWeek + "</b>\n\n"
-                        + "📈 <b>Активность</b>\n"
-                        + "🟢 За 7 дней: <b>" + active7 + pct7 + dActive7 + "</b>\n"
-                        + "🔵 За 30 дней: <b>" + active30 + pct30 + "</b>\n"
-                        + "🔄 Вернулись через 7 дней: <b>" + retention7 + "</b> (из тех, кто пришёл 7–14 дней назад — " + cohort7 + " чел.)\n"
-                        + "🔄 Вернулись через 30 дней: <b>" + retention30 + "</b> (из тех, кто пришёл 30–60 дней назад — " + cohort30 + " чел.)\n\n"
-                        + "🎯 <b>Квесты</b>\n"
-                        + "✅ Выполнено всего: <b>" + totalApproved + dApproved + "</b>\n"
-                        + "📅 За последний месяц: <b>" + approvedMonth + "</b>\n"
-                        + "🎯 Доля одобренных заявок: <b>" + completionRate + "</b>\n"
-                        + "🗺️ Активных квестов: <b>" + totalQuestsCreated + "</b>\n"
-                        + "📥 На модерации: <b>" + pendingQuests + "</b>\n\n"
-                        + "💰 Заработано за 7 дней: <b>" + fmtExc(earnedWeek) + " EXC</b>\n\n"
-                        + "💸 <b>Выплаты</b>\n"
-                        + "💸 За 7 дней: <b>" + fmtExc(paidOutWeek) + " EXC</b>\n"
-                        + "💸 Выплачено всего: <b>" + fmtExc(totalPaidOut) + " EXC" + dPaidOut + "</b>\n"
-                        + "💵 В рублях: <b>" + fmtExc(totalPaidRub) + " ₽</b>\n"
-                        + gramLine
-                        + starsLine
-                        + "👤 Получателей: <b>" + uniqueRecipients + "</b>\n\n"
-                        + "💰 EXC на счетах: <b>" + fmtExc(totalCoins) + " EXC" + dCoins + "</b>\n"
-                        + "🎟️ Билетов в обороте: <b>" + totalTickets + "</b>\n"
-                        + "🎁 Заявок на награды: <b>" + pendingRewards + "</b>",
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("📜 История", "admin:stats:history"),
-                                keyboardFactory.callback("🔄 Обновить", "admin:stats:platform")),
-                        List.of(keyboardFactory.callback("📸 Снепшот сейчас", "admin:stats:snapshot")),
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"),
-                                keyboardFactory.callback("🏠 Меню", "menu:main"))
-                )));
-    }
 
     // ─── Раздел «Рекламодателям» (ТЗ «EGC - Метрики и медиа-кит для рекламодателей») ───
 
@@ -28475,10 +27840,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 rows.add(List.of(keyboardFactory.callback("🏆 Турниры", "admin:tournaments")));
                 rows.add(List.of(keyboardFactory.callback("👨‍👩‍👧‍👦 Отряды: аналитика", "admin:an:tab:SQUADS")));
                 rows.add(List.of(keyboardFactory.callback("🎬 UGC: приход с роликов", "admin:an:tab:UGC")));
-                rows.add(List.of(keyboardFactory.callback("🎫 Battle Pass", "admin:seasons")));
                 rows.add(List.of(keyboardFactory.callback("🚀 Буст рефералки", "admin:refboost")));
                 rows.add(List.of(keyboardFactory.callback("📈 Трафик и закупы", "admin:traffic")));
-                rows.add(List.of(keyboardFactory.callback("📉 Воронка новичков", "admin:stats:funnel")));
                 rows.add(List.of(keyboardFactory.callback("📉 Момент оттока", "admin:stats:churnday")));
             }
             case "system" -> {
@@ -28490,7 +27853,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     rows.add(List.of(keyboardFactory.callback("🖥 Сервер", "admin:server")));
                 }
                 rows.add(List.of(keyboardFactory.callback("📱 Бот vs Мини-апп", "admin:surface-activity")));
-                rows.add(List.of(keyboardFactory.callback("🩹 Откат недельного XP (Brawl)", "admin:xpoverpay:weekly:audit")));
                 rows.add(List.of(keyboardFactory.callback("📋 Команды", "admin:commands")));
             }
             default -> {
@@ -28537,7 +27899,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         rows.add(List.of(keyboardFactory.callback("🚧 Потолок ограничений", "admin:ceiling")));
         rows.add(List.of(keyboardFactory.callback("🔔 Алерты по метрикам", "admin:an:alerts")));
         rows.add(List.of(keyboardFactory.callback("🧭 Пул квестов", "admin:stats:questpool"), keyboardFactory.callback("📡 Сейчас", "admin:live")));
-        rows.add(List.of(keyboardFactory.callback("📊 Классическая статистика", "admin:stats")));
+        rows.add(List.of(keyboardFactory.callback("📋 Фидбек «не вернулся»", "admin:stats:nudgefeedback")));
         rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:admin")));
         sendText(user.getTelegramId(),
                 "📊 <b>Аналитика</b>\n\nВыберите вкладку. На каждой: период (сегодня / 7 / 30 дней / свой), сравнение с предыдущим "
@@ -30346,7 +29708,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
         long approvedWeek = questService.countApprovedSince(nowDt.minusDays(7));
         long totalCoins = userService.sumAllCoins();
-        long paidOutMonth = rewardService.totalPaidOutExcSince(nowDt.minusDays(30));
+        RewardService.WithdrawalPeriodStats paidMonth = rewardService.withdrawalStatsBetween(nowDt.minusDays(30), nowDt.plusMinutes(1));
 
         long newUsersMonth = userService.countNewUsersSince(nowDt.minusDays(30));
         long referredNewMonth = userService.countReferredNewUsersSince(nowDt.minusDays(30));
@@ -30364,7 +29726,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         + "\n🎯 Квестов выполнено за 7 дней: <b>" + approvedWeek + "</b>\n\n"
                         + "💰 <b>Экономика</b>\n"
                         + "💰 EXC на счетах (в обороте): <b>" + fmtExc(totalCoins) + " EXC</b>\n"
-                        + "💸 Выплачено за 30 дней: <b>" + fmtExc(paidOutMonth) + " EXC</b>\n\n"
+                        + "💸 Выплачено за 30 дней: <b>" + fmtExc(paidMonth.totalRub() + paidMonth.totalTonRub()) + " ₽</b>\n\n"
                         + "🤝 <b>Виральность</b>\n"
                         + "Доля новых за 30 дней, пришедших по реферальной ссылке: <b>" + referralShare + "</b> ("
                         + referredNewMonth + " из " + newUsersMonth + ")\n\n"
@@ -30375,89 +29737,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 )));
     }
 
-    private void sendAdminStatsHistory(AppUser user) {
-        java.util.List<ru.gamebot.platform.domain.model.PlatformSnapshot> history =
-                platformSnapshotService.getHistory(14);
-
-        if (history.isEmpty()) {
-            sendText(user.getTelegramId(),
-                    "📜 <b>История статистики</b>\n\nСнапшоты ещё не накоплены — первый сохранится сегодня в 00:05.",
-                    keyboardFactory.rowsLayout(List.of(
-                            List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats:platform"))
-                    )));
-            return;
-        }
-
-        StringBuilder sb = new StringBuilder("📜 <b>История статистики</b> (последние " + history.size() + " дней)\n\n");
-        for (int i = 0; i < history.size(); i++) {
-            ru.gamebot.platform.domain.model.PlatformSnapshot s = history.get(i);
-            ru.gamebot.platform.domain.model.PlatformSnapshot prev = (i + 1 < history.size()) ? history.get(i + 1) : null;
-
-            String dU = prev != null ? statsDelta(s.getTotalUsers(), prev.getTotalUsers()) : "";
-            String dA = prev != null ? statsDelta(s.getTotalApprovedQuests(), prev.getTotalApprovedQuests()) : "";
-            String dP = prev != null ? statsDelta(s.getTotalPaidOutExc(), prev.getTotalPaidOutExc()) : "";
-
-            sb.append("<b>").append(s.getSnapshotDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))).append("</b>\n")
-              .append("   👥 ").append(s.getTotalUsers()).append(dU)
-              .append("  ✅ ").append(s.getTotalApprovedQuests()).append(dA)
-              .append("  💸 ").append(fmtExc(s.getTotalPaidOutExc())).append(dP).append("\n")
-              .append("   🟢 ").append(s.getActive7Days()).append(" за 7д")
-              .append("  💰 ").append(fmtExc(s.getTotalCoinsOnAccounts())).append(" EXC\n")
-              .append("   🔄 Возврат 7д: ").append(s.getRetention7Pct()).append("% (из ").append(s.getRetention7Cohort()).append(")")
-              .append("  30д: ").append(s.getRetention30Pct()).append("% (из ").append(s.getRetention30Cohort()).append(")")
-              .append("  🎯 ").append(s.getCompletionRatePct()).append("%\n\n");
-        }
-
-        sendText(user.getTelegramId(), sb.toString(),
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats:platform"))
-                )));
-    }
-
-    private String statsDelta(long current, long previous) {
-        long diff = current - previous;
-        if (diff == 0) return "";
-        return diff > 0 ? " ▲+" + diff : " ▼" + diff;
-    }
-
     private String fmtExc(long value) {
         return String.format("%,d", value).replace(',', ' ');
-    }
-
-    private void sendAdminStatsTopQuests(AppUser user) {
-        List<Object[]> top = questService.getTopQuestsByCompletionsThisWeek();
-        String[] medals = {"🥇", "🥈", "🥉", "4️⃣", "5️⃣"};
-        StringBuilder sb = new StringBuilder("🔥 <b>Топ квестов недели</b>\n\n");
-        if (top.isEmpty()) {
-            sb.append("За последние 7 дней квесты ещё не выполнялись.");
-        } else {
-            int limit = Math.min(5, top.size());
-            for (int i = 0; i < limit; i++) {
-                Object[] row = top.get(i);
-                String title = (String) row[1];
-                String gameName = (String) row[2];
-                long coins = ((Number) row[3]).longValue();
-                long count = ((Number) row[4]).longValue();
-                String gameLabel = gameName != null && !gameName.isBlank() ? " - " + gameName : "";
-                sb.append(medals[i]).append(" <b>").append(escape(title)).append(escape(gameLabel)).append("</b>\n")
-                  .append("   ✅ ").append(count).append(" ").append(pluralCompletions(count))
-                  .append(" · 🪙 ").append(coins).append(" EXC\n\n");
-            }
-        }
-        sendText(user.getTelegramId(), sb.toString(),
-                keyboardFactory.rowsLayout(List.of(
-                        List.of(keyboardFactory.callback("⬅️ Назад", "admin:stats"),
-                                keyboardFactory.callback("🏠 Меню", "menu:main"))
-                )));
-    }
-
-    private String pluralCompletions(long n) {
-        if (n % 100 >= 11 && n % 100 <= 19) return "выполнений";
-        return switch ((int)(n % 10)) {
-            case 1 -> "выполнение";
-            case 2, 3, 4 -> "выполнения";
-            default -> "выполнений";
-        };
     }
 
     /** «8 новых квестов»: числительное считает вызывающий, здесь только «новый квест» в нужной форме. */
@@ -31569,41 +30850,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                             List.of(keyboardFactory.callback("⬅️ Назад", "admin:refboost"))
                     )));
         }, () -> sendText(user.getTelegramId(), "❌ Буст не найден.", backMenuKeyboard("admin:refboost")));
-    }
-
-    private void sendAdminSeasonList(AppUser user) {
-        List<ru.gamebot.platform.domain.model.Season> seasons = seasonService.findAll();
-        StringBuilder sb = new StringBuilder("🎫 <b>Battle Pass — сезоны</b>\n\n");
-        if (seasons.isEmpty()) sb.append("Сезонов пока нет.");
-        else sb.append("Всего: " + seasons.size());
-        List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-        for (ru.gamebot.platform.domain.model.Season s : seasons) {
-            String icon = s.isActive() ? "🟢" : "⚫";
-            rows.add(List.of(keyboardFactory.callback(
-                    icon + " " + s.getName() + " (" + s.getPriceExc() + " EXC)",
-                    "admin:seasons:view:" + s.getId())));
-        }
-        rows.add(List.of(keyboardFactory.callback("➕ Создать сезон", "admin:seasons:create")));
-        rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "menu:admin")));
-        sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
-    }
-
-    private void sendAdminSeasonView(AppUser user, long seasonId) {
-        seasonService.findById(seasonId).ifPresentOrElse(s -> {
-            StringBuilder sb = new StringBuilder("🎫 <b>" + escape(s.getName()) + "</b>\n\n");
-            sb.append("Статус: " + (s.isActive() ? "🟢 Активен" : "⚫ Деактивирован") + "\n");
-            sb.append("💰 Цена: <b>" + s.getPriceExc() + " EXC</b>\n");
-            sb.append("⚡ XP-буст: <b>+" + s.getXpBoostPercent() + "%</b>\n");
-            if (s.getStartDate() != null) sb.append("🚀 Начало: " + s.getStartDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + "\n");
-            if (s.getEndDate() != null) sb.append("⏰ Конец: " + s.getEndDate().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + "\n");
-
-            List<List<InlineKeyboardButton>> rows = new ArrayList<>();
-            if (s.isActive()) {
-                rows.add(List.of(keyboardFactory.callback("⚫ Деактивировать", "admin:seasons:deactivate:" + seasonId)));
-            }
-            rows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:seasons")));
-            sendText(user.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(rows));
-        }, () -> sendText(user.getTelegramId(), "❌ Сезон не найден.", backMenuKeyboard("admin:seasons")));
     }
 
     // ─── Referral boost weekends (Модуль 5 максимизации рефералки) ────────────
@@ -35583,7 +34829,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     public void onQuestPoolStale(ru.gamebot.platform.event.QuestPoolStaleEvent event) {
         for (Long adminId : adminService.allAdminIds()) {
             try {
-                sendText(adminId, event.getReportHtml(), backMenuKeyboard("admin:stats"));
+                sendText(adminId, event.getReportHtml(), backMenuKeyboard("admin:an"));
             } catch (Exception e) {
                 log.warn("Failed to send quest pool alert to admin {}", adminId, e);
             }
@@ -40644,7 +39890,8 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     keyboardFactory.callback("👥 Игроки", "admin:grp:players"),
                     keyboardFactory.callback("🎯 Квесты", "admin:grp:quests")
             ));
-            long pendingW = rewardService.findPendingWithdrawals().size() + rewardService.findPendingRequests().size();
+            long pendingW = rewardService.findPendingWithdrawals().size() + rewardService.findPendingRequests().size()
+                    + gemPurchaseService.findPending().size() + pendingRubleOrders().size();
             rows.add(List.of(
                     keyboardFactory.callback(pendingW > 0 ? "💰 Деньги (" + pendingW + ")" : "💰 Деньги", "admin:grp:money"),
                     keyboardFactory.callback("📣 Коммуникации", "admin:grp:comm")
@@ -42101,32 +41348,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         };
     }
 
-    private boolean handleClearMeCommand(AppUser user, UserSession session, String text) {
-        if (!"/clearme".equalsIgnoreCase(text)) {
-            return false;
-        }
-        if (!isEffectiveAdmin(user)) {
-            sendText(user.getTelegramId(), "⛔ Команда доступна только администраторам.", null);
-            return true;
-        }
-
-        AppUser cleared = userService.clearPersonalProgress(user.getTelegramId());
-        session.reset();
-        session.setState(SessionState.REG_NAME);
-        sendText(cleared.getTelegramId(),
-                "♻️ Личный профиль и пользовательский прогресс очищены.\n\n"
-                        + "Административный доступ сохранён. Ниже запускаю регистрацию заново, как для первого входа.",
-                null);
-        sendText(cleared.getTelegramId(),
-                "🎮 Добро пожаловать в <b>" + escape(appProperties.getClubName()) + "</b>!\n\n"
-                        + socialProofLine()
-                        + "Здесь вас ждут квесты, XP, рейтинг, награды и реферальная программа.\n"
-                        + "Начнем с профиля. Напишите ваш игровой никнейм.\n\n"
-                        + "<b>ВАЖНО! Ник в боте должен совпадать с ником в игре</b>",
-                null);
-        return true;
-    }
-
     /** Карточка подтверждения перед /resetuser — показывает текущее состояние цели, чтобы опечатка
      *  в ID не стёрла прогресс реального игрока без возможности заметить это заранее. */
     private void sendResetUserConfirmation(AppUser admin, long targetId) {
@@ -43238,7 +42459,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 for (InlineKeyboardButton b : row) {
                     String d = b.getCallbackData();
                     if (d != null && b.getText() != null && b.getText().contains("Назад")
-                            && ("menu:admin".equals(d) || "admin:stats".equals(d))) {
+                            && "menu:admin".equals(d)) {
                         b.setCallbackData(target);
                     }
                 }
@@ -43670,13 +42891,6 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         long days = totalSeconds / 86_400;
         long h = (totalSeconds % 86_400) / 3600;
         return "⏰ Осталось: <b>" + days + "д " + String.format("%02d:%02d", h, 0) + "</b>\n";
-    }
-
-    /** Живая строка соц-доказательства для приветствия новичков — реальное число игроков, округлённое вниз до 50. */
-    private String socialProofLine() {
-        long registered = userService.totalRegisteredUsers();
-        long roundedBase = (registered / 50) * 50;
-        return roundedBase >= 50 ? "👥 Уже <b>" + roundedBase + "+</b> игроков в клубе\n\n" : "";
     }
 
     // ── Быстрый спонсорский квест «подпишись на канал» с автопроверкой ─────────────────────

@@ -922,8 +922,12 @@ public class RewardService {
         return new long[]{rubTotal, tonRubTotal, starsTotal};
     }
 
-    /** Одна выплаченная заявка на вывод для аналитики. method: RUB, TON или STARS; rub - сумма из заявки (у Stars и старых заявок 0). */
-    public record WithdrawalRow(long userId, LocalDateTime at, long exc, long rub, String method) {}
+    /** Одна выплаченная заявка на вывод для аналитики. method: RUB, TON или STARS; exc - только выводы токенами EXC (у выводов с баланса рублей, GRAM и звёзд 0);
+     *  rub - сумма в рублях (у старых выводов в Stars и старых заявок 0). */
+    public record WithdrawalRow(long userId, LocalDateTime at, long exc, long rub, String method) {
+        /** Рубли выплаты; если в заявке их нет - оценка по курсу EXC. */
+        public long rubValue(double ratio) { return rub > 0 ? rub : Math.round(exc * ratio / 100.0); }
+    }
 
     public List<WithdrawalRow> approvedWithdrawalRows() {
         List<WithdrawalRow> rows = new java.util.ArrayList<>();
@@ -932,8 +936,12 @@ public class RewardService {
             String details = (String) r[5];
             String method = "telegram_stars".equals(group) ? "STARS"
                     : (details != null && (details.startsWith("TON:") || details.startsWith("USDT"))) ? "TON" : "RUB";
-            rows.add(new WithdrawalRow(((Number) r[0]).longValue(), (LocalDateTime) r[1], ((Number) r[2]).longValue(),
-                    ((Number) r[3]).longValue(), method));
+            // paidPriceCoins у вывода с рублёвого баланса - это «копейки» (100 = 1 ₽), а не EXC
+            boolean fromBalance = Boolean.TRUE.equals(r[6]);
+            long units = ((Number) r[2]).longValue();
+            long rub = ((Number) r[3]).longValue();
+            if (fromBalance && rub <= 0) rub = units / UNITS_PER_RUB;
+            rows.add(new WithdrawalRow(((Number) r[0]).longValue(), (LocalDateTime) r[1], fromBalance ? 0 : units, rub, method));
         }
         return rows;
     }
@@ -950,6 +958,14 @@ public class RewardService {
     public WithdrawalPeriodStats withdrawalStatsSince(java.time.LocalDateTime since) {
         List<RewardRequest> requests = rewardRequestRepository.findApprovedWithdrawalsSince(since);
         long totalExc = requests.stream().mapToLong(this::actualPaidPrice).sum();
+        long[] rubAndTon = rubAndTonRubOf(requests);
+        return new WithdrawalPeriodStats(requests.size(), totalExc, rubAndTon[0], rubAndTon[1], rubAndTon[2]);
+    }
+
+    /** Выплаты админской статистики за [from, to) по дате выплаты. totalExc - только выводы токенами EXC. */
+    public WithdrawalPeriodStats withdrawalStatsBetween(java.time.LocalDateTime from, java.time.LocalDateTime to) {
+        List<RewardRequest> requests = rewardRequestRepository.findApprovedWithdrawalsPaidBetween(from, to);
+        long totalExc = requests.stream().filter(r -> !r.isFromSponsor()).mapToLong(this::actualPaidPrice).sum();
         long[] rubAndTon = rubAndTonRubOf(requests);
         return new WithdrawalPeriodStats(requests.size(), totalExc, rubAndTon[0], rubAndTon[1], rubAndTon[2]);
     }
@@ -1283,26 +1299,6 @@ public class RewardService {
         RewardRequest savedWithdrawal = rewardRequestRepository.save(request);
         eventPublisher.publishEvent(new ru.gamebot.platform.event.RewardRequestStatusEvent(this, savedWithdrawal.getId()));
         return savedWithdrawal;
-    }
-
-    @Transactional
-    public void resetWithdrawalRequestIds() {
-        // Find all withdrawal reward items
-        List<RewardItem> withdrawalItems = rewardItemRepository.findAll().stream()
-                .filter(i -> "Вывод".equals(i.getCategory()))
-                .toList();
-        // Delete all requests referencing these items first (FK constraint)
-        for (RewardItem item : withdrawalItems) {
-            rewardRequestRepository.deleteAllByRewardItem(item);
-        }
-        // Then delete the virtual reward items
-        rewardItemRepository.deleteAll(withdrawalItems);
-        // Flush so H2 sees the deletes before DDL
-        entityManager.flush();
-        // Reset reward_request identity sequence (H2 stores table as lowercase quoted)
-        entityManager.createNativeQuery(
-                "ALTER TABLE REWARD_REQUESTS ALTER COLUMN id RESTART WITH 1")
-                .executeUpdate();
     }
 
     /** Строка пользователя блокируется на всё время проверки лимита ({@link AppUserRepository#findByIdForUpdate}) —

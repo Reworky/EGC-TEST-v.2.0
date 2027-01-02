@@ -123,12 +123,12 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     // COALESCE на paidPriceCoins — снимок реально списанной суммы (см. RewardService.actualPaidPrice).
     // rewardItem.priceCoins один на всех, кто когда-либо купил эту позицию каталога (звёзды, игровая
     // валюта) — без снимка сумма "плыла" бы каждый раз, когда меняется Health Ratio.
-    @Query("SELECT COALESCE(SUM(COALESCE(r.paidPriceCoins, r.rewardItem.priceCoins)), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED'")
+    @Query("SELECT COALESCE(SUM(COALESCE(r.paidPriceCoins, r.rewardItem.priceCoins)), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' AND r.fromSponsor = false")
     long sumApprovedWithdrawalExc();
 
     /** Приближение — фильтр по createdAt заявки, не по моменту одобрения (отдельного поля даты
      *  одобрения у RewardRequest нет). Для отчёта под рекламодателя точность до дня не критична. */
-    @Query("SELECT COALESCE(SUM(COALESCE(r.paidPriceCoins, r.rewardItem.priceCoins)), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' AND r.createdAt >= :since")
+    @Query("SELECT COALESCE(SUM(COALESCE(r.paidPriceCoins, r.rewardItem.priceCoins)), 0) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' AND r.fromSponsor = false AND r.createdAt >= :since")
     long sumApprovedWithdrawalExcSince(@Param("since") LocalDateTime since);
 
     @Query("SELECT COUNT(DISTINCT r.user.id) FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED'")
@@ -147,7 +147,7 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     /** Лёгкая выборка выплаченных выводов для вкладки «Выводы»: игрок, момент (выплата, а у старых заявок без paid_at - создание),
      *  списанные EXC, рубли из заявки, группа позиции (Stars) и реквизиты (TON). */
     @Query("SELECT r.user.id, COALESCE(r.paidAt, r.createdAt), COALESCE(r.paidPriceCoins, r.rewardItem.priceCoins), "
-            + "COALESCE(r.fixedRubValue, 0L), r.rewardItem.purchaseGroup, r.payoutDetails "
+            + "COALESCE(r.fixedRubValue, 0L), r.rewardItem.purchaseGroup, r.payoutDetails, r.fromSponsor "
             + "FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED'")
     List<Object[]> findApprovedWithdrawalRows();
 
@@ -156,6 +156,12 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     @EntityGraph(attributePaths = {"rewardItem"})
     @Query("SELECT r FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' AND r.createdAt >= :since")
     List<RewardRequest> findApprovedWithdrawalsSince(@Param("since") LocalDateTime since);
+
+    /** Выплаченные заявки на вывод по дате выплаты [from, to); у старых заявок без paidAt - по дате создания. Для аналитики. */
+    @EntityGraph(attributePaths = {"rewardItem"})
+    @Query("SELECT r FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' "
+            + "AND COALESCE(r.paidAt, r.createdAt) >= :from AND COALESCE(r.paidAt, r.createdAt) < :to")
+    List<RewardRequest> findApprovedWithdrawalsPaidBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Последние выплаченные выводы (лента выплат в боте): по моменту выплаты, у старых заявок без paid_at - по созданию. */
     @EntityGraph(attributePaths = {"user", "rewardItem"})

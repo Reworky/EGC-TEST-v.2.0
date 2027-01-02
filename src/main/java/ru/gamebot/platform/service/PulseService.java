@@ -314,22 +314,23 @@ public class PulseService {
                 return finish(d, cur, prev, change, "пул " + pool + " ₽ ÷ " + (coins / 1000) + " тыс. EXC; изменение за 30 дн.: " + signed(change) + "%", today);
             }
             case "runway": {
-                long exc30 = 0;
+                long rub30 = 0;
+                double ratio = healthRatioService.getCurrentRatio();
                 LocalDateTime t30 = now.minusDays(30);
                 for (RewardService.WithdrawalRow r : rewardService.approvedWithdrawalRows()) {
-                    if (!r.at().isBefore(t30)) exc30 += r.exc();
+                    if (!r.at().isBefore(t30)) rub30 += r.rubValue(ratio);
                 }
-                double burn = exc30 * healthRatioService.getCurrentRatio() / 100.0;
+                double burn = rub30;
                 if (burn <= 0) return finish(d, null, null, null, "за 30 дн. не было выплат", today);
                 double v = healthRatioService.getPayoutPoolRub() / burn;
-                return finish(d, v, historyValue("runway", today.minusDays(7), today), v, "пул ÷ выплаты за 30 дн. по текущему курсу", today);
+                return finish(d, v, historyValue("runway", today.minusDays(7), today), v, "пул ÷ выплаты за 30 дн. в рублях", today);
             }
             case "coverage": {
                 LocalDate from = today.minusDays(6);
                 long income = financeService.sumByKind(FinanceEntry.DIRECT_ADS, from, today) + financeService.sumByKind(FinanceEntry.YANDEX_RSYA, from, today)
                         + financeService.sumByKind(FinanceEntry.TELEGA, from, today) + financeService.sumByKind(FinanceEntry.SPONSOR, from, today)
                         + financeService.sumByKind(FinanceEntry.OTHER, from, today);
-                RewardService.WithdrawalPeriodStats w = rewardService.withdrawalStatsSince(now.minusDays(7));
+                RewardService.WithdrawalPeriodStats w = rewardService.withdrawalStatsBetween(now.minusDays(7), now.plusMinutes(1));
                 long payouts = w.totalRub() + w.totalTonRub();
                 if (payouts <= 0) return finish(d, null, null, null, "за 7 дн. не было выплат в рублях", today);
                 double v = income * 100.0 / payouts;

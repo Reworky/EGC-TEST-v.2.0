@@ -602,48 +602,53 @@ public class AnalyticsService {
             boolean inCur = !r.at().isBefore(p.from()) && r.at().isBefore(p.to());
             boolean inPrev = !r.at().isBefore(pv.from()) && r.at().isBefore(pv.to());
             if (inCur) {
-                cnt++; exc += r.exc(); rub += r.rub(); players.add(r.userId());
-                if ("STARS".equals(r.method())) stars += r.exc();
+                cnt++; exc += r.exc(); rub += r.rubValue(ratio); players.add(r.userId());
+                if ("STARS".equals(r.method())) stars += r.rubValue(ratio);
             } else if (inPrev) {
-                cntPrev++; excPrev += r.exc(); rubPrev += r.rub(); playersPrev.add(r.userId());
-                if ("STARS".equals(r.method())) starsPrev += r.exc();
+                cntPrev++; excPrev += r.exc(); rubPrev += r.rubValue(ratio); playersPrev.add(r.userId());
+                if ("STARS".equals(r.method())) starsPrev += r.rubValue(ratio);
             }
         }
         out.add(L("w_cnt", "Выплат за период", "", (double) cnt, (double) cntPrev));
         out.add(L("w_players", "Игроков получили выплату", "", (double) players.size(), (double) playersPrev.size()));
-        out.add(L("w_exc", "Выведено за период", "EXC", (double) exc, (double) excPrev));
-        out.add(L("w_rub", "  рублями и TON (по заявкам)", "₽", (double) rub, (double) rubPrev,
-                "у выводов в Stars и у старых заявок рублей в записи нет", false));
-        out.add(L("w_stars", "  в Stars", "EXC", (double) stars, (double) starsPrev));
-        out.add(L("w_avg", "Средняя выплата", "EXC", cnt == 0 ? 0.0 : (double) exc / cnt, cntPrev == 0 ? null : (double) excPrev / cntPrev));
+        out.add(L("w_rub", "Выведено за период", "₽", (double) rub, (double) rubPrev,
+                "рубли, GRAM и звёзды в рублях по заявкам; где рублей в записи нет - оценка по курсу", false));
+        out.add(L("w_stars", "  из них в Stars", "₽", (double) stars, (double) starsPrev));
+        out.add(L("w_exc", "  из них токенами EXC (старый порядок)", "EXC", (double) exc, (double) excPrev));
+        out.add(L("w_avg", "Средняя выплата", "₽", cnt == 0 ? 0.0 : (double) rub / cnt, cntPrev == 0 ? null : (double) rubPrev / cntPrev));
 
         // последние 30 дней против предыдущих 30 и среднее за всё время
         LocalDateTime t30 = now.minusDays(30), t60 = now.minusDays(60);
-        long exc30 = 0, excP30 = 0, cnt30 = 0, total = 0;
+        long rub30 = 0, rubP30 = 0, total = 0;
         LocalDateTime first = null;
         for (RewardService.WithdrawalRow r : rows) {
-            total += r.exc();
+            total += r.rubValue(ratio);
             if (first == null || r.at().isBefore(first)) first = r.at();
-            if (!r.at().isBefore(t30)) { exc30 += r.exc(); cnt30++; }
-            else if (!r.at().isBefore(t60)) { excP30 += r.exc(); }
+            if (!r.at().isBefore(t30)) { rub30 += r.rubValue(ratio); }
+            else if (!r.at().isBefore(t60)) { rubP30 += r.rubValue(ratio); }
         }
-        out.add(L("w_30", "Последние 30 дней", "EXC", (double) exc30, (double) excP30,
+        out.add(L("w_30", "Последние 30 дней", "₽", (double) rub30, (double) rubP30,
                 "в сравнении с предыдущими 30 днями - главный индикатор роста вывода", true));
         long days = first == null ? 1 : Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(first, now));
-        out.add(L("w_avg_month", "Среднее за 30 дней (за всё время)", "EXC", (double) total * 30.0 / days, null,
+        out.add(L("w_avg_month", "Среднее за 30 дней (за всё время)", "₽", (double) total * 30.0 / days, null,
                 "с " + (first == null ? "—" : first.toLocalDate()) + ", " + days + " дн.", false));
 
         // очередь и запас пула
         List<RewardRequest> pending = rewardService.findPendingWithdrawals();
-        long pendingExc = pending.stream().mapToLong(rewardService::actualPaidPrice).sum();
+        long pendingExc = pending.stream().filter(r -> !r.isFromSponsor()).mapToLong(rewardService::actualPaidPrice).sum();
+        long pendingRub = pending.stream().mapToLong(r -> {
+            if (r.getFixedRubValue() != null && r.getFixedRubValue() > 0) return r.getFixedRubValue();
+            long units = rewardService.actualPaidPrice(r);
+            return r.isFromSponsor() ? units / RewardService.UNITS_PER_RUB : Math.round(units * ratio / 100.0);
+        }).sum();
         out.add(L("w_queue", "Заявок на вывод в очереди", "", (double) pending.size(), null, null, true));
-        out.add(L("w_queue_exc", "  на сумму", "EXC", (double) pendingExc, null, null, true));
+        out.add(L("w_queue_rub", "  на сумму", "₽", (double) pendingRub, null, null, true));
+        out.add(L("w_queue_exc", "  из них токенами EXC", "EXC", (double) pendingExc, null, null, true));
         long poolRub = healthRatioService.getPayoutPoolRub();
         out.add(L("w_pool", "Пул выплат", "₽", (double) poolRub, null, "курс сейчас: 1000 EXC = " + String.format("%.1f", ratio * 10) + " ₽", false));
-        double burn30Rub = exc30 * ratio / 100.0;
-        if (burn30Rub > 0) {
-            out.add(L("w_runway", "Хватит пула при темпе последних 30 дн.", "мес.", poolRub / burn30Rub, null,
-                    "пул ÷ (выведено за 30 дн. × текущий курс); без учёта притока в пул", false));
+        if (rub30 > 0) {
+            out.add(L("w_runway", "Хватит пула при темпе последних 30 дн.", "мес.", (double) poolRub / rub30, null,
+                    "пул ÷ выплаты за 30 дн. в рублях; без учёта притока в пул", false));
         }
 
         // по месяцам (последние 12) и способам за 30 дней
@@ -652,34 +657,34 @@ public class AnalyticsService {
         for (RewardService.WithdrawalRow r : rows) {
             java.time.YearMonth ym = java.time.YearMonth.from(r.at());
             long[] a = byMonth.computeIfAbsent(ym, k -> new long[3]);
-            a[0]++; a[1] += r.exc(); a[2] += r.rub();
+            a[0]++; a[1] += r.rubValue(ratio); a[2] += r.exc();
             monthPlayers.computeIfAbsent(ym, k -> new java.util.HashSet<>()).add(r.userId());
         }
-        StringBuilder sb = new StringBuilder("📅 <b>Выводы по месяцам</b> (выплаты / игроков / EXC / ₽ по заявкам)\n\n");
+        StringBuilder sb = new StringBuilder("📅 <b>Выводы по месяцам</b> (выплаты / игроков / ₽)\n\n");
         java.util.List<java.time.YearMonth> months = new java.util.ArrayList<>(byMonth.keySet());
         for (int i = Math.max(0, months.size() - 12); i < months.size(); i++) {
             java.time.YearMonth ym = months.get(i);
             long[] a = byMonth.get(ym);
             sb.append(ym).append(": ").append(a[0]).append(" / ").append(monthPlayers.get(ym).size()).append(" / ")
-                    .append(String.format("%,d", a[1]).replace(',', ' ')).append(" EXC");
-            sb.append(a[2] > 0 ? " / " + String.format("%,d", a[2]).replace(',', ' ') + " ₽" : " / — ₽").append("\n");
+                    .append(String.format("%,d", a[1]).replace(',', ' ')).append(" ₽");
+            if (a[2] > 0) sb.append(" (в т.ч. токенами ").append(String.format("%,d", a[2]).replace(',', ' ')).append(" EXC)");
+            sb.append("\n");
         }
-        sb.append("\nНеполный текущий месяц сравнивать с полными нельзя. До 26.09.2026 рубли в заявках не записывались.");
+        sb.append("\nНеполный текущий месяц сравнивать с полными нельзя. До 26.09.2026 рубли в заявках не записывались, там оценка по курсу.");
         extras.add(sb.toString());
 
         long[] rubM = new long[2], tonM = new long[2], starM = new long[2];
         for (RewardService.WithdrawalRow r : rows) {
             if (r.at().isBefore(t30)) continue;
             long[] a = "STARS".equals(r.method()) ? starM : "TON".equals(r.method()) ? tonM : rubM;
-            a[0]++; a[1] += r.exc();
+            a[0]++; a[1] += r.rubValue(ratio);
         }
         extras.add("💳 <b>По способам за последние 30 дней</b>\n\n"
-                + "Рубли (СБП/карта): " + rubM[0] + " выплат, " + String.format("%,d", rubM[1]).replace(',', ' ') + " EXC\n"
-                + "GRAM/TON: " + tonM[0] + " выплат, " + String.format("%,d", tonM[1]).replace(',', ' ') + " EXC\n"
-                + "Stars: " + starM[0] + " выплат, " + String.format("%,d", starM[1]).replace(',', ' ') + " EXC");
+                + "Рубли (СБП/карта): " + rubM[0] + " выплат, " + String.format("%,d", rubM[1]).replace(',', ' ') + " ₽\n"
+                + "GRAM/TON: " + tonM[0] + " выплат, " + String.format("%,d", tonM[1]).replace(',', ' ') + " ₽\n"
+                + "Stars: " + starM[0] + " выплат, " + String.format("%,d", starM[1]).replace(',', ' ') + " ₽");
     }
 
-    /** Выплаты в окне [from, to): разность двух накопительных «с момента» - других запросов по окну в сервисе выплат нет. */
     /** Выплаты игрокам в рублях (₽ + GRAM в рублях) за календарные даты включительно - для панели «Финансы». */
     public long payoutsRub(LocalDate from, LocalDate to) {
         RewardService.WithdrawalPeriodStats w = withdrawalsBetween(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
@@ -687,10 +692,7 @@ public class AnalyticsService {
     }
 
     private RewardService.WithdrawalPeriodStats withdrawalsBetween(LocalDateTime from, LocalDateTime to) {
-        RewardService.WithdrawalPeriodStats a = rewardService.withdrawalStatsSince(from);
-        RewardService.WithdrawalPeriodStats b = rewardService.withdrawalStatsSince(to);
-        return new RewardService.WithdrawalPeriodStats(a.count() - b.count(), a.totalExc() - b.totalExc(),
-                a.totalRub() - b.totalRub(), a.totalTonRub() - b.totalTonRub(), a.totalStars() - b.totalStars());
+        return rewardService.withdrawalStatsBetween(from, to);
     }
 
     /** Вкладка «Спонсорские квесты» (19.11.2026, владелец: проверить интерес игроков к спонсорским квестам): по каждому квесту открыли карточку (в боте) → взяли → одобрено → банк выплатил.
