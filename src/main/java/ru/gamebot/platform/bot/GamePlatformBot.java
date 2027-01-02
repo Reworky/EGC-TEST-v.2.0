@@ -317,6 +317,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         setupAdminCommandMenus();
         drainNewsQueue();
         notifyAdminsStartup();
+        openUgcOnce();
         proposeUgcAnnounceOnce();
     }
 
@@ -25095,6 +25096,20 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
     }
 
+    /** 02.01.2027 (владелец: «включи ugc»): один раз открывает раздел и включает оплату рублями; дальше /ugcmaint и /ugcpilot работают как обычно. */
+    private void openUgcOnce() {
+        try {
+            String key = "ugc.reopen.2027_01_02";
+            if (appSettingRepository.findById(key).isPresent()) return;
+            ugcPilotService.setClosed(false);
+            ugcPilotService.start();
+            saveUgcAnnounceMark(key);
+            log.info("[Ugc] section opened, ruble payouts active: {}", ugcPilotService.isActive());
+        } catch (Exception e) {
+            log.warn("[Ugc] reopen failed", e);
+        }
+    }
+
     /** Один раз после обновления присылает админам оба текста на одобрение. Сами никуда не уходят. */
     private void proposeUgcAnnounceOnce() {
         try {
@@ -25125,7 +25140,9 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             sendUgcAnnouncePhoto(adminId.toString(), UGC_ANNOUNCE_MAILING, mailed ? null : keyboardFactory.rowsLayout(List.of(
                     List.of(keyboardFactory.callback("📤 Разослать игрокам", "admin:ugcann:ask")))));
             sendText(adminId, "👆 <b>UGC вернулся</b>: сверху пост в канал, ниже рассылка. Без нажатия ничего не уйдёт.\n\n"
-                    + "Кнопки заработают, когда раздел открыт (/ugcmaint off) и включена оплата рублями (/ugcpilot start)."
+                    + (ugcPilotService.isClosed() || !ugcPilotService.isActive()
+                            ? "Кнопки заработают, когда раздел открыт (/ugcmaint off) и включена оплата рублями (/ugcpilot start)."
+                            : "Раздел UGC открыт, оплата рублями включена.")
                     + (posted ? "\n\n✅ Пост уже опубликован." : "") + (mailed ? "\n\n✅ Рассылка уже отправлена." : ""), null);
             return true;
         } catch (Exception e) {
