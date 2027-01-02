@@ -25824,6 +25824,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "admin:withdrawal:multiblock:" + req.getId() + ":" + multiblockTarget.get().getTelegramId())));
         }
         addDestinationBlockRow(adminWdRows, req);
+        adminWdRows.add(playerCheckRow("admin", requester.getTelegramId(), req.getId()));
         adminWdRows.add(List.of(writeToPlayerButton(requester)));
         adminWdRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "admin:withdrawals")));
         String passBadge = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";
@@ -31824,7 +31825,12 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         if ("view".equals(action)) {
-            sendAdminUserCard(admin, telegramId, page == null ? 0 : page, null);
+            sendAdminUserCard(admin, telegramId, page == null ? 0 : page, null, parts.length >= 4 ? parseLong(parts[3]) : null);
+            return;
+        }
+
+        if ("limit".equals(action)) {
+            sendUserLimitScreen(admin, telegramId, page == null ? 0L : page.longValue(), "admin");
             return;
         }
 
@@ -33507,7 +33513,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
 
         if ("view".equals(action)) {
-            sendModUserCard(mod, telegramId, null);
+            sendModUserCard(mod, telegramId, null, parts.length >= 4 ? parseLong(parts[3]) : null);
+            return;
+        }
+        if ("limit".equals(action)) {
+            sendUserLimitScreen(mod, telegramId, page == null ? 0L : page.longValue(), "mod");
             return;
         }
         if ("quests".equals(action)) {
@@ -33535,6 +33545,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
 
     /** Только просмотр — без кнопок смены роли и блокировки, это остаётся исключительно у админов. */
     private void sendModUserCard(AppUser mod, Long telegramId, String notice) {
+        sendModUserCard(mod, telegramId, notice, null);
+    }
+
+    private void sendModUserCard(AppUser mod, Long telegramId, String notice, Long fromRequestId) {
         AppUser target = userService.findByTelegramId(telegramId).orElse(null);
         if (target == null) {
             sendText(mod.getTelegramId(), "⚠️ Пользователь не найден.", backMenuKeyboard("menu:main"));
@@ -33550,6 +33564,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "✨ XP: <b>" + target.getXp() + "</b>\n"
                 + "🪙 EXC: <b>" + target.getCoins() + "</b>\n"
                 + "💵 Рубли: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, target.getSponsorCoins())) + "</b>\n"
+                + budgetCardLine(target)
                 + "🎟 Билеты: <b>" + target.getTickets() + "</b>\n"
                 + "📅 Зарегистрирован: <b>" + (target.getCreatedAt() != null ? target.getCreatedAt().toLocalDate().toString() : "—") + "</b>\n"
                 + adminCardStatusBlock(target)
@@ -33560,10 +33575,73 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback("💳 История EXC", "mod:user:exc:" + telegramId + ":0"),
                         keyboardFactory.callback("💵 История рублей", "mod:user:rubhist:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("💸 История выводов", "mod:user:withdrawals:" + telegramId + ":0")),
+                List.of(keyboardFactory.callback("📊 Лимит: откуда начислен", "mod:user:limit:" + telegramId + ":" + (fromRequestId == null ? 0 : fromRequestId))),
                 List.of(keyboardFactory.callback("🎁 Начислить бонус", "mod:user:bonus:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("🏠 Меню", "menu:main"))
         ));
+        if (fromRequestId != null) rows.add(0, List.of(keyboardFactory.callback("⬅️ К заявке", "mod:withdrawal:req:" + fromRequestId)));
         sendText(mod.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
+    }
+
+    /** Переходы из заявки на вывод: карточка игрока и его лимит (02.01.2027, владелец). */
+    private List<InlineKeyboardButton> playerCheckRow(String prefix, Long telegramId, Long requestId) {
+        return List.of(
+                keyboardFactory.callback("👤 Карточка игрока", prefix + ":user:view:" + telegramId + ":0:" + requestId),
+                keyboardFactory.callback("📊 Лимит", prefix + ":user:limit:" + telegramId + ":" + requestId));
+    }
+
+    private String budgetCardLine(AppUser target) {
+        return withdrawBudgetService.lockOn()
+                ? "💳 Лимит вывода: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId())) + "</b>\n"
+                : "";
+    }
+
+    /** Лимит игрока: остаток, журнал начислений и расходов, одобренные партнёрские квесты (за время до журнала). */
+    private void sendUserLimitScreen(AppUser staff, Long telegramId, long requestId, String prefix) {
+        AppUser target = userService.findByTelegramId(telegramId).orElse(null);
+        if (target == null) {
+            sendText(staff.getTelegramId(), "⚠️ Пользователь не найден.", backMenuKeyboard("menu:main"));
+            return;
+        }
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm");
+        StringBuilder sb = new StringBuilder("📊 <b>Лимит вывода игрока</b>\n"
+                + "👤 <b>" + escape(displayUserName(target)) + "</b> (ID: <code>" + telegramId + "</code>)\n"
+                + "💳 Сейчас доступно: <b>" + ru.gamebot.platform.service.RubleText.rub(withdrawBudgetService.budgetUnits(target.getId())) + "</b>\n"
+                + "<i>Суммы поданных заявок уже вычтены.</i>\n"
+                + (withdrawBudgetService.lockOn() ? "" : "⚠️ Замок вывода выключен: лимит сейчас не действует.\n"));
+
+        List<ru.gamebot.platform.domain.model.WithdrawBudgetLog> rows = withdrawBudgetService.history(target.getId());
+        sb.append("\n<b>Начисления и расходы</b> (последние 20)\n");
+        if (rows.isEmpty()) sb.append("Записей нет: журнал ведётся с 02.01.2027.\n");
+        for (ru.gamebot.platform.domain.model.WithdrawBudgetLog r : rows) {
+            sb.append(r.getUnits() > 0 ? "➕ " : "➖ ")
+              .append("<b>").append(ru.gamebot.platform.service.RubleText.rub(Math.abs(r.getUnits()))).append("</b> · ")
+              .append(escape(r.getReason() == null ? "" : r.getReason()))
+              .append(" · ").append(r.getCreatedAt().format(fmt)).append("\n");
+        }
+
+        List<ru.gamebot.platform.domain.model.QuestSubmission> partner = questService.findAllByUser(target).stream()
+                .filter(s -> s.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED)
+                .filter(s -> s.getQuest().isSponsored() || s.getQuest().isExternalAutoApprove()
+                        || ru.gamebot.platform.service.PartnerMissions.forQuest(s.getQuest()) != null)
+                .sorted(java.util.Comparator.comparing((ru.gamebot.platform.domain.model.QuestSubmission s) ->
+                        s.getUpdatedAt() == null ? LocalDateTime.MIN : s.getUpdatedAt()).reversed())
+                .toList();
+        sb.append("\n<b>Одобренные партнёрские квесты</b>: ").append(partner.size()).append("\n");
+        for (ru.gamebot.platform.domain.model.QuestSubmission s : partner.stream().limit(10).toList()) {
+            sb.append("• ").append(escape(s.getQuest().getTitle())).append(" (").append(escape(s.getQuest().getGameName())).append(")");
+            if (s.getUpdatedAt() != null) sb.append(" · ").append(s.getUpdatedAt().format(fmt));
+            sb.append("\n");
+        }
+
+        List<List<InlineKeyboardButton>> buttons = new ArrayList<>();
+        buttons.add(List.of(keyboardFactory.callback("📋 Квесты игрока", prefix + ":user:quests:" + telegramId + ":0"),
+                keyboardFactory.callback("💸 История выводов", prefix + ":user:withdrawals:" + telegramId + ":0")));
+        buttons.add(List.of(keyboardFactory.callback("👤 Карточка игрока",
+                prefix + ":user:view:" + telegramId + ":0" + (requestId > 0 ? ":" + requestId : ""))));
+        if (requestId > 0) buttons.add(List.of(keyboardFactory.callback("⬅️ К заявке", prefix + ":withdrawal:req:" + requestId)));
+        else buttons.add(List.of(keyboardFactory.callback("🏠 Меню", "menu:main")));
+        sendText(staff.getTelegramId(), sb.toString(), keyboardFactory.rowsLayout(buttons));
     }
 
     /** Статус аккаунта для админ-карточки: блокировка (с причиной и датой), заморозка вывода, пометка «подозрительный»; если ничего нет - «активен». */
@@ -33588,6 +33666,10 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     }
 
     private void sendAdminUserCard(AppUser admin, Long telegramId, int page, String notice) {
+        sendAdminUserCard(admin, telegramId, page, notice, null);
+    }
+
+    private void sendAdminUserCard(AppUser admin, Long telegramId, int page, String notice, Long fromRequestId) {
         AppUser target = userService.findByTelegramId(telegramId)
                 .orElseThrow(() -> new IllegalArgumentException("Игрок не найден."));
         String configuredRole = adminService.configuredRole(telegramId);
@@ -33604,6 +33686,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 + "✨ XP: <b>" + target.getXp() + "</b>\n"
                 + "🪙 EXC: <b>" + target.getCoins() + "</b>\n"
                 + "💵 Рубли: <b>" + ru.gamebot.platform.service.RubleText.rub(Math.max(0, target.getSponsorCoins())) + "</b>\n"
+                + budgetCardLine(target)
                 + "🎟 Билеты: <b>" + target.getTickets() + "</b>\n"
                 + "📅 Зарегистрирован: <b>" + (target.getCreatedAt() != null ? target.getCreatedAt().toLocalDate().toString() : "—") + "</b>\n"
                 + "🛡️ Роль: <b>" + escape(humanRole(highestAvailableRole(target))) + "</b>\n"
@@ -33617,6 +33700,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                 List.of(keyboardFactory.callback("💳 История EXC", "admin:user:exc:" + telegramId + ":0"),
                         keyboardFactory.callback("💵 История рублей", "admin:user:rubhist:" + telegramId + ":0")),
                 List.of(keyboardFactory.callback("💸 История выводов", "admin:user:withdrawals:" + telegramId + ":0")),
+                List.of(keyboardFactory.callback("📊 Лимит: откуда начислен", "admin:user:limit:" + telegramId + ":" + (fromRequestId == null ? 0 : fromRequestId))),
                 List.of(keyboardFactory.callback("🗑 Сбросить активные квесты", "admin:user:resetquests:" + telegramId + ":" + page)),
                 List.of(keyboardFactory.callback("🏷️ Сбросить теги", "admin:user:tags:" + telegramId + ":" + page)),
                 List.of(keyboardFactory.callback("👤 Сделать игроком", "admin:user:role:" + telegramId + ":" + page + ":" + ROLE_USER)),
@@ -33639,6 +33723,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                         keyboardFactory.callback("🏠 Меню", "menu:main")
                 )
         ));
+        if (fromRequestId != null) rows.add(0, List.of(keyboardFactory.callback("⬅️ К заявке", "admin:withdrawal:req:" + fromRequestId)));
         sendText(admin.getTelegramId(), text, keyboardFactory.rowsLayout(rows));
     }
 
@@ -38126,6 +38211,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
             String cardData = (adminIds.contains(recipientId) ? "admin:withdrawal:req:" : "mod:withdrawal:req:") + req.getId();
             InlineKeyboardMarkup markup = keyboardFactory.rowsLayout(List.of(
                     List.of(keyboardFactory.callback("📥 Открыть заявку", cardData)),
+                    playerCheckRow(adminIds.contains(recipientId) ? "admin" : "mod", user.getTelegramId(), req.getId()),
                     List.of(writeToPlayerButton(user)),
                     List.of(keyboardFactory.callback("💸 Все заявки на вывод", callbackData))
             ));
@@ -39726,6 +39812,7 @@ public class GamePlatformBot extends TelegramLongPollingBot {
                     "mod:withdrawal:multiblock:" + req.getId() + ":" + multiblockTargetMod.get().getTelegramId())));
         }
         addDestinationBlockRow(modWdRows, req);
+        modWdRows.add(playerCheckRow("mod", requester.getTelegramId(), req.getId()));
         modWdRows.add(List.of(writeToPlayerButton(requester)));
         modWdRows.add(List.of(keyboardFactory.callback("⬅️ Назад", "mod:withdrawals")));
         String passBadgeMod = sinkShopService.isEgcPassActive(requester) ? " ⭐️<b>EGC Pass — приоритет</b>" : "";

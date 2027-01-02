@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.gamebot.platform.domain.model.AppUser;
 import ru.gamebot.platform.domain.repository.AppSettingRepository;
+import ru.gamebot.platform.domain.repository.WithdrawBudgetLogRepository;
+import ru.gamebot.platform.domain.model.WithdrawBudgetLog;
 import ru.gamebot.platform.domain.repository.AppUserRepository;
 
 /** Бюджет вывода рублей (20.12.2026, схема «фарм + вывод на карту банка-партнёра»): рубли выводятся только в пределах бюджета, который
@@ -19,6 +21,20 @@ public class WithdrawBudgetService {
 
     private final AppSettingRepository appSettingRepository;
     private final AppUserRepository appUserRepository;
+    private final WithdrawBudgetLogRepository logRepository;
+
+    public java.util.List<WithdrawBudgetLog> history(Long userId) {
+        return logRepository.findTop20ByUserIdOrderByIdDesc(userId);
+    }
+
+    private void journal(Long userId, long units, String reason) {
+        if (units == 0) return;
+        WithdrawBudgetLog row = new WithdrawBudgetLog();
+        row.setUserId(userId);
+        row.setUnits(units);
+        row.setReason(reason.length() > 250 ? reason.substring(0, 250) : reason);
+        logRepository.save(row);
+    }
 
     public static final String LOCK_KEY = "card.lock";
 
@@ -61,6 +77,7 @@ public class WithdrawBudgetService {
         long rub = missionBudgetRub(pm);
         if (rub <= 0) return 0;
         appUserRepository.addWithdrawBudget(userId, rub * 100L);
+        journal(userId, rub * 100L, "Карта банка: " + gameName);
         log.info("Withdraw budget +{} RUB for user {} ({})", rub, userId, gameName);
         return rub;
     }
@@ -87,6 +104,7 @@ public class WithdrawBudgetService {
         boolean bank = gameName != null && PartnerMissions.ALL.stream().anyMatch(m -> gameName.equals(m.gameName()));
         if (bank) return 0;
         appUserRepository.addWithdrawBudget(userId, units);
+        journal(userId, units, gameName == null ? "Этап или задание партнёра" : "Партнёрский квест: " + gameName);
         log.info("Withdraw budget +{} units for user {} (sponsor quest {})", units, userId, gameName);
         return units;
     }
@@ -96,6 +114,7 @@ public class WithdrawBudgetService {
     public void grantForUgc(Long userId, long units) {
         if (units <= 0) return;
         appUserRepository.addWithdrawBudget(userId, units);
+        journal(userId, units, "UGC-ролик");
         log.info("Withdraw budget +{} units for user {} (UGC video)", units, userId);
     }
 
@@ -104,9 +123,11 @@ public class WithdrawBudgetService {
     public long adjust(Long userId, long rub) {
         if (rub >= 0) {
             appUserRepository.addWithdrawBudget(userId, rub * 100L);
+            journal(userId, rub * 100L, "Вручную (админ или кэшбэк за VPN)");
         } else {
-            long cur = budgetUnits(userId);
-            appUserRepository.addWithdrawBudget(userId, -Math.min(cur, -rub * 100L));
+            long taken = Math.min(budgetUnits(userId), -rub * 100L);
+            appUserRepository.addWithdrawBudget(userId, -taken);
+            journal(userId, -taken, "Списано админом");
         }
         return budgetUnits(userId);
     }
@@ -124,11 +145,14 @@ public class WithdrawBudgetService {
             throw new IllegalArgumentException("Сейчас можно вывести не больше " + RubleText.rub(budgetUnits(user.getId()))
                     + ". Остальное станет доступно, когда увеличишь лимит.");
         }
+        journal(user.getId(), -units, "Вывод или покупка");
     }
 
     @Transactional
     public void refund(AppUser user, long units) {
-        if (units > 0) appUserRepository.addWithdrawBudget(user.getId(), units);
+        if (units <= 0) return;
+        appUserRepository.addWithdrawBudget(user.getId(), units);
+        journal(user.getId(), units, "Возврат по отменённой или отклонённой заявке");
     }
 
     public static IllegalArgumentException closedMethod() {
