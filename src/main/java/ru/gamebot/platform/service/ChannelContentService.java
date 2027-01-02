@@ -1220,19 +1220,22 @@ public class ChannelContentService {
           .append(": ").append(num(winnerXp)).append(" XP и приз ").append(num(poolExc)).append(" EXC!</b>\n\n");
         List<SquadService.SquadRankEntry> rest = squadService.getLeaderboard().stream()
                 .filter(x -> !x.squad().getId().equals(winner.getId()) && safeName(x.squad().getName()) != null).limit(2).toList();
-        if (rest.size() >= 2) {
-            sb.append("Серебро у «").append(esc(safeName(rest.get(0).squad().getName()))).append("» (").append(num(rest.get(0).weeklyXp()))
-              .append(" XP), бронза у «").append(esc(safeName(rest.get(1).squad().getName()))).append("» (").append(num(rest.get(1).weeklyXp())).append(" XP).\n\n");
-        } else if (rest.size() == 1) {
-            sb.append("Серебро у «").append(esc(safeName(rest.get(0).squad().getName()))).append("» (").append(num(rest.get(0).weeklyXp())).append(" XP).\n\n");
+        // 02.01.2027 (владелец): как остальные посты - призовые места цитатой, нижняя строка жирная
+        if (!rest.isEmpty()) {
+            sb.append("<blockquote>");
+            for (int k = 0; k < rest.size(); k++) {
+                sb.append(k == 0 ? "🥈" : "\n🥉").append(" «").append(esc(safeName(rest.get(k).squad().getName()))).append("» - ")
+                  .append(num(rest.get(k).weeklyXp())).append(" XP");
+            }
+            sb.append("</blockquote>\n\n");
         }
         sb.append("Приз поделили ").append(winnersCount).append(" ")
           .append(plural(winnersCount, "лучший участник", "лучших участника", "лучших участников")).append(" отряда, каждому по <b>")
-          .append(num(prizePerMember)).append(" EXC</b>. Деньги уже у победителей.\n\n");
+          .append(num(prizePerMember)).append(" EXC</b>. EXC уже у победителей.\n\n");
         sb.append("Отряд - это команда до 50 игроков: вместе выполняете квесты в CS2, PUBG PC, Brawl Stars, Clash Royale и других играх, XP всех складывается.\n\n");
         sb.append("Новая неделя началась, таблица пустая. Собери свой отряд и поборись за приз.");
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("\n\n⚔️ Собери свой отряд в боте: <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a>");
+            sb.append("\n\n<b>⚔️ Собери свой отряд в боте 👉 <a href=\"https://t.me/").append(botUsername).append("\">НАЧАТЬ ИГРАТЬ</a></b>");
         }
         return Optional.of(saveDraft(SQUAD_RESULTS, sb.toString(), null, SQUADS_BANNER));
     }
