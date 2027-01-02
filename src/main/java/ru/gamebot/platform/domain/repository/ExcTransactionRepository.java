@@ -15,6 +15,8 @@ public interface ExcTransactionRepository extends JpaRepository<ExcTransaction, 
 
     long countByUser(AppUser user);
 
+    boolean existsByUserAndType(AppUser user, String type);
+
     /** Только рублёвые (спонсорские) операции игрока: история рублей в админ-карточке. */
     List<ExcTransaction> findByUserAndSponsorTrueOrderByCreatedAtDesc(AppUser user, Pageable pageable);
 

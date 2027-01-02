@@ -34976,6 +34976,33 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return maxLimit > 0 ? new long[] {maxLimit, maxBank} : null;
     }
 
+    /** «EXC можно обменять» (текст владельца 02.01.2027, ExcConvertNudgeService): готовое к отправке сообщение или null, если обмен игроку сейчас недоступен. */
+    public Runnable excConvertReminder(AppUser user) {
+        if (!withdrawBudgetService.lockOn() || rewardService.sponsorWithdrawalBlock(user) != null) return null;
+        long room = convertGateRoomExc(user);
+        long coins = room < 0 ? user.getCoins() : Math.min(user.getCoins(), room);
+        if (coins < ru.gamebot.platform.service.RewardService.MIN_CONVERT_EXC) return null;
+        String currency = shownCurrencies(user).get(0);
+        String main = mainCurrency(user);
+        if (main != null) currency = main;
+        String amount;
+        if ("stars".equals(currency)) {
+            amount = (coins / ru.gamebot.platform.service.RewardService.EXC_PER_STAR) + " ⭐";
+        } else {
+            long rub = (long) Math.floor(coins * withdrawalRatioFor(user, coins, false) / ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);
+            if (rub <= 0) return null;
+            amount = "gram".equals(currency)
+                    ? limitText(rub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB, currency)
+                    : fmtExc(rub) + " ₽";
+        }
+        String target = "stars".equals(currency) ? "звёзды" : "gram".equals(currency) ? "GRAM" : "рубли";
+        String text = "💰 <b>Твои EXC можно обменять на " + target + "</b>\n\n"
+                + "На балансе <b>" + fmtExc(coins) + " EXC</b>, это <b>" + amount + "</b>.\n\n"
+                + "Обмен занимает пару секунд.";
+        return () -> sendText(user.getTelegramId(), text,
+                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🔄 Обменять EXC", "shop:withdraw")))));
+    }
+
     /** Напоминание про следующую карту (тексты владельца 26.12.2026): карту не называем, игрок выбирает из списка сам. */
     public void sendNextCardReminder(AppUser user, int step, int cardsDone, long maxLimitRub, long maxBankRub) {
         String limit = limitMain(user, maxLimitRub * ru.gamebot.platform.service.RewardService.UNITS_PER_RUB);

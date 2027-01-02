@@ -23,6 +23,7 @@ public enum NudgeType {
     PROMO_GAMES(41, false, "🎮 Есть игровые партнёры (раз в 2 недели)"),
     ABOUT_PROMPT(44, false, "🎁 Анкета: возраст и страна"),
     WITHDRAWAL_OPEN(55, false, "💸 Вывод открыт"),
+    EXC_CONVERT(54, false, "💰 EXC можно обменять"),
     WEEKEND_BOOST(58, false, "🔥 Буст выходных"),
     GOLDEN_HOUR(52, false, "⚡ Золотой час"),
     SQUAD_RACE(51, false, "🛡️ Гонка отрядов"),
