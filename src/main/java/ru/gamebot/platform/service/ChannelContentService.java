@@ -1042,13 +1042,13 @@ public class ChannelContentService {
         // Вид поста задан владельцем 04.12.2026 под ленту Telegram: первая строка - новость с цифрой, квесты и рефереры по строке на место
         // Живая подача (владелец 07.12.2026)
         StringBuilder sb = new StringBuilder("🏆 <b>Игроки закрыли ").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "квест", "квеста", "квестов"))
-                .append(" за неделю!</b>\n\nВот что брали чаще всего👇\n\n");
+                .append(" за неделю!</b>\n\nВот что закрывали чаще всего👇\n\n");
         // Вид поста по образцу владельца 26.12.2026: списки цитатами, заголовки и строка со ссылкой жирные
         sb.append("<blockquote>").append(String.join("\n", lines)).append("</blockquote>\n\n");
         sb.append(referralWeekBlock());
         // Формулировка согласована владельцем 07.11.2026 (по его правке поста): без вопроса в конце, ссылка одной строкой
         if (botUsername != null && !botUsername.isBlank()) {
-            sb.append("<b>📲 Все квесты ждут в боте ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
+            sb.append("<b>📲 Все квесты ждут в боте 👉 <a href=\"https://t.me/").append(botUsername).append("?start=go_quests\">ВЗЯТЬ КВЕСТ</a></b>");
         }
         return Optional.of(saveDraft(TOP_QUESTS_WEEK, sb.toString(), null, TOP_QUESTS_BANNER));
     }
