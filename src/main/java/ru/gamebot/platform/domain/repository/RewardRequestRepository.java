@@ -82,6 +82,10 @@ public interface RewardRequestRepository extends JpaRepository<RewardRequest, Lo
     @Query("SELECT DISTINCT r.user.id FROM RewardRequest r WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED'")
     List<Long> findUserIdsWithPaidWithdrawals();
 
+    /** Выплаты на вывод с указанной даты, вместе с игроком - догонялка «повторим?» (PayoutReturnNudgeService). */
+    @Query("SELECT r FROM RewardRequest r JOIN FETCH r.user WHERE r.rewardItem.category = 'Вывод' AND r.status = 'APPROVED' AND r.paidAt >= :since ORDER BY r.paidAt")
+    List<RewardRequest> findPaidWithdrawalsSince(@Param("since") LocalDateTime since);
+
     @Query("SELECT COUNT(r) FROM RewardRequest r WHERE r.user = :user AND r.rewardItem.category = 'Вывод' AND r.status = 'PENDING'")
     long countPendingWithdrawalsByUser(@Param("user") AppUser user);
 

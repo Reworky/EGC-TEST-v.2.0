@@ -34976,6 +34976,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         return maxLimit > 0 ? new long[] {maxLimit, maxBank} : null;
     }
 
+    /** Догонялка после выплаты (текст владельца 02.01.2027, PayoutReturnNudgeService). */
+    public void sendPayoutReturnReminder(AppUser user) {
+        sendText(user.getTelegramId(), "🔥 <b>Ты уже получил выплату, повторим?</b>\n\n"
+                        + "Возьми новый квест: награда снова пойдёт на баланс.",
+                keyboardFactory.rowsLayout(List.of(List.of(keyboardFactory.callback("🗺️ К квестам", "menu:quests")))));
+    }
+
     /** Напоминание про вывод (тексты владельца 02.01.2027, WithdrawReadyNudgeService): «можно вывести» или «открой лимит»; null - писать не о чем. */
     public Runnable withdrawReminder(AppUser user) {
         if (!withdrawBudgetService.lockOn() || !sponsorBalanceService.enabled()) return null;
