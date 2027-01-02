@@ -202,11 +202,16 @@ public class GameStageRewardService {
         }
         AppUser found = appUserRepository.findByTelegramId(telegramId).orElse(null);
         if (found == null) return "user not found";
-        if (payOnce(found.getId(), "gamestage." + offerId + ".ru." + found.getId(), extra.exc(), extra.gameName() + ": доплата за Россию")) {
+        // аванс за регистрацию больше самой награды квеста (Nextrp): остаток аванса вычитаем из доплаты
+        long advance = appSettingRepository.findById(advanceKey(offerId, found.getId())).map(x -> Long.parseLong(x.getValue())).orElse(0L);
+        long base = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offerId)
+                .map(q -> (long) q.getRewardCoins()).orElse(0L);
+        long pay = Math.max(0, extra.exc() - Math.max(0, advance - base));
+        if (pay > 0 && payOnce(found.getId(), "gamestage." + offerId + ".ru." + found.getId(), pay, extra.gameName() + ": доплата за Россию")) {
             try {
-                bot.caseAutoNotify(telegramId, "💰 <b>" + extra.gameName() + ": ещё +" + rubWithKopecks(extra.exc()) + " ₽</b>\n\nЭто доплата игрокам из России"
-                        + (!sponsorBalanceService.enabled() ? ": доначислили " + extra.exc() + " EXC."
-                            : withdrawBudgetService.sponsorLimitShown() ? ": лимит вывода вырос на " + RubleText.rub(extra.exc()) + "." : ": доначислили " + RubleText.rub(extra.exc()) + " на баланс."), null);
+                bot.caseAutoNotify(telegramId, "💰 <b>" + extra.gameName() + ": ещё +" + rubWithKopecks(pay) + " ₽</b>\n\nЭто доплата игрокам из России"
+                        + (!sponsorBalanceService.enabled() ? ": доначислили " + pay + " EXC."
+                            : withdrawBudgetService.sponsorLimitShown() ? ": лимит вывода вырос на " + RubleText.rub(pay) + "." : ": доначислили " + RubleText.rub(pay) + " на баланс."), null);
             } catch (Exception e) {
                 log.warn("[GameStage] notice failed for {}", telegramId, e);
             }
@@ -369,7 +374,7 @@ public class GameStageRewardService {
         }
         RussiaExtra extra = RUSSIA_EXTRAS.get(offer);
         if (extra != null) total += extra.exc();
-        if (userId != null && appSettingRepository.findById(advanceKey(offer, userId)).isPresent()) total -= REG_ADVANCE_EXC;
+        if (userId != null) total -= appSettingRepository.findById(advanceKey(offer, userId)).map(x -> Long.parseLong(x.getValue())).orElse(0L);
         if ("sacralium".equals(offer)) {
             if (userId == null || appSettingRepository.findById("gamestage.sacralium.1." + userId).isEmpty()) total += SACRALIUM_STAGE1_RU_EXC;
         } else if (stagesOf(offer) != null && userId != null) {
@@ -387,29 +392,43 @@ public class GameStageRewardService {
         return Math.max(0, total);
     }
 
-    /** Игры, где партнёр платит один раз за регистрацию: часть нашей награды (5 ₽) отдаём сразу по «ожидающей» конверсии, остаток - после
+    /** Игры, где партнёр платит один раз за регистрацию: четверть нашей награды отдаём сразу по «ожидающей» конверсии, остаток - после
      *  подтверждения (02.01.2027, владелец: без лимита на число игр). */
     private static final java.util.Set<String> REG_ADVANCE_OFFERS = java.util.Set.of("jade", "dragonegg", "demonslayer", "eldenquest", "demonseal",
             "darkgenesis2", "zveromorf", "zveromorfweb", "demonsealandroid", "sigilflame", "sigilflamepc", "nextrp", "evolve", "gta5rp");
-    public static final long REG_ADVANCE_EXC = 500L;
+    public static final int REG_ADVANCE_PERCENT = 25;
 
     public static String advanceKey(String offer, Long userId) {
         return "regadvance." + offer + "." + userId;
     }
 
-    /** Выдаёт аванс за регистрацию (один раз на игрока и игру). Возвращает, сколько из награды этого квеста уже отдано авансом; 0 - аванса нет. */
-    public long payRegistrationAdvance(Long telegramId, String offerKey) {
+    /** Выдаёт аванс за регистрацию (один раз на игрока и игру). rewardExc - вся награда игрока за эту конверсию (с доплатой за Россию).
+     *  Возвращает, сколько уже отдано авансом; 0 - аванса нет. Сумма хранится в отметке, чтобы вычесть её из остатка. */
+    public long payRegistrationAdvance(Long telegramId, String offerKey, long rewardExc) {
         if (offerKey == null) return 0;
         String offer = offerKey.trim();
         if (offer.endsWith("_ru")) offer = offer.substring(0, offer.length() - 3);
         if (!REG_ADVANCE_OFFERS.contains(offer)) return 0;
         AppUser user = appUserRepository.findByTelegramId(telegramId).orElse(null);
         var quest = questRepository.findFirstByExternalAutoApproveTrueAndActiveTrueAndExternalNetworkAndExternalOfferId("landing", offer).orElse(null);
-        if (user == null || quest == null || quest.getRewardCoins() < REG_ADVANCE_EXC) return 0;
+        long advance = rewardExc * REG_ADVANCE_PERCENT / 100;
+        if (user == null || quest == null || advance <= 0) return 0;
         var submission = questService.getLatestSubmission(user, quest);
         if (submission != null && submission.getStatus() == ru.gamebot.platform.domain.enums.SubmissionStatus.APPROVED) return 0;   // награда уже выдана целиком
-        payOnce(user.getId(), advanceKey(offer, user.getId()), REG_ADVANCE_EXC, quest.getTitle() + ": за регистрацию");
-        return REG_ADVANCE_EXC;
+        String key = advanceKey(offer, user.getId());
+        String reason = quest.getTitle() + ": за регистрацию";
+        Long userId = user.getId();
+        return tx.execute(st -> {
+            AppUser locked = appUserRepository.findByIdForUpdate(userId).orElseThrow();
+            var paid = appSettingRepository.findById(key);
+            if (paid.isPresent()) return Long.parseLong(paid.get().getValue());
+            credit(locked, advance, reason);
+            AppSetting mark = new AppSetting();
+            mark.setKey(key);
+            mark.setValue(String.valueOf(advance));
+            appSettingRepository.save(mark);
+            return advance;
+        });
     }
 
     /** Разовое начисление: отметка в app_settings пишется в той же транзакции под блокировкой строки игрока. true - начислено сейчас. */

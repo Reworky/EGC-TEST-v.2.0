@@ -78,7 +78,7 @@ public class PartnerHoldService {
         long advance = 0;
         if (payAdvance) {
             try {
-                advance = gameStageRewardService.payRegistrationAdvance(telegramId, offer);
+                advance = gameStageRewardService.payRegistrationAdvance(telegramId, offer, preview.units());
             } catch (Exception e) {
                 log.error("[PartnerHold] registration advance failed for {} {}", telegramId, offer, e);
             }

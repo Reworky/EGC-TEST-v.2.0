@@ -1676,9 +1676,10 @@ public class QuestService {
         long adjustedCoins = reward.coins();
         long adjustedXp = reward.xp();
         // аванс за регистрацию уже отдан по «ожидающей» конверсии - здесь только остаток
-        if ("landing".equals(quest.getExternalNetwork())
-                && appSettingRepository.findById(GameStageRewardService.advanceKey(quest.getExternalOfferId(), user.getId())).isPresent()) {
-            adjustedCoins = Math.max(0, adjustedCoins - GameStageRewardService.REG_ADVANCE_EXC);
+        if ("landing".equals(quest.getExternalNetwork())) {
+            long advance = appSettingRepository.findById(GameStageRewardService.advanceKey(quest.getExternalOfferId(), user.getId()))
+                    .map(x -> Long.parseLong(x.getValue())).orElse(0L);
+            adjustedCoins = Math.max(0, adjustedCoins - Math.min(advance, (long) quest.getRewardCoins()));
         }
         // Подписка на канал спонсора: часть EXC удерживается до проверки «остался в канале» (см. releaseHeldReward / forfeitHeldReward).
         // Спонсорский бюджет резервируется целиком сразу; на выплату сейчас идёт adjustedCoins, в бюджете учитывается grossCoins.
