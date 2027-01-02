@@ -6286,7 +6286,8 @@ public class QuestSeeder implements CommandLineRunner {
     private static final String UGC_STEP2_PREV2 = "2️⃣ Вставь его с 6-й секунды, на весь экран или поверх ролика (сверху или по центру), целиком, без обрезки и ускорения.";
     private static final String UGC_STEP2_PREV3 = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, все 10 секунд.\n🎁 «Кейс»: на весь ролик, сверху или снизу.";
     /** У каждого баннера свои условия (28.11.2026); вместо «Кейса» - «Токены на рубли» и плашка (01.01.2027, владелец). */
-    private static final String UGC_STEP2_NEW = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, 10 секунд.\n💸 «Рубли»: в первой половине, 7 секунд.\n🎮 Плашка: на весь ролик.";
+    private static final String UGC_STEP2_PREV4 = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, 10 секунд.\n💸 «Рубли»: в первой половине, 7 секунд.\n🎮 Плашка: на весь ролик.";
+    private static final String UGC_STEP2_NEW = "2️⃣ Вставь по правилам своего баннера:\n📱🖥 Обычный: с 6-й секунды, 10 секунд.\n💸 «Токены на рубли»: в первой половине, 7 секунд.\n🎮 Плашка: на весь ролик.";
     /** Карточка с баннером обязана укладываться в подпись фото (1000 знаков): шкала наград осталась только в шаге 5, описание и условия сжаты (21.11.2026). */
     private static final String UGC_DESC_OLD = " просмотров: чем больше просмотров, тем выше награда, от 3 000 до 25 000 EXC.";
     private static final String UGC_DESC_NEW = " просмотров.";
@@ -6306,10 +6307,16 @@ public class QuestSeeder implements CommandLineRunner {
             boolean changed = false;
             String instruction = q.getInstruction();
             if (instruction != null && (instruction.contains(UGC_STEP1_OLD) || instruction.contains(UGC_STEP1_PREV) || instruction.contains(UGC_STEP2_OLD)
-                    || instruction.contains(UGC_STEP1_PREV2) || instruction.contains(UGC_STEP2_PREV) || instruction.contains(UGC_STEP2_PREV2) || instruction.contains(UGC_STEP2_PREV3))) {
+                    || instruction.contains(UGC_STEP1_PREV2) || instruction.contains(UGC_STEP2_PREV) || instruction.contains(UGC_STEP2_PREV2) || instruction.contains(UGC_STEP2_PREV3) || instruction.contains(UGC_STEP2_PREV4))) {
                 q.setInstruction(instruction.replace(UGC_STEP1_OLD, UGC_STEP1_NEW).replace(UGC_STEP1_PREV, UGC_STEP1_NEW).replace(UGC_STEP2_OLD, UGC_STEP2_NEW)
                         .replace(UGC_STEP1_PREV2, UGC_STEP1_NEW).replace(UGC_STEP2_PREV, UGC_STEP2_NEW)
-                        .replace(UGC_STEP2_PREV2, UGC_STEP2_NEW).replace(UGC_STEP2_PREV3, UGC_STEP2_NEW));
+                        .replace(UGC_STEP2_PREV2, UGC_STEP2_NEW).replace(UGC_STEP2_PREV3, UGC_STEP2_NEW).replace(UGC_STEP2_PREV4, UGC_STEP2_NEW));
+                changed = true;
+            }
+            // Обычное видео YouTube горизонтальное: вертикальный баннер «Токены на рубли» к нему не подходит (02.01.2027)
+            String rubLine = "\n💸 «Токены на рубли»: в первой половине, 7 секунд.";
+            if ("YouTube видео про EGC".equals(title) && q.getInstruction() != null && q.getInstruction().contains(rubLine)) {
+                q.setInstruction(q.getInstruction().replace(rubLine, ""));
                 changed = true;
             }
             String instructionNow = q.getInstruction();

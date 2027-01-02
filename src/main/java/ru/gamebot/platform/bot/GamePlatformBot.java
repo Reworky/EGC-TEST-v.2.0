@@ -12718,10 +12718,14 @@ public class GamePlatformBot extends TelegramLongPollingBot {
         }
         // UGC (19.11.2026, владелец): видео-баннер EGC, который нужно вставить в ролик, игрок получает файлом по кнопке (пока файла в ресурсах нет, кнопки нет)
         if ("UGC".equalsIgnoreCase(quest.getGameName()) && (ugcBannerAvailable() || ugcBannerVerticalAvailable())) {
-            if (ugcBannerVerticalAvailable()) buttons.add(keyboardFactory.callback("📱 Скачать баннер: вертикальный", "ugc:banner:v:" + quest.getId()));
-            if (ugcBannerAvailable()) buttons.add(keyboardFactory.callback("🖥 Скачать баннер: горизонтальный", "ugc:banner:h:" + quest.getId()));
-            buttons.add(keyboardFactory.callback("💸 Скачать баннер: «Токены на рубли»", "ugc:banner:r:" + quest.getId()));
-            buttons.add(keyboardFactory.callback("🎮 Скачать плашку «Вакансия: игрок»", "ugc:banner:p:" + quest.getId()));
+            // Только баннеры, подходящие под формат ролика этого квеста (02.01.2027)
+            if (QuestService.isUgcHorizontalQuest(quest)) {
+                if (ugcBannerAvailable()) buttons.add(keyboardFactory.callback("🖥 Обычный: для видео YouTube", "ugc:banner:h:" + quest.getId()));
+            } else {
+                if (ugcBannerVerticalAvailable()) buttons.add(keyboardFactory.callback("📱 Обычный: вертикальный", "ugc:banner:v:" + quest.getId()));
+                buttons.add(keyboardFactory.callback("💸 Токены на рубли", "ugc:banner:r:" + quest.getId()));
+            }
+            buttons.add(keyboardFactory.callback("🎮 Плашка «Вакансия: игрок»", "ugc:banner:p:" + quest.getId()));
         }
         if (prevQuestData != null) {
             buttons.add(keyboardFactory.callback("⬅️ Предыдущий", prevQuestData));
@@ -18915,11 +18919,11 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** Кнопки скачивания баннера: оба формата, если оба файла лежат в ресурсах. */
     private List<List<InlineKeyboardButton>> ugcBannerButtonRows() {
         List<InlineKeyboardButton> row = new ArrayList<>();
-        if (ugcBannerVerticalAvailable()) row.add(keyboardFactory.callback("📱 Баннер вертикальный", "ugc:banner:v"));
-        if (ugcBannerAvailable()) row.add(keyboardFactory.callback("🖥 Баннер горизонтальный", "ugc:banner:h"));
+        if (ugcBannerVerticalAvailable()) row.add(keyboardFactory.callback("📱 Обычный: вертикальный", "ugc:banner:v"));
+        if (ugcBannerAvailable()) row.add(keyboardFactory.callback("🖥 Обычный: для видео YouTube", "ugc:banner:h"));
         List<List<InlineKeyboardButton>> rows = new ArrayList<>();
         if (!row.isEmpty()) rows.add(row);
-        rows.add(List.of(keyboardFactory.callback("💸 Баннер «Токены на рубли»", "ugc:banner:r")));
+        rows.add(List.of(keyboardFactory.callback("💸 Токены на рубли", "ugc:banner:r")));
         rows.add(List.of(keyboardFactory.callback("🎮 Плашка «Вакансия: игрок»", "ugc:banner:p")));
         return rows;
     }
@@ -19112,11 +19116,13 @@ public class GamePlatformBot extends TelegramLongPollingBot {
     /** «Как это работает» раздела UGC: четыре шага, правила и разница между вертикальными и горизонтальными роликами. */
     private void sendUgcHowItWorks(AppUser user) {
         String text = "📖 <b>Как это работает</b>\n\n"
-                + "<b>1. Скачай баннер</b> кнопкой ниже.\n\n"
+                + "<b>1. Выбери один баннер</b> и скачай кнопкой ниже.\n"
+                + "<blockquote>Reels, TikTok, Shorts: обычный вертикальный, «Токены на рубли» или плашка.\n\n"
+                + "Обычное видео на YouTube: обычный горизонтальный или плашка.</blockquote>\n\n"
                 + "<b>2. Вставь его в ролик</b>\n"
-                + "<blockquote>Обычный баннер: с 6-й секунды, все 10 секунд.\n\n"
-                + "«Токены на рубли»: в первой половине ролика, все 7 секунд.\n\n"
-                + "Плашка «Вакансия: игрок»: весь ролик.</blockquote>\n\n"
+                + "<blockquote>Обычный: с 6-й секунды, все 10 секунд. Ролик нужен не короче 16 секунд.\n\n"
+                + "«Токены на рубли»: начни в первой половине ролика и оставь на все 7 секунд. Зелёный фон убери.\n\n"
+                + "Плашка: на весь ролик.</blockquote>\n\n"
                 + "<b>3. Выложи ролик</b> и добавь свою реферальную ссылку в описание, комментарий или само видео. Ссылка лежит в разделе «Реферальная программа».\n\n"
                 + "<b>4. Пришли нам ссылку на ролик</b> в квесте нужной площадки.\n\n"
                 + "Не засчитаем ролик без баннера или ссылки, из закрытого аккаунта, чужой или с накруткой.";
