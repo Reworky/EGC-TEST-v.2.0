@@ -387,7 +387,11 @@ public class WeeklyResetScheduler {
             if (user.isBlocked()) continue;
             try {
                 long completedQuests = questSubmissionRepository.countApprovedByUserBetween(user, weekStart, weekEnd);
-                boolean inactiveDigest = completedQuests == 0
+                // «Давно не виделись» - только тем, кто за прошедшую неделю и сегодня не заходил ни в бота, ни в мини-апп (02.01.2027, владелец)
+                boolean visited = (user.getLastActivityDate() != null && !user.getLastActivityDate().isBefore(weekStart.toLocalDate()))
+                        || (user.getLastBotActivityAt() != null && !user.getLastBotActivityAt().isBefore(weekStart))
+                        || (user.getLastMiniAppOpenAt() != null && !user.getLastMiniAppOpenAt().isBefore(weekStart));
+                boolean inactiveDigest = completedQuests == 0 && !visited
                         && user.getCreatedAt() != null && user.getCreatedAt().isBefore(weekStart);
                 if ((completedQuests > 0 || inactiveDigest) && !notificationGate.tryAcquire(user, NudgeType.WEEKLY_DIGEST)) {
                     continue; // лимит частоты: раз в неделю, если сегодня уже было более важное напоминание - дайджест пропускаем
@@ -406,7 +410,7 @@ public class WeeklyResetScheduler {
                             user.getTelegramId(), completedQuests, earnedExc, lastWeekXp,
                             leagueName, weeklyRank, xpToNextLevel,
                             hasPass ? 0 : earnedExc / 10, hasPass ? 0 : lastWeekXp * 5 / 100));
-                } else if (user.getCreatedAt() != null && user.getCreatedAt().isBefore(weekStart)) {
+                } else if (inactiveDigest) {
                     eventPublisher.publishEvent(new WeeklyDigestInactiveEvent(this,
                             user.getTelegramId(), newQuestsCount, totalSpins));
                 }
