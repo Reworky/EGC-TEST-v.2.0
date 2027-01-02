@@ -1857,7 +1857,7 @@ public class ChannelContentService {
                 .append(fresh).append(" ").append(plural((int) fresh, "игрок", "игрока", "игроков")).append("</b>\n\n");
         sb.append("Всего по приглашениям в клуб пришло ").append(num(total)).append(" ").append(plural((int) Math.min(total, Integer.MAX_VALUE), "человек", "человека", "человек"))
           .append(", и ").append(num(withQuest)).append(" из них уже выполнили хотя бы один квест.\n\n");
-        sb.append("Позвал друга и получаешь +300 EXC сразу, +2 500 EXC после его 3 квестов и 10% с его наград, пока он играет.");
+        sb.append("Позови друга и получи +300 EXC сразу, +2 500 EXC после его 3 квестов и 10% с его наград, пока он играет.");
         if (botUsername != null && !botUsername.isBlank()) {
             sb.append("\n\n🤝 Взять ссылку ➡️ <a href=\"https://t.me/").append(botUsername).append("?start=go_referrals\">@").append(botUsername).append("</a>");
         }
